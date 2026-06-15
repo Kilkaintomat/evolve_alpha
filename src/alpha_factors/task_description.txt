@@ -1,0 +1,43 @@
+TASK: SINGLE-STOCK ALPHA FACTOR (MOEX, 5-MINUTE BARS)
+
+OBJECTIVE
+Write the body of `entrypoint(panel)` that returns one continuous cross-sectional alpha
+factor: a real number per security for the last bar of the panel. The factor ranks stocks
+by expected future residual return (return cleaned of IMOEX beta). High value means
+stronger expected relative performance. You return the factor, not a discrete signal. The
+harness derives the {-1, 0, +1} signal by ranking.
+
+INPUT
+panel: pandas DataFrame, MultiIndex (begin, secid), prefix-only up to and including the
+current bar. Base granularity is 5-minute bars (MOEX ISS, board TQBR); the harness resamples
+to the working horizon per config. Columns: open, high, low, close, volume, value, vwap,
+ret (log return), imoex, usdrub, div_yield, upside. Future bars do not exist; the harness
+gives you only the past plus the current bar.
+
+OUTPUT
+pandas Series indexed by secid, the factor value on the last bar. NaN abstains on that
+security.
+
+FITNESS
+Primary key is rank_ic: the mean over bars of the cross-sectional Spearman correlation
+between your factor and the residual forward return. The harness computes it. Higher rank_ic
+is better. The admission hard gate needs IC t-stat >= 2; the anti-overfit level (multiple
+testing, Harvey Liu Zhu) is >= 3.0.
+
+HELPERS
+Available via `from helper import *`: RANK, ZSCORE, TS_MEAN, TS_STD, TS_MAX, DELTA,
+DECAYLINEAR, REGBETA. Use them for cross-sectional and rolling transforms. Window arguments
+count bars of the working horizon.
+
+CONSTRAINTS
+- No look-ahead. Use only the provided prefix. The harness blocks future bars and the test
+  partition, and an AST guard rejects code that reads files or imports sklearn, statsmodels,
+  or fits a polynomial.
+- The factor body stays deterministic. No learnable model inside the factor. The combiner
+  and any boosting live downstream in the backtest, never here.
+- Keep it simple. Symbol length and feature count are capped; favor a clear transform.
+
+HINTS
+Known anomalies: momentum, short-term reversal, low volatility, distance to the rolling high,
+low beta, dividend yield, analyst upside. Residual (beta-neutral) momentum fits the
+market-neutral goal well.

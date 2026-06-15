@@ -1,0 +1,80 @@
+specs:
+  rank_ic:
+    description: "Primary fitness: mean per-bar cross-sectional rank-IC on IMOEX-residual forward returns"
+    decimals: 4
+    is_primary: true
+    higher_is_better: true
+    lower_bound: -1.0
+    upper_bound: 1.0
+    include_in_prompts: true
+    significant_change: 0.005
+    sentinel_value: -10.0
+  is_valid:
+    description: "1 if the candidate passed AST guard, structural checks, and hard gates"
+    decimals: 0
+    is_primary: false
+    higher_is_better: true
+    lower_bound: 0.0
+    upper_bound: 1.0
+    include_in_prompts: true
+  ic:
+    description: "Mean per-bar cross-sectional Pearson IC on residual forward returns (diagnostic)"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  icir:
+    description: "mean(IC) / std(IC) over bars, the risk-adjusted IC"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  rank_icir:
+    description: "mean(RankIC) / std(RankIC) over bars"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  ic_tstat:
+    description: "RankICIR * sqrt(T); admission hard gate >= 2.0, HLZ >= 3.0 for multiple testing"
+    decimals: 2
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  pos_ic_bars:
+    description: "Fraction of bars with positive IC, a sign-stability check"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  quantile_spread:
+    description: "Top quintile minus bottom quintile return; monotonicity and tradeability"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  coverage:
+    description: "Mean fraction of the universe with a non-NaN factor value per bar"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: false
+  # MAP-Elites behavioral axes (library diversity; beta is residualized away, so no |beta| axis)
+  ic_decay_horizon:
+    description: "MAP axis: lag in bars where IC falls to half, the factor information horizon"
+    decimals: 1
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false
+  factor_autocorr:
+    description: "MAP axis: lag-1 rank autocorrelation of the factor across bars, a turnover proxy"
+    decimals: 3
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false
+  complexity:
+    description: "MAP axis: source complexity proxy, LOC + 2 * cyclomatic"
+    decimals: 0
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false

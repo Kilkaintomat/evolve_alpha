@@ -1,0 +1,57 @@
+[project]
+name = "evolve-strategies"
+version = "0.1.0"
+description = "LLM evolution harness for MOEX pair-trading strategies"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "gigaevo",
+
+    # Core data
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "scipy>=1.11",
+    "openpyxl>=3.1",
+    "pyarrow>=13.0",
+
+    # Plotting
+    "matplotlib>=3.7",
+    "seaborn>=0.13",
+
+    # Optimization and statistics
+    "optuna>=3.4",
+    "statsmodels>=0.14",
+    "scikit-learn>=1.3",
+    "cma>=4.0",
+
+    # Storage and config
+    "redis>=5.0",
+    "fakeredis>=2.0",
+    "hydra-core>=1.3",
+    "omegaconf>=2.3",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0",
+
+    # LLM / mutation stack
+    "langgraph>=0.0.40",
+    "langchain>=0.3.0",
+    "langchain-core>=0.1",
+    "langchain-openai>=0.0.5",
+    "langfuse>=2.0",
+    "litellm>=1.16",
+    "loguru>=0.7",
+    "pydantic>=2.0",
+    "httpx>=0.25",
+    "tqdm>=4.65",
+
+    # gigaevo_core auxiliary
+    "diffpatch>=1.1",
+    "tensorboardX>=2.6",
+    "cloudpickle>=2.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+gigaevo = { path = "src/gigaevo_core", editable = true }

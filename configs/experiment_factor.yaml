@@ -1,0 +1,67 @@
+# Experiment: single-stock alpha-factor mining on MOEX (5-minute TQBR bars).
+#
+# Data is 5-min bars indexed (begin, secid); the working horizon (resample) and the eval
+# methods live in foundation/eval_protocol.py and apply to both evolution and the backtest.
+# Selection on the val partition by rank_ic (mean per-bar cross-sectional rank-IC on
+# IMOEX-residual forward returns). Hard gates require rank_ic > 0 and IC t-stat >= 2.0
+# (HLZ >= 3.0 for multiple testing). The locked test partition stays hidden during
+# evolution; the champion is evaluated on it in a separate run. The combiner and backtest
+# are Stage 3, downstream of this file.
+
+# @package _global_
+
+defaults:
+  - /constants: base
+  - /redis: default
+  - /llm: qwen_local            # local OSS model for the Sber closed loop (point at GigaChat vLLM)
+  - /prompts: default
+  - /prompt_fetcher: fixed
+  - /evolution: steady_state
+  - /algorithm: single_island   # swap to a factor 3D MAP-Elites config once axes are wired
+  - /pipeline: auto
+  - /runner: default
+  - /scheduling: fifo
+  - /loader: directory
+  - /logging: tensorboard
+  - /metrics: default
+  - /memory: none
+  - /ideas_tracker: none
+  - /migration_bus: disabled
+  - _self_
+
+experiment_name: alpha_factors_exp1_rank_ic
+
+problem:
+  name: alpha_factors
+  dir: ${hydra:runtime.cwd}/src/alpha_factors
+
+max_generations: 50
+epoch_size: 20
+max_in_flight: 20
+entrypoint_timeout_sec: 600
+dag_timeout: 900
+
+redis:
+  host: localhost
+  port: 6379
+  db: 40
+  prefix: alpha_factors
+
+temperature: 0.8
+max_tokens: 32000
+request_timeout: 180
+
+mutation:
+  mode: rewrite
+  strip_comments_and_docstrings: false
+  prompt_log_dir_env: GIGAEVO_PROMPT_LOG_DIR
+
+# MAP-Elites behavioral axes for factor-library diversity.
+# Beta is residualized away, so |beta| is not an axis here.
+map_elites:
+  axes:
+    ic_decay_horizon: { min: 1.0,   max: 60.0,  bins: 5 }
+    factor_autocorr:  { min: 0.0,   max: 1.0,   bins: 5 }
+    complexity:       { min: 50.0,  max: 400.0, bins: 5 }
+  global_max_size: 125
+  fitness_keys: [primary_key]

@@ -1,0 +1,36 @@
+"""Single source of truth for the evaluation protocol.
+
+The evolution scorer (factor_research) and the champion backtest (factor_portfolio) both
+read EVAL_PROTOCOL. The set of methods and their parameters (rolling window without
+fixation versus fit-once fixation, resample horizon, residual-beta window, lag, combiner
+mode) must match across evolution and backtest. Only the data partition (train_val versus
+test) and the read-out metric (RankIC versus portfolio PnL) differ.
+
+Two parameter regimes (alpha_factors.pdf, ML section): a rolling-linear combiner reuses
+rolling windows without fixing weights (weights re-estimate each step); LightGBM fixes its
+hyperparameters. The factor evaluation code stays identical in both stages.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class EvalProtocol:
+    """Shared evaluation methods and parameters for evolution and backtest."""
+
+    resample: str = "5min"                       # working horizon: 5min, 15min, 1h, 1d
+    factor_window: str = "rolling_no_fixation"   # recompute the factor from each prefix
+    residual_beta: str = "rolling_no_fixation"   # rolling OLS beta vs IMOEX, lagged
+    beta_window_bars: int = 250                  # in bars of the working horizon
+    horizon_bars: int = 1                        # forward residual-return horizon, bars
+    lag: str = "signal_prev"                     # signal on bar t trades bar t+1
+    combiner: str = "rolling_linear"             # rolling_linear (start) or lightgbm (fixed)
+    normalization: str = "rolling_zscore"
+
+    def fingerprint(self) -> str:
+        """Stable string logged with the champion to prove the same protocol ran in both stages."""
+        return "|".join(f"{k}={v}" for k, v in sorted(vars(self).items()))
+
+
+EVAL_PROTOCOL = EvalProtocol()

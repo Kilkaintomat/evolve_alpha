@@ -1,0 +1,91 @@
+# @package _global_
+
+# 3D MAP-Elites for alpha_pairs problem.
+# Axes — pure BEHAVIORAL (style/mechanism), orthogonal to R(τ) fitness:
+#   abs_beta_imoex      — market-neutrality style (|β vs IMOEX|)   [0.0, 0.50]    → 4 bins
+#   avg_holding_period  — mechanism (mean constant-sign signal run)[1.0, 45.0]    → 4 bins
+#   complexity          — code style (LOC + 2·cyclomatic)          [50.0, 1000.0] → 3 bins
+#
+# Total cells: 4 × 4 × 3 = 48.
+#
+# Motivation — why these three:
+#   • None of the three axes appears in the R(τ) fitness formula. This
+#     is the MAP-Elites invariant: behavioral coordinates must describe
+#     HOW a strategy works (style/mechanism), not HOW WELL it scores —
+#     otherwise the archive degenerates into stratified top-N selection.
+#   • abs_beta_imoex and avg_holding_period together induce the
+#     "profitable-but-risky" vs "less-profitable-but-stable" split the
+#     user wants in the archive, but as a CONSEQUENCE of mechanism,
+#     not as a direct fitness-axis. β-directional + long-hold ≈
+#     volatile alpha; β-neutral + short-hold ≈ stable mean-reversion.
+#   • complexity is the code-side axis: short crisp vs feature-rich.
+#
+# Calibrated thresholds with HEADROOM:
+#   • abs_beta:  0/0.125/0.25/0.375/0.50 — neutral → mild tilt → tilt → directional
+#   • holding:   1/12/23/34/45 days     — HF+short / medium / slow / very-slow
+#   • complexity:50/367/683/1000        — seed-like / feature-rich / encyclopedic
+# Anything beyond the upper bound saturates the top bin; dynamic
+# expansion is enabled so observed-out-of-range values trigger 10 %
+# grid growth automatically.
+#
+# Usage:
+#   python run.py ... algorithm=alpha_pairs_3d
+
+defaults:
+  - _base
+
+behavior_space:
+  _target_: gigaevo.config.helpers.build_behavior_space
+  keys:
+    - abs_beta_imoex
+    - avg_holding_period
+    - complexity
+  bounds:
+    - [0.0, 0.50]
+    - [1.0, 45.0]
+    - [50.0, 1000.0]
+  resolutions:
+    - 4
+    - 4
+    - 3
+  binning_types:
+    - ${binning_type}
+    - ${binning_type}
+    - ${binning_type}
+  dynamic: true
+  expansion_buffer_ratio: 0.1
+
+# Islands
+islands:
+  - _target_: gigaevo.evolution.strategies.map_elites.IslandConfig
+    island_id: ${island_id}
+    max_size: ${island_max_size}
+    behavior_space: ${behavior_space}
+    archive_selector:
+      _target_: gigaevo.evolution.strategies.map_elites.SumArchiveSelector
+      fitness_keys:
+        - ${primary_key}
+      fitness_key_higher_is_better:
+        - ${higher_is_better}
+    elite_selector:
+      _target_: gigaevo.evolution.strategies.map_elites.FitnessProportionalEliteSelector
+      fitness_key: ${primary_key}
+      fitness_key_higher_is_better: ${higher_is_better}
+    archive_remover:
+      _target_: gigaevo.evolution.strategies.map_elites.FitnessArchiveRemover
+      fitness_key: ${primary_key}
+      fitness_key_higher_is_better: ${higher_is_better}
+    migrant_selector:
+      _target_: gigaevo.evolution.strategies.map_elites.TopFitnessMigrantSelector
+      fitness_key: ${primary_key}
+      fitness_key_higher_is_better: ${higher_is_better}
+    migration_rate: ${migration_rate}
+
+# Evolution strategy
+evolution_strategy:
+  _target_: gigaevo.evolution.strategies.map_elites.MapElitesMultiIsland
+  island_configs: ${islands}
+  program_storage: ${ref:redis_storage}
+  migration_interval: ${migration_interval}
+  enable_migration: ${enable_migration}
+  max_migrants_per_island: ${max_migrants_per_island}
