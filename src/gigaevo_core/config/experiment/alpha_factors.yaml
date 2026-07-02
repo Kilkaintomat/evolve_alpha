@@ -1,0 +1,38 @@
+# @package _global_
+
+# Alpha-factor evolution on single-stock MOEX. MAP-Elites over factor behavior (decay, turnover,
+# complexity); the fitness is the factor's own dollar-neutral long-short Sharpe on market-residual
+# returns. Redis db 40 keeps this run separate from the pairs experiments.
+#
+# Usage (Redis running, OPENAI_API_KEY set to the OpenRouter key):
+#   python src/gigaevo_core/run.py problem.name=alpha_factors experiment=alpha_factors
+
+defaults:
+  - /constants: base
+  - /redis: default
+  - /llm: openrouter_gemini_flash
+  - /prompts: default
+  - /prompt_fetcher: fixed
+  - /evolution: steady_state
+  - /algorithm: factor_3d
+  - /pipeline: auto
+  - /runner: default
+  - /scheduling: fifo
+  - /loader: directory
+  - /logging: tensorboard
+  - /metrics: default
+
+experiment_name: alpha_factors_exp1_sharpe
+
+problem:
+  name: alpha_factors
+  dir: ${hydra:runtime.cwd}/src/alpha_factors
+
+# Short validation run; raise for a full search.
+max_generations: 6
+
+temperature: 0.85
+max_tokens: 12000
+
+redis:
+  db: 12

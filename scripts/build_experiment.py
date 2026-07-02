@@ -1,37 +1,163 @@
 """Build an experiment archive from Redis into experiments/exp_<N>/.
 
-Ported from evolve_strategies/scripts/build_experiment.py and adapted for factors: the
-ranked buckets sort by rank_ic, ICIR, and IC-decay instead of pair PnL, and a
-factor_library/ holds the orthogonal pool after the correlation gate. Idempotent: rerun
-after each epoch. This script owns the experiments/ tree; nothing edits it by hand.
+Reads the finished gigaevo run (programs stored at ``<prefix>:program:<uuid>`` as JSON with
+id, code, metrics, metadata, lineage, state), writes per-factor folders, ranked buckets
+(by Sharpe, RankICIR, IC-decay, Calmar), and a SUMMARY.md. Idempotent: rerun after each
+epoch. The orthogonal factor_library (0.70 correlation gate) and the TEST champion are
+produced by scripts/run_stage3.py, which re-evaluates the factors to get their return series.
 """
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import shutil
 from pathlib import Path
 
+import redis
+
 EXPERIMENTS_DIR = Path("experiments")
+_RANK_COLS = ("sharpe", "calmar", "mdd", "rank_ic", "ic_tstat", "rank_icir",
+              "ic_decay_horizon", "factor_autocorr", "complexity_score", "coverage")
 
 
-def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors") -> Path:
-    """Read the experiment from Redis and write experiments/exp_<exp_id>/.
+def _short(pid: str) -> str:
+    return pid.split("-")[0][:8]
 
-    Returns the path of the written archive directory.
-    """
-    raise NotImplementedError(
-        "port from evolve_strategies/scripts/build_experiment.py; "
-        "rank buckets by rank_ic / ICIR, add factor_library after the corr-gate"
-    )
+
+def load_programs(redis_db: int, prefix: str, *, host: str = "localhost",
+                  port: int = int(__import__("os").environ.get("ALPHA_REDIS_PORT", "6379"))) -> list[dict]:
+    r = redis.Redis(host=host, port=port, db=redis_db, decode_responses=True)
+    progs: list[dict] = []
+    for key in r.scan_iter(f"{prefix}:program:*"):
+        if r.type(key) != "string":
+            continue
+        try:
+            progs.append(json.loads(r.get(key)))
+        except (json.JSONDecodeError, TypeError):
+            continue
+    return progs
+
+
+def _write_folder(base: Path, p: dict) -> None:
+    d = base / _short(p["id"])
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "strategy.py").write_text(p.get("code", "") or "")
+    (d / "metrics.json").write_text(json.dumps(p.get("metrics", {}), indent=2, sort_keys=True))
+    (d / "metadata.json").write_text(json.dumps(p.get("metadata", {}), indent=2, default=str))
+    lineage = p.get("lineage")
+    if lineage:
+        (d / "lineage.json").write_text(json.dumps(lineage, indent=2, default=str))
+
+
+def _name(p: dict) -> str:
+    meta = p.get("metadata", {}) or {}
+    if meta.get("source") == "initial_program":
+        return meta.get("strategy_name") or _short(p["id"])
+    return meta.get("archetype") or _short(p["id"])
+
+
+def _source(p: dict) -> str:
+    return "seed" if (p.get("metadata", {}) or {}).get("source") == "initial_program" else "evolved"
+
+
+def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors",
+          primary: str = "fitness", top: int = 15) -> Path:
+    """Read the run from Redis and write experiments/exp_<exp_id>/. Returns the archive path."""
+    programs = load_programs(redis_db, prefix)
+    valid = [p for p in programs
+             if p.get("state") == "done" and float((p.get("metrics") or {}).get("is_valid", 0)) == 1.0]
+
+    out = EXPERIMENTS_DIR / f"exp_{exp_id}"
+    out.mkdir(parents=True, exist_ok=True)
+    # Rewrite only the buckets this script owns: keep champion/ (run_stage3), stage2 reports,
+    # any run/watcher logs a launcher placed next to the archive, and NFS silly-rename ghosts
+    # (.nfs*: a deleted file some tail/process still holds open; unlink raises EBUSY).
+    _KEEP = ("champion", "REPORT.md")
+    for child in list(out.iterdir()):
+        if (child.name in _KEEP or child.suffix in (".log", ".pid")
+                or child.name.startswith(("stage2_", ".nfs"))):
+            continue
+        try:
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
+        except OSError:
+            continue  # busy on NFS; the folder rewrite below overwrites content anyway
+
+    for p in valid:
+        _write_folder(out / "all_elites", p)
+
+    # Run-level meta for Stage 2/3: n_trials for the Deflated Sharpe correction must count
+    # every candidate the evolution evaluated, not the archive slice someone loads later.
+    sharpes = [float((p.get("metrics") or {}).get("sharpe", 0.0)) for p in valid]
+    (out / "exp_meta.json").write_text(json.dumps({
+        "programs_stored": len(programs),
+        "valid_factors": len(valid),
+        "seeds": sum(1 for p in valid if _source(p) == "seed"),
+        "evolved": sum(1 for p in valid if _source(p) != "seed"),
+        "valid_sharpes_annualized": sharpes,
+    }, indent=2))
+
+    def ranked(key: str, reverse: bool = True) -> list[dict]:
+        return sorted(valid, key=lambda p: float((p.get("metrics") or {}).get(key, -1e18)), reverse=reverse)
+
+    buckets = {
+        "00_top_fitness": ("fitness", True),
+        "01_top_sharpe": ("sharpe", True),
+        "02_top_rank_icir": ("rank_icir", True),
+        "03_slow_decay": ("ic_decay_horizon", True),
+        "04_top_calmar": ("calmar", True),
+    }
+    for bucket, (key, rev) in buckets.items():
+        for p in ranked(key, rev)[:top]:
+            _write_folder(out / bucket, p)
+
+    _write_summary(out, exp_id, programs, valid, ranked(primary)[:top], primary)
+    return out
+
+
+def _write_summary(out: Path, exp_id: int, programs: list[dict], valid: list[dict],
+                   top: list[dict], primary: str) -> None:
+    seeds = [p for p in valid if _source(p) == "seed"]
+    mutants = [p for p in valid if _source(p) != "seed"]
+    best = max(valid, key=lambda p: float((p.get("metrics") or {}).get(primary, -1e18)), default=None)
+
+    lines = [
+        f"# Experiment exp_{exp_id}",
+        "",
+        f"- programs stored: {len(programs)}",
+        f"- valid factors: {len(valid)}  (seeds {len(seeds)}, evolved {len(mutants)})",
+    ]
+    if best is not None:
+        bm = best.get("metrics", {})
+        # FetchMetrics stores metric values as strings; coerce before formatting
+        lines.append(f"- best {primary}: {float(bm.get(primary, 0.0)):.3f}  ({_name(best)}, {_source(best)})")
+    lines += ["", f"## Top {len(top)} by {primary}", "",
+              "| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |",
+              "|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|"]
+    for i, p in enumerate(top, 1):
+        m = p.get("metrics", {})
+        g = lambda k, d=0.0: float(m.get(k, d))
+        lines.append(
+            f"| {i} | {_short(p['id'])} | {_source(p)} | {_name(p)} | {g('fitness'):+.3f} | "
+            f"{g('net_pnl'):+.1%} | {g('sharpe'):+.3f} | {g('calmar'):+.3f} | {g('mdd'):.3f} | "
+            f"{g('sortino'):+.2f} | {g('rank_ic'):+.4f} | {g('ic_tstat'):.2f} | "
+            f"{g('ic_decay_horizon'):.1f} | {g('factor_autocorr'):.3f} | "
+            f"{g('complexity_score'):.0f} | {g('coverage'):.2f} |")
+    (out / "SUMMARY.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    print(f"\nwrote {out}")
 
 
 def main() -> None:
-    """CLI: build_experiment.py --exp <N> --redis-db <db> --prefix alpha_factors."""
     parser = argparse.ArgumentParser(description="Build an alpha-factor experiment archive.")
     parser.add_argument("--exp", type=int, required=True, help="experiment id")
-    parser.add_argument("--redis-db", type=int, default=40, help="Redis db holding the run")
+    parser.add_argument("--redis-db", type=int, default=int(os.environ.get("ALPHA_REDIS_DB", "12")))
     parser.add_argument("--prefix", default="alpha_factors", help="Redis key prefix")
+    parser.add_argument("--primary", default="fitness",
+                        help="primary ranking metric (fitness = the launch criterion, Calmar by default)")
+    parser.add_argument("--top", type=int, default=15)
     args = parser.parse_args()
-    build(args.exp, redis_db=args.redis_db, prefix=args.prefix)
+    build(args.exp, redis_db=args.redis_db, prefix=args.prefix, primary=args.primary, top=args.top)
 
 
 if __name__ == "__main__":

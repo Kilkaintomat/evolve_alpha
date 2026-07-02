@@ -1,34 +1,83 @@
 specs:
-  rank_ic:
-    description: "Primary fitness: mean per-bar cross-sectional rank-IC on IMOEX-residual forward returns"
-    decimals: 4
+  # --- primary fitness: the selection criterion of report _2 ("Sharpe либо Calmar") ---
+  # Value = the long-short portfolio Calmar by default; launch with ALPHA_FITNESS_METRIC=sharpe
+  # to flip the criterion without touching this file (validate.py fills the key).
+  fitness:
+    description: "Primary fitness (ТЗ п.7): Calmar (default; ALPHA_FITNESS_METRIC=sharpe switches) of the ТЗ walk-forward — long-only top-K book with RUONIA cash, 70/30/30 windows, minitests from 2014, T+1 fills, 0.03% fee, dividends*0.87, splits"
+    decimals: 3
     is_primary: true
     higher_is_better: true
-    lower_bound: -1.0
-    upper_bound: 1.0
+    lower_bound: -20.0
+    upper_bound: 100.0
     include_in_prompts: true
-    significant_change: 0.005
-    sentinel_value: -10.0
+    significant_change: 0.05
+    sentinel_value: -100.0
+  sharpe:
+    description: "Annualized Sharpe of the ТЗ walk-forward book's daily returns in excess of RUONIA"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    lower_bound: -20.0
+    upper_bound: 20.0
+    include_in_prompts: true
+    significant_change: 0.05
+    sentinel_value: -100.0
   is_valid:
-    description: "1 if the candidate passed AST guard, structural checks, and hard gates"
+    description: "1 if the candidate ran, covered enough of the universe, and traded a live book"
     decimals: 0
     is_primary: false
     higher_is_better: true
     lower_bound: 0.0
     upper_bound: 1.0
     include_in_prompts: true
-  ic:
-    description: "Mean per-bar cross-sectional Pearson IC on residual forward returns (diagnostic)"
-    decimals: 4
-    is_primary: false
-    higher_is_better: true
-    include_in_prompts: true
-  icir:
-    description: "mean(IC) / std(IC) over bars, the risk-adjusted IC"
+  # --- portfolio diagnostics ---
+  calmar:
+    description: "Annualized return over max drawdown of the long-short portfolio"
     decimals: 3
     is_primary: false
     higher_is_better: true
     include_in_prompts: true
+    sentinel_value: -10.0
+  mdd:
+    description: "Max drawdown magnitude of the walk-forward book (diagnostic; Calmar denominator)"
+    decimals: 4
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: true
+  net_pnl:
+    description: "Cumulative PnL of the walk-forward book over the minitest span (ТЗ п.7, informational)"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  sortino:
+    description: "Sortino of the walk-forward book: mean excess return over RUONIA divided by downside deviation, annualized (ТЗ п.7 card)"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+    sentinel_value: -10.0
+  # --- IC family diagnostics (market-residual forward returns) ---
+  rank_ic:
+    description: "Mean per-bar cross-sectional Spearman IC on market-residual forward returns"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    lower_bound: -1.0
+    upper_bound: 1.0
+    include_in_prompts: true
+  ic:
+    description: "Mean per-bar cross-sectional Pearson IC on residual forward returns"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: false
+  icir:
+    description: "mean(IC) / std(IC) over bars"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: false
   rank_icir:
     description: "mean(RankIC) / std(RankIC) over bars"
     decimals: 3
@@ -36,32 +85,32 @@ specs:
     higher_is_better: true
     include_in_prompts: true
   ic_tstat:
-    description: "RankICIR * sqrt(T); admission hard gate >= 2.0, HLZ >= 3.0 for multiple testing"
+    description: "RankICIR * sqrt(T) on the fitness partition; Stage-2 gates on the Newey-West t-stat at the HLZ multiple-testing bar 3.0"
     decimals: 2
     is_primary: false
     higher_is_better: true
     include_in_prompts: true
   pos_ic_bars:
-    description: "Fraction of bars with positive IC, a sign-stability check"
-    decimals: 3
-    is_primary: false
-    higher_is_better: true
-    include_in_prompts: true
-  quantile_spread:
-    description: "Top quintile minus bottom quintile return; monotonicity and tradeability"
-    decimals: 4
-    is_primary: false
-    higher_is_better: true
-    include_in_prompts: true
-  coverage:
-    description: "Mean fraction of the universe with a non-NaN factor value per bar"
+    description: "Fraction of bars with positive RankIC, a sign-stability check"
     decimals: 3
     is_primary: false
     higher_is_better: true
     include_in_prompts: false
-  # MAP-Elites behavioral axes (library diversity; beta is residualized away, so no |beta| axis)
+  quantile_spread:
+    description: "Top quintile minus bottom quintile residual forward return; monotonicity"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: false
+  coverage:
+    description: "Mean fraction of the listed universe with a non-NaN factor value per bar"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  # --- MAP-Elites behavioral axes (library diversity; beta is residualized away) ---
   ic_decay_horizon:
-    description: "MAP axis: lag in bars where IC falls to half, the factor information horizon"
+    description: "MAP axis: bars where RankIC falls to half, the factor information horizon"
     decimals: 1
     is_primary: false
     higher_is_better: false
@@ -72,8 +121,8 @@ specs:
     is_primary: false
     higher_is_better: false
     include_in_prompts: false
-  complexity:
-    description: "MAP axis: source complexity proxy, LOC + 2 * cyclomatic"
+  complexity_score:
+    description: "MAP axis: source complexity score emitted by the engine (weighted AST features)"
     decimals: 0
     is_primary: false
     higher_is_better: false

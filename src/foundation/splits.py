@@ -11,35 +11,32 @@ from typing import Literal
 
 import pandas as pd
 
-# Partition boundaries (exp21 — VAL 4 года, мульти-режим):
-#   TRAIN     2013-05-31 → 2020-02-11  (~6.7y)   — pre-COVID baseline period
-#   VAL       2020-02-12 → 2024-02-11  (~4y)     — COVID + pre-war + war + recovery + transition
-#   TEST      2024-02-12 → 2026-02-11  (~2y)     — peak RUONIA holdout
+# Partition boundaries per ТЗ.txt (2026-07-02):
+#   п.2  данные после 2024-01-01 — отложенная выборка, не используем в исследовании
+#   п.3  данные до 2014-01-01 — только обучение (warmup/lookback), сам бэктест
+#        скользящим окном идёт с 2014-01-01 до 2024-01-01
 #
-# Rationale: предыдущие попытки с коротким VAL (1.4y post-war) проваливали
-# regime-fragile стратегии (seed5/13/15/19/26) которые на TEST дают +24..+48% PnL.
-# 4-летний VAL содержит ВСЕ ключевые режимы:
-#   2020-02..2020-04 — COVID shock
-#   2020-05..2022-01 — pre-war recovery (легкий период для mean-reversion)
-#   2022-02..2022-08 — war shock + sanctions ramp
-#   2022-09..2023-07 — recovery, новая структура рынка устанавливается
-#   2023-08..2024-02 — peak RUONIA approach (transition)
-# Cointegration стратегии могут показать positive PnL хотя бы в одном режиме,
-# проходя 4/10 k-fold gate без слишком жёсткого фильтра.
+#   TRAIN  data start → 2019-12-31 — warmup (2013) + fitness span of the evolution;
+#          the ТЗ walk-forward reports minitests from SIM_START = 2014-01-01
+#   VAL    2020-01-01 → 2023-12-31 — selection span (stage 2 gates, library admission);
+#          the walk-forward keeps stepping through it
+#   TEST   2024-01-01 → data end   — the ТЗ deferred sample, locked behind ALPHA_PARTITION
 #
 # Architectural invariants (preserved):
 #   • Strategy code MUST NOT import this module (AST guard rule 9)
-#   • Test parquet access requires ALPHA_PAIRS_PARTITION=test
+#   • Test parquet access requires ALPHA_PARTITION=test
 #   • Helper defaults to train_val for evolution and train_val_test for
 #     explicit external full-period evaluation
-#   • Parameters never freeze at these labels — rolling re-tune continues
-#     every PARIS_STEP days across whichever visible span is selected
-TRAIN_START = pd.Timestamp("2013-05-31")
-TRAIN_END   = pd.Timestamp("2020-02-11")
-VAL_START   = pd.Timestamp("2020-02-12")
-VAL_END     = pd.Timestamp("2024-02-11")
-TEST_START  = pd.Timestamp("2024-02-12")
-TEST_END    = pd.Timestamp("2026-02-11")
+TRAIN_START = pd.Timestamp("2013-03-01")
+TRAIN_END   = pd.Timestamp("2019-12-31")
+VAL_START   = pd.Timestamp("2020-01-01")
+VAL_END     = pd.Timestamp("2023-12-31")
+TEST_START  = pd.Timestamp("2024-01-01")
+TEST_END    = pd.Timestamp("2026-12-31")
+
+# ТЗ walk-forward: первый minitest-день бэктеста (окна mini-train/val лежат левее и могут
+# заходить в 2013 — «до 2014-01-01 только обучение»).
+SIM_START = pd.Timestamp("2014-01-01")
 
 Partition = Literal["train", "val", "test", "train_val", "train_val_test"]
 

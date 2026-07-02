@@ -1,30 +1,159 @@
-"""Information-coefficient metrics on IMOEX-beta-residual forward returns.
+"""Information-coefficient metrics on market-beta-residual forward returns.
 
-Primary fitness is rank_ic: the mean over bars of the cross-sectional Spearman correlation
-between the factor and the residual forward return. Mirrors QuantaAlpha. Also reports ic,
-icir, rank_icir, ic_tstat, ic_decay, pos_ic_bars, quantile spread, coverage, and factor
-turnover. Computed standalone per factor, with no combiner.
+RankIC is the mean over bars of the cross-sectional Spearman correlation between the factor
+and the residual forward return. It is a diagnostic here (the evolution selection metric is
+the factor's long-short Sharpe), reported alongside ic, icir, rank_icir, ic_tstat, ic decay
+half-life, positive-IC fraction, quantile spread, and factor autocorrelation. Per-bar
+correlations are vectorized (rank then Pearson) to avoid a Python bar loop.
 """
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
+MIN_NAMES = 5  # a bar needs at least this many valid pairs to contribute an IC
 
-def residualize_returns(returns: pd.DataFrame, imoex: pd.Series, *, window_bars: int = 250) -> pd.DataFrame:
-    """Return r - beta * r_imoex using a trailing rolling beta over window_bars, lagged so no look-ahead."""
-    raise NotImplementedError("rolling OLS beta vs IMOEX, then subtract beta * imoex return")
+
+def _xs_corr(a: pd.DataFrame, b: pd.DataFrame, *, method: str = "pearson",
+             min_names: int = MIN_NAMES) -> pd.Series:
+    """Per-bar cross-sectional correlation between two aligned wide frames."""
+    a, b = a.align(b, join="inner")
+    if method == "spearman":
+        a = a.rank(axis=1)
+        b = b.rank(axis=1)
+    mask = a.notna() & b.notna()
+    am = a.where(mask)
+    bm = b.where(mask)
+    n = mask.sum(axis=1)
+    da = am.sub(am.mean(axis=1), axis=0)
+    db = bm.sub(bm.mean(axis=1), axis=0)
+    cov = (da * db).sum(axis=1)
+    denom = np.sqrt((da ** 2).sum(axis=1) * (db ** 2).sum(axis=1))
+    corr = cov / denom.replace(0.0, np.nan)
+    corr[n < min_names] = np.nan
+    return corr
+
+
+def residualize_returns(returns: pd.DataFrame, market: pd.Series, *, window_bars: int = 250,
+                        ret_cap: float = 1.0) -> pd.DataFrame:
+    """Return r - beta * r_market using a trailing rolling beta, lagged one bar (no look-ahead).
+
+    Raw returns are clipped to +-ret_cap first so a corporate-action data glitch (e.g. a
+    mishandled reverse split) cannot blow up the rolling beta and the residual.
+    """
+    if ret_cap is not None:
+        returns = returns.clip(-ret_cap, ret_cap)
+    market = market.reindex(returns.index)
+    mp = max(20, window_bars // 2)
+    cov = returns.rolling(window_bars, min_periods=mp).cov(market)
+    var = market.rolling(window_bars, min_periods=mp).var()
+    beta = cov.div(var, axis=0)
+    return returns.sub(beta.shift(1).mul(market, axis=0))
+
+
+def ic_series(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *, method: str = "spearman") -> pd.Series:
+    """Per-bar cross-sectional IC series (NaN bars dropped)."""
+    return _xs_corr(factor, resid_fwd_return, method=method).dropna()
 
 
 def rank_ic(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame) -> float:
-    """Mean over bars of cross-sectional Spearman corr(factor, residual forward return)."""
-    raise NotImplementedError("groupby begin, Spearman across secid, mean over bars")
+    s = ic_series(factor, resid_fwd_return, method="spearman")
+    return float(s.mean()) if len(s) else float("nan")
 
 
-def ic_report(
-    factor: pd.DataFrame,
-    resid_fwd_return: pd.DataFrame,
-    *,
-    horizons: tuple[int, ...] = (1, 5, 10, 20),
-) -> dict[str, float]:
-    """Full IC panel: rank_ic, ic, icir, rank_icir, ic_tstat, ic_decay, pos_ic_bars, and more."""
-    raise NotImplementedError("compute the per-bar IC series, then aggregate per the metric spec")
+def ic(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame) -> float:
+    s = ic_series(factor, resid_fwd_return, method="pearson")
+    return float(s.mean()) if len(s) else float("nan")
+
+
+def icir(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *, method: str = "spearman") -> float:
+    s = ic_series(factor, resid_fwd_return, method=method)
+    sd = float(s.std())
+    return float(s.mean() / sd) if len(s) > 1 and sd > 1e-12 else 0.0
+
+
+def ic_tstat(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *, method: str = "spearman") -> float:
+    s = ic_series(factor, resid_fwd_return, method=method)
+    sd = float(s.std())
+    return float(s.mean() / sd * np.sqrt(len(s))) if len(s) > 1 and sd > 1e-12 else 0.0
+
+
+def pos_ic_bars(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame) -> float:
+    s = ic_series(factor, resid_fwd_return, method="spearman")
+    return float((s > 0).mean()) if len(s) else 0.0
+
+
+def quantile_spread(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *, q: int = 5) -> float:
+    """Mean over bars of (top quantile mean fwd return) minus (bottom quantile mean)."""
+    f, r = factor.align(resid_fwd_return, join="inner")
+    ranks = f.rank(axis=1, pct=True)
+    top = r.where(ranks >= 1.0 - 1.0 / q).mean(axis=1)
+    bot = r.where(ranks <= 1.0 / q).mean(axis=1)
+    spread = (top - bot).dropna()
+    return float(spread.mean()) if len(spread) else 0.0
+
+
+def factor_autocorr(factor: pd.DataFrame) -> float:
+    """Mean lag-1 cross-sectional rank autocorrelation of the factor (turnover proxy)."""
+    ranks = factor.rank(axis=1)
+    c = _xs_corr(ranks, ranks.shift(1), method="pearson").dropna()
+    return float(c.mean()) if len(c) else 0.0
+
+
+def ic_decay(factor: pd.DataFrame, resid: pd.DataFrame, *, horizons: tuple[int, ...] = (1, 5, 10, 20, 40),
+             skip_bars: int | None = None) -> dict[int, float]:
+    """RankIC at each tradable forward horizon (resid shifted back by skip + h).
+
+    skip_bars is the execution gap of the protocol (decide at t, fill at t+1 close means the
+    first earnable bar is t+2, skip = 1); defaults to EVAL_PROTOCOL.ic_skip_bars.
+    """
+    if skip_bars is None:
+        from foundation.eval_protocol import EVAL_PROTOCOL
+        skip_bars = EVAL_PROTOCOL.ic_skip_bars
+    return {h: rank_ic(factor, resid.shift(-(skip_bars + h))) for h in horizons}
+
+
+def ic_half_life(decay: dict[int, float]) -> float:
+    """Bars at which RankIC falls to half its shortest-horizon value (linear interp)."""
+    hs = sorted(decay)
+    base = decay[hs[0]]
+    if base is None or base != base or base <= 0:
+        return float(hs[0])
+    half = 0.5 * base
+    prev_h, prev_v = hs[0], base
+    for h in hs[1:]:
+        v = decay[h]
+        if v is not None and v == v and v <= half:
+            if prev_v == v:
+                return float(h)
+            frac = (prev_v - half) / (prev_v - v)
+            return float(prev_h + frac * (h - prev_h))
+        prev_h, prev_v = h, v
+    return float(hs[-1])
+
+
+def ic_report(factor: pd.DataFrame, resid: pd.DataFrame, *,
+              horizons: tuple[int, ...] = (1, 5, 10, 20, 40),
+              skip_bars: int | None = None) -> dict[str, float]:
+    """Full diagnostic panel. *resid* is the same-bar residual return; forward shifts here.
+
+    The 1-bar IC target respects the execution gap: with the ТЗ convention (decide at t,
+    fill at t+1 close) the factor is scored against ret(t+2), not ret(t+1).
+    """
+    if skip_bars is None:
+        from foundation.eval_protocol import EVAL_PROTOCOL
+        skip_bars = EVAL_PROTOCOL.ic_skip_bars
+    h1 = horizons[0]
+    fwd = resid.shift(-(skip_bars + h1))
+    decay = ic_decay(factor, resid, horizons=horizons, skip_bars=skip_bars)
+    return {
+        "rank_ic": rank_ic(factor, fwd),
+        "ic": ic(factor, fwd),
+        "rank_icir": icir(factor, fwd, method="spearman"),
+        "icir": icir(factor, fwd, method="pearson"),
+        "ic_tstat": ic_tstat(factor, fwd, method="spearman"),
+        "pos_ic_bars": pos_ic_bars(factor, fwd),
+        "quantile_spread": quantile_spread(factor, fwd),
+        "ic_decay_horizon": ic_half_life(decay),
+        "factor_autocorr": factor_autocorr(factor),
+    }

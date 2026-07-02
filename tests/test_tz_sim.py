@@ -1,0 +1,146 @@
+"""ТЗ.txt simulator invariants, point by point.
+
+п.8 rebalance only on composition change; п.9 decide t / fill t+1 and the 1% step;
+п.10 20% per-name cap and RUONIA on cash; п.11 dividend * 0.87 to cash on the ex-date;
+п.12 splits scale shares on the rebase day; п.14 commission 0.03% on traded notional.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from factor_portfolio.tz_sim import (
+    TZParams, TZPortfolioSim, build_tz_data, simulate_span, target_weights_long,
+)
+
+
+def _mk_panel(n_bars=40, n_names=4, price=100.0, ruonia=0.0, seed=1):
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range("2019-01-07", periods=n_bars, freq="B")
+    cols = [f"S{i}" for i in range(n_names)]
+    px = pd.DataFrame(price * np.exp(np.cumsum(rng.normal(0, 0.005, (n_bars, n_names)), axis=0)),
+                      index=dates, columns=cols)
+    long_px = px.stack()
+    long_px.index.names = ["begin", "secid"]
+    pan = pd.DataFrame({"close": long_px, "adj_close": long_px, "dividend": 0.0,
+                        "shares_factor": 1.0, "ruonia": ruonia,
+                        "ret": long_px.groupby(level="secid").pct_change()})
+    return pan, px
+
+
+def _flat_factor(px, top):
+    """Constant scores: top names always selected -> single initial rebalance."""
+    f = pd.DataFrame(np.nan, index=px.index, columns=px.columns)
+    for i, c in enumerate(px.columns):
+        f[c] = float(len(px.columns) - i) if i < top else 0.0
+    return f
+
+
+class TestExecutionTiming:
+    def test_first_fill_is_second_bar(self):
+        """Decision from bar0 signal fills on bar1 (п.9: день в день не случается сделка)."""
+        pan, px = _mk_panel()
+        f = _flat_factor(px, 2)
+        out = simulate_span(pan, f, params=TZParams(top_k=2))
+        assert out["fee"].iloc[0] == 0.0          # no same-day trade
+        assert out["fee"].iloc[1] > 0.0           # fill happens on the next bar
+        assert out["n_held"].iloc[0] == 0
+        assert out["n_held"].iloc[1] == 2
+
+    def test_commission_rate(self):
+        """п.14: fee = 0.03% of traded notional on the fill day."""
+        pan, px = _mk_panel(ruonia=0.0)
+        f = _flat_factor(px, 2)
+        out = simulate_span(pan, f, params=TZParams(top_k=2), capital=1e9)
+        eq0 = 1e9
+        expected = eq0 * (0.5 + 0.5) * 0.0003     # two names, half the book each... w=min(1/2,0.2)
+        # per-name weight = min(1/2, 0.20) = 0.20 -> invested 40%, fee = 0.4*eq*0.0003
+        assert out["fee"].iloc[1] == pytest.approx(0.4 * eq0 * 0.0003, rel=1e-6)
+
+
+class TestCapsAndCash:
+    def test_per_name_cap_20pct(self):
+        """п.10: top-2 book still holds at most 20% per name; the rest sits in cash."""
+        pan, px = _mk_panel(ruonia=0.0)
+        f = _flat_factor(px, 2)
+        out = simulate_span(pan, f, params=TZParams(top_k=2))
+        assert out["cash_frac"].iloc[2] == pytest.approx(0.6, abs=0.02)
+
+    def test_ruonia_accrual_on_idle_cash(self):
+        """п.10: with no positions the equity compounds at RUONIA (annual % / 365)."""
+        pan, px = _mk_panel(n_bars=30, ruonia=36.5)
+        f = pd.DataFrame(np.nan, index=px.index, columns=px.columns)  # never trade
+        out = simulate_span(pan, f, params=TZParams(top_k=2), capital=1e9)
+        cal_days = (px.index[-1] - px.index[0]).days
+        assert out["equity"].iloc[-1] / 1e9 == pytest.approx(
+            np.prod([1 + 36.5 / 100 / 365 * d for d in
+                     pd.Series(px.index).diff().dt.days.dropna()]), rel=1e-9)
+        assert out["equity"].iloc[-1] > 1e9 * (1 + 0.0005 * cal_days / 2)
+
+
+class TestCompositionRebalance:
+    def test_no_trades_while_composition_stable(self):
+        """п.8: after the initial fill, a constant top set trades nothing."""
+        pan, px = _mk_panel(n_bars=60)
+        f = _flat_factor(px, 2)
+        out = simulate_span(pan, f, params=TZParams(top_k=2))
+        assert out["fee"].iloc[2:].sum() == 0.0   # weights drift, никаких перекладок
+
+    def test_composition_change_triggers_realignment(self):
+        """п.8: adding a name realigns the book; the fill lands exactly one bar after."""
+        pan, px = _mk_panel(n_bars=60, n_names=4)
+        f = _flat_factor(px, 2)
+        # from bar 30 the factor promotes S2 into the set
+        f.iloc[30:, 2] = 10.0
+        out = simulate_span(pan, f, params=TZParams(top_k=2))
+        assert out["fee"].iloc[30] == 0.0         # decision day itself trades nothing (п.9)
+        assert out["fee"].iloc[31] > 0.0          # fill on the next bar
+        assert out["n_held"].iloc[35] == 2
+
+
+class TestDividendsAndSplits:
+    def test_dividend_credits_87pct(self):
+        """п.11: held through the ex-date -> cash += shares * div * 0.87."""
+        pan, px = _mk_panel(n_bars=20, ruonia=0.0)
+        d = px.index[10]
+        pan.loc[(d, "S0"), "dividend"] = 10.0
+        f = _flat_factor(px, 1)
+        p = TZParams(top_k=1)
+        out = simulate_span(pan, f, params=p, capital=1e9)
+        px_fill = px.iloc[1, 0]
+        shares = (0.2 * (1e9 * (1 + 0))) / px_fill * (1 - 0)   # 20% cap of equity at fill
+        # equity jump on ex-date ~ shares * div * 0.87 plus the price move
+        ret_px = px.iloc[10, 0] / px.iloc[9, 0] - 1
+        eq_gain = out["equity"].iloc[10] - out["equity"].iloc[9]
+        pos_val = shares * px.iloc[9, 0]
+        assert eq_gain == pytest.approx(pos_val * ret_px + shares * 10.0 * 0.87, rel=1e-3)
+
+    def test_split_scales_shares_value_preserving(self):
+        """п.12: on the rebase day shares multiply by the factor; equity stays continuous."""
+        pan, px = _mk_panel(n_bars=20, ruonia=0.0)
+        d = px.index[12]
+        # 10:1 split: price divides by 10 from day 12, shares_factor steps to 10
+        for c in ["S0"]:
+            pan.loc[pd.IndexSlice[d:, c], "close"] /= 10.0
+            pan.loc[pd.IndexSlice[d:, c], "shares_factor"] = 10.0
+        f = _flat_factor(px, 1)
+        out = simulate_span(pan, f, params=TZParams(top_k=1))
+        rets = out["equity"].pct_change().abs()
+        assert rets.iloc[12] < 0.05               # no 10x jump or -90% crash in equity
+
+
+class TestTargetWeights:
+    def test_topk_equal_weight_with_cap(self):
+        """п.10: даже маленькая книга держит не более 20% в имени; остаток в RUONIA."""
+        scores = np.array([5.0, 4.0, 3.0, 2.0, np.nan])
+        w = target_weights_long(scores, np.array([True] * 5), TZParams(top_k=3))
+        assert w[:3].tolist() == pytest.approx([0.2] * 3)
+        assert w[3] == 0.0 and w[4] == 0.0
+        w10 = target_weights_long(np.arange(30.0), np.array([True] * 30), TZParams(top_k=30))
+        assert w10.max() == pytest.approx(1 / 30)
+
+    def test_untradeable_excluded(self):
+        scores = np.array([5.0, 4.0, 3.0])
+        w = target_weights_long(scores, np.array([True, False, True]), TZParams(top_k=2))
+        assert w[1] == 0.0 and w[0] > 0 and w[2] > 0

@@ -1,0 +1,146 @@
+"""Behavioral look-ahead detection for factor programs: prefix-replay consistency.
+
+A causal factor must give the same value at bar t no matter how much future data sits below
+that row. The check runs entrypoint twice, on the full panel and on a truncated prefix, and
+compares the overlapping tail rows. Any full-history normalization (global z-score over time,
+whole-sample rank along the time axis, min/max over the full series, backfill, centered
+windows) changes the prefix values and is caught here, including forms no regex can see.
+
+A static pattern scan over the source complements the replay: it points at the offending line
+and also covers library calls that the replay could miss on a lucky draw.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Callable
+
+import pandas as pd
+
+# Keep in sync with gigaevo.programs.constants.DANGEROUS_PATTERNS (evolution-time guard).
+# Re-declared here so Stage 2 can scan archived factors from runs that predate the guard.
+LOOKAHEAD_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"\.shift\s*\(\s*-", "negative shift reads the future"),
+    (r"pct_change\s*\(\s*-", "negative pct_change reads the future"),
+    (r"\.diff\s*\(\s*-", "negative diff reads the future"),
+    (r"shift\s*\(\s*periods\s*=\s*-", "negative shift reads the future"),
+    (r"\bSHIFT\s*\([^)]*,\s*-", "SHIFT with negative periods reads the future"),
+    (r"\bDELTA\s*\([^)]*,\s*-", "DELTA with negative periods reads the future"),
+    (r"\.bfill\s*\(", "backward fill pulls future values into the past"),
+    (r"backfill", "backward fill pulls future values into the past"),
+    (r"method\s*=\s*['\"]bfill['\"]", "backward fill pulls future values into the past"),
+    (r"\.interpolate\s*\(", "interpolation fills interior NaNs using later points"),
+    (r"center\s*=\s*True", "centered rolling windows average future bars"),
+    (r"\[\s*::\s*-1\s*\]", "time-axis reversal turns trailing windows into leading ones"),
+    (r"sort_index\s*\([^)]*ascending\s*=\s*False", "descending time index reverses causality"),
+)
+
+
+def scan_source(code: str) -> list[dict[str, Any]]:
+    """Static scan of factor source for known look-ahead patterns.
+
+    Returns a list of findings: {pattern, reason, line, snippet}.
+    """
+    findings: list[dict[str, Any]] = []
+    lines = code.splitlines()
+    for pattern, reason in LOOKAHEAD_PATTERNS:
+        rx = re.compile(pattern)
+        for i, line in enumerate(lines, 1):
+            if rx.search(line):
+                findings.append({"pattern": pattern, "reason": reason,
+                                 "line": i, "snippet": line.strip()[:120]})
+    return findings
+
+
+def _to_wide(result: Any) -> pd.DataFrame:
+    if isinstance(result, pd.DataFrame):
+        if isinstance(result.index, pd.MultiIndex):
+            return result.iloc[:, 0].unstack("secid")
+        return result
+    if isinstance(result, pd.Series) and isinstance(result.index, pd.MultiIndex):
+        return result.unstack("secid")
+    raise TypeError("factor must return a wide (begin x secid) frame or a (begin, secid) Series")
+
+
+def prefix_consistency(
+    entrypoint: Callable[[pd.DataFrame], Any],
+    panel: pd.DataFrame,
+    *,
+    cut_frac: float = 0.8,
+    n_check: int = 60,
+    rtol: float = 1e-6,
+    atol: float = 1e-9,
+) -> dict[str, Any]:
+    """Replay the factor on a truncated panel and compare the overlapping tail.
+
+    Args:
+        entrypoint: the factor function, entrypoint(panel) -> wide factor.
+        panel: full (begin, secid) panel the factor normally sees.
+        cut_frac: fraction of the date grid kept in the prefix run.
+        n_check: how many of the prefix's most recent bars to compare (the
+            freshest rows are the most sensitive to full-sample statistics).
+        rtol / atol: numeric tolerance for value comparison.
+
+    Returns:
+        {ok, max_abs_diff, n_mismatch, n_nan_mismatch, rows_checked, cut_date, error}.
+        ok is False on any value or NaN-pattern mismatch, and on failure to run.
+    """
+    out: dict[str, Any] = {"ok": False, "max_abs_diff": float("nan"), "n_mismatch": 0,
+                           "n_nan_mismatch": 0, "rows_checked": 0, "cut_date": None,
+                           "error": None}
+    try:
+        begins = pd.DatetimeIndex(panel.index.get_level_values("begin").unique()).sort_values()
+        if len(begins) < 20:
+            out["error"] = "panel too short for a prefix check"
+            return out
+        cut_pos = max(10, int(len(begins) * cut_frac))
+        cut = begins[cut_pos - 1]
+        out["cut_date"] = str(cut)[:10]
+
+        prefix = panel[panel.index.get_level_values("begin") <= cut]
+        F_full = _to_wide(entrypoint(panel)).astype(float)
+        F_pref = _to_wide(entrypoint(prefix)).astype(float)
+
+        common_dates = F_pref.index.intersection(F_full.index).sort_values()[-n_check:]
+        common_cols = F_pref.columns.intersection(F_full.columns)
+        if len(common_dates) == 0 or len(common_cols) == 0:
+            out["error"] = "no overlapping rows between full and prefix factor"
+            return out
+
+        a = F_full.loc[common_dates, common_cols]
+        b = F_pref.loc[common_dates, common_cols]
+        both = a.notna() & b.notna()
+        nan_mismatch = int((a.notna() ^ b.notna()).values.sum())
+        diff = (a - b).abs()
+        tol = atol + rtol * b.abs()
+        bad = (diff > tol) & both
+        max_diff = float(diff.where(both).max().max()) if both.values.any() else 0.0
+
+        out.update({
+            "ok": (int(bad.values.sum()) == 0 and nan_mismatch == 0),
+            "max_abs_diff": max_diff,
+            "n_mismatch": int(bad.values.sum()),
+            "n_nan_mismatch": nan_mismatch,
+            "rows_checked": int(len(common_dates)),
+        })
+        return out
+    except Exception as exc:  # noqa: BLE001 - candidate code is untrusted
+        out["error"] = f"{type(exc).__name__}: {exc}"
+        return out
+
+
+def check_factor_code(code: str, panel: pd.DataFrame, **kwargs: Any) -> dict[str, Any]:
+    """Compile factor source, then run the static scan and the prefix replay.
+
+    Returns {ok, static_findings, replay}; ok requires both checks clean.
+    """
+    static_findings = scan_source(code)
+    ns: dict[str, Any] = {}
+    try:
+        exec(compile(code, "<factor>", "exec"), ns)
+        entry = ns["entrypoint"]
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "static_findings": static_findings,
+                "replay": {"ok": False, "error": f"compile/exec failed: {exc!r}"}}
+    replay = prefix_consistency(entry, panel, **kwargs)
+    return {"ok": replay["ok"] and not static_findings,
+            "static_findings": static_findings, "replay": replay}

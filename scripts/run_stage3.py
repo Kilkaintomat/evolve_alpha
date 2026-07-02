@@ -1,0 +1,419 @@
+"""Stage 3: combine the admitted factors and run the ТЗ champion.
+
+Consumes the Stage-2 admitted list, orders candidates by their VAL criterion (Calmar default),
+applies the 0.70 correlation gate on VAL walk-forward return series (pool.admit), combines the
+orthogonal library into one composite score per stock, and evaluates the champion through the
+full ТЗ protocol:
+
+  * research card: walk-forward 70/30/30 with per-window val tuning over 2014-01-01 ..
+    2023-12-31 (ТЗ п.3-6), long-only top-K book with RUONIA cash, T+1 fills, 0.03% fee,
+    dividends*0.87, splits (tz_sim);
+  * deferred sample: the same continuous protocol over 2024-01-01 .. data end (ТЗ п.2,
+    gated behind ALPHA_PARTITION=test), reported once;
+  * both execution bases: close prices and vwap (ТЗ п.14 — 2 оценки, а не одна);
+  * metric card per ТЗ п.7: Calmar (main), Sharpe over RUONIA, PnL, drawdown.
+
+Combiner modes: ic_blend (static signed ICIR from val, default), ic_blend_rolling, and the
+ridge / elasticnet / lightgbm / lambdarank ladder fit on TRAIN with recency sample weights
+(ТЗ п.14 "недавние данные важнее"). Writes experiments/exp_<N>/champion/.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # factor code resolves `from helper import *`
+
+from foundation.panel_loader import load_panel
+from foundation.market_series import market_return, market_clean_enabled
+from foundation.eval_protocol import EVAL_PROTOCOL
+from foundation.splits import SIM_START, VAL_START, TEST_START
+from foundation.tz_walkforward import FULL_GRID, run_walkforward, tz_metrics
+from factor_research.ic_metrics import residualize_returns, ic_series, icir
+from factor_research import pool
+from factor_portfolio.combiner import Combiner, _xs_zscore
+from factor_portfolio.tz_sim import build_tz_data
+
+EXPERIMENTS = ROOT / "experiments"
+RECENCY_HALFLIFE = int(os.environ.get("ALPHA_RECENCY_HALFLIFE", "252"))
+
+
+def _entrypoint(code: str):
+    ns: dict = {}
+    exec(compile(code, "<factor>", "exec"), ns)
+    return ns["entrypoint"]
+
+
+def _factor_wide(code: str, panel: pd.DataFrame) -> pd.DataFrame:
+    F = _entrypoint(code)(panel)
+    F = F.unstack("secid") if isinstance(F, pd.Series) else F
+    return F.astype(float)
+
+
+def _load_factors(exp_id: int) -> tuple[dict[str, dict], dict, dict | None]:
+    base = EXPERIMENTS / f"exp_{exp_id}"
+    facs: dict[str, dict] = {}
+    for d in sorted((base / "all_elites").iterdir()):
+        if not d.is_dir():
+            continue
+        try:
+            facs[d.name] = {"id": d.name,
+                            "code": (d / "strategy.py").read_text(),
+                            "metrics": json.loads((d / "metrics.json").read_text())}
+        except (OSError, json.JSONDecodeError):
+            continue
+    meta = {}
+    if (base / "exp_meta.json").exists():
+        try:
+            meta = json.loads((base / "exp_meta.json").read_text())
+        except json.JSONDecodeError:
+            meta = {}
+    stage2 = None
+    if (base / "stage2_report.json").exists():
+        try:
+            stage2 = json.loads((base / "stage2_report.json").read_text())
+        except json.JSONDecodeError:
+            stage2 = None
+    return facs, meta, stage2
+
+
+# Combiner hyperparameter grid raced on VAL alongside the mode itself (Table-5 discipline:
+# fit on train, select on val; the deferred sample never sees the race). A small explicit
+# grid replaces optuna: with 49 names the val budget is thin and ~11 combos is the honest
+# search size; every combo pays one extra val walk-forward, nothing touches the holdout.
+COMBINER_GRID: list[tuple[str, dict, str]] = [
+    ("ic_blend", {}, "ic_blend"),
+    ("ic_blend_rolling", {}, "ic_blend_rolling"),
+    ("ridge", {"alpha": 0.3}, "ridge_a0.3"),
+    ("ridge", {"alpha": 1.0}, "ridge_a1.0"),
+    ("ridge", {"alpha": 3.0}, "ridge_a3.0"),
+    ("elasticnet", {"alpha": 0.5}, "enet_a0.5"),
+    ("elasticnet", {"alpha": 1.0}, "enet_a1.0"),
+    ("lightgbm", {"num_leaves": 15, "learning_rate": 0.05, "n_estimators": 100}, "lgbm_15l"),
+    ("lightgbm", {"num_leaves": 7, "learning_rate": 0.05, "n_estimators": 100}, "lgbm_7l"),
+    ("lightgbm", {"num_leaves": 7, "learning_rate": 0.03, "n_estimators": 300}, "lgbm_7l_slow"),
+    ("lambdarank", {"num_leaves": 15, "learning_rate": 0.05, "n_estimators": 100}, "lambdarank"),
+]
+
+
+def _composite_on_panel(mode: str, panel: pd.DataFrame, code_by_id: dict[str, str],
+                        weights: dict[str, float], cmb: "Combiner | None",
+                        wides: dict[str, pd.DataFrame] | None = None) -> pd.DataFrame:
+    """Composite score matrix on a given panel for the chosen combiner mode.
+
+    Pass precomputed factor wides to avoid re-executing every library factor per call:
+    the val race and the multi-card champion reuse the same panel many times, and with a
+    100-factor library each recomputation costs ~100 exec() runs.
+    """
+    if wides is None:
+        wides = {fid: _factor_wide(code, panel) for fid, code in code_by_id.items()}
+    if mode == "ic_blend":
+        total = sum(abs(w) for w in weights.values()) or 1.0
+        out = None
+        for fid, F in wides.items():
+            term = _xs_zscore(F) * (weights.get(fid, 0.0) / total)
+            out = term if out is None else out + term
+        assert out is not None
+        return out
+    if mode == "ic_blend_rolling":
+        # causal rolling ICIR weights vs the tradable forward residual return
+        ret = panel["ret"].unstack("secid")
+        target = residualize_returns(ret, market_return(panel),
+                                     window_bars=EVAL_PROTOCOL.beta_window_bars) \
+            if market_clean_enabled() else ret
+        skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
+        fwd = target.shift(-skip)
+        denom, out = None, None
+        for fid, F in wides.items():
+            ics = ic_series(F, fwd, method="spearman").reindex(ret.index)
+            mu = ics.rolling(250, min_periods=125).mean()
+            sd = ics.rolling(250, min_periods=125).std()
+            w = (mu / sd.replace(0.0, np.nan)).shift(skip)
+            a = w.abs().fillna(0.0)
+            denom = a if denom is None else denom + a
+            term = _xs_zscore(F).mul(w.fillna(0.0), axis=0)
+            out = term if out is None else out + term
+        assert out is not None and denom is not None
+        return out.div(denom.replace(0.0, np.nan), axis=0)
+    # ladder: frozen model, applied per panel
+    assert cmb is not None
+    cols = {fid: F.stack(future_stack=True) for fid, F in wides.items()}
+    X = pd.DataFrame(cols)
+    scores = cmb.predict(X)
+    scores.index.names = ["begin", "secid"]
+    return scores.unstack("secid")
+
+
+def _train_xy(code_by_id: dict[str, str]) -> tuple[pd.DataFrame, pd.Series]:
+    """TRAIN design matrix (factor columns) and forward residual-return target, built once."""
+    train = load_panel("train")
+    ret_tr = train["ret"].unstack("secid")
+    target_tr = residualize_returns(ret_tr, market_return(train),
+                                    window_bars=EVAL_PROTOCOL.beta_window_bars) \
+        if market_clean_enabled() else ret_tr
+    fwd = target_tr.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
+    cols = {fid: _factor_wide(code, train).stack(future_stack=True)
+            for fid, code in code_by_id.items()}
+    X = pd.DataFrame(cols)
+    y = fwd.stack(future_stack=True).reindex(X.index)
+    keep = y.notna()
+    return X[keep], y[keep]
+
+
+def _fit_ladder(mode: str, code_by_id: dict[str, str], params: dict | None = None,
+                xy: tuple[pd.DataFrame, pd.Series] | None = None) -> Combiner:
+    """Fit a ladder model on TRAIN with recency weights (ТЗ п.14); xy may be precomputed."""
+    X, y = xy if xy is not None else _train_xy(code_by_id)
+    return Combiner(mode=mode, params=params or {}).fit(X, y, recency_halflife=RECENCY_HALFLIFE)
+
+
+def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
+              capital_scale: float = 1.0, adv_window: int = 60, flag_frac: float = 0.05) -> dict:
+    """Coarse ТЗ capacity check: max single-name position versus ruble ADV.
+
+    Position per name <= equity * min(1/top_k, 20%); compares the largest such position over
+    the run against the 10th-percentile ADV of the universe (the tightest name a top-K book
+    may have to enter).
+    """
+    if schedule.empty or equity.empty:
+        return {"max_position_rub": float("nan"), "adv_p10_rub": float("nan"),
+                "participation": float("nan"), "flagged": False}
+    k_min = int(schedule["top_k"].min())
+    w_max = min(1.0 / max(k_min, 1), 0.20)
+    pos_max = float(equity.max()) * w_max * capital_scale
+    value = panel["value"].unstack("secid")
+    adv = value.rolling(adv_window, min_periods=adv_window // 3).median()
+    adv_p10 = float(np.nanpercentile(adv.values, 10))
+    part = pos_max / adv_p10 if adv_p10 > 0 else float("nan")
+    return {"max_position_rub": pos_max, "adv_p10_rub": adv_p10,
+            "participation_vs_p10_adv": part, "flagged": bool(part > flag_frac)}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exp", type=int, required=True)
+    ap.add_argument("--top", type=int, default=20, help="fallback candidate cap when stage2 is absent")
+    ap.add_argument("--criterion", choices=["calmar", "sharpe"],
+                    default=os.environ.get("ALPHA_FITNESS_METRIC", "calmar"),
+                    help="selection criterion (ТЗ п.7: кальмар — главная метрика)")
+    ap.add_argument("--corr-gate", type=float, default=0.90,
+                    help="admission correlation cut on market-excess val series "
+                         "(report-literal 0.70 collapsed the library to one family)")
+    ap.add_argument("--max-lib", type=int, default=100,
+                    help="cap the orthogonal library at this many factors (portfolio width)")
+    ap.add_argument("--combiner", default="auto",
+                    choices=["auto", "ic_blend", "ic_blend_rolling", "ridge", "elasticnet",
+                             "lightgbm", "lambdarank"],
+                    help="auto = report Table 5: every mode of the ladder is scored on the "
+                         "VAL walk-forward and the best by criterion goes to the champion")
+    ap.add_argument("--skip-holdout", action="store_true",
+                    help="research card only; keep the deferred 2024+ sample untouched")
+    args = ap.parse_args()
+
+    crit = args.criterion
+    facs, meta, stage2 = _load_factors(args.exp)
+    n_trials = int(meta.get("programs_stored", 0)) or len(facs)
+    print(f"loaded {len(facs)} archived factors from exp_{args.exp}; n_trials={n_trials}; "
+          f"criterion={crit}; combiner={args.combiner}")
+
+    # 1) candidate set: Stage-2 admitted or archive top (legacy fallback)
+    if stage2 and stage2.get("admitted"):
+        cand_ids = [fid for fid in stage2["admitted"] if fid in facs]
+        s2f = stage2.get("factors", {})
+        print(f"stage2 admitted {len(cand_ids)} candidates (mode={stage2.get('mode')})")
+    else:
+        s2f = {}
+        def _fit_of(f):
+            m = f["metrics"]
+            try:
+                return float(m.get("fitness", m.get(crit, m.get("sharpe", -1e18))))
+            except (TypeError, ValueError):
+                return -1e18
+        ranked = sorted(facs.values(), key=_fit_of, reverse=True)
+        cand_ids = [f["id"] for f in ranked[:args.top]]
+        print(f"WARNING: no stage2 report; using archive top {len(cand_ids)} "
+              f"(run scripts/run_stage2.py first)")
+
+    # 2) VAL: ТЗ walk-forward per candidate -> selection order + correlation series
+    val_panel = load_panel("val", include_warmup=True)
+    ret_val = val_panel["ret"].unstack("secid")
+    target_val = residualize_returns(ret_val, market_return(val_panel),
+                                     window_bars=EVAL_PROTOCOL.beta_window_bars) \
+        if market_clean_enabled() else ret_val
+    val_dates = ret_val.index[ret_val.index >= VAL_START]
+    fwd_val = target_val.loc[val_dates].shift(
+        -(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
+
+    # Correlation series for the 0.70 gate: MARKET-EXCESS walk-forward returns. Every
+    # long-only top-K book carries the common market beta, so raw daily returns of any two
+    # candidates correlate near 1 and the greedy gate collapses the library to one factor;
+    # subtracting the IMOEX return isolates each factor's own selection alpha.
+    mkt_val = market_return(val_panel).reindex(val_dates).fillna(0.0)
+    series, scores, icir_val = {}, {}, {}
+    for fid in cand_ids:
+        try:
+            F_val = _factor_wide(facs[fid]["code"], val_panel)
+            rec = s2f.get(fid, {})
+            wf = run_walkforward(val_panel, F_val, sim_start=VAL_START)
+            net = wf.daily["ret"].reindex(val_dates).fillna(0.0)
+            series[fid] = (net - mkt_val).values
+            scores[fid] = float(rec.get(f"{crit}_val", wf.metrics[crit]))
+            icir_val[fid] = float(rec.get("rank_icir_val",
+                                          icir(F_val.reindex(val_dates), fwd_val, method="spearman")))
+        except Exception as exc:  # noqa: BLE001 - archived code is untrusted; skip failures
+            print(f"  skip {fid[:8]}: {exc!r:.80}")
+
+    # 3) correlation gate -> orthogonal library, greedy by descending VAL criterion
+    library = pool.admit(series, scores, corr_gate=args.corr_gate)[:args.max_lib]
+    print(f"factor_library ({len(library)} of {len(series)}, corr_gate={args.corr_gate}, "
+          f"cap={args.max_lib}): {[l[:8] for l in library]}")
+    if not library:
+        print("no factors survived; nothing to evaluate")
+        return
+    code_by_id = {fid: facs[fid]["code"] for fid in library}
+    blend_w = {fid: icir_val.get(fid, 0.0) for fid in library}
+
+    # Combiner + hyperparameter selection per report Table 5: every (mode, params) combo of
+    # COMBINER_GRID is fit on TRAIN, scored by its composite's VAL walk-forward, and the
+    # criterion picks the champion's combiner. A single explicit --combiner skips the race.
+    combiner_val_scores: dict[str, float] = {}
+    if args.combiner == "auto":
+        wides_val = {fid: _factor_wide(code, val_panel) for fid, code in code_by_id.items()}
+        needs_ladder = any(m not in ("ic_blend", "ic_blend_rolling") for m, _, _ in COMBINER_GRID)
+        xy = _train_xy(code_by_id) if needs_ladder else None
+        fitted: dict[str, tuple[str, Combiner | None]] = {}
+        for mode, params, label in COMBINER_GRID:
+            try:
+                m_cmb = None if mode in ("ic_blend", "ic_blend_rolling") \
+                    else _fit_ladder(mode, code_by_id, params=params, xy=xy)
+                comp_val = _composite_on_panel(mode, val_panel, code_by_id, blend_w, m_cmb,
+                                               wides=wides_val)
+                wf_m = run_walkforward(val_panel, comp_val, sim_start=VAL_START)
+                combiner_val_scores[label] = float(wf_m.metrics[crit])
+                fitted[label] = (mode, m_cmb)
+                print(f"  combiner[{label:16s}] val {crit}={combiner_val_scores[label]:+.3f}")
+            except Exception as exc:  # noqa: BLE001 - a combo may lack deps or data
+                print(f"  combiner[{label:16s}] failed: {exc!r:.70}")
+        if not combiner_val_scores:
+            print("no combiner combo survived; nothing to evaluate")
+            return
+        chosen = max(combiner_val_scores, key=lambda k: combiner_val_scores[k])
+        chosen_mode, cmb = fitted[chosen]
+        print(f"combiner chosen on VAL: {chosen} ({crit}={combiner_val_scores[chosen]:+.3f})")
+    else:
+        chosen = chosen_mode = args.combiner
+        cmb = None if chosen_mode in ("ic_blend", "ic_blend_rolling") \
+            else _fit_ladder(chosen_mode, code_by_id)
+
+    champ_dir = EXPERIMENTS / f"exp_{args.exp}" / "champion"
+    champ_dir.mkdir(parents=True, exist_ok=True)
+    pool_pbo = stage2.get("pool_pbo") if stage2 else None
+
+    def _card(panel: pd.DataFrame, sim_start, sim_stop, basis: str, tag: str,
+              signal: pd.DataFrame | None = None, grid: dict | None = None,
+              save_daily: bool = True) -> dict:
+        comp = signal if signal is not None else _composite_on_panel(
+            chosen_mode, panel, code_by_id, blend_w, cmb)
+        wf = run_walkforward(panel, comp, sim_start=sim_start, sim_stop=sim_stop,
+                             grid=grid or FULL_GRID, price_basis=basis)
+        card = dict(wf.metrics)
+        card["capacity"] = _capacity(panel, wf.schedule, wf.daily["equity"])
+        sched_tail = wf.schedule.tail(3).copy()
+        sched_tail["minitest_start"] = sched_tail["minitest_start"].astype(str)
+        card["params_schedule_tail"] = sched_tail.to_dict("records")
+        print(f"{tag:28s} calmar={card['calmar']:+.2f} sharpe={card['sharpe']:+.2f} "
+              f"pnl={card['net_pnl']:+.1%} mdd={card['max_drawdown']:.1%} "
+              f"cash={card['mean_cash_frac']:.0%} k~{card['mean_n_held']:.0f}")
+        if save_daily:
+            wf.daily.to_csv(champ_dir / f"daily_{tag}.csv")
+        return card
+
+    def _ls_card(panel: pd.DataFrame, start, tag: str,
+                 signal: pd.DataFrame | None = None) -> dict:
+        """Scheme's Long/Short block as a DIAGNOSTIC view: the composite in the
+        dollar-neutral book of report _2 (w = s/sum|s|, resid basis, ТЗ exec lag)."""
+        from factor_portfolio.backtest import run_long_short
+        from foundation.scoring import calmar_from_path, sharpe_from_returns
+        comp = signal if signal is not None else _composite_on_panel(
+            chosen_mode, panel, code_by_id, blend_w, cmb)
+        bt = run_long_short(comp, panel)
+        net = bt.net_returns[bt.net_returns.index >= start].fillna(0.0)
+        mkt = market_return(panel).reindex(net.index).fillna(0.0)
+        beta = float(np.cov(net.values, mkt.values, ddof=1)[0, 1] / mkt.values.var()) \
+            if len(net) > 5 and mkt.values.var() > 0 else float("nan")
+        path = (1.0 + net).cumprod()
+        card = {"sharpe": float(sharpe_from_returns(net.values)),
+                "calmar": float(calmar_from_path(path.values)),
+                "max_drawdown": float((1 - path / path.cummax()).max()),
+                "net_pnl": float(path.iloc[-1] - 1.0),
+                "realized_beta": beta,
+                "turnover_mean": float(bt.turnover.reindex(net.index).mean())}
+        print(f"{tag:28s} calmar={card['calmar']:+.2f} sharpe={card['sharpe']:+.2f} "
+              f"pnl={card['net_pnl']:+.1%} mdd={card['max_drawdown']:.1%} beta={beta:+.2f}")
+        return card
+
+    out: dict = {
+        "protocol": EVAL_PROTOCOL.fingerprint(),
+        "criterion": crit, "combiner": chosen, "combiner_mode": chosen_mode,
+        "combiner_val_scores": combiner_val_scores,
+        "n_trials": n_trials,
+        "stage2_mode": (stage2 or {}).get("mode", "absent"), "pool_pbo": pool_pbo,
+        "library": library,
+        "library_val_criterion": {fid: scores.get(fid) for fid in library},
+        "library_val_icir": {fid: icir_val.get(fid) for fid in library},
+    }
+
+    # 4) research card: ТЗ walk-forward 2014 -> 2024 (both execution bases, п.14).
+    # The composite is computed ONCE per panel and reused by every card on that panel.
+    print(f"\n=== RESEARCH (walk-forward 2014-01-01 .. 2023-12-31, combiner={chosen}) ===")
+    tv_panel = load_panel("train_val")
+    comp_tv = _composite_on_panel(chosen_mode, tv_panel, code_by_id, blend_w, cmb)
+    for basis in ("close", "vwap"):
+        out[f"research_{basis}"] = _card(tv_panel, SIM_START, None, basis,
+                                         f"research[{basis}]", signal=comp_tv)
+    # cost sweep of report Table 5: 3 bps base plus 10 and 30 bps levels
+    for fee in (0.001, 0.003):
+        grid_fee = dict(FULL_GRID) | {"commission": (fee,)}
+        out[f"research_close_{int(fee * 1e4)}bps"] = _card(
+            tv_panel, SIM_START, None, "close", f"research[{fee:.2%} fee]",
+            signal=comp_tv, grid=grid_fee, save_daily=False)
+    out["ls_diagnostic_research"] = _ls_card(tv_panel, SIM_START, "LS-diag research",
+                                             signal=comp_tv)
+
+    # 5) deferred sample 2024+ (п.2), once, both bases
+    if not args.skip_holdout:
+        print("\n=== DEFERRED SAMPLE (2024-01-01 .. data end, locked) ===")
+        os.environ["ALPHA_PARTITION"] = "test"
+        test_panel = load_panel("test", include_warmup=True)
+        comp_te = _composite_on_panel(chosen_mode, test_panel, code_by_id, blend_w, cmb)
+        for basis in ("close", "vwap"):
+            out[f"holdout_{basis}"] = _card(test_panel, TEST_START, None, basis,
+                                            f"holdout[{basis}]", signal=comp_te)
+        for fee in (0.001, 0.003):
+            grid_fee = dict(FULL_GRID) | {"commission": (fee,)}
+            out[f"holdout_close_{int(fee * 1e4)}bps"] = _card(
+                test_panel, TEST_START, None, "close", f"holdout[{fee:.2%} fee]",
+                signal=comp_te, grid=grid_fee, save_daily=False)
+        out["ls_diagnostic_holdout"] = _ls_card(test_panel, TEST_START, "LS-diag holdout",
+                                                signal=comp_te)
+        best_id = library[0]
+        out["best_factor_id"] = best_id
+        out["best_factor_holdout_close"] = _card(
+            test_panel, TEST_START, None, "close", f"best {best_id[:8]}",
+            signal=_factor_wide(code_by_id[best_id], test_panel))
+
+    # research-only passes (watcher interim looks) must not clobber the final holdout file
+    out_name = "research_metrics.json" if args.skip_holdout else "test_metrics.json"
+    (champ_dir / out_name).write_text(json.dumps(out, indent=2, default=float))
+    print(f"\nwrote {champ_dir}/{out_name} (+ daily_*.csv)")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,25 +1,284 @@
-"""Build the cross-sectional 5-minute MOEX panel from data/raw into data/panel.
+"""Build the daily cross-sectional MOEX panel from data/1_day_ticker_data.zip into data/panel.
 
-Reads per-name 5-minute bars (MOEX ISS, board TQBR) plus per-name dividend and split files,
-adjusts open through close, joins IMOEX, MCFTRR, USDRUB, and RUONIA, computes log returns,
-aligns all names to a common session grid (main 10:00-18:45 plus evening, MSK), and writes
-partitioned parquet indexed by (begin, secid) with train, val, test boundaries. Halt gaps
-stay NaN in features (no forward-fill). Realized forward returns are not written.
+Input (strict): data/1_day_ticker_data.zip. Each stock .xlsx carries
+``date, ticker, price, dividend, split_ratio, return, adj_price`` (daily, close-only, no
+OHLCV). The zip also holds reference series USD/BRENT/RUONIA (date, value). IMOEX (market,
+for beta) and MCFTRR (benchmark) come from data/raw/{imoex,mcftrr}.csv, fetched by
+scripts/fetch_market_indices.py from the MOEX ISS API.
+
+Output: data/panel/{train,val,test}.parquet, MultiIndex (begin, secid), daily, columns:
+    close, adj_close, ret, dividend, div_yield, imoex, mkt_ret, mcftrr, usdrub, ruonia, brent
+``ret`` is the total return from the split/dividend-adjusted price. Ragged histories stay NaN
+before each listing and across halts (no forward-fill of stock prices). Realized forward
+returns are never written.
 """
 from __future__ import annotations
 
+import io
+import math
+import os
+import zipfile
 from pathlib import Path
 
-RAW_DIR = Path("data/raw")
-PANEL_DIR = Path("data/panel")
+import numpy as np
+import pandas as pd
+
+from foundation.splits import (
+    TRAIN_START, TRAIN_END, VAL_START, VAL_END, TEST_START, TEST_END,
+)
+
+RAW_ZIP = Path(os.environ.get("ALPHA_RAW_ZIP", "data/1_day_ticker_data.zip"))
+RAW_DIR = Path(os.environ.get("ALPHA_RAW_DIR", "data/raw"))
+PANEL_DIR = Path(os.environ.get("ALPHA_PANEL_DIR", "data/panel"))
+REF_FFILL = int(os.environ.get("ALPHA_REF_FFILL", "3"))  # ffill limit for exogenous context
+RET_CAP = float(os.environ.get("ALPHA_RET_CAP", "1.0"))  # clip |daily return| to bound corporate-action data glitches
+
+REFERENCE_TICKERS = {"USD", "BRENT", "RUONIA"}
+DIV_YIELD_WINDOW = 252
+
+_RANGES = {
+    "train": (TRAIN_START, TRAIN_END),
+    "val": (VAL_START, VAL_END),
+    "test": (TEST_START, TEST_END),
+}
+
+_STOCK_ALIASES = {
+    "date": "date", "ticker": "ticker", "secid": "ticker",
+    "price": "close", "close": "close",
+    "adj_price": "adj_close", "adj_close": "adj_close", "adjclose": "adj_close",
+    "dividend": "dividend", "div": "dividend",
+    "split_ratio": "split_ratio", "split": "split_ratio",
+    "return": "ret", "ret": "ret",
+}
+
+
+def _excel_serial_to_ts(s: pd.Series) -> pd.Series:
+    return pd.Timestamp("1899-12-30") + pd.to_timedelta(s.astype("float").round().astype("int64"), unit="D")
+
+
+def _parse_dates(s: pd.Series) -> pd.Series:
+    """Stocks use Excel serial ints; reference series use ISO date strings."""
+    if pd.api.types.is_numeric_dtype(s):
+        return _excel_serial_to_ts(s)
+    return pd.to_datetime(s, errors="coerce")
+
+
+def _iter_members(zf: zipfile.ZipFile):
+    for name in zf.namelist():
+        base = os.path.basename(name)
+        if (name.endswith("/") or name.startswith("__MACOSX")
+                or base.startswith("~$") or not base.lower().endswith(".xlsx")):
+            continue
+        yield name, base
+
+
+def _read_xlsx(zf: zipfile.ZipFile, name: str) -> pd.DataFrame:
+    return pd.read_excel(io.BytesIO(zf.read(name)), engine="openpyxl")
+
+
+def _norm_cols(df: pd.DataFrame, aliases: dict) -> pd.DataFrame:
+    return df.rename(columns={c: aliases.get(str(c).strip().lower(), str(c).strip().lower()) for c in df.columns})
+
+
+def _stack(wide: pd.DataFrame, name: str) -> pd.Series:
+    """Wide (begin x secid) -> long (begin, secid) Series, keeping NaN cells."""
+    wide = wide.rename_axis(index="begin", columns="secid")
+    try:
+        s = wide.stack(future_stack=True)      # pandas >= 2.1 keeps NaN
+    except TypeError:
+        s = wide.stack(dropna=False)           # pandas < 2.1
+    return s.rename(name)
+
+
+def _split_share_factor(close: pd.Series, ratio: pd.Series) -> pd.Series:
+    """Cumulative share multiplier from split events, anchored to the ACTUAL price rebase day.
+
+    The provider's split_ratio column is unreliable in two ways (verified on the data):
+    the price series may rebase days AFTER the marked date (VTBR: marker 2024-07-11, the
+    5000:1 price jump lands 2024-07-15), or never (GMKN 2024-04-05: ratio=100 recorded but
+    the whole history is already in post-split units). For each marked event this scans a
+    +-6-bar window for the day whose price move matches ~1/ratio and applies the share
+    multiplier THERE; when no such jump exists the event is ignored. Returns the cumprod
+    factor F_t such that close_t * F_t is a continuous (value-preserving) price series.
+    """
+    events = ratio[(ratio.notna()) & (ratio != 1.0) & (ratio > 0)]
+    daily = pd.Series(1.0, index=close.index)
+    logp = np.log(close.where(close > 0))
+    step = logp.diff()
+    for d, r in events.items():
+        if d not in close.index:
+            continue
+        i = close.index.get_loc(d)
+        lo, hi = max(1, i - 6), min(len(close) - 1, i + 6)
+        window = step.iloc[lo:hi + 1]
+        target = -math.log(r)              # classic split: price jumps by ~1/ratio
+        err = (window - target).abs()
+        if err.min() < math.log(2.5):      # jump within 2.5x of the expected magnitude
+            daily.loc[err.idxmin()] *= r   # shares multiply where the price actually rebases
+        # else: series already unit-consistent (GMKN-style), nothing to adjust
+    return daily.cumprod()
+
+
+def load_stocks(zf: zipfile.ZipFile) -> dict[str, pd.DataFrame]:
+    out: dict[str, pd.DataFrame] = {}
+    for name, base in _iter_members(zf):
+        secid = os.path.splitext(base)[0].upper()
+        if secid in REFERENCE_TICKERS:
+            continue
+        df = _norm_cols(_read_xlsx(zf, name), _STOCK_ALIASES)
+        if "date" not in df.columns or "close" not in df.columns:
+            raise ValueError(f"{base}: expected date+price columns, got {list(df.columns)}")
+        df["begin"] = _parse_dates(df["date"])
+        df = df.dropna(subset=["begin"]).sort_values("begin").drop_duplicates("begin", keep="last")
+        keep = df.set_index("begin")
+        close = keep["close"].astype(float)
+        div = (keep["dividend"] if "dividend" in keep.columns
+               else pd.Series(0.0, index=keep.index)).astype(float).fillna(0.0)
+        ratio = (keep["split_ratio"] if "split_ratio" in keep.columns
+                 else pd.Series(1.0, index=keep.index)).astype(float)
+        shares_factor = _split_share_factor(close, ratio)
+        # Rebuild the total-return series per ТЗ п.13 on split-continuous prices:
+        # P*_t = close_t * F_t, div*_t = div_t * F_t (per-share values scale with the factor),
+        # r_t = (P*_t + 0.87 * div*_t) / P*_{t-1} - 1. Verified to reproduce the provider's
+        # adj_price returns exactly on split-free names (SBER ex-dates match to the bp) and
+        # to remove the VTBR -99.98%/+4650% rebase artifacts.
+        p_star = close * shares_factor
+        div_star = div * shares_factor
+        tot_ret = (p_star + 0.87 * div_star) / p_star.shift(1) - 1.0
+        adj = (1.0 + tot_ret.fillna(0.0)).cumprod() * float(p_star.dropna().iloc[0])
+        adj[p_star.isna()] = float("nan")
+        out[secid] = pd.DataFrame({
+            "close": close,
+            "adj_close": adj,
+            "dividend": div,
+            "shares_factor": shares_factor,
+        })
+    if not out:
+        raise RuntimeError(f"no stock series found in {RAW_ZIP}")
+    return out
+
+
+def load_reference(zf: zipfile.ZipFile, secid: str) -> pd.Series:
+    for name, base in _iter_members(zf):
+        if os.path.splitext(base)[0].upper() == secid:
+            df = _norm_cols(_read_xlsx(zf, name), {"date": "date", "value": "value"})
+            df["begin"] = _parse_dates(df["date"])
+            s = df.dropna(subset=["begin"]).set_index("begin")["value"].astype(float).sort_index()
+            return s[~s.index.duplicated(keep="last")]
+    return pd.Series(dtype=float)
+
+
+def load_index_csv(name: str) -> pd.Series:
+    path = RAW_DIR / f"{name}.csv"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing; run scripts/fetch_market_indices.py first")
+    df = pd.read_csv(path, parse_dates=["date"])
+    return df.set_index("date")["close"].astype(float).sort_index()
+
+
+_OHLCV_COLS = ("open", "high", "low", "volume", "value", "vwap", "num_trades")
+
+
+def _add_ohlcv(panel: pd.DataFrame) -> pd.DataFrame:
+    """Join raw ISS OHLCV (open/high/low/volume/value/vwap) and a turnover ratio.
+
+    OHLCV comes from scripts/fetch_ohlcv.py (data/raw/ohlcv.parquet), left-joined on
+    (begin, secid); turnover = volume / shares_out (data/raw/shares.csv). Columns are created
+    even when the files are absent (all-NaN) so the panel schema stays stable.
+    """
+    path = RAW_DIR / "ohlcv.parquet"
+    if path.exists():
+        oh = pd.read_parquet(path)
+        oh["begin"] = pd.to_datetime(oh["begin"])
+        oh["secid"] = oh["secid"].astype(str).str.upper()
+        oh = oh.set_index(["begin", "secid"]).sort_index()
+        panel = panel.join(oh[[c for c in _OHLCV_COLS if c in oh.columns]], how="left")
+    for c in _OHLCV_COLS:
+        if c not in panel.columns:
+            panel[c] = float("nan")
+    shares_path = RAW_DIR / "shares.csv"
+    shares: dict = {}
+    if shares_path.exists():
+        sdf = pd.read_csv(shares_path)
+        shares = dict(zip(sdf["secid"].astype(str).str.upper(),
+                          pd.to_numeric(sdf["shares_out"], errors="coerce")))
+    denom = pd.to_numeric(
+        pd.Series(panel.index.get_level_values("secid").map(shares), index=panel.index),
+        errors="coerce")
+    panel["turnover"] = panel["volume"] / denom.where(denom > 0)
+    return panel
+
+
+def assemble_panel() -> pd.DataFrame:
+    with zipfile.ZipFile(RAW_ZIP) as zf:
+        stocks = load_stocks(zf)
+        usd = load_reference(zf, "USD")
+        brent = load_reference(zf, "BRENT")
+        ruonia = load_reference(zf, "RUONIA")
+    imoex = load_index_csv("imoex")
+    mcftrr = load_index_csv("mcftrr")
+
+    calendar = pd.DatetimeIndex(sorted(set().union(*[df.index for df in stocks.values()])))
+
+    close = pd.DataFrame({s: df["close"] for s, df in stocks.items()}).reindex(calendar)
+    adj = pd.DataFrame({s: df["adj_close"] for s, df in stocks.items()}).reindex(calendar)
+    div = pd.DataFrame({s: df["dividend"] for s, df in stocks.items()}).reindex(calendar)
+    shares_factor = pd.DataFrame({s: df["shares_factor"] for s, df in stocks.items()}) \
+        .reindex(calendar).ffill().fillna(1.0)   # step function; safe to fill across gaps
+
+    ret = adj.pct_change(fill_method=None).clip(-RET_CAP, RET_CAP)  # total return; clip residual glitches
+    # Trailing yield as a rolling sum of DAILY yields (dividend_t / close_t): each term uses
+    # same-day per-share values, so a split (T 10:1, VTBR 5000:1 reverse) cannot mix pre-split
+    # dividends with post-split prices the way sum(div, 252) / close_today did.
+    div_yield = (div.fillna(0.0) / close).rolling(DIV_YIELD_WINDOW, min_periods=60).sum()
+
+    def align(s: pd.Series) -> pd.Series:
+        return s.reindex(calendar).ffill(limit=REF_FFILL)
+
+    ctx = pd.DataFrame(index=calendar)
+    ctx["imoex"] = align(imoex)
+    ctx["mkt_ret"] = ctx["imoex"].pct_change(fill_method=None)
+    ctx["mcftrr"] = align(mcftrr)
+    ctx["usdrub"] = align(usd)
+    ctx["ruonia"] = align(ruonia)
+    ctx["brent"] = align(brent)
+
+    long = pd.concat(
+        [_stack(close, "close"), _stack(adj, "adj_close"), _stack(ret, "ret"),
+         _stack(div, "dividend"), _stack(div_yield, "div_yield"),
+         _stack(shares_factor, "shares_factor")],
+        axis=1,
+    )
+    panel = long.join(ctx, on="begin")
+
+    # Keep only rows where the stock is listed (a price exists), so the cross-section per bar
+    # is the live universe. Ragged history is handled by this notna filter, not by ffill.
+    panel = panel[panel["close"].notna() | panel["adj_close"].notna()]
+    panel = _add_ohlcv(panel)  # join ISS OHLCV + turnover (NaN where not fetched)
+    assert not any(str(c).startswith(("fwd_", "target", "future")) for c in panel.columns), \
+        "realized forward columns must not be written to the panel"
+    return panel.sort_index()
+
+
+def _slice(panel: pd.DataFrame, part: str) -> pd.DataFrame:
+    lo, hi = _RANGES[part]
+    begins = panel.index.get_level_values("begin")
+    return panel[(begins >= lo) & (begins <= hi)].copy()
 
 
 def main() -> None:
-    """Assemble and write data/panel/{train,val,test}.parquet indexed by (begin, secid)."""
-    raise NotImplementedError(
-        "load 5-min bars, adjust for splits and dividends, align sessions, join exogenous "
-        "series, partition by time, and write parquet"
-    )
+    PANEL_DIR.mkdir(parents=True, exist_ok=True)
+    panel = assemble_panel()
+    print(f"panel: {len(panel):,} rows, {panel.index.get_level_values('secid').nunique()} names, "
+          f"{panel.index.get_level_values('begin').min().date()}..{panel.index.get_level_values('begin').max().date()}")
+    for part in ("train", "val", "test"):
+        sub = _slice(panel, part)
+        sub.to_parquet(PANEL_DIR / f"{part}.parquet")
+        dates = sub.index.get_level_values("begin")
+        names_per_bar = sub.groupby(level="begin").size()
+        print(f"  {part:5s}: {len(sub):>8,} rows | {dates.nunique():>4} bars | "
+              f"mean {names_per_bar.mean():.1f} names/bar | "
+              f"{dates.min().date()}..{dates.max().date()}")
 
 
 if __name__ == "__main__":

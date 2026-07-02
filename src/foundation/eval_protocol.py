@@ -19,14 +19,25 @@ from dataclasses import dataclass
 class EvalProtocol:
     """Shared evaluation methods and parameters for evolution and backtest."""
 
-    resample: str = "5min"                       # working horizon: 5min, 15min, 1h, 1d
+    resample: str = "1d"                         # working horizon: daily bars (MOEX EOD)
     factor_window: str = "rolling_no_fixation"   # recompute the factor from each prefix
     residual_beta: str = "rolling_no_fixation"   # rolling OLS beta vs IMOEX, lagged
     beta_window_bars: int = 250                  # in bars of the working horizon
     horizon_bars: int = 1                        # forward residual-return horizon, bars
-    lag: str = "signal_prev"                     # signal on bar t trades bar t+1
+    lag: str = "decide_t_trade_t1_close"         # ТЗ: decide on bar t, buy at the close of t+1
+    exec_lag_bars: int = 2                       # weights formed at t earn ret starting at t+2
     combiner: str = "rolling_linear"             # rolling_linear (start) or lightgbm (fixed)
     normalization: str = "rolling_zscore"
+
+    @property
+    def ic_skip_bars(self) -> int:
+        """Bars between the signal bar and the first earnable return bar.
+
+        The IC family must score the factor against the return it can actually
+        capture: with exec_lag_bars = 2 (decide at close t, fill at close t+1)
+        the first earned bar is t+2, so the 1-bar IC target is ret.shift(-2).
+        """
+        return self.exec_lag_bars - 1
 
     def fingerprint(self) -> str:
         """Stable string logged with the champion to prove the same protocol ran in both stages."""

@@ -1,13 +1,9 @@
-"""Cross-sectional 5-minute bar panel for the single-stock MOEX universe.
+"""Cross-sectional daily panel loader for the single-stock MOEX universe.
 
-Source: MOEX ISS, board TQBR, 5-minute candles. The harness resamples to the working
-horizon (5min, 15min, 1h, 1d) per config, then computes the factor and residual returns
-on it. The loader returns a long DataFrame indexed by (begin, secid) with bar columns plus
-context. It keeps the partition, test-lock, warmup, and no-forward-fill discipline.
-Realized forward returns never reach a candidate.
-
-Sessions: main 10:00-18:45 plus evening, Europe/Moscow. Halt gaps stay NaN in features
-(no forward-fill). All names align to a common time grid. Build with scripts/build_panel.py.
+Reads data/panel/{train,val,test}.parquet built by scripts/build_panel.py and returns a long
+DataFrame indexed by (begin, secid) with the factor-facing columns. It keeps the partition,
+test-lock, warmup, and no-forward-fill discipline. Realized forward returns never reach a
+candidate. Mirrors data_loader.py for pairs, adapted to one panel over all names.
 """
 from __future__ import annotations
 
@@ -20,19 +16,23 @@ from foundation.splits import Partition
 
 _PANEL_DIR = Path(os.environ.get("ALPHA_PANEL_DIR", "data/panel"))
 
-# Columns a factor candidate may read. Realized forward returns are never included.
+# How many prior-partition trading days to prepend when include_warmup=True. Large enough to
+# fill the beta window (250) and the 12-month momentum lookback (252) at the partition edge.
+_WARMUP_DATES = int(os.environ.get("ALPHA_WARMUP_DATES", "300"))
+
+# Columns a factor candidate may read. Realized forward returns are never included; the
+# total-return benchmark (mcftrr) is held out of the factor view and loaded separately for
+# the champion report.
 _EXPOSED_COLUMNS: tuple[str, ...] = (
-    "open", "high", "low", "close", "volume", "value", "vwap",
-    "ret", "imoex", "usdrub", "div_yield", "upside",
+    "close", "adj_close", "ret", "dividend", "div_yield", "shares_factor",
+    "open", "high", "low", "volume", "value", "vwap", "turnover",
+    "imoex", "mkt_ret", "usdrub", "ruonia", "brent",
 )
+_REALIZED_COLUMNS: tuple[str, ...] = ("fwd_ret", "fwd_resid", "target", "future_ret")
 
 
 def _resolve_partition(requested: Partition) -> Partition:
-    """Allow the test partition only when ALPHA_PARTITION=test (champion eval).
-
-    Evolution never sets that flag, so reading test during evolution raises
-    PermissionError. Mirrors data_loader._resolve_partition.
-    """
+    """Allow test only when ALPHA_PARTITION=test (champion eval). Mirrors data_loader."""
     allowed = os.environ.get("ALPHA_PARTITION", "train_val")
     if requested in ("test", "train_val_test") and allowed != "test":
         raise PermissionError(
@@ -42,14 +42,60 @@ def _resolve_partition(requested: Partition) -> Partition:
     return requested
 
 
-def load_panel(partition: Partition = "train_val", *, include_warmup: bool = False) -> pd.DataFrame:
-    """Return the universe panel for *partition* as a MultiIndex (begin, secid) frame.
+def _read_clean(path: Path, *, columns: tuple[str, ...] = _EXPOSED_COLUMNS) -> pd.DataFrame:
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found; build it with scripts/build_panel.py")
+    df = pd.read_parquet(path)
+    df = df.drop(columns=[c for c in _REALIZED_COLUMNS if c in df.columns], errors="ignore")
+    keep = [c for c in columns if c in df.columns]
+    return df[keep].sort_index()
 
-    Columns come from _EXPOSED_COLUMNS. Warmup prepends prior-partition bars so rolling
-    operators start hot, without ever exposing future bars.
+
+def _unique_begins(df: pd.DataFrame) -> pd.DatetimeIndex:
+    return pd.DatetimeIndex(df.index.get_level_values("begin").unique()).sort_values()
+
+
+def resample_daily(panel: pd.DataFrame) -> pd.DataFrame:
+    """Validate the daily grid and return a sorted panel. No-op besides ordering because the
+    data is already daily (satisfies EVAL_PROTOCOL.resample)."""
+    return panel.sort_index()
+
+
+def load_panel(partition: Partition = "train_val", *, include_warmup: bool = False) -> pd.DataFrame:
+    """Return the universe panel for *partition* as a (begin, secid) frame.
+
+    Warmup prepends the last _WARMUP_DATES trading days of the prior partition (all names on
+    those days) so rolling operators start hot, without ever exposing future bars.
     """
-    _resolve_partition(partition)
-    raise NotImplementedError(
-        "read data/panel/<partition>.parquet built by scripts/build_panel.py; "
-        "resample to the working horizon; apply warmup like data_loader.load_partition"
-    )
+    partition = _resolve_partition(partition)
+
+    if partition == "train_val":
+        return resample_daily(pd.concat([_read_clean(_PANEL_DIR / "train.parquet"),
+                                         _read_clean(_PANEL_DIR / "val.parquet")]))
+    if partition == "train_val_test":
+        return resample_daily(pd.concat([_read_clean(_PANEL_DIR / "train.parquet"),
+                                         _read_clean(_PANEL_DIR / "val.parquet"),
+                                         _read_clean(_PANEL_DIR / "test.parquet")]))
+
+    main = _read_clean(_PANEL_DIR / f"{partition}.parquet")
+    if not include_warmup or partition == "train":
+        return resample_daily(main)
+
+    prior_name = "train" if partition == "val" else "val"
+    prior_path = _PANEL_DIR / f"{prior_name}.parquet"
+    if not prior_path.exists():
+        return resample_daily(main)
+    prior = _read_clean(prior_path)
+    warm_dates = _unique_begins(prior)[-_WARMUP_DATES:]
+    warm = prior[prior.index.get_level_values("begin").isin(warm_dates)]
+    return resample_daily(pd.concat([warm, main]))
+
+
+def load_benchmark(partition: Partition = "train_val") -> pd.Series:
+    """Return the per-bar MCFTRR total-return index level for the champion report."""
+    partition = _resolve_partition(partition)
+    parts = {"train_val": ("train", "val"), "train_val_test": ("train", "val", "test")}.get(
+        partition, (partition,))
+    frames = [_read_clean(_PANEL_DIR / f"{p}.parquet", columns=("mcftrr",)) for p in parts]
+    mcftrr = pd.concat(frames)["mcftrr"]
+    return mcftrr.groupby(level="begin").first().sort_index()

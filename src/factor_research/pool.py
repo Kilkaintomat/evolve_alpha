@@ -8,13 +8,564 @@ Zhu), reported with DSR and PBO for anti-overfit control.
 """
 from __future__ import annotations
 
+import logging
+import math
+from typing import Iterable
+
+import numpy as np
 import pandas as pd
 
 CORR_GATE = 0.70    # our orthogonality threshold (stricter than QuantaAlpha near-dup 0.99)
 TSTAT_GATE = 2.0    # Stage-2 admission hard gate
 HLZ_TSTAT = 3.0     # multiple-testing level (Harvey, Liu, Zhu), anti-overfit
 
+_EULER_GAMMA = 0.5772156649015329   # Euler-Mascheroni constant
 
-def admit(factor_values: pd.DataFrame, scores: dict[str, float]) -> list[str]:
-    """Return admitted factor ids: greedy by RankIC, dropping any with |corr| >= CORR_GATE."""
-    raise NotImplementedError("sort by RankIC, add a factor only if its max |corr| with the pool < 0.70")
+log = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Admission
+# ---------------------------------------------------------------------------
+
+def admit(
+    factor_signals: dict[str, "array-like"],
+    scores: dict[str, float],
+    *,
+    corr_gate: float = CORR_GATE,
+) -> list[str]:
+    """Greedy correlation-gated admission; returns admitted factor ids in order.
+
+    Args:
+        factor_signals: mapping from factor id to a 1-D array (flattened returns or
+            stacked cross-sectional signal). NaN handled via pairwise-complete correlation.
+        scores: mapping from factor id to a numeric score (higher = better). Candidates
+            are processed in descending score order.
+        corr_gate: reject a candidate whose |Pearson corr| with any accepted factor
+            reaches this threshold.
+
+    Returns:
+        List of admitted ids, in acceptance order.
+    """
+    ordered = sorted(scores, key=lambda k: scores[k], reverse=True)
+    accepted: list[str] = []
+    accepted_vecs: list[np.ndarray] = []
+
+    for fid in ordered:
+        vec = np.asarray(factor_signals[fid], dtype=float).ravel()
+        if len(accepted_vecs) == 0:
+            accepted.append(fid)
+            accepted_vecs.append(vec)
+            continue
+
+        correlated = False
+        for pool_vec in accepted_vecs:
+            c = _pairwise_corr(vec, pool_vec)
+            if np.isfinite(c) and abs(c) >= corr_gate:
+                correlated = True
+                break
+        if not correlated:
+            accepted.append(fid)
+            accepted_vecs.append(vec)
+
+    return accepted
+
+
+def _pairwise_corr(a: np.ndarray, b: np.ndarray) -> float:
+    """Pearson correlation on pairwise-complete observations."""
+    mask = np.isfinite(a) & np.isfinite(b)
+    n = int(mask.sum())
+    if n < 2:
+        return float("nan")
+    x = a[mask]
+    y = b[mask]
+    xc = x - x.mean()
+    yc = y - y.mean()
+    denom = math.sqrt(float((xc ** 2).sum()) * float((yc ** 2).sum()))
+    if denom < 1e-14:
+        return float("nan")
+    return float((xc * yc).sum() / denom)
+
+
+# ---------------------------------------------------------------------------
+# IC t-stat / ICIR gates
+# ---------------------------------------------------------------------------
+
+def ic_tstat_of(ic_series: "array-like") -> float:
+    """t-stat of the IC series: mean / (std / sqrt(T))."""
+    s = np.asarray(ic_series, dtype=float)
+    s = s[np.isfinite(s)]
+    t = len(s)
+    if t < 2:
+        return 0.0
+    sd = float(s.std(ddof=1))
+    if sd < 1e-14:
+        return 0.0
+    return float(s.mean() / (sd / math.sqrt(t)))
+
+
+def ic_tstat_nw(ic_series: "array-like", lags: int | None = None) -> float:
+    """Newey-West (HAC) t-stat of the IC-series mean.
+
+    Daily IC series are autocorrelated (overlapping formation windows), which
+    inflates the plain iid t-stat. The Bartlett-kernel long-run variance
+    lrv = g0 + 2 * sum_{l=1..L} (1 - l/(L+1)) * g_l fixes that; the default lag
+    L = floor(4 * (T/100)^(2/9)) is the standard Newey-West plug-in.
+    """
+    s = np.asarray(ic_series, dtype=float)
+    s = s[np.isfinite(s)]
+    t = len(s)
+    if t < 10:
+        return 0.0
+    if lags is None:
+        lags = int(math.floor(4.0 * (t / 100.0) ** (2.0 / 9.0)))
+    lags = max(0, min(lags, t - 2))
+    d = s - s.mean()
+    g0 = float((d * d).mean())
+    lrv = g0
+    for l in range(1, lags + 1):
+        g = float((d[l:] * d[:-l]).mean())
+        lrv += 2.0 * (1.0 - l / (lags + 1.0)) * g
+    if lrv < 1e-16:
+        return 0.0
+    return float(s.mean() / math.sqrt(lrv / t))
+
+
+def passes_tstat(ic_series: "array-like", gate: float = TSTAT_GATE) -> bool:
+    """True if IC t-stat >= gate."""
+    return ic_tstat_of(ic_series) >= gate
+
+
+def passes_hlz(ic_series: "array-like", gate: float = HLZ_TSTAT) -> bool:
+    """True if IC t-stat >= the HLZ multiple-testing gate."""
+    return ic_tstat_of(ic_series) >= gate
+
+
+def icir_of(ic_series: "array-like") -> float:
+    """Information coefficient information ratio: mean(IC) / std(IC)."""
+    s = np.asarray(ic_series, dtype=float)
+    s = s[np.isfinite(s)]
+    if len(s) < 2:
+        return 0.0
+    sd = float(s.std(ddof=1))
+    if sd < 1e-14:
+        return 0.0
+    return float(s.mean() / sd)
+
+
+def passes_icir(ic_series: "array-like", low: float = 0.5, high: float = 1.0) -> bool:
+    """True if ICIR is within [low, high]; ICIR > high treated as overfit on ~44 names."""
+    v = icir_of(ic_series)
+    return low <= v <= high
+
+
+# ---------------------------------------------------------------------------
+# Stationarity gate
+# ---------------------------------------------------------------------------
+
+def adf_pvalue(series: "array-like") -> float:
+    """ADF p-value via statsmodels adfuller(autolag='AIC').
+
+    Returns 1.0 on degenerate input (< 20 points or zero variance).
+    """
+    from statsmodels.tsa.stattools import adfuller  # type: ignore[import-untyped]
+
+    arr = np.asarray(series, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if len(arr) < 20:
+        return 1.0
+    if float(arr.var()) < 1e-14:
+        return 1.0
+    try:
+        result = adfuller(arr, autolag="AIC")
+        return float(result[1])
+    except Exception:
+        return 1.0
+
+
+def adf_by_name(wide: pd.DataFrame, *, alpha: float = 0.05, min_len: int = 60,
+                max_names: int | None = None) -> dict[str, float]:
+    """Per-stock ADF over the columns of a wide (begin x secid) frame.
+
+    A unit-root test only makes sense on one time series at a time; running it
+    on the raveled panel (dates x names concatenated) mixes the cross-section
+    into a fake series. Tests each secid column that has >= min_len finite
+    points and aggregates.
+
+    Returns {"median_p", "frac_pass", "n_tested"}.
+    """
+    pvals: list[float] = []
+    cols = list(wide.columns)[:max_names] if max_names else wide.columns
+    for col in cols:
+        arr = wide[col].dropna().values
+        if len(arr) < min_len:
+            continue
+        pvals.append(adf_pvalue(arr))
+    if not pvals:
+        return {"median_p": 1.0, "frac_pass": 0.0, "n_tested": 0.0}
+    p = np.asarray(pvals, dtype=float)
+    return {"median_p": float(np.median(p)),
+            "frac_pass": float((p < alpha).mean()),
+            "n_tested": float(len(p))}
+
+
+def passes_adf(factor_ts: "array-like", resid_ts: "array-like", alpha: float = 0.05) -> bool:
+    """True if BOTH factor_ts and resid_ts are stationary at level alpha.
+
+    Legacy single-series form; for panel factors use adf_by_name, which tests
+    each stock's time series separately instead of a raveled panel.
+    """
+    return adf_pvalue(factor_ts) < alpha and adf_pvalue(resid_ts) < alpha
+
+
+# ---------------------------------------------------------------------------
+# Deflated Sharpe Ratio (Bailey & Lopez de Prado)
+# ---------------------------------------------------------------------------
+
+def deflated_sharpe(
+    returns: "array-like",
+    *,
+    n_trials: int = 1,
+    annual_days: int = 252,
+    sr_var_trials: float | None = None,
+) -> float:
+    """Deflated Sharpe Ratio adjusting for multiple trials, skew and fat tails.
+
+    Per Bailey & Lopez de Prado (2014). Computes the probability that the
+    observed Sharpe is real given n_trials attempts.
+
+    Args:
+        returns: per-bar return series.
+        n_trials: number of strategies tested; drives the expected-maximum SR0.
+        annual_days: trading days per year (used only for annotation; DSR is
+            computed on per-bar SR, which is scale-invariant in probability).
+        sr_var_trials: cross-trial variance of the candidates' per-bar Sharpe
+            estimates. The original expected-maximum formula uses V[{SR_n}]
+            across the actual trials; when the caller has the archive it should
+            pass that. Falls back to 1/T (the SR estimator variance under H0).
+
+    Returns:
+        DSR in (0, 1); values above 0.95 typically indicate a genuine alpha.
+    """
+    from scipy.stats import norm  # type: ignore[import-untyped]
+
+    arr = np.asarray(returns, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    t = len(arr)
+    if t < 5:
+        return 0.0
+    sd = float(arr.std(ddof=1))
+    if sd < 1e-14:
+        return 0.0
+
+    sr = float(arr.mean() / sd)    # per-bar Sharpe (not annualised; scale cancels)
+    g3 = float(_skew(arr))
+    g4 = float(_kurt(arr))         # Fisher=False -> excess kurtosis NOT added
+
+    # Expected maximum SR0 under N trials (Bailey & Lopez de Prado eq. 8)
+    n = max(1, int(n_trials))
+    if n == 1:
+        sr0 = 0.0
+    else:
+        var_sr0 = float(sr_var_trials) if (sr_var_trials is not None
+                                           and math.isfinite(sr_var_trials)
+                                           and sr_var_trials > 0.0) else 1.0 / t
+        # Euler-Mascheroni correction
+        phi_inv_1 = norm.ppf(1.0 - 1.0 / n)
+        phi_inv_e = norm.ppf(1.0 - 1.0 / (n * math.e))
+        sr0 = math.sqrt(var_sr0) * (
+            (1.0 - _EULER_GAMMA) * phi_inv_1 + _EULER_GAMMA * phi_inv_e
+        )
+
+    # Denominator: adjust for non-normality
+    denom_sq = 1.0 - g3 * sr + (g4 - 1.0) / 4.0 * sr ** 2
+    if denom_sq <= 0.0:
+        denom_sq = 1e-9
+
+    z = (sr - sr0) * math.sqrt(t - 1) / math.sqrt(denom_sq)
+    return float(norm.cdf(z))
+
+
+def passes_dsr(returns: "array-like", *, n_trials: int, gate: float = 0.95) -> bool:
+    """True if deflated_sharpe(returns, n_trials=n_trials) >= gate."""
+    return deflated_sharpe(returns, n_trials=n_trials) >= gate
+
+
+def _skew(arr: np.ndarray) -> float:
+    """Sample skewness (Fisher, bias-corrected via scipy)."""
+    from scipy.stats import skew as sp_skew  # type: ignore[import-untyped]
+    if len(arr) < 3:
+        return 0.0
+    return float(sp_skew(arr, bias=False))
+
+
+def _kurt(arr: np.ndarray) -> float:
+    """Sample kurtosis Fisher=False (raw 4th moment, not excess)."""
+    from scipy.stats import kurtosis as sp_kurt  # type: ignore[import-untyped]
+    if len(arr) < 4:
+        return 3.0
+    # bias=False, fisher=False -> Pearson kurtosis (3 for normal)
+    return float(sp_kurt(arr, bias=False, fisher=False))
+
+
+# ---------------------------------------------------------------------------
+# PBO via CSCV (Combinatorially Symmetric Cross-Validation)
+# ---------------------------------------------------------------------------
+
+def pbo_cscv(
+    returns_matrix: "pd.DataFrame | np.ndarray",
+    *,
+    n_blocks: int = 16,
+) -> float:
+    """Probability of Backtest Overfitting via CSCV.
+
+    Args:
+        returns_matrix: T x K array of per-bar returns for K candidate configs.
+            DataFrame or ndarray.
+        n_blocks: number of contiguous blocks to split rows into. Reduced
+            automatically so each block has >= 20 rows.
+
+    Returns:
+        Fraction of IS/OOS splits where the IS-best config ranked below median
+        OOS (logit lambda < 0). Returns nan if K < 2.
+    """
+    if isinstance(returns_matrix, pd.DataFrame):
+        mat = returns_matrix.values.astype(float)
+    else:
+        mat = np.asarray(returns_matrix, dtype=float)
+
+    t, k = mat.shape
+    if k < 2:
+        return float("nan")
+
+    # Enforce minimum block size
+    min_block_rows = 20
+    max_blocks = max(2, t // min_block_rows)
+    s = min(n_blocks, max_blocks)
+    if s % 2 != 0:
+        s = max(2, s - 1)
+    if s != n_blocks:
+        log.info("pbo_cscv: reduced n_blocks from %d to %d (T=%d, min_block=%d)",
+                 n_blocks, s, t, min_block_rows)
+
+    # Split T rows into S even contiguous blocks
+    block_indices = np.array_split(np.arange(t), s)
+
+    # Enumerate all C(S, S/2) IS splits
+    half = s // 2
+    from itertools import combinations
+    is_splits = list(combinations(range(s), half))
+
+    lambda_vals: list[float] = []
+    for is_block_ids in is_splits:
+        oos_block_ids = [i for i in range(s) if i not in is_block_ids]
+        is_rows = np.concatenate([block_indices[i] for i in is_block_ids])
+        oos_rows = np.concatenate([block_indices[i] for i in oos_block_ids])
+
+        is_mat = mat[is_rows, :]
+        oos_mat = mat[oos_rows, :]
+
+        is_sharpes = _col_sharpes(is_mat)
+        oos_sharpes = _col_sharpes(oos_mat)
+
+        best_k = int(np.argmax(is_sharpes))
+        # OOS relative rank omega in (0, 1): fraction of configs strictly worse than best
+        oos_rank = float(np.sum(oos_sharpes < oos_sharpes[best_k])) / k
+        # clamp to avoid log(0)
+        oos_rank = max(1e-9, min(1.0 - 1e-9, oos_rank))
+        lam = math.log(oos_rank / (1.0 - oos_rank))
+        lambda_vals.append(lam)
+
+    if not lambda_vals:
+        return float("nan")
+    return float(np.mean(np.array(lambda_vals) < 0.0))
+
+
+def _col_sharpes(mat: np.ndarray) -> np.ndarray:
+    """Per-column Sharpe ratios (per-bar, not annualised)."""
+    means = np.nanmean(mat, axis=0)
+    stds = np.nanstd(mat, axis=0, ddof=1)
+    stds = np.where(stds < 1e-14, np.nan, stds)
+    return np.where(np.isfinite(stds), means / stds, -np.inf)
+
+
+def passes_pbo(returns_matrix: "pd.DataFrame | np.ndarray", gate: float = 0.5) -> bool:
+    """True if pbo_cscv < gate (i.e., majority of splits rank the IS-best first OOS)."""
+    v = pbo_cscv(returns_matrix)
+    if not np.isfinite(v):
+        return False
+    return v < gate
+
+
+# ---------------------------------------------------------------------------
+# Rank autocorrelation
+# ---------------------------------------------------------------------------
+
+def rank_autocorr(F_wide: pd.DataFrame) -> float:
+    """Mean lag-1 cross-sectional rank autocorrelation (factor turnover proxy).
+
+    Thin wrapper over ic_metrics.factor_autocorr.
+    """
+    from factor_research.ic_metrics import factor_autocorr
+    return factor_autocorr(F_wide)
+
+
+def passes_autocorr(F_wide: pd.DataFrame, gate: float = 0.8) -> bool:
+    """True if rank autocorrelation >= gate (report Table 4).
+
+    High day-to-day rank autocorrelation means a stable ranking and low
+    turnover; LOW autocorrelation means the book reshuffles daily and the
+    3 bps cost model eats the edge. The report keeps factors with
+    autocorrelation at or above 0.8. (Direction fixed 2026-07-01: the old
+    code rejected sticky factors, the opposite of the spec.)
+    """
+    return rank_autocorr(F_wide) >= gate
+
+
+# ---------------------------------------------------------------------------
+# Style overlap
+# ---------------------------------------------------------------------------
+
+def style_overlap(
+    factor_signal: "array-like",
+    style_signals: dict[str, "array-like"],
+    *,
+    flag: float = 0.6,
+) -> dict[str, bool]:
+    """Return a dict of {style_name: flagged} where flagged means |corr| >= flag.
+
+    Args:
+        factor_signal: flattened 1-D signal of the candidate factor.
+        style_signals: mapping style_name -> 1-D array of a known style factor.
+        flag: correlation threshold above which the candidate is flagged as a
+            style proxy.
+
+    Returns:
+        Dict with one bool per style; True means the factor is a style proxy.
+    """
+    vec = np.asarray(factor_signal, dtype=float).ravel()
+    result: dict[str, bool] = {}
+    for name, style_vec in style_signals.items():
+        sv = np.asarray(style_vec, dtype=float).ravel()
+        c = _pairwise_corr(vec, sv)
+        result[name] = np.isfinite(c) and abs(c) >= flag
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Factor gate report
+# ---------------------------------------------------------------------------
+
+def factor_gate_report(
+    F_wide: pd.DataFrame,
+    resid_wide: pd.DataFrame,
+    *,
+    ls_returns: "array-like",
+    n_trials: int,
+    style_signals: dict[str, "array-like"] | None = None,
+    horizon_bars: int = 1,
+    skip_bars: int | None = None,
+    tstat_gate: float = HLZ_TSTAT,
+    icir_upper: float = 1.0,
+    icir_lower: float | None = None,
+    adf_alpha: float = 0.05,
+    adf_pass_frac: float = 0.5,
+    dsr_gate: float = 0.95,
+    autocorr_gate: float = 0.8,
+    sr_var_trials: float | None = None,
+    style_flag: float = 0.6,
+) -> dict:
+    """Assemble every statistic + boolean gate of report Table 4 into one dict.
+
+    Gates:
+      admissible = tstat_pass AND icir_band_pass AND adf_pass AND dsr_pass
+                   AND autocorr_pass
+
+    Notes on the statistics (fixes of 2026-07-01):
+      * The IC series is computed against the FORWARD residual return
+        (resid shifted by horizon_bars). Pass the same-bar residual frame;
+        the shift happens here. The old code correlated factor and return of
+        the same bar, which mechanically inflates reversal-style t-stats.
+      * The significance t-stat is Newey-West (Bartlett kernel), robust to
+        the autocorrelation of daily ICs; default gate is the
+        Harvey-Liu-Zhu multiple-testing level 3.0 (report Table 4).
+      * ADF runs per stock and aggregates (median p and pass fraction);
+        an ADF on the raveled panel is not a time-series test.
+      * The ICIR band is checked on the DAILY IC series. The report's
+        literal 0.5..1.0 band is inconsistent with daily bars (t >= 3 over
+        ~2700 bars needs ICIR only >= 0.06, while daily ICIR 0.5 would mean
+        t ~ 26): the lower bound therefore defaults to None (significance is
+        the t-stat's job) and the upper bound 1.0 acts as a
+        too-good-to-be-true leak/overfit tripwire.
+      * Rank autocorrelation gate is >= (stable ranking, low turnover),
+        matching the report's direction.
+
+    Args:
+        F_wide: wide (begin x secid) factor values.
+        resid_wide: wide (begin x secid) market-residual returns, same bar as F.
+        ls_returns: per-bar long-short net return series of the factor's book.
+        n_trials: number of candidates evaluated in the run (for DSR).
+        style_signals: optional {style: flattened signal} for overlap flags.
+        sr_var_trials: cross-trial variance of per-bar Sharpes (for DSR).
+
+    Returns:
+        Flat dict of statistics and gate booleans.
+    """
+    from factor_research.ic_metrics import ic_series as _ic_series
+
+    if skip_bars is None:
+        from foundation.eval_protocol import EVAL_PROTOCOL
+        skip_bars = EVAL_PROTOCOL.ic_skip_bars
+    fwd = resid_wide.shift(-(int(skip_bars) + int(horizon_bars)))
+    ics = _ic_series(F_wide, fwd, method="spearman")
+    ret_arr = np.asarray(ls_returns, dtype=float)
+
+    tstat = ic_tstat_of(ics)
+    tstat_nw = ic_tstat_nw(ics)
+    icir_val = icir_of(ics)
+    adf_f = adf_by_name(F_wide, alpha=adf_alpha)
+    adf_r = adf_by_name(resid_wide, alpha=adf_alpha)
+    dsr = deflated_sharpe(ret_arr, n_trials=n_trials, sr_var_trials=sr_var_trials)
+    ac = rank_autocorr(F_wide)
+
+    ic_tstat_pass = tstat_nw >= tstat_gate
+    hlz_pass = tstat_nw >= HLZ_TSTAT
+    icir_band_pass = (icir_val <= icir_upper
+                      and (icir_lower is None or icir_val >= icir_lower))
+    adf_pass = (adf_f["median_p"] < adf_alpha and adf_f["frac_pass"] >= adf_pass_frac
+                and adf_r["median_p"] < adf_alpha and adf_r["frac_pass"] >= adf_pass_frac)
+    dsr_pass = dsr >= dsr_gate
+    autocorr_pass = ac >= autocorr_gate
+
+    admissible = ic_tstat_pass and icir_band_pass and adf_pass and dsr_pass and autocorr_pass
+
+    report: dict = {
+        "ic_mean": float(ics.mean()) if len(ics) else 0.0,
+        "ic_bars": float(len(ics)),
+        "ic_tstat": tstat,
+        "ic_tstat_nw": tstat_nw,
+        "icir": icir_val,
+        "icir_annualized": icir_val * math.sqrt(252.0),
+        "adf_median_p_factor": adf_f["median_p"],
+        "adf_frac_pass_factor": adf_f["frac_pass"],
+        "adf_median_p_resid": adf_r["median_p"],
+        "adf_frac_pass_resid": adf_r["frac_pass"],
+        "deflated_sharpe": dsr,
+        "rank_autocorr": ac,
+        "ic_tstat_pass": ic_tstat_pass,
+        "hlz_pass": hlz_pass,
+        "icir_band_pass": icir_band_pass,
+        "adf_pass": adf_pass,
+        "dsr_pass": dsr_pass,
+        "autocorr_pass": autocorr_pass,
+        "admissible": admissible,
+    }
+
+    if style_signals is not None:
+        factor_vec = F_wide.values.ravel()
+        overlap = style_overlap(factor_vec, style_signals, flag=style_flag)
+        report["style_proxy"] = any(overlap.values())
+        for style_name, flagged in overlap.items():
+            report[f"style_overlap_{style_name}"] = flagged
+
+    return report

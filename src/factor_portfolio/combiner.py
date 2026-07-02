@@ -9,24 +9,325 @@ comes from foundation.eval_protocol.EVAL_PROTOCOL.combiner.
 """
 from __future__ import annotations
 
+import logging
+
+import numpy as np
 import pandas as pd
+
+from foundation.eval_protocol import EVAL_PROTOCOL
+
+log = logging.getLogger(__name__)
+
+# Minimum number of training samples required by ML modes.
+_MIN_TRAIN_ROWS = 50
+
+
+def _xs_winsorize(df: pd.DataFrame, n_mad: float = 3.0) -> pd.DataFrame:
+    """Cross-sectional outlier clip at median +- n_mad median absolute deviations.
+
+    Report Table 5 preprocessing: 'обрезка выбросов на уровне медиана плюс-минус три
+    медианных разброса'. Keeps rank information while a single blown-up value cannot
+    dominate the z-score that follows.
+    """
+    med = df.median(axis=1)
+    mad = (df.sub(med, axis=0)).abs().median(axis=1).replace(0.0, np.nan)
+    lo = med - n_mad * mad
+    hi = med + n_mad * mad
+    return df.clip(lower=lo, upper=hi, axis=0)
+
+
+def _xs_zscore(df: pd.DataFrame) -> pd.DataFrame:
+    """Cross-sectional winsorize (median +- 3 MAD) then z-score per bar.
+
+    Bars with zero std (constant cross-section) are set to zero.
+    """
+    df = _xs_winsorize(df)
+    mu = df.mean(axis=1)
+    sd = df.std(axis=1).replace(0.0, np.nan)
+    return df.sub(mu, axis=0).div(sd, axis=0).fillna(0.0)
+
+
+def ic_weighted_blend(factors: pd.DataFrame, icir_by_factor: dict[str, float]) -> pd.Series:
+    """IC-weighted composite signal; weights proportional to ICIR_k.
+
+    Composite = sum_k (ICIR_k * z_k) / sum_k |ICIR_k|, where z_k is the
+    cross-sectionally z-scored factor k. Factors not present in icir_by_factor
+    are skipped.
+
+    Args:
+        factors: long (begin, secid) DataFrame, one column per factor.
+        icir_by_factor: mapping factor_name -> ICIR value.
+
+    Returns:
+        Long (begin, secid) Series of composite scores.
+    """
+    cols = [c for c in factors.columns if c in icir_by_factor and icir_by_factor[c] != 0.0]
+    if not cols:
+        return pd.Series(0.0, index=factors.index, name="composite")
+
+    weights = np.array([icir_by_factor[c] for c in cols], dtype=float)
+    total_w = float(np.abs(weights).sum())
+    if total_w < 1e-12:
+        return pd.Series(0.0, index=factors.index, name="composite")
+
+    # Build a wide (begin x secid) frame for each factor, z-score, then weight-sum.
+    wide_all = factors[cols].unstack("secid")  # MultiIndex columns: (factor, secid)
+    zscored_wide_list = []
+    for w_val, col in zip(weights, cols):
+        col_wide = wide_all[col]   # DataFrame: begin x secid
+        z = _xs_zscore(col_wide)   # DataFrame: begin x secid
+        zscored_wide_list.append(z * w_val)
+
+    composite_wide = sum(zscored_wide_list) / total_w  # begin x secid DataFrame
+    # Stack back to long (begin, secid) Series
+    composite_long = composite_wide.stack(future_stack=True)
+    composite_long.index.names = ["begin", "secid"]
+    return composite_long.reindex(factors.index).rename("composite")
 
 
 class Combiner:
     """Fixed interface from a factor matrix to a per-stock score.
 
-    Implementations: rolling_linear (IC-weighted, start) and lightgbm (fixed, shrunk).
+    Supported modes: rolling_linear / ic_blend, ridge, elasticnet, lightgbm,
+    lambdarank. Mode defaults to EVAL_PROTOCOL.combiner.
+
+    Args:
+        mode: combination mode; defaults to EVAL_PROTOCOL.combiner.
+        params: optional override dict passed to the underlying model.
     """
 
-    def fit(self, factors: pd.DataFrame, target: pd.Series) -> "Combiner":
-        """Fit on the train split; eval_protocol decides rolling refit or fixed fit."""
-        raise NotImplementedError
+    def __init__(self, mode: str | None = None, *, params: dict | None = None) -> None:
+        self.mode = mode or EVAL_PROTOCOL.combiner
+        self.params = params or {}
+        self._model = None
+        self._icir_by_factor: dict[str, float] = {}
+        self._sample_weight = None
+        self._fitted = False
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def fit(self, factors: pd.DataFrame, target: pd.Series,
+            recency_halflife: int | None = None) -> "Combiner":
+        """Fit on the supplied factors and target residual returns.
+
+        Args:
+            factors: long (begin, secid) DataFrame, one column per factor.
+            target: long (begin, secid) Series of future residual returns.
+            recency_halflife: ТЗ п.14 "весовые схемы (недавние данные важнее)" — when set,
+                training rows get exponential sample weights with this halflife in bars
+                (applies to the sklearn/LightGBM ladder; the IC blend ignores it).
+
+        Returns:
+            self, for chaining.
+        """
+        aligned_f, aligned_t = factors.align(target, join="inner", axis=0)
+        aligned_f = aligned_f.fillna(0.0)
+        aligned_t = aligned_t.fillna(0.0)
+
+        self._sample_weight = None
+        if recency_halflife and recency_halflife > 0:
+            begins = pd.DatetimeIndex(aligned_f.index.get_level_values("begin"))
+            uniq = begins.unique().sort_values()
+            age = pd.Series(np.arange(len(uniq))[::-1], index=uniq)  # bars from the last date
+            self._sample_weight = np.power(0.5, age.reindex(begins).values / float(recency_halflife))
+
+        if self.mode in ("rolling_linear", "ic_blend"):
+            self._fit_ic_blend(aligned_f, aligned_t)
+        elif self.mode == "ridge":
+            self._fit_sklearn(aligned_f, aligned_t, "ridge")
+        elif self.mode == "elasticnet":
+            self._fit_sklearn(aligned_f, aligned_t, "elasticnet")
+        elif self.mode == "lightgbm":
+            self._fit_lightgbm(aligned_f, aligned_t)
+        elif self.mode == "lambdarank":
+            self._fit_lambdarank(aligned_f, aligned_t)
+        else:
+            raise ValueError(f"unknown combiner mode {self.mode!r}")
+
+        self._fitted = True
+        return self
 
     def predict(self, factors: pd.DataFrame) -> pd.Series:
-        """Return one composite score per stock per bar."""
-        raise NotImplementedError
+        """Return one composite score per (begin, secid) pair.
 
+        Args:
+            factors: long (begin, secid) DataFrame, one column per factor.
 
-def ic_weighted_blend(factors: pd.DataFrame, icir_by_factor: dict[str, float]) -> pd.Series:
-    """Rolling start: composite = sum_k (ICIR_k * z_k) / sum_k ICIR_k, weights re-estimated."""
-    raise NotImplementedError("z-score each factor cross-sectionally, weight by ICIR, sum")
+        Returns:
+            Long (begin, secid) Series of composite scores.
+        """
+        if not self._fitted:
+            raise RuntimeError("call fit() before predict()")
+        factors = factors.fillna(0.0)
+
+        if self.mode in ("rolling_linear", "ic_blend"):
+            return ic_weighted_blend(factors, self._icir_by_factor)
+        elif self.mode in ("ridge", "elasticnet"):
+            return self._predict_sklearn(factors)
+        elif self.mode == "lightgbm":
+            return self._predict_lightgbm(factors)
+        elif self.mode == "lambdarank":
+            return self._predict_lambdarank(factors)
+        else:
+            raise ValueError(f"unknown combiner mode {self.mode!r}")
+
+    # ------------------------------------------------------------------
+    # IC-blend (rolling_linear)
+    # ------------------------------------------------------------------
+
+    def _fit_ic_blend(self, factors: pd.DataFrame, target: pd.Series) -> None:
+        """Compute per-factor ICIR on training data for the IC-weighted blend."""
+        from factor_research.ic_metrics import ic_series as _ic_series
+
+        t_wide = target.unstack("secid")
+        self._icir_by_factor = {}
+        for col in factors.columns:
+            try:
+                f_wide = factors[col].unstack("secid")  # Series -> wide DataFrame
+                ics = _ic_series(f_wide, t_wide, method="spearman")
+                sd = float(ics.std(ddof=1)) if len(ics) > 1 else 1.0
+                icir_val = float(ics.mean() / sd) if sd > 1e-12 else 0.0
+            except Exception as exc:
+                log.warning("ic_blend: skipping factor %r: %s", col, exc)
+                icir_val = 0.0
+            self._icir_by_factor[col] = icir_val
+
+    # ------------------------------------------------------------------
+    # sklearn linear models
+    # ------------------------------------------------------------------
+
+    def _fit_sklearn(self, factors: pd.DataFrame, target: pd.Series, kind: str) -> None:
+        from sklearn.linear_model import Ridge, ElasticNet  # type: ignore[import-untyped]
+        from sklearn.preprocessing import StandardScaler    # type: ignore[import-untyped]
+
+        X = self._to_X(factors)
+        y = target.values.astype(float)
+        if len(X) < _MIN_TRAIN_ROWS:
+            log.warning("Combiner(%s): only %d train rows; falling back to ic_blend", kind, len(X))
+            self.mode = "ic_blend"
+            self._fit_ic_blend(factors, target)
+            return
+
+        alpha = float(self.params.get("alpha", 1.0))
+        if kind == "ridge":
+            mdl = Ridge(alpha=alpha, fit_intercept=False, **{k: v for k, v in self.params.items() if k != "alpha"})
+        else:
+            l1 = float(self.params.get("l1_ratio", 0.5))
+            mdl = ElasticNet(alpha=alpha, l1_ratio=l1, fit_intercept=False, max_iter=2000,
+                             **{k: v for k, v in self.params.items() if k not in ("alpha", "l1_ratio")})
+
+        scaler = StandardScaler()
+        Xs = scaler.fit_transform(X)
+        mdl.fit(Xs, y, sample_weight=self._sample_weight)
+        self._model = (scaler, mdl)
+
+    def _predict_sklearn(self, factors: pd.DataFrame) -> pd.Series:
+        scaler, mdl = self._model
+        X = self._to_X(factors)
+        Xs = scaler.transform(X)
+        scores = mdl.predict(Xs)
+        return pd.Series(scores, index=factors.index, name="composite")
+
+    # ------------------------------------------------------------------
+    # LightGBM regression
+    # ------------------------------------------------------------------
+
+    def _fit_lightgbm(self, factors: pd.DataFrame, target: pd.Series) -> None:
+        import lightgbm as lgb  # type: ignore[import-untyped]  # noqa: F401
+
+        X = self._to_X(factors)
+        y = target.values.astype(float)
+        if len(X) < _MIN_TRAIN_ROWS:
+            log.warning("Combiner(lightgbm): only %d rows; falling back to ic_blend", len(X))
+            self.mode = "ic_blend"
+            self._fit_ic_blend(factors, target)
+            return
+
+        params = dict(
+            objective="regression",
+            num_leaves=min(15, self.params.get("num_leaves", 15)),
+            learning_rate=self.params.get("learning_rate", 0.05),
+            n_estimators=self.params.get("n_estimators", 100),
+            reg_alpha=self.params.get("reg_alpha", 1.0),
+            reg_lambda=self.params.get("reg_lambda", 5.0),
+            min_child_samples=self.params.get("min_child_samples", 30),
+            subsample=self.params.get("subsample", 0.8),
+            colsample_bytree=self.params.get("colsample_bytree", 0.8),
+            verbose=-1,
+        )
+        params.update({k: v for k, v in self.params.items()
+                       if k not in params and k != "num_leaves"})
+        mdl = lgb.LGBMRegressor(**params)
+        mdl.fit(X, y, sample_weight=self._sample_weight)
+        self._model = mdl
+
+    def _predict_lightgbm(self, factors: pd.DataFrame) -> pd.Series:
+        X = self._to_X(factors)
+        scores = self._model.predict(X)
+        return pd.Series(scores, index=factors.index, name="composite")
+
+    # ------------------------------------------------------------------
+    # LightGBM LambdaRank
+    # ------------------------------------------------------------------
+
+    def _fit_lambdarank(self, factors: pd.DataFrame, target: pd.Series) -> None:
+        import lightgbm as lgb  # type: ignore[import-untyped]  # noqa: F401
+
+        X = self._to_X(factors)
+        y = target.values.astype(float)
+        # Group = number of stocks per bar
+        groups = factors.groupby(level="begin").size().values.tolist()
+
+        if len(X) < _MIN_TRAIN_ROWS:
+            log.warning("Combiner(lambdarank): only %d rows; falling back to ic_blend", len(X))
+            self.mode = "ic_blend"
+            self._fit_ic_blend(factors, target)
+            return
+
+        # Relevance labels: within-bar return quantile binned to 5 grades (0..4). Raw ranks
+        # reach N_stocks-1 ~ 48, past LightGBM's default label_gain table (31 grades), which
+        # makes LGBMRanker.fit raise on a 49-name universe.
+        pct = target.groupby(level="begin").rank(pct=True, method="first").values
+        labels = np.clip((np.nan_to_num(pct, nan=0.5) * 5.0).astype(int), 0, 4)
+
+        params = dict(
+            objective="lambdarank",
+            num_leaves=min(15, self.params.get("num_leaves", 15)),
+            learning_rate=self.params.get("learning_rate", 0.05),
+            n_estimators=self.params.get("n_estimators", 100),
+            reg_alpha=self.params.get("reg_alpha", 1.0),
+            reg_lambda=self.params.get("reg_lambda", 5.0),
+            min_child_samples=self.params.get("min_child_samples", 30),
+            verbose=-1,
+        )
+        params.update({k: v for k, v in self.params.items()
+                       if k not in params and k != "num_leaves"})
+        mdl = lgb.LGBMRanker(**params)
+        mdl.fit(X, labels, group=groups)
+        self._model = mdl
+
+    def _predict_lambdarank(self, factors: pd.DataFrame) -> pd.Series:
+        X = self._to_X(factors)
+        scores = self._model.predict(X)
+        return pd.Series(scores, index=factors.index, name="composite")
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _to_X(factors: pd.DataFrame) -> np.ndarray:
+        """Long factor DataFrame to 2-D feature array (cross-sectional z-scored per bar)."""
+        wide = factors.unstack("secid")  # MultiIndex columns: (factor, secid)
+        zscored_parts = []
+        for col in factors.columns:
+            block = wide[col]   # DataFrame: begin x secid
+            z = _xs_zscore(block)
+            long = z.stack(future_stack=True).reindex(factors.index).fillna(0.0)
+            zscored_parts.append(long)
+
+        zf = pd.concat(zscored_parts, axis=1)
+        zf.columns = factors.columns
+        return zf.values.astype(float)
