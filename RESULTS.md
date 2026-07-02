@@ -50,7 +50,7 @@ Prerequisites: the `.venv` (Python 3.12, built with `uv`), a Redis server on por
     PYTHONPATH=src .venv/bin/python scripts/fetch_market_indices.py
     PYTHONPATH=src .venv/bin/python scripts/build_panel.py
 
-    # 1b. no-LLM sanity: all 39 seeds execute, validate, and pass the leak replay
+    # 1b. no-LLM sanity: all 54 seeds execute, validate, and pass the leak replay
     PYTHONPATH=src .venv/bin/python scripts/smoke_eval.py
 
     # 2. evolve N generations
@@ -81,6 +81,24 @@ on residual returns. `ALPHA_MARKET_CLEAN=noresid` scores everywhere on raw retur
 dollar-neutral long-short construction supply market-neutrality. Set it before `run.py` for the
 evolution, and pass `--market resid|noresid` to stage 2/3 for a matching champion.
 
+## Selection-methodology audit (2026-07-02, evening)
+
+Full critique of the statistical selection layer; design and rationale in
+`docs/superpowers/specs/2026-07-02-audit-fixes-design.md`, pre-registration deltas in
+RUNBOOK.md («Поправка к предрегистрации»). Registered deviations from report _2 (ТЗ.txt
+untouched): VAL split V1 2020-2022 / V2 2023 against triple reuse; ADF demoted to a
+diagnostic, IC-stability (yearly sign + rolling positivity) gates instead; DSR moved to
+the V1 selection series with n = correlation-cluster count and all-candidate Sharpe
+variance; book-aware comparison series (LS raw, long net of realized beta); correlation
+CLUSTERING at 0.70 with one representative per cluster replaces the greedy gate; combiner
+race shrunk to 3 arms with an ic_blend default and a 1-SE block-bootstrap replacement
+margin on V2; BH-FDR q=0.10 over the relaxed IC gate; one tuner grid {10,20,30}x{1%}
+for every book with PnL window scoring and 0.5-SE switch hysteresis; ICIR/mean-IC
+tripwires 0.6/0.10; Andrews-floored NW lags; value-level dedup at |corr|>=0.995;
+medoid PBO (gate in paper_strict); soft fallback requires --allow-fallback.
+task_description aligned with the actual LS scoring. Smoke on exp_3: 112 candidates ->
+20 clusters -> 9 admitted -> 2-representative library; margin rule kept ic_blend. 141 tests.
+
 ## Feedback fixes (2026-07-02, external review)
 
 Six-point review addressed in one pass:
@@ -90,7 +108,7 @@ Six-point review addressed in one pass:
    RUONIA+`ALPHA_BORROW_SPREAD` (default 2%/yr, ACT/365) carry and the FULL dividend, signed
    shares through splits/fees/T+1, sign-flip counts as a composition change (п.8). Flags:
    `ALPHA_BOOK=long|long_short` for the evolution loop, `run_stage3 --book` for the champion.
-   5 new simulator tests (127 total).
+   5 new simulator tests (141 total after the 2026-07-02 audit batch).
 2. **Prompt/validator mismatch killed**: task_description no longer promises a dollar-neutral
    LS fitness while the validator scores long-only ТЗ — the FITNESS section now describes the
    actual ТЗ walk-forward book and the launch flags; both ranking tails declared meaningful.

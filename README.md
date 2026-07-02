@@ -58,17 +58,19 @@ build_panel.py  ->  эволюция (gigaevo)  ->  build_experiment.py  ->  run
    (таксономия и ссылки: `src/alpha_factors/SEEDS.md`).
 2. **Архив**: `scripts/build_experiment.py --exp N --redis-db <N>` → `experiments/exp_N/`
    (все элиты, бакеты, `exp_meta.json` с честным n_trials для DSR).
-3. **Статтесты** `scripts/run_stage2.py --exp N --gates research_relaxed|paper_strict`:
-   AST-дедуп клонов (порог 0.95) → leak-проверка (статический скан + prefix-replay) →
-   гейты Таблицы 4 на VAL (Newey-West t-stat, пер-бумажный ADF, Deflated Sharpe с
-   n_trials, автокорреляция рангов, ICIR-предохранитель, стилевые пересечения) → PBO
-   пула (CSCV на market-excess сериях). **Режим порогов печатается в шапку отчёта**:
-   `research_relaxed` — разведочные пороги (t≥2, DSR≥0.5, ADF≥0.25, autocorr≥0.7),
-   `paper_strict` — буквальная Таблица 4 (t≥3, DSR≥0.95, ADF≥0.5, autocorr≥0.8, без
-   мягкого фолбэка) для итоговой отчётности.
+3. **Статтесты** `scripts/run_stage2.py --exp N --gates research_relaxed|paper_strict
+   [--book long_short]`: дедуп AST (0.95) + сигнальный (|corr|≥0.995) → leak-проверка
+   (статический скан + prefix-replay) → гейты на book-aware **V1**-сериях (2020-2022):
+   Newey-West t-stat (лаги с полом Эндрюса) + FDR q=0.10 в relaxed, IC-стабильность
+   (заменила ADF в допуске; ADF — диагностика), Deflated Sharpe на V1 с n = числу
+   корреляционных кластеров, автокорреляция рангов, трипваеры ICIR≤0.6 / mean-IC≤0.10,
+   стилевые пересечения → PBO пула по кластерным медоидам. **Режим порогов печатается в
+   шапку отчёта**: `research_relaxed` (t≥2+FDR, DSR≥0.5, autocorr≥0.7) | `paper_strict`
+   (t≥3 HLZ, DSR≥0.95, autocorr≥0.8, PBO-гейт, без фолбэка); фолбэк — только явным
+   `--allow-fallback`.
 4. **Чемпион** `scripts/run_stage3.py --exp N --combiner auto [--book long_short]`:
-   корреляционный гейт 0.90 по market-excess val-сериям (кап библиотеки 100) → гонка
-   сетки комбайнеров на VAL (ic_blend / rolling-ICIR / Ridge α∈{0.3,1,3} / ElasticNet /
+   корреляционная кластеризация 0.70 book-aware V1-серий (один представитель на кластер)
+   → гонка комбайнеров «дефолт+маржа» на V2 (2023) (ic_blend / rolling-ICIR / Ridge α∈{0.3,1,3} / ElasticNet /
    LightGBM три конфига / LambdaRank; обучение на TRAIN с весами свежести, полураспад
    252) → research-карта 2014-2023 + **однократный** прогон 2024+ (обе оценки
    close/vwap, свип комиссий 3/10/30 бп, LS-диагностика, флаг ёмкости против ADV).
@@ -83,8 +85,8 @@ build_panel.py  ->  эволюция (gigaevo)  ->  build_experiment.py  ->  run
   по формуле п.13 (сверена с провайдером до б.п.); `shares_factor` для симулятора.
 * Окружение: python 3.12, `.venv` из `requirements.txt`; точный срез —
   `requirements.lock.txt` (pip freeze). Ключ OpenRouter в `.env` (`OPENAI_API_KEY`).
-* Тесты: `PYTHONPATH=src .venv/bin/python -m pytest tests/` (127; инварианты
-  симулятора по пунктам ТЗ, LS-книга, walk-forward, leak-проверки, гейты).
+* Тесты: `PYTHONPATH=src .venv/bin/python -m pytest tests/` (141; инварианты
+  симулятора по пунктам ТЗ, LS-книга, walk-forward, leak-проверки, гейты, кластеризация).
 
 ## Дисциплина отложенной выборки
 

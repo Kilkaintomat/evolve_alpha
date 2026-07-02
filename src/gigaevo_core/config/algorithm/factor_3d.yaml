@@ -1,7 +1,7 @@
 # @package _global_
 
 # 3D MAP-Elites for the alpha_factors problem.
-# Axes are behavioral (factor style / mechanism), orthogonal to the Sharpe fitness:
+# Axes are behavioral (factor style / mechanism), orthogonal to the Calmar fitness:
 #   ic_decay_horizon  - information horizon (bars to half RankIC): fast reversal vs slow momentum
 #   factor_autocorr   - lag-1 rank autocorrelation of the factor (turnover proxy)
 #   complexity_score  - source complexity score emitted by the engine

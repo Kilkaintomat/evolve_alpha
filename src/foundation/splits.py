@@ -34,6 +34,15 @@ VAL_END     = pd.Timestamp("2023-12-31")
 TEST_START  = pd.Timestamp("2024-01-01")
 TEST_END    = pd.Timestamp("2026-12-31")
 
+# Anti-reuse split of VAL (registered deviation from report _2, 2026-07-02): the same
+# 1011 val bars used to absorb three sequential argmaxes (stage-2 gates -> library
+# ordering/corr-gate -> combiner race -> champion). V1 (2020..2022: covers the COVID and
+# the 2022 crash regimes; the 2022 trading halt sits strictly inside) feeds the gates and
+# the library formation; V2 (2023) is touched once by the combiner race and the final
+# champion ordering. ТЗ.txt is silent on selection partitioning — this is report-_2 land.
+V2_START = pd.Timestamp("2023-01-01")
+V1_END = pd.Timestamp("2022-12-31")
+
 # ТЗ walk-forward: первый minitest-день бэктеста (окна mini-train/val лежат левее и могут
 # заходить в 2013 — «до 2014-01-01 только обучение»).
 SIM_START = pd.Timestamp("2014-01-01")

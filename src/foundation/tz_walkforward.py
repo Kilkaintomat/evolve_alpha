@@ -39,11 +39,16 @@ def book_side() -> str:
     raw = os.environ.get("ALPHA_BOOK", "long").strip().lower()
     return _BOOK_ALIASES.get(raw, raw)
 
-# Default tuning grid of the strategy layer (the factor body has no free parameters).
-# п.14 fixes top-30 as the base case; smaller books are legal (<= 30) and the val block
-# picks among them. The rebalance step tunes around the 1% rule of п.9.
-DEFAULT_GRID: dict[str, tuple] = {"top_k": (10, 30), "threshold": (0.01,)}
-FULL_GRID: dict[str, tuple] = {"top_k": (5, 10, 20, 30), "threshold": (0.005, 0.01, 0.02)}
+# ONE tuning grid of the strategy layer for every book in the pipeline (the factor body
+# has no free parameters). п.14 fixes top-30 as the base case; smaller books are legal
+# (<= 30) and the val block picks among them. Unified 2026-07-02: selection books used to
+# tune over {10,30} while the champion swept 5..30 x 3 thresholds — candidates were ranked
+# under one tuner and deployed under another, and a 12-combo argmax on a 30-bar val block
+# is mostly noise (SE of a 30-bar annualized Sharpe ~2.9). Three arms is what the block
+# can resolve.
+TUNE_GRID: dict[str, tuple] = {"top_k": (10, 20, 30), "threshold": (0.01,)}
+DEFAULT_GRID = TUNE_GRID   # compat alias (fitness loop)
+FULL_GRID = TUNE_GRID      # compat alias (champion cards)
 
 
 @dataclass
@@ -60,16 +65,42 @@ def _combos(grid: dict[str, tuple]) -> list[TZParams]:
 
 
 def _val_score(data: TZData, scores: np.ndarray, p: TZParams,
-               i_tune_start: int, i_val_start: int, i_val_stop: int) -> tuple[float, float]:
-    """Fresh-book sim over [tune_start, val_stop); score = (val Calmar, val PnL)."""
+               i_tune_start: int, i_val_start: int, i_val_stop: int
+               ) -> tuple[float, float, float]:
+    """Fresh-book sim over [tune_start, val_stop); returns (val PnL, val Calmar, PnL SE).
+
+    PnL leads the ranking (registered deviation-within-letter: ТЗ п.5 fixes the window
+    structure, not the window metric): a 30-bar Calmar is an extreme statistic of an
+    extreme statistic (terminal wealth ^ 8.4 over max drawdown of ~30 points) and made the
+    per-window argmax near-random. Calmar breaks ties; the SE feeds switch hysteresis.
+    """
     sim = TZPortfolioSim(data)
     out = sim.run(i_tune_start, i_val_stop, p, scores)
     val = out.iloc[i_val_start - i_tune_start:]
     path = val["equity"].values
     if len(path) < 5 or path[0] <= 0:
-        return (-1e9, -1e9)
+        return (-1e9, -1e9, float("inf"))
     pnl = path[-1] / path[0] - 1.0
-    return (float(calmar_from_path(path / path[0])), float(pnl))
+    rets = val["ret"].fillna(0.0).values
+    se = float(np.std(rets, ddof=1) * np.sqrt(max(len(rets), 1)))
+    return (float(pnl), float(calmar_from_path(path / path[0])), se)
+
+
+def selection_series(daily: pd.DataFrame, mkt: pd.Series, side: str) -> pd.Series:
+    """Candidate comparison series for the corr-gate / PBO / DSR, book-aware.
+
+    Long-only books share the market through their invested fraction — subtract
+    realized beta (1 - cash_frac) * mkt so candidates are compared on selection
+    alpha, not on the common beta (full-mkt subtraction leaves a common
+    -cash_frac*mkt residual). A long-short book is already ~dollar-neutral:
+    subtracting the market would INJECT a common component and push pairwise
+    correlations toward 1, over-pruning the library.
+    """
+    ret = daily["ret"].fillna(0.0)
+    if side == "long_short":
+        return ret
+    invested = (1.0 - daily["cash_frac"].clip(0.0, 1.0)).reindex(ret.index).fillna(1.0)
+    return ret - invested * mkt.reindex(ret.index).fillna(0.0)
 
 
 def tz_metrics(daily: pd.DataFrame, *, ruonia_daily: pd.Series | None = None) -> dict:
@@ -124,17 +155,25 @@ def run_walkforward(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
     ruonia = pd.Series(data.ruonia_daily, index=data.dates)
 
     i = t0
+    incumbent: TZParams | None = None
     while i < t_end:
         stop = min(i + minitest, t_end)
         if len(combos) > 1:
-            ranked = sorted(
-                combos,
-                key=lambda p: _val_score(data, scores, p, i - lookback, i - val, i),
-                reverse=True,
-            )
+            scored = {id(p): _val_score(data, scores, p, i - lookback, i - val, i)
+                      for p in combos}
+            ranked = sorted(combos, key=lambda p: scored[id(p)][:2], reverse=True)
             best = ranked[0]
+            # switch hysteresis: keep the incumbent unless the challenger clears it by
+            # half a standard error of the val-block PnL — the 30-bar argmax alone is
+            # too noisy to justify param churn (and its turnover)
+            if incumbent is not None and incumbent in combos and best is not incumbent:
+                inc_pnl, _, inc_se = scored[id(incumbent)]
+                best_pnl = scored[id(best)][0]
+                if np.isfinite(inc_se) and best_pnl < inc_pnl + 0.5 * inc_se:
+                    best = incumbent
         else:
             best = combos[0]
+        incumbent = best
         seg = main.run(i, stop, best, scores)
         pieces.append(seg)
         sched.append({"minitest_start": data.dates[i], "top_k": best.top_k,

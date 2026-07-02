@@ -128,10 +128,11 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         }
         # fitness = the metric named by ALPHA_FITNESS_METRIC (calmar default; sharpe,
         # rank_ic and net_pnl selectable for A/B evolution-direction experiments).
-        # rank_ic is scaled x100: raw daily RankICs live in 0.01-0.04, below the engine's
-        # significant_change=0.05, which made every candidate look identical — the archive
-        # reshuffled ties nonstop and orphan-discarded mutations faster than it evaluated
-        # them (exp_4 pathology: 8750 orphans, 5 generations in 100 minutes).
+        # rank_ic is scaled x100 (units: RankIC percentage points): raw daily RankICs live
+        # in 0.01-0.04 — a near-flat fitness landscape whose deltas also sat below the
+        # PROMPT-side significant_change=0.05 marker (metrics.yaml; the engine's archive
+        # acceptance uses a strict > and never reads it). The first exp_4 attempt starved
+        # on that flat landscape (8750 orphaned mutations by generation 5) before scaling.
         out["fitness"] = float(out.get(FITNESS_METRIC, calmar))
         if FITNESS_METRIC == "rank_ic":
             out["fitness"] *= 100.0

@@ -104,13 +104,36 @@ def ic_tstat_of(ic_series: "array-like") -> float:
     return float(s.mean() / (sd / math.sqrt(t)))
 
 
+def nw_lags_for(ic_series: "array-like") -> int:
+    """Bandwidth for the HAC variance: max(NW plug-in, Andrews AR(1) plug-in), cap 30.
+
+    Admitted factors carry rank-autocorr up to 0.99, so their IC series are long-memory;
+    the bare NW plug-in (L=6 at T~1000) under-covers and inflates t. The Andrews AR(1)
+    rule L* = 1.1447 * (a1*T)^(1/3), a1 = 4r^2/((1-r^2)^2) with r = lag-1 autocorr of the
+    IC series, adapts to the observed persistence; the NW value acts as a floor.
+    """
+    s = np.asarray(ic_series, dtype=float)
+    s = s[np.isfinite(s)]
+    t = len(s)
+    if t < 10:
+        return 0
+    base = int(math.floor(4.0 * (t / 100.0) ** (2.0 / 9.0)))
+    d = s - s.mean()
+    denom = float((d * d).sum())
+    r = float((d[1:] * d[:-1]).sum() / denom) if denom > 1e-16 else 0.0
+    r = max(min(r, 0.97), -0.97)
+    a1 = 4.0 * r * r / ((1.0 - r * r) ** 2)
+    andrews = int(math.floor(1.1447 * (a1 * t) ** (1.0 / 3.0))) if a1 > 0 else 0
+    return max(0, min(max(base, andrews), 30, t - 2))
+
+
 def ic_tstat_nw(ic_series: "array-like", lags: int | None = None) -> float:
     """Newey-West (HAC) t-stat of the IC-series mean.
 
     Daily IC series are autocorrelated (overlapping formation windows), which
     inflates the plain iid t-stat. The Bartlett-kernel long-run variance
-    lrv = g0 + 2 * sum_{l=1..L} (1 - l/(L+1)) * g_l fixes that; the default lag
-    L = floor(4 * (T/100)^(2/9)) is the standard Newey-West plug-in.
+    lrv = g0 + 2 * sum_{l=1..L} (1 - l/(L+1)) * g_l fixes that; the bandwidth
+    comes from nw_lags_for (NW plug-in floored by the Andrews AR(1) rule).
     """
     s = np.asarray(ic_series, dtype=float)
     s = s[np.isfinite(s)]
@@ -118,7 +141,7 @@ def ic_tstat_nw(ic_series: "array-like", lags: int | None = None) -> float:
     if t < 10:
         return 0.0
     if lags is None:
-        lags = int(math.floor(4.0 * (t / 100.0) ** (2.0 / 9.0)))
+        lags = nw_lags_for(s)
     lags = max(0, min(lags, t - 2))
     d = s - s.mean()
     g0 = float((d * d).mean())
@@ -129,6 +152,128 @@ def ic_tstat_nw(ic_series: "array-like", lags: int | None = None) -> float:
     if lrv < 1e-16:
         return 0.0
     return float(s.mean() / math.sqrt(lrv / t))
+
+
+def ic_pval_nw(ic_series: "array-like", lags: int | None = None) -> float:
+    """One-sided (positive-mean) p-value of the NW t-stat."""
+    from scipy.stats import norm
+    return float(1.0 - norm.cdf(ic_tstat_nw(ic_series, lags=lags)))
+
+
+def bh_fdr(pvals: dict[str, float], q: float = 0.10) -> set[str]:
+    """Benjamini-Hochberg step-up: ids admitted at FDR level q.
+
+    Relaxed-mode multiplicity control: a fixed t>=2 across ~100+ candidates admits
+    ~3 false positives under the null; BH adapts the cut to the battery size.
+    """
+    items = sorted(pvals.items(), key=lambda kv: kv[1])
+    m = len(items)
+    keep_up_to = -1
+    for i, (_, pv) in enumerate(items):
+        if pv <= q * (i + 1) / m:
+            keep_up_to = i
+    return {fid for fid, _ in items[:keep_up_to + 1]}
+
+
+def ic_stability(ics: pd.Series, *, min_year_frac: float = 0.75,
+                 roll_window: int = 63, roll_pos_frac: float = 0.55) -> dict:
+    """Stability of the predictive relation — the stationarity notion a ranking
+    signal actually needs (replaces per-name ADF of factor LEVELS in the gates;
+    the book consumes only cross-sectional ranks, which are invariant to the
+    level drifts ADF tests).
+
+      * year_sign_frac: share of calendar years whose mean IC has the majority sign;
+      * roll_pos_frac: share of rolling-63-bar IC means above zero.
+    """
+    s = ics.dropna()
+    if len(s) < 120 or not isinstance(s.index, pd.DatetimeIndex):
+        return {"year_sign_frac": 0.0, "roll_pos_frac": 0.0, "stability_pass": False}
+    yearly = s.groupby(s.index.year).mean()
+    if len(yearly) == 0:
+        return {"year_sign_frac": 0.0, "roll_pos_frac": 0.0, "stability_pass": False}
+    majority = 1.0 if float(s.mean()) >= 0 else -1.0
+    year_frac = float((np.sign(yearly.values) == majority).mean())
+    roll = s.rolling(roll_window, min_periods=roll_window // 2).mean().dropna()
+    pos = float((np.sign(roll.values) == majority).mean()) if len(roll) else 0.0
+    return {"year_sign_frac": year_frac, "roll_pos_frac": pos,
+            "stability_pass": bool(year_frac >= min_year_frac and pos >= roll_pos_frac)}
+
+
+def effective_trials(series_matrix: np.ndarray) -> float:
+    """Effective number of independent trials: participation ratio of the eigenvalues
+    of the candidates' return-correlation matrix, (sum l)^2 / sum l^2. Clones and
+    family members are discounted automatically — the honest n for the DSR."""
+    mat = np.asarray(series_matrix, dtype=float)
+    if mat.ndim != 2 or mat.shape[1] < 2:
+        return float(max(1, 0 if mat.ndim != 2 else mat.shape[1]))
+    mat = mat - np.nanmean(mat, axis=0)
+    mat = np.where(np.isfinite(mat), mat, 0.0)
+    sd = mat.std(axis=0, ddof=1)
+    sd[sd < 1e-12] = 1.0
+    corr = np.corrcoef((mat / sd).T)
+    corr = np.where(np.isfinite(corr), corr, 0.0)
+    np.fill_diagonal(corr, 1.0)
+    ev = np.linalg.eigvalsh(corr)
+    ev = np.clip(ev, 0.0, None)
+    s1, s2 = float(ev.sum()), float((ev * ev).sum())
+    return float(s1 * s1 / s2) if s2 > 1e-12 else float(mat.shape[1])
+
+
+def cluster_library(series: dict[str, np.ndarray], scores: dict[str, float],
+                    *, corr_cut: float = 0.70, max_clusters: int = 15,
+                    ) -> tuple[list[str], dict[str, int]]:
+    """Diversified library: average-linkage clustering at distance 1-|corr|, one
+    representative per cluster (max score), clusters ordered by their
+    representative's score, capped at max_clusters.
+
+    Replaces the greedy admit() walk for library formation: greedy binary
+    rejection is path-dependent (at 0.70 a family collapses to one member AND
+    chains out moderate relatives; at 0.90 family members enter in noise order).
+    Same 0.70 orthogonality notion as the report, different aggregation.
+    """
+    from scipy.cluster.hierarchy import fcluster, linkage
+    from scipy.spatial.distance import squareform
+    ids = [k for k in series if np.isfinite(series[k]).any()]
+    if not ids:
+        return [], {}
+    if len(ids) == 1:
+        return ids, {ids[0]: 1}
+    mat = np.column_stack([np.where(np.isfinite(series[k]), series[k], 0.0) for k in ids])
+    sd = mat.std(axis=0, ddof=1)
+    sd[sd < 1e-12] = 1.0
+    corr = np.corrcoef(((mat - mat.mean(axis=0)) / sd).T)
+    corr = np.where(np.isfinite(corr), corr, 0.0)
+    np.fill_diagonal(corr, 1.0)
+    dist = np.clip(1.0 - np.abs(corr), 0.0, 2.0)
+    Z = linkage(squareform(dist, checks=False), method="average")
+    labels = fcluster(Z, t=1.0 - corr_cut, criterion="distance")
+    assign = {fid: int(lab) for fid, lab in zip(ids, labels)}
+    reps: dict[int, str] = {}
+    for fid, lab in assign.items():
+        if lab not in reps or scores.get(fid, -1e18) > scores.get(reps[lab], -1e18):
+            reps[lab] = fid
+    ordered = sorted(reps.values(), key=lambda f: scores.get(f, -1e18), reverse=True)
+    return ordered[:max_clusters], assign
+
+
+def paired_diff_se(diff: np.ndarray, *, block: int = 21, n_boot: int = 2000,
+                   seed: int = 7) -> float:
+    """SE of the mean of a paired daily-return difference via circular moving-block
+    bootstrap (block=21 bars covers monthly dependence). Drives the combiner
+    default-with-margin rule: a challenger must beat the default by >= 1 SE."""
+    d = np.asarray(diff, dtype=float)
+    d = d[np.isfinite(d)]
+    n = len(d)
+    if n < block * 2:
+        return float("inf")
+    rng = np.random.default_rng(seed)
+    n_blocks = int(math.ceil(n / block))
+    means = np.empty(n_boot)
+    for b in range(n_boot):
+        starts = rng.integers(0, n, size=n_blocks)
+        idx = (starts[:, None] + np.arange(block)[None, :]).ravel() % n
+        means[b] = d[idx[:n]].mean()
+    return float(means.std(ddof=1))
 
 
 def passes_tstat(ic_series: "array-like", gate: float = TSTAT_GATE) -> bool:
@@ -466,20 +611,31 @@ def factor_gate_report(
     horizon_bars: int = 1,
     skip_bars: int | None = None,
     tstat_gate: float = HLZ_TSTAT,
-    icir_upper: float = 1.0,
+    icir_upper: float = 0.6,
     icir_lower: float | None = None,
+    ic_mean_upper: float = 0.10,
     adf_alpha: float = 0.05,
     adf_pass_frac: float = 0.5,
     dsr_gate: float = 0.95,
     autocorr_gate: float = 0.8,
+    stability_year_frac: float = 0.75,
+    stability_roll_frac: float = 0.55,
     sr_var_trials: float | None = None,
     style_flag: float = 0.6,
 ) -> dict:
     """Assemble every statistic + boolean gate of report Table 4 into one dict.
 
-    Gates:
-      admissible = tstat_pass AND icir_band_pass AND adf_pass AND dsr_pass
+    Gates (revised 2026-07-02, registered deviation from Table 4):
+      admissible = tstat_pass AND tripwire_pass AND stability_pass AND dsr_pass
                    AND autocorr_pass
+    ADF is computed and reported as a DIAGNOSTIC but no longer gates: per-name
+    ADF of factor LEVELS tests level mean-reversion, which cross-sectional
+    ranking is invariant to, contradicts the autocorr>=0.7 persistence gate,
+    and empirically anti-selected the strongest (persistent momentum) family in
+    exp_3. Its place in the conjunction is taken by ic_stability — sign
+    consistency of the predictive relation across years and rolling windows.
+    Tripwires: daily ICIR <= 0.6 and mean IC <= 0.10 (on 49 names the IC sd is
+    floored near 0.147, so the old 1.0 bound could never fire).
 
     Notes on the statistics (fixes of 2026-07-01):
       * The IC series is computed against the FORWARD residual return
@@ -521,48 +677,58 @@ def factor_gate_report(
     ret_arr = np.asarray(ls_returns, dtype=float)
 
     tstat = ic_tstat_of(ics)
-    tstat_nw = ic_tstat_nw(ics)
+    nw_l = nw_lags_for(ics)
+    tstat_nw = ic_tstat_nw(ics, lags=nw_l)
+    pval_nw = ic_pval_nw(ics, lags=nw_l)
     icir_val = icir_of(ics)
+    ic_mean = float(ics.mean()) if len(ics) else 0.0
     adf_f = adf_by_name(F_wide, alpha=adf_alpha)
-    adf_r = adf_by_name(resid_wide, alpha=adf_alpha)
+    stab = ic_stability(ics, min_year_frac=stability_year_frac,
+                        roll_pos_frac=stability_roll_frac)
     dsr = deflated_sharpe(ret_arr, n_trials=n_trials, sr_var_trials=sr_var_trials)
     ac = rank_autocorr(F_wide)
 
     ic_tstat_pass = tstat_nw >= tstat_gate
     hlz_pass = tstat_nw >= HLZ_TSTAT
-    icir_band_pass = (icir_val <= icir_upper
-                      and (icir_lower is None or icir_val >= icir_lower))
-    adf_pass = (adf_f["median_p"] < adf_alpha and adf_f["frac_pass"] >= adf_pass_frac
-                and adf_r["median_p"] < adf_alpha and adf_r["frac_pass"] >= adf_pass_frac)
+    tripwire_pass = (icir_val <= icir_upper and abs(ic_mean) <= ic_mean_upper
+                     and (icir_lower is None or icir_val >= icir_lower))
+    stability_pass = bool(stab["stability_pass"])
+    adf_pass = (adf_f["median_p"] < adf_alpha and adf_f["frac_pass"] >= adf_pass_frac)
     dsr_pass = dsr >= dsr_gate
     autocorr_pass = ac >= autocorr_gate
 
-    admissible = ic_tstat_pass and icir_band_pass and adf_pass and dsr_pass and autocorr_pass
+    admissible = (ic_tstat_pass and tripwire_pass and stability_pass
+                  and dsr_pass and autocorr_pass)
 
     report: dict = {
-        "ic_mean": float(ics.mean()) if len(ics) else 0.0,
+        "ic_mean": ic_mean,
         "ic_bars": float(len(ics)),
         "ic_tstat": tstat,
         "ic_tstat_nw": tstat_nw,
+        "ic_pval_nw": pval_nw,
+        "nw_lags": float(nw_l),
         "icir": icir_val,
         "icir_annualized": icir_val * math.sqrt(252.0),
         "adf_median_p_factor": adf_f["median_p"],
         "adf_frac_pass_factor": adf_f["frac_pass"],
-        "adf_median_p_resid": adf_r["median_p"],
-        "adf_frac_pass_resid": adf_r["frac_pass"],
+        "ic_year_sign_frac": stab["year_sign_frac"],
+        "ic_roll_pos_frac": stab["roll_pos_frac"],
         "deflated_sharpe": dsr,
         "rank_autocorr": ac,
         "ic_tstat_pass": ic_tstat_pass,
         "hlz_pass": hlz_pass,
-        "icir_band_pass": icir_band_pass,
-        "adf_pass": adf_pass,
+        "icir_band_pass": tripwire_pass,
+        "stability_pass": stability_pass,
+        "adf_pass": adf_pass,     # diagnostic only (not in admissible) since 2026-07-02
         "dsr_pass": dsr_pass,
         "autocorr_pass": autocorr_pass,
         "admissible": admissible,
     }
 
     if style_signals is not None:
-        factor_vec = F_wide.values.ravel()
+        # ranks, not raw values: styles are pct-ranked panels, and a monotone-nonlinear
+        # factor (exp(momentum)) is rank-identical while raw-Pearson-dissimilar
+        factor_vec = F_wide.rank(axis=1, pct=True).values.ravel()
         overlap = style_overlap(factor_vec, style_signals, flag=style_flag)
         report["style_proxy"] = any(overlap.values())
         for style_name, flagged in overlap.items():

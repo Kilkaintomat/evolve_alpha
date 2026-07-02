@@ -7,9 +7,13 @@ evolution fitness never saw:
   * behavioral look-ahead check: static source scan + prefix-replay consistency (hard gate);
   * Newey-West t-stat of the daily IC series on forward market-residual returns
     (Harvey-Liu-Zhu multiple-testing level 3.0 by default);
-  * per-stock ADF stationarity of factor values and residual returns;
-  * Deflated Sharpe of the factor's long-short book with n_trials = every candidate the run
-    evaluated (from exp_meta.json) and the cross-trial Sharpe variance;
+  * IC-stability (sign consistency across years + rolling windows) — replaced the
+    per-stock ADF of factor levels in the admissible conjunction 2026-07-02 (ADF tests a
+    property ranking is invariant to and anti-selected persistent factors; kept as a
+    reported diagnostic);
+  * Deflated Sharpe of the V1 selection series with n_trials = EFFECTIVE trials
+    (participation ratio of the candidates' correlation spectrum — clones and family
+    members are discounted) and the cross-candidate val-Sharpe variance;
   * rank autocorrelation >= 0.8 (turnover discipline);
   * daily-ICIR upper bound as a too-good-to-be-true tripwire;
   * style-overlap flags against canonical momentum / reversal / volatility / beta / size /
@@ -39,8 +43,8 @@ sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # factor code resolves 
 from foundation.panel_loader import load_panel
 from foundation.market_series import market_return, market_clean_enabled
 from foundation.eval_protocol import EVAL_PROTOCOL
-from foundation.splits import SIM_START, VAL_START
-from foundation.tz_walkforward import run_walkforward
+from foundation.splits import SIM_START, V1_END, V2_START, VAL_START
+from foundation.tz_walkforward import book_side, run_walkforward, selection_series
 from factor_research.ic_metrics import residualize_returns, ic_series, icir
 from factor_research import pool
 from factor_research.dedup import DEFAULT_THRESHOLD, dedup_codes
@@ -143,8 +147,17 @@ def main() -> None:
                     help="Deflated Sharpe floor (relaxed 0.5 / strict 0.95)")
     ap.add_argument("--autocorr-gate", type=float, default=None,
                     help="rank-autocorr floor (relaxed 0.7 / strict 0.8)")
-    ap.add_argument("--icir-upper", type=float, default=1.0)
+    ap.add_argument("--icir-upper", type=float, default=0.6,
+                    help="daily-ICIR tripwire (on 49 names the old 1.0 could never fire)")
+    ap.add_argument("--fdr-q", type=float, default=0.10,
+                    help="Benjamini-Hochberg FDR level for the relaxed-mode IC gate")
     ap.add_argument("--style-flag", type=float, default=0.6)
+    ap.add_argument("--book", choices=["long_only", "long_short"], default=None,
+                    help="selection book; default follows ALPHA_BOOK so gates can't "
+                         "silently diverge from the fitness/champion book")
+    ap.add_argument("--allow-fallback", action="store_true",
+                    help="permit the soft fallback (top-N leak-clean by t) when the hard "
+                         "gates admit nothing; pre-registered runs must NOT set this")
     ap.add_argument("--fallback-top", type=int, default=100,
                     help="soft mode: leak-clean candidates kept when hard gates admit nothing")
     ap.add_argument("--dedup-threshold", type=float, default=DEFAULT_THRESHOLD,
@@ -163,6 +176,9 @@ def main() -> None:
             setattr(args, key, val)
     if args.gates == "paper_strict":
         args.strict = True          # verbatim mode never soft-falls-back
+    if args.book:
+        os.environ["ALPHA_BOOK"] = "long_short" if args.book == "long_short" else "long"
+    book = book_side()
 
     clean = market_clean_enabled(args.market)
     crit = args.criterion
@@ -202,48 +218,107 @@ def main() -> None:
     print(f"stage2: exp_{args.exp}, {len(factors)} candidates, n_trials={n_trials}, "
           f"market={'resid' if clean else 'raw'}, strict={args.strict}")
 
-    # VAL panel with warmup: gate statistics live on val rows only; the ТЗ walk-forward
-    # (long-only top-K book, 70/30/30 windows) produces the selection return series.
+    # V1 panel rows only (anti-reuse split, registered deviation): every stage-2
+    # statistic and every series stage-3 consumes for library formation lives on
+    # V1 = 2020..2022; V2 (2023) is reserved for the combiner race / champion ordering.
     val_panel = load_panel("val", include_warmup=True)
     ret_val = val_panel["ret"].unstack("secid")
     target_val = (residualize_returns(ret_val, market_return(val_panel),
                                       window_bars=EVAL_PROTOCOL.beta_window_bars)
                   if clean else ret_val)
-    val_dates = ret_val.index[ret_val.index >= VAL_START]
+    val_dates = ret_val.index[(ret_val.index >= VAL_START) & (ret_val.index <= V1_END)]
     resid_val = target_val.loc[val_dates]
-
-    # train panel: Deflated Sharpe needs the fitness-span series the candidate was bred on.
-    train_panel = load_panel("train")
+    mkt_val = market_return(val_panel).reindex(val_dates).fillna(0.0)
 
     styles = _style_signals(val_panel, val_dates)
 
+    # PASS 1 — per candidate: leak check, V1 walk-forward book, book-aware selection
+    # series. The cross-candidate quantities the DSR needs (effective trial count,
+    # val-Sharpe dispersion) only exist after this pass, hence two passes.
     rows: dict[str, dict] = {}
     val_series: dict[str, np.ndarray] = {}
+    pass1: dict[str, dict] = {}
     for f in factors:
         fid = f["id"]
         try:
             leak = check_factor_code(f["code"], val_panel)
             F_val = _factor_wide(f["code"], val_panel).astype(float)
-            wf_val = run_walkforward(val_panel, F_val, sim_start=VAL_START)
-            # market-excess series for PBO/correlation: long-only books share the market
-            # beta, comparisons must run on each factor's own selection alpha
-            mkt_val = market_return(val_panel).reindex(val_dates).fillna(0.0)
-            net_val = wf_val.daily["ret"].reindex(val_dates).fillna(0.0) - mkt_val
+            wf_val = run_walkforward(val_panel, F_val, sim_start=VAL_START, sim_stop=V1_END)
+            sel = selection_series(wf_val.daily, mkt_val, book).reindex(val_dates).fillna(0.0)
+            pass1[fid] = {"leak": leak, "wf": wf_val,
+                          "F_val": F_val.reindex(columns=ret_val.columns).reindex(val_dates)}
+            val_series[fid] = sel.values
+        except Exception as exc:  # noqa: BLE001 - archived code is untrusted; record and skip
+            rows[fid] = {"error": f"{type(exc).__name__}: {exc}", "admissible": False,
+                         "leak_ok": False}
+            print(f"  skip {fid[:8]}: {exc!r:.90}")
 
-            wf_fit = run_walkforward(train_panel, _factor_wide(f["code"], train_panel),
-                                     sim_start=SIM_START)
-            net_fit = wf_fit.daily["ret"].fillna(0.0)
+    # Value-level dedup: AST-different twins with (near-)identical signals survive the
+    # structural filter but are one trial and one library slot. |corr| >= 0.995 on the
+    # stacked V1 factor values; the earlier (higher archive fitness) twin is kept.
+    kept_order = [f["id"] for f in factors if f["id"] in pass1]
+    value_dups: dict[str, str] = {}
+    for i, a in enumerate(kept_order):
+        if a in value_dups:
+            continue
+        va = pass1[a]["F_val"].values.ravel()
+        for b in kept_order[i + 1:]:
+            if b in value_dups:
+                continue
+            vb = pass1[b]["F_val"].values.ravel()
+            m = np.isfinite(va) & np.isfinite(vb)
+            if m.sum() < 100:
+                continue
+            c = np.corrcoef(va[m], vb[m])[0, 1]
+            if np.isfinite(c) and abs(c) >= 0.995:
+                value_dups[b] = a
+    for b, a in value_dups.items():
+        print(f"  value-dedup: {b[:8]} ~ {a[:8]} (|corr|>=0.995)")
+        pass1.pop(b, None)
+        val_series.pop(b, None)
 
-            F_val = F_val.reindex(columns=ret_val.columns).reindex(val_dates)
+    # Honest multiplicity for the DSR: effective independent trials from the candidates'
+    # V1 series correlation structure, and val-Sharpe dispersion across ALL candidates
+    # (the archive-survivor sharpes from exp_meta are validity-truncated from below).
+    per_bar_sharpes = []
+    for fid in val_series:
+        s = val_series[fid]
+        sd = float(np.std(s, ddof=1))
+        per_bar_sharpes.append(float(np.mean(s)) / sd if sd > 1e-12 else 0.0)
+    if len(val_series) >= 2:
+        n_eff = pool.effective_trials(np.column_stack(list(val_series.values())))
+        if len(per_bar_sharpes) > 3:
+            sr_var_trials = float(np.var(np.asarray(per_bar_sharpes), ddof=1))
+        # DSR multiplicity = number of correlation clusters at 0.70 (score-free count;
+        # representatives are re-picked by NW t after pass 2). The participation ratio
+        # collapses under the candidates' common variance (112 books -> 2.4 on exp_3)
+        # and is kept as a diagnostic, not as the trial count.
+        _reps0, _ = pool.cluster_library(val_series, {fid: 0.0 for fid in val_series},
+                                         corr_cut=0.70, max_clusters=10 ** 6)
+        n_clusters_dsr = len(_reps0)
+    else:
+        n_eff = float(max(1, len(val_series)))
+        n_clusters_dsr = len(val_series)
+    n_trials_dsr = max(2, int(n_clusters_dsr))
+    print(f"multiplicity: {len(val_series)} candidates -> {n_clusters_dsr} corr-clusters "
+          f"(DSR n={n_trials_dsr}); participation ratio {n_eff:.1f}; book={book}")
+
+    # PASS 2 — gate battery per candidate on the V1 selection series.
+    fwd_val = resid_val.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
+    for f in factors:
+        fid = f["id"]
+        if fid not in pass1:
+            continue
+        try:
+            leak, wf_val, F_val = pass1[fid]["leak"], pass1[fid]["wf"], pass1[fid]["F_val"]
             rep = pool.factor_gate_report(
-                F_val, resid_val, ls_returns=net_fit.values, n_trials=n_trials,
+                F_val, resid_val, ls_returns=val_series[fid], n_trials=n_trials_dsr,
                 style_signals=styles, horizon_bars=EVAL_PROTOCOL.horizon_bars,
                 tstat_gate=args.tstat_gate, icir_upper=args.icir_upper,
                 adf_alpha=args.adf_alpha, adf_pass_frac=args.adf_pass_frac,
                 dsr_gate=args.dsr_gate, autocorr_gate=args.autocorr_gate,
                 sr_var_trials=sr_var_trials, style_flag=args.style_flag,
             )
-            fwd_val = resid_val.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
             rep["leak_ok"] = bool(leak["ok"])
             rep["leak_static_findings"] = leak["static_findings"]
             rep["leak_replay"] = leak["replay"]
@@ -255,48 +330,89 @@ def main() -> None:
             rep["sortino_val"] = float(wf_val.metrics.get("sortino", float("nan")))
             rep["rank_icir_val"] = float(icir(F_val, fwd_val, method="spearman"))
             rep["rank_ic_val"] = float(ic_series(F_val, fwd_val, method="spearman").mean())
-            rep["calmar_fit"] = float(wf_fit.metrics["calmar"])
-            rep["sharpe_fit"] = float(wf_fit.metrics["sharpe"])
+            # fitness-span diagnostics come from the archive metrics (the extra TRAIN
+            # walk-forward per candidate bought nothing: DSR now lives on V1)
+            am = f.get("metrics", {})
+            rep["calmar_fit"] = float(am.get("calmar", float("nan")))
+            rep["sharpe_fit"] = float(am.get("sharpe", float("nan")))
             rep["admissible"] = bool(rep["admissible"] and rep["leak_ok"])
             rows[fid] = rep
-            val_series[fid] = net_val.values
-        except Exception as exc:  # noqa: BLE001 - archived code is untrusted; record and skip
+        except Exception as exc:  # noqa: BLE001
             rows[fid] = {"error": f"{type(exc).__name__}: {exc}", "admissible": False,
                          "leak_ok": False}
             print(f"  skip {fid[:8]}: {exc!r:.90}")
 
-    # Pool-level PBO across candidates on val (CSCV): does picking the best in-sample
-    # candidate tend to pick a below-median one out-of-sample?
-    pool_pbo = float("nan")
+    # Relaxed-mode multiplicity: Benjamini-Hochberg FDR across the candidate battery on
+    # one-sided NW p-values (a fixed t>=2 across ~100+ candidates admits ~3 false
+    # positives under the null). paper_strict keeps the HLZ 3.0 constant instead.
+    if args.gates == "research_relaxed":
+        pvals = {fid: r["ic_pval_nw"] for fid, r in rows.items()
+                 if not r.get("error") and "ic_pval_nw" in r}
+        fdr_keep = pool.bh_fdr(pvals, q=args.fdr_q)
+        for fid, r in rows.items():
+            r["fdr_pass"] = fid in fdr_keep
+            if r.get("admissible") and fid not in fdr_keep:
+                r["admissible"] = False
+
+    # Pool-level PBO (CSCV) on cluster MEDOIDS: with near-clone columns the in-sample
+    # argmax's out-of-sample rank is held up mechanically by its family, so the full
+    # matrix understates selection risk. One representative per correlation cluster
+    # (cut 0.70, by NW t) is the honest column set; the full-matrix value is reported
+    # alongside for continuity.
+    pool_pbo = pool_pbo_full = float("nan")
+    n_clusters = 0
     if len(val_series) >= 2:
-        mat = np.column_stack([val_series[k] for k in sorted(val_series)])
-        pool_pbo = float(pool.pbo_cscv(mat, n_blocks=16))
+        mat_full = np.column_stack([val_series[k] for k in sorted(val_series)])
+        pool_pbo_full = float(pool.pbo_cscv(mat_full, n_blocks=16))
+        t_scores = {fid: rows.get(fid, {}).get("ic_tstat_nw", -1e18) for fid in val_series}
+        medoids, cluster_assign = pool.cluster_library(
+            val_series, t_scores, corr_cut=0.70, max_clusters=10 ** 6)
+        n_clusters = len(medoids)
+        for fid, r in rows.items():
+            if fid in cluster_assign:
+                r["corr_cluster"] = cluster_assign[fid]
+        if len(medoids) >= 2:
+            mat_med = np.column_stack([val_series[k] for k in medoids])
+            pool_pbo = float(pool.pbo_cscv(mat_med, n_blocks=16))
+        else:
+            pool_pbo = pool_pbo_full
     pbo_pass = bool(pool_pbo < 0.5) if np.isfinite(pool_pbo) else False
 
     hard_admitted = [fid for fid, r in rows.items() if r.get("admissible")]
     mode = "strict" if args.strict else "soft"
-    if hard_admitted or args.strict:
-        admitted = hard_admitted
-    else:
-        clean_rows = [(fid, r) for fid, r in rows.items()
-                      if r.get("leak_ok") and not r.get("error")
-                      and r.get("icir_band_pass", True) and r.get("autocorr_pass", False)]
-        clean_rows.sort(key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True)
-        admitted = [fid for fid, _ in clean_rows[:args.fallback_top]]
-        mode = "soft-fallback"
-        print(f"WARNING: no candidate clears the hard Table-4 gates; "
-              f"falling back to top {len(admitted)} leak-clean by NW t-stat.")
+    admitted = hard_admitted
+    if args.gates == "paper_strict" and not pbo_pass:
+        # in the verbatim reporting regime an overfit pool fails wholesale
+        print(f"PAPER_STRICT: pool PBO {pool_pbo:.2f} >= 0.5 — admitting nothing.")
+        admitted = []
+        mode = "strict-pbo-fail"
+    elif not hard_admitted and not args.strict:
+        if args.allow_fallback:
+            clean_rows = [(fid, r) for fid, r in rows.items()
+                          if r.get("leak_ok") and not r.get("error")
+                          and r.get("icir_band_pass", True) and r.get("autocorr_pass", False)]
+            clean_rows.sort(key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True)
+            admitted = [fid for fid, _ in clean_rows[:args.fallback_top]]
+            mode = "soft-fallback"
+            print(f"WARNING: no candidate clears the hard gates; --allow-fallback given — "
+                  f"taking top {len(admitted)} leak-clean by NW t-stat.")
+        else:
+            print("no candidate clears the hard gates and --allow-fallback is not set: "
+                  "admitting nothing (pre-registered discipline).")
 
     out_dir = EXPERIMENTS / f"exp_{args.exp}"
     report = {
         "params": {k: getattr(args, k.replace("-", "_")) for k in
                    ("tstat_gate", "adf_alpha", "adf_pass_frac", "dsr_gate", "autocorr_gate",
-                    "icir_upper", "style_flag", "strict")} | {
-            "criterion": crit,
-            "n_trials": n_trials, "sr_var_trials": sr_var_trials,
+                    "icir_upper", "fdr_q", "style_flag", "strict")} | {
+            "criterion": crit, "book": book,
+            "selection_span": f"{val_dates[0].date()}..{val_dates[-1].date()} (V1)",
+            "n_trials_archive": n_trials, "n_eff": n_eff, "n_trials_dsr": n_trials_dsr,
+            "sr_var_trials": sr_var_trials,
             "market_clean": "resid" if clean else "noresid",
             "protocol": EVAL_PROTOCOL.fingerprint()},
-        "pool_pbo": pool_pbo, "pool_pbo_pass": pbo_pass,
+        "value_duplicates": value_dups, "n_corr_clusters": n_clusters,
+        "pool_pbo": pool_pbo, "pool_pbo_full": pool_pbo_full, "pool_pbo_pass": pbo_pass,
         "mode": mode, "gates": args.gates, "admitted": admitted, "hard_admitted": hard_admitted,
         "thresholds": {"tstat": args.tstat_gate, "dsr": args.dsr_gate,
                        "adf_pass_frac": args.adf_pass_frac, "autocorr": args.autocorr_gate},
@@ -309,22 +425,27 @@ def main() -> None:
               else "RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates")
     lines = [f"# Stage 2 report: exp_{args.exp}", "",
              f"- **GATE REGIME: {banner}** "
-             f"(t>={args.tstat_gate}, DSR>={args.dsr_gate}, ADF>={args.adf_pass_frac}, "
-             f"autocorr>={args.autocorr_gate})",
-             f"- candidates: {len(rows)}; n_trials (DSR): {n_trials}; criterion: {crit}",
-             f"- pool PBO (CSCV, val): {pool_pbo:.3f} ({'pass' if pbo_pass else 'FAIL'} < 0.5)",
+             f"(t>={args.tstat_gate} + FDR q<={args.fdr_q} [relaxed], DSR>={args.dsr_gate}, "
+             f"IC-stability, autocorr>={args.autocorr_gate}; ADF diagnostic-only)",
+             f"- book: {book}; selection span: V1 {val_dates[0].date()}..{val_dates[-1].date()} "
+             f"(V2 2023 reserved for the combiner race)",
+             f"- candidates: {len(rows)}; archive trials: {n_trials}; "
+             f"corr-clusters (DSR n): {n_trials_dsr}; participation ratio: {n_eff:.1f}; "
+             f"criterion: {crit}",
+             f"- pool PBO (CSCV, {n_clusters} cluster medoids): {pool_pbo:.3f} "
+             f"({'pass' if pbo_pass else 'FAIL'} < 0.5); full-matrix: {pool_pbo_full:.3f}",
              f"- mode: {mode}; admitted: {len(admitted)}", "",
-             f"| id | leak | t_NW(val) | ICIR(val) | ADF | DSR(tv) | autocorr | style | {crit}(val) | admissible |",
-             "|----|------|-----------|-----------|-----|---------|----------|-------|-------------|------------|"]
+             f"| id | leak | t_NW(v1) | stab | DSR(v1) | autocorr | style | {crit}(v1) | admissible |",
+             "|----|------|----------|------|---------|----------|-------|------------|------------|"]
     for fid, r in sorted(rows.items(), key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True):
         if r.get("error"):
-            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | | no |")
+            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | no |")
             continue
         style_flags = [k.replace("style_overlap_", "") for k, v in r.items()
                        if k.startswith("style_overlap_") and v]
         lines.append(
             f"| {fid[:8]} | {'ok' if r['leak_ok'] else 'LEAK'} | {r['ic_tstat_nw']:+.2f} | "
-            f"{r['icir']:+.3f} | {'ok' if r['adf_pass'] else 'no'} | {r['deflated_sharpe']:.2f} | "
+            f"{'ok' if r.get('stability_pass') else 'no'} | {r['deflated_sharpe']:.2f} | "
             f"{r['rank_autocorr']:.3f} | {','.join(style_flags) or '-'} | "
             f"{r['criterion_val']:+.3f} | {'YES' if fid in admitted else 'no'} |")
     (out_dir / "stage2_report.md").write_text("\n".join(lines) + "\n")

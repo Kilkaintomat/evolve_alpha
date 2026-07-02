@@ -4,7 +4,7 @@ specs:
   # the key): ALPHA_FITNESS_METRIC = sharpe | rank_ic (x100) | net_pnl flips the metric;
   # ALPHA_BOOK = long (п.10 'лонги', default) | long_short (п.10 'шорты') flips the book.
   fitness:
-    description: "Primary fitness (ТЗ п.7): Calmar (default; flags switch metric/book) of the ТЗ walk-forward — top-K book (long-only or long-short per ALPHA_BOOK) with RUONIA cash, 70/30/30 windows, minitests from 2014, T+1 fills, 0.03% fee, dividends*0.87, splits"
+    description: "Primary fitness (ТЗ п.7): metric named by the launch flag — Calmar of the ТЗ walk-forward book (default) | Sharpe over RUONIA | RankIC x100 (pp) | net PnL; book long-only or long-short per ALPHA_BOOK; 70/30/30 windows, minitests from 2014, T+1 fills, 0.03% fee"
     decimals: 3
     is_primary: true
     higher_is_better: true
@@ -33,7 +33,7 @@ specs:
     include_in_prompts: true
   # --- portfolio diagnostics ---
   calmar:
-    description: "Annualized return over max drawdown of the long-short portfolio"
+    description: "Annualized return over max drawdown of the ТЗ walk-forward book (equals fitness in calmar mode)"
     decimals: 3
     is_primary: false
     higher_is_better: true

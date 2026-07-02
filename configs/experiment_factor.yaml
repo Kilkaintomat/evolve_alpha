@@ -1,3 +1,6 @@
+# DEPRECATED (2026-07-02): этот файл описывает раннюю 5-минутную концепцию и НЕ
+# используется. Рабочий конфиг: src/gigaevo_core/config/experiment/alpha_factors.yaml
+# (дневные бары, фитнес = ТЗ walk-forward Calmar, оси factor_3d).
 # Experiment: single-stock alpha-factor mining on MOEX (5-minute TQBR bars).
 #
 # Data is 5-min bars indexed (begin, secid); the working horizon (resample) and the eval
