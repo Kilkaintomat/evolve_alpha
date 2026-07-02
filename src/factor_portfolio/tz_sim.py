@@ -52,6 +52,7 @@ class TZParams:
     gross_long: float = 1.0              # LS: long-leg gross as a fraction of equity
     gross_short: float = 1.0             # LS: short-leg gross (1.0/1.0 = dollar-neutral)
     borrow_spread: float = BORROW_SPREAD # LS: short carry over RUONIA, annual (ACT/365)
+    weight_scheme: str = "topk"          # "topk" | "signal" (report _2: w_i = s_i/sum|s_j|)
 
 
 @dataclass
@@ -138,8 +139,34 @@ def target_weights_long_short(scores: np.ndarray, tradeable: np.ndarray, p: TZPa
     return w
 
 
+def target_weights_signal(scores: np.ndarray, tradeable: np.ndarray, p: TZParams) -> np.ndarray:
+    """Report-_2 continuous transformer: rank -> s in [-1,1] -> w_i = s_i / sum|s_j|.
+
+    The cross-section is rank-mapped to a centered confidence s (2*rank_pct - 1, then
+    demeaned so the book is exactly money-balanced), and the weight is s over the sum of
+    absolute confidences: sign = side, |s| = fraction of capital, s = +/-1 saturation.
+    Continuous entry by default (the report's three-class +1/0/-1 is a coarse special
+    case). Gross = sum|w| = 1.0 of equity; per-name cap of п.10 still applies.
+    """
+    w = np.zeros(len(scores))
+    valid = np.isfinite(scores) & tradeable
+    n = int(valid.sum())
+    if n < 4:
+        return w
+    order = scores[valid].argsort().argsort().astype(float)   # 0..n-1 among valid
+    s = 2.0 * (order + 1.0) / n - 1.0
+    s -= s.mean()
+    denom = np.abs(s).sum()
+    if denom < 1e-12:
+        return w
+    w[valid] = s / denom
+    return np.clip(w, -p.per_name_cap, p.per_name_cap)
+
+
 def target_weights(scores: np.ndarray, tradeable: np.ndarray, p: TZParams) -> np.ndarray:
-    """Dispatch per TZParams.side — the п.10 'быстрая замена логики' seam."""
+    """Dispatch per TZParams — the п.10 'быстрая замена логики' seam."""
+    if p.weight_scheme == "signal":
+        return target_weights_signal(scores, tradeable, p)
     if p.side == "long_short":
         return target_weights_long_short(scores, tradeable, p)
     return target_weights_long(scores, tradeable, p)
@@ -231,8 +258,9 @@ class TZPortfolioSim:
                 self.cash += float(np.nansum(shorts * div_row))          # negative: debit
             # 3) п.10: idle cash accrues RUONIA
             self.cash *= 1.0 + d.ruonia_daily[i]
-            # 3b) LS: перенос шорта стоит RUONIA + borrow_spread годовых на его стоимость
-            if p.side == "long_short" and (self.shares < 0).any():
+            # 3b) LS/signal: перенос шорта стоит RUONIA + borrow_spread годовых на его стоимость
+            if (p.side == "long_short" or p.weight_scheme == "signal") \
+                    and (self.shares < 0).any():
                 px_mark = d.close_ffill[i]
                 short_mv = float(np.nansum(np.where(self.shares < 0,
                                                     -self.shares * px_mark, 0.0)))
@@ -240,11 +268,18 @@ class TZPortfolioSim:
                                          + p.borrow_spread * d.cal_day_frac[i])
             # 4) п.9: fill yesterday's decision at today's prices
             fee = self._execute(i, p) if self.pending is not None else 0.0
-            # 5) decide for tomorrow; п.8: order only when the composition changes
+            # 5) decide for tomorrow. п.8: top-K книги ордерят только при смене состава;
+            # непрерывная signal-схема пересматривает ВЕСА на каждом ребалансе (отчёт _2:
+            # "на нём ... обновляются веса"), а мелкие поправки ниже шага п.9 отсекает
+            # threshold в _execute — состав меняется редко, дрейф весов докупается редко.
             w = target_weights(scores_by_row[i], d.tradeable[i], p)
-            want = frozenset((int(j), 1 if w[j] > 0 else -1) for j in np.flatnonzero(w != 0))
-            if want != self.held_set:
+            if p.weight_scheme == "signal":
                 self.pending = w
+            else:
+                want = frozenset((int(j), 1 if w[j] > 0 else -1)
+                                 for j in np.flatnonzero(w != 0))
+                if want != self.held_set:
+                    self.pending = w
             eq = self.equity(i)
             rows.append((d.dates[i], eq, fee, len(self.held_set), self.cash / eq if eq > 0 else 1.0))
         out = pd.DataFrame(rows, columns=["date", "equity", "fee", "n_held", "cash_frac"]) \

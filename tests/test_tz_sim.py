@@ -230,3 +230,48 @@ class TestLongShortBook:
         sim.run(0, 10, TZParams(top_k=2), scores)
         assert (sim.shares >= 0).all()
         assert out["equity"].iloc[-1] > 0
+
+
+class TestSignalWeightScheme:
+    """Report-_2 continuous transformer: s in [-1,1], w = s/sum|s|, money-balanced."""
+
+    def _p(self):
+        return TZParams(weight_scheme="signal", borrow_spread=0.0)
+
+    def test_weights_money_balanced_and_signed(self):
+        from factor_portfolio.tz_sim import target_weights_signal
+        rng = np.random.default_rng(2)
+        scores = rng.standard_normal(20)
+        w = target_weights_signal(scores, np.ones(20, dtype=bool), self._p())
+        assert abs(w.sum()) < 1e-9                    # centered: beta ~ 0 by construction
+        assert abs(np.abs(w).sum() - 1.0) < 1e-9      # gross = 100% of equity
+        assert w[np.argmax(scores)] > 0 > w[np.argmin(scores)]
+        assert np.abs(w).max() <= 0.20 + 1e-12        # п.10 cap
+
+    def test_continuous_entry_scales_with_confidence(self):
+        from factor_portfolio.tz_sim import target_weights_signal
+        scores = np.arange(10, dtype=float)
+        w = target_weights_signal(scores, np.ones(10, dtype=bool), self._p())
+        mags = np.abs(w)
+        assert mags[9] > mags[6] > mags[5]            # deeper rank -> bigger stake
+
+    def test_book_trades_and_holds_shorts(self):
+        pan, px = _mk_panel(n_bars=30, n_names=6, ruonia=0.0)
+        f = _flat_factor(px, 3)
+        data = build_tz_data(pan)
+        sim = TZPortfolioSim(data)
+        scores = f.reindex(index=data.dates, columns=data.names).values
+        sim.run(0, 10, self._p(), scores)
+        assert (sim.shares > 0).any() and (sim.shares < 0).any()
+        px_now = data.close_ffill[9]
+        long_mv = float(np.where(sim.shares > 0, sim.shares * px_now, 0.0).sum())
+        short_mv = float(np.where(sim.shares < 0, -sim.shares * px_now, 0.0).sum())
+        assert long_mv == pytest.approx(short_mv, rel=0.10)   # ~dollar-neutral
+
+    def test_small_weight_drift_does_not_churn(self):
+        """п.9: непрерывные веса пересматриваются, но дельты < 1% не исполняются."""
+        pan, px = _mk_panel(n_bars=40, n_names=6, ruonia=0.0, seed=4)
+        f = _flat_factor(px, 3)                       # constant scores -> constant targets
+        out = simulate_span(pan, f, params=self._p())
+        assert out["fee"].iloc[1] > 0                 # initial build trades
+        assert float(out["fee"].iloc[3:].sum()) == 0.0  # then price drift stays under step

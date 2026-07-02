@@ -39,6 +39,13 @@ def book_side() -> str:
     raw = os.environ.get("ALPHA_BOOK", "long").strip().lower()
     return _BOOK_ALIASES.get(raw, raw)
 
+
+def weight_scheme() -> str:
+    """Portfolio former: "topk" (ТЗ п.10/п.14 discrete book, default) or "signal"
+    (report _2 continuous transformer: s in [-1,1], w_i = s_i/sum|s_j|). ALPHA_WEIGHTS."""
+    raw = os.environ.get("ALPHA_WEIGHTS", "topk").strip().lower()
+    return "signal" if raw in ("signal", "continuous", "sw") else "topk"
+
 # ONE tuning grid of the strategy layer for every book in the pipeline (the factor body
 # has no free parameters). п.14 fixes top-30 as the base case; smaller books are legal
 # (<= 30) and the val block picks among them. Unified 2026-07-02: selection books used to
@@ -59,8 +66,13 @@ class WalkForwardResult:
 
 
 def _combos(grid: dict[str, tuple]) -> list[TZParams]:
+    scheme = weight_scheme()
+    if scheme == "signal":
+        # the continuous transformer has no top_k: collapse that grid axis so the
+        # per-window tuner does not simulate identical books three times
+        grid = {k: v for k, v in grid.items() if k != "top_k"} or {"threshold": (0.01,)}
     keys = sorted(grid)
-    return [TZParams(side=book_side(), **dict(zip(keys, vals)))
+    return [TZParams(side=book_side(), weight_scheme=scheme, **dict(zip(keys, vals)))
             for vals in product(*(grid[k] for k in keys))]
 
 
