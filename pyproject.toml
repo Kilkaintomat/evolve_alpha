@@ -1,7 +1,7 @@
 [project]
-name = "evolve-strategies"
+name = "evolve-alpha"
 version = "0.1.0"
-description = "LLM evolution harness for MOEX pair-trading strategies"
+description = "LLM+MAP-Elites evolution of MOEX single-stock alpha factors under the ТЗ walk-forward protocol"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [

@@ -213,9 +213,14 @@ def main() -> None:
                              "lightgbm", "lambdarank"],
                     help="auto = report Table 5: every mode of the ladder is scored on the "
                          "VAL walk-forward and the best by criterion goes to the champion")
+    ap.add_argument("--book", choices=["long_only", "long_short"], default="long_only",
+                    help="ТЗ п.10 book for the champion: 'лонги' (default) or 'шорты' "
+                         "(top-K long + bottom-K short, dollar-neutral, RUONIA+spread carry)")
     ap.add_argument("--skip-holdout", action="store_true",
                     help="research card only; keep the deferred 2024+ sample untouched")
     args = ap.parse_args()
+    # The book mode seams through the env: tz_walkforward reads it per TZParams build.
+    os.environ["ALPHA_BOOK"] = "long_short" if args.book == "long_short" else "long"
 
     crit = args.criterion
     facs, meta, stage2 = _load_factors(args.exp)
@@ -361,6 +366,7 @@ def main() -> None:
 
     out: dict = {
         "protocol": EVAL_PROTOCOL.fingerprint(),
+        "book": args.book, "gates": (stage2 or {}).get("gates", "unknown"),
         "criterion": crit, "combiner": chosen, "combiner_mode": chosen_mode,
         "combiner_val_scores": combiner_val_scores,
         "n_trials": n_trials,

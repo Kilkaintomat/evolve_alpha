@@ -81,6 +81,32 @@ on residual returns. `ALPHA_MARKET_CLEAN=noresid` scores everywhere on raw retur
 dollar-neutral long-short construction supply market-neutrality. Set it before `run.py` for the
 evolution, and pass `--market resid|noresid` to stage 2/3 for a matching champion.
 
+## Feedback fixes (2026-07-02, external review)
+
+Six-point review addressed in one pass:
+
+1. **Long-short book implemented** (the review's top item): `tz_sim` grew `side="long_short"`
+   — top-K long + bottom-K short, dollar-neutral 100/100, per-name cap per leg, short pays
+   RUONIA+`ALPHA_BORROW_SPREAD` (default 2%/yr, ACT/365) carry and the FULL dividend, signed
+   shares through splits/fees/T+1, sign-flip counts as a composition change (п.8). Flags:
+   `ALPHA_BOOK=long|long_short` for the evolution loop, `run_stage3 --book` for the champion.
+   5 new simulator tests (127 total).
+2. **Prompt/validator mismatch killed**: task_description no longer promises a dollar-neutral
+   LS fitness while the validator scores long-only ТЗ — the FITNESS section now describes the
+   actual ТЗ walk-forward book and the launch flags; both ranking tails declared meaningful.
+3. **Product layer pinned** (README «Продуктовый слой»): the product is the alpha-factor
+   packet; long-only and long-short are the two ТЗ-п.10 monetization wrappers, and the 2024+
+   long-only flatness is a wrapper property (rate 16-21%), not a factor failure.
+4. **Gate regimes made explicit**: `run_stage2 --gates research_relaxed|paper_strict` presets;
+   the regime and its literal thresholds are stamped into the report header so a relaxed run
+   cannot be mistaken for the strict one. paper_strict = Table-4 verbatim, no soft fallback.
+5. **Reproducibility**: pyproject renamed to `evolve-alpha` with an honest description,
+   `requirements.lock.txt` (pip freeze) committed, `data/README.md` with the source-zip
+   sha256; README rewritten from the stale plan-phase text (5-min bars / RankIC-primary /
+   NotImplemented stubs) to the actual daily ТЗ pipeline.
+6. **Holdout discipline**: `RUNBOOK.md` pre-registers the next scoring run (exp_6: LS book,
+   paper_strict headline gates, success criteria, verbatim commands) before it starts.
+
 ## Audit fixes (2026-07-01, code vs report _2)
 
 * Fitness partition: train_val -> TRAIN only; VAL reserved for selection (report Table 5).

@@ -15,6 +15,7 @@ enters unless the caller explicitly passes the holdout span.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from itertools import product
 
@@ -27,6 +28,16 @@ from factor_portfolio.tz_sim import TZData, TZParams, TZPortfolioSim, build_tz_d
 MINI_TRAIN = 70
 VAL = 30
 MINITEST = 30
+
+# Book mode (п.10): "long" = стратегия 'лонги' (default), "long_short" = стратегия 'шорты'
+# (top-K long + bottom-K short, dollar-neutral). Set ALPHA_BOOK=long_short at launch.
+# Read at call time so a driver (run_stage3 --book) can flip it after import.
+_BOOK_ALIASES = {"long_only": "long", "ls": "long_short", "longshort": "long_short"}
+
+
+def book_side() -> str:
+    raw = os.environ.get("ALPHA_BOOK", "long").strip().lower()
+    return _BOOK_ALIASES.get(raw, raw)
 
 # Default tuning grid of the strategy layer (the factor body has no free parameters).
 # п.14 fixes top-30 as the base case; smaller books are legal (<= 30) and the val block
@@ -44,7 +55,8 @@ class WalkForwardResult:
 
 def _combos(grid: dict[str, tuple]) -> list[TZParams]:
     keys = sorted(grid)
-    return [TZParams(**dict(zip(keys, vals))) for vals in product(*(grid[k] for k in keys))]
+    return [TZParams(side=book_side(), **dict(zip(keys, vals)))
+            for vals in product(*(grid[k] for k in keys))]
 
 
 def _val_score(data: TZData, scores: np.ndarray, p: TZParams,

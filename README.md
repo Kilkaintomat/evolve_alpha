@@ -1,109 +1,107 @@
-# evolve_alpha
+# evolve_alpha — эволюционный поиск альфа-факторов MOEX под ТЗ-протокол
 
-Эволюционный поиск альфа-факторов и альфа-сигналов на акциях MOEX. Движок `gigaevo`
-перенесён с парного трейдинга (`../evolve_strategies`) на одиночные кросс-секционные
-факторы. Спека: `../alpha_factors_report _2.pdf`; обзор: `docs/ARCHITECTURE.md`;
-как запускать и результаты: `RESULTS.md`.
+LLM + MAP-Elites (gigaevo) эволюционирует **формулы кросс-секционных альфа-факторов** на
+дневных данных 49 акций MOEX. Каждый кандидат — детерминированная функция
+`entrypoint(panel) -> factor[begin, secid]` без обучаемых параметров; его фитнес — метрика
+портфеля, собранного по правилам `../ТЗ.txt` и прогнанного walk-forward'ом. Отобранные
+факторы проходят статистические тесты, комбинируются сводной моделью и оцениваются один
+раз на отложенной выборке. Спека отбора: `../alpha_factors_report _2.pdf`; схема:
+`docs/ARCHITECTURE.md`; журнал результатов и аудитов: `RESULTS.md`.
 
-## Что эволюционирует
+## Продуктовый слой (зафиксировано 2026-07-02)
 
-Целая Python-программа-фактор. Из дневной панели она считает одно непрерывное число на
-бумагу на каждый бар: это альфа-фактор. Оценка кандидата идёт через протокол ТЗ.txt:
-лонг-портфель топ-K (K<=30, не более 20% на имя, остаток в RUONIA), решение на баре t и
-покупка по цене t+1, ребаланс только при смене состава с шагом 1%, дивиденды*0.87, сплиты,
-комиссия 0.03%; walk-forward 70/30/30 с шагом 30 и тюнингом на val, minitest-дни с
-2014-01-01 идут в отчёт. Фитнес отбора: Calmar этого walk-forward
-(ALPHA_FITNESS_METRIC=sharpe переключает на Sharpe над RUONIA); RankIC, ICIR, t-stat,
-decay — диагностики. Отложенная выборка: всё после 2024-01-01, трогается один раз.
+Продукт — **альфа-факторы и их пакет** (библиотека независимых факторов + сводный
+композит + карточки метрик), а не готовая абсолютная стратегия. Обёрток монетизации две,
+обе из ТЗ п.10 и обе реализованы в симуляторе (`TZParams.side`):
 
-## Данные
+* `long` («стратегия лонги», буквальный режим ТЗ): топ-K в лонг, остаток в RUONIA.
+  На 2024+ проигрывает депозиту при ставке 16-21% — свойство режима, не фактора;
+* `long_short` («стратегия шорты»): топ-K лонг + низ-K шорт, доллар-нейтрально,
+  шорт платит RUONIA+спред за перенос (`ALPHA_BORROW_SPREAD`, дефолт 2% годовых) и
+  полный дивиденд. Кросс-секционная альфа монетизируется в любом режиме ставки
+  (LS-диагностика чемпиона exp_2 на холдауте: Calmar ~2 при MDD 4%).
 
-Дневные бары: `data/1_day_ticker_data.zip` (49 имён: close, adj_close, дивиденды, сплиты)
-плюс OHLCV/vwap/turnover с MOEX ISS (борд TQBR) и контекст (IMOEX, MCFTRR, USDRUB, RUONIA,
-BRENT). Панель индексирована `(begin, secid)`; горизонт и методы оценки заданы в
-`foundation/eval_protocol.py`. Партиции: TRAIN 2013-2020 (фитнес эволюции), VAL 2020-2024
-(статфильтры и отбор), TEST 2024-2026 (заблокирован до финала).
+Режим книги задаётся при запуске: `ALPHA_BOOK=long|long_short` (эволюция) и
+`run_stage3.py --book long_only|long_short` (чемпион).
 
-## Правила: что можно менять, что заморожено
+## Протокол (ТЗ.txt по пунктам)
 
-Три уровня доступа. Граница жёсткая.
+* **Симулятор** `src/factor_portfolio/tz_sim.py`: решение на баре t → исполнение на t+1
+  по close или vwap (п.9, п.14 — две оценки исполнения); ребаланс только при смене
+  состава книги, шаг 1% (п.8-9); ≤20% на имя (п.10); кэш под RUONIA ACT/365 (п.10);
+  дивиденды ×0.87 лонгу на экс-дату, полный дивиденд с шорта (п.11); сплиты по дню
+  фактического ребейза цены (п.12); комиссия 0.03% (п.14); капитал 1 млрд ₽; плечо
+  сверх заданного gross не возникает.
+* **Walk-forward** `src/foundation/tz_walkforward.py`: окна 70 mini-train / 30 val /
+  30 minitest, шаг 30 (п.4-6); параметры слоя исполнения (top_k, шаг ребаланса) тюнятся
+  на каждом val-блоке; в отчёт идут только minitest-дни непрерывной книги; минитесты
+  с 2014-01-01 (п.3).
+* **Разбиение**: warmup <2014 → фитнес 2014-2019 (TRAIN) → отбор 2020-2023 (VAL) →
+  **отложенная выборка 2024+ (TEST, п.2)** — физически заблокирована
+  (`ALPHA_PARTITION=test` выставляется только финальным шагом stage3).
+* **Метрики** (п.7): Calmar главная; PnL, Sharpe и Sortino над RUONIA, MDD — полная
+  карточка считается для каждого кандидата прямо в петле эволюции и видна LLM.
 
-### 1. LLM-MUTABLE (переписывает эволюция)
-Только тело функции `entrypoint(panel)` в факторных программах: сиды
-`src/alpha_factors/initial_programs/*.py` и порождённые от них потомки. Больше ничего.
-LLM не видит харнесс и не может обойти walk-forward, лаг, косты, residualize или загрузчик.
-Внутри тела фактора запрещены `sklearn`, `statsmodels`, чтение файлов и подгонка полинома.
+## Конвейер
 
-### 2. DEV-EDITABLE (пишем руками при разработке домена)
-Новый доменный слой и его обвязка: `src/alpha_factors/` (кроме тел сидов),
-`src/factor_research/`, `src/factor_portfolio/`, новые модули
-`foundation/{panel_loader, signal_from_factor, eval_protocol}`, адаптация
-`foundation/{scoring, metrics}` под IC, а также `configs/`, `scripts/`, `docs/`.
+```
+build_panel.py  ->  эволюция (gigaevo)  ->  build_experiment.py  ->  run_stage2.py  ->  run_stage3.py
+данные+ТЗ-поля      фитнес = ТЗ walk-forward   архив из Redis          статтесты (VAL)     чемпион
+```
 
-### 3. FROZEN (не трогаем)
-- `src/gigaevo_core/**`: движок, тег `core-v1`. Ноль изменений.
-- `src/foundation/{walkforward, ast_guard, splits, eval_mode, causality_preflight}.py`:
-  механика и гарантии харнесса (prefix-only walk-forward, look-ahead guard, партиции,
-  test-lock). Их нельзя обходить и нельзя подгонять под конкретный фактор.
-- `src/foundation/eval_protocol.py`: методы оценки и их параметры. Меняется один раз и
-  одинаково для обоих слоёв.
+1. **Эволюция**: `PYTHONPATH=src .venv/bin/python src/gigaevo_core/run.py
+   problem.name=alpha_factors problem.dir=$PWD/src/alpha_factors experiment=alpha_factors
+   max_generations=100 redis.port=6390 redis.db=<N> [max_concurrent_dags=20
+   engine_config.max_in_flight=20 max_mutations_per_generation=20]`.
+   Флаги петли: `ALPHA_FITNESS_METRIC=calmar|sharpe|rank_ic|net_pnl`,
+   `ALPHA_BOOK=long|long_short`. 54 сида в `src/alpha_factors/initial_programs/`
+   (таксономия и ссылки: `src/alpha_factors/SEEDS.md`).
+2. **Архив**: `scripts/build_experiment.py --exp N --redis-db <N>` → `experiments/exp_N/`
+   (все элиты, бакеты, `exp_meta.json` с честным n_trials для DSR).
+3. **Статтесты** `scripts/run_stage2.py --exp N --gates research_relaxed|paper_strict`:
+   AST-дедуп клонов (порог 0.95) → leak-проверка (статический скан + prefix-replay) →
+   гейты Таблицы 4 на VAL (Newey-West t-stat, пер-бумажный ADF, Deflated Sharpe с
+   n_trials, автокорреляция рангов, ICIR-предохранитель, стилевые пересечения) → PBO
+   пула (CSCV на market-excess сериях). **Режим порогов печатается в шапку отчёта**:
+   `research_relaxed` — разведочные пороги (t≥2, DSR≥0.5, ADF≥0.25, autocorr≥0.7),
+   `paper_strict` — буквальная Таблица 4 (t≥3, DSR≥0.95, ADF≥0.5, autocorr≥0.8, без
+   мягкого фолбэка) для итоговой отчётности.
+4. **Чемпион** `scripts/run_stage3.py --exp N --combiner auto [--book long_short]`:
+   корреляционный гейт 0.90 по market-excess val-сериям (кап библиотеки 100) → гонка
+   сетки комбайнеров на VAL (ic_blend / rolling-ICIR / Ridge α∈{0.3,1,3} / ElasticNet /
+   LightGBM три конфига / LambdaRank; обучение на TRAIN с весами свежести, полураспад
+   252) → research-карта 2014-2023 + **однократный** прогон 2024+ (обе оценки
+   close/vwap, свип комиссий 3/10/30 бп, LS-диагностика, флаг ёмкости против ADV).
 
-### Инвариант оценки
-Эволюция и бэктест читают один и тот же `EVAL_PROTOCOL`. Набор методов (rolling без фиксации,
-fit-once с фиксацией) и их параметры совпадают. Различаются только партиция (train_val против
-test) и read-out (RankIC против portfolio PnL). Обучаемая модель живёт только в Стадии 3
-(комбайнер), не в фитнесе эволюции.
+## Данные и воспроизводимость
 
-## Карта папок: что строго реализуется где
+* Источник: `data/1_day_ticker_data.zip` (поставляется отдельно, в git не входит;
+  sha256 в `data/README.md`) + MOEX ISS (OHLCV/vwap `scripts/fetch_ohlcv.py`,
+  IMOEX/MCFTRR `scripts/fetch_market_indices.py`).
+* Сборка панели: `scripts/build_panel.py` → `data/panel/{train,val,test}.parquet`.
+  Детектор дня фактического ребейза сплита (VTBR ×5000, GMKN ×100); полная доходность
+  по формуле п.13 (сверена с провайдером до б.п.); `shares_factor` для симулятора.
+* Окружение: python 3.12, `.venv` из `requirements.txt`; точный срез —
+  `requirements.lock.txt` (pip freeze). Ключ OpenRouter в `.env` (`OPENAI_API_KEY`).
+* Тесты: `PYTHONPATH=src .venv/bin/python -m pytest tests/` (127; инварианты
+  симулятора по пунктам ТЗ, LS-книга, walk-forward, leak-проверки, гейты).
 
-| Папка или модуль | Статус | Что строго реализуется здесь |
-|---|---|---|
-| `src/gigaevo_core/**` | FROZEN | Движок (MAP-Elites, острова, DAG, LLM-агенты, Redis). Не трогаем. |
-| `src/foundation/walkforward.py` | FROZEN | Rolling walk-forward, prefix-only. |
-| `src/foundation/ast_guard.py` | FROZEN | Статический guard от утечек (R1-R12, далее +R13). |
-| `src/foundation/splits.py` | FROZEN | Партиции train/val/test, границы. |
-| `src/foundation/eval_mode.py` | FROZEN | Режим оценки (база для eval_protocol). |
-| `src/foundation/causality_preflight.py` | FROZEN | Дешёвая проверка причинности до полного прогона. |
-| `src/foundation/scoring.py` | DEV (adapt) | Generic Sharpe/Calmar переиспользуем; добавляем IC/RankIC/ICIR. |
-| `src/foundation/metrics.py` | DEV (adapt) | `compute_r_tau` -> `compute_ic_fitness`, `behavior_coords` под факторные оси. |
-| `src/foundation/pop_stats.py`, `data_loader.py` | DEV (adapt) | База для panel-статистик и для `panel_loader`. |
-| `src/foundation/panel_loader.py` | DEV (NEW) | Панель `(begin, secid)`, 5-мин бары, resample, test-lock, warmup. |
-| `src/foundation/signal_from_factor.py` | DEV (NEW) | Фактор -> {-1, 0, +1} ранжированием на баре. |
-| `src/foundation/eval_protocol.py` | DEV (NEW, общий) | Единый реестр методов оценки для эволюции и бэктеста. |
-| `src/alpha_factors/initial_programs/*.py` | LLM-MUTABLE | Сиды-факторы; стартовая популяция; LLM мутирует тело `entrypoint`. |
-| `src/alpha_factors/validate.py` | DEV | IC-валидатор: read-out эволюции, primary `rank_ic`, hard-gates (t-stat>=2). |
-| `src/alpha_factors/metrics.yaml` | DEV | Спеки метрик -> prompt; primary_key, MAP-оси. |
-| `src/alpha_factors/task_description.txt` | DEV | Контракт фактора для LLM. |
-| `src/alpha_factors/helper.py` | DEV | Операторы (RANK, ZSCORE, TS_*, DELTA, DECAYLINEAR, REGBETA). |
-| `src/factor_research/ic_metrics.py` | DEV | residualize + RankIC/IC/ICIR/decay/t-stat (standalone, per bar). |
-| `src/factor_research/pool.py` | DEV | Correlation-gated пул (0.70), t-stat>=2 admission, HLZ>=3/DSR/PBO. |
-| `src/factor_portfolio/combiner.py` | DEV | ML-слот: rolling IC-weighted linear -> LightGBM (DL вне scope). Только здесь. |
-| `src/factor_portfolio/backtest.py` | DEV | Кросс-секционный long-short, косты, champion на TEST. |
-| `src/factor_portfolio/report.py` | DEV | Портфельные метрики (переиспользуют `foundation.scoring`). |
-| `configs/` | DEV | Hydra-конфиги экспериментов. |
-| `scripts/` | DEV | `build_panel.py`, `build_experiment.py` и операционные скрипты. |
-| `experiments/` | OUTPUT | Артефакты прогонов. Заполняется `build_experiment.py`, руками не правим. |
-| `data/raw/` | DATA (вход) | Сырьё: 5-мин бары per-name + IMOEX/MCFTRR/USDRUB/RUONIA/upsides. |
-| `data/panel/` | DATA (сборка) | Панель, собранная `build_panel.py`. Кода нет. |
-| `docs/` | DOCS | `ARCHITECTURE.md` и проектная документация. |
+## Дисциплина отложенной выборки
 
-## Поток: три стадии
+Каждое касание 2024+ фиксируется в `experiments/exp_N/REPORT.md`. Для exp_2 холдаут
+затронут дважды (первый прогон — на битом срезе, отброшен; подробности в отчёте).
+Следующий зачётный прогон объявляется заранее: протокол, режим гейтов и книги записаны
+в `RUNBOOK.md` ДО старта, результат — что бы ни вышло — публикуется без пересмотра.
 
-1. **Эволюция.** `alpha_factors` + `gigaevo_core` + `foundation` + `factor_research/ic_metrics`.
-   Фитнес кандидата: standalone RankIC. Без портфеля, без бустинга.
-2. **Пул.** `factor_research/pool`: ортогональная библиотека, corr-gate 0.70.
-3. **Бэктест.** `factor_portfolio`: комбайнер (rolling-linear -> LightGBM) -> long-short ->
-   champion на TEST.
+## Карта репозитория
 
-## Статус
-
-Каркас компилируется (`py_compile` чистый, YAML парсится). Движок и harness-примитивы
-перенесены. Доменные модули и `panel_loader` стоят стабами с контрактами и
-`NotImplementedError`. Порядок реализации: Фаза 0 (`build_panel` + `panel_loader` +
-`ic_metrics` + сиды), Фаза 1 (майнинг + IC-ранжирование), Фаза 2 (комбайнер + long-short
-бэктест + champion на TEST).
-
-## Связь с evolve_strategies
-
-Движок и принципы харнесса общие. Парные эксперименты (`../evolve_strategies`, exp30-32)
-продолжают идти. Новый доменный слой ставится рядом, не вместо.
+| путь | что это |
+|---|---|
+| `src/factor_portfolio/tz_sim.py` | ТЗ-симулятор (long / long_short), стейтфул |
+| `src/foundation/tz_walkforward.py` | walk-forward драйвер 70/30/30 + карточка п.7 |
+| `src/alpha_factors/` | задача для LLM: validate (фитнес), metrics.yaml, task_description, 54 сида |
+| `src/factor_research/` | dedup (AST), leakcheck (prefix-replay), pool (гейты, PBO, corr-admit) |
+| `src/factor_portfolio/combiner.py` | сводные модели: ic_blend / ridge / enet / lgbm / lambdarank |
+| `scripts/` | build_panel, fetch_*, build_experiment, run_stage2, run_stage3, run_baselines, smoke_eval |
+| `experiments/` | артефакты прогонов: REPORT.md в git, тяжёлое — нет |
+| `docs/ARCHITECTURE.md`, `RESULTS.md`, `RUNBOOK.md` | схема, журнал результатов/аудитов, преднастройка прогонов |

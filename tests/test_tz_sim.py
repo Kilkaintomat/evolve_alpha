@@ -144,3 +144,89 @@ class TestTargetWeights:
         scores = np.array([5.0, 4.0, 3.0])
         w = target_weights_long(scores, np.array([True, False, True]), TZParams(top_k=2))
         assert w[1] == 0.0 and w[0] > 0 and w[2] > 0
+
+
+class TestLongShortBook:
+    """п.10 'стратегия шорты': top-K long + bottom-K short, dollar-neutral 100/100."""
+
+    def _ls(self, **kw):
+        return TZParams(top_k=1, side="long_short", **kw)
+
+    def test_dollar_neutral_positions(self):
+        """After the first fill the book holds +1 long and -1 short of ~equal notional."""
+        pan, px = _mk_panel(n_bars=30, n_names=4, ruonia=0.0)
+        f = _flat_factor(px, 2)                       # scores: S0 best ... S3 worst
+        pan_data = build_tz_data(pan)
+        sim = TZPortfolioSim(pan_data)
+        scores = f.reindex(index=pan_data.dates, columns=pan_data.names).values
+        sim.run(0, 5, self._ls(), scores)
+        longs = np.flatnonzero(sim.shares > 0)
+        shorts = np.flatnonzero(sim.shares < 0)
+        assert len(longs) == 1 and len(shorts) == 1
+        px_now = pan_data.close_ffill[4]
+        long_mv = float((sim.shares[longs] * px_now[longs]).sum())
+        short_mv = float((-sim.shares[shorts] * px_now[shorts]).sum())
+        assert long_mv == pytest.approx(short_mv, rel=0.05)      # ~dollar-neutral
+        # k=1 leg weight hits the п.10 per-name cap: min(1/1, 0.20) = 20% of equity
+        assert long_mv == pytest.approx(0.2e9, rel=0.05)
+
+    def test_short_pays_full_dividend(self):
+        """п.11 for shorts: the borrower reimburses the FULL dividend (no 0.87 shield)."""
+        pan, px = _mk_panel(n_bars=20, n_names=4, ruonia=0.0)
+        div_day = px.index[10]
+        pan.loc[(div_day, "S3"), "dividend"] = 5.0    # S3 is the shorted (worst) name
+        f = _flat_factor(px, 2)
+        data = build_tz_data(pan)
+        sim = TZPortfolioSim(data)
+        scores = f.reindex(index=data.dates, columns=data.names).values
+        i_div = int(data.dates.get_loc(div_day))
+        sim.run(0, i_div, self._ls(borrow_spread=0.0), scores)
+        short_shares = float(sim.shares[list(data.names).index("S3")])
+        assert short_shares < 0
+        cash_before = sim.cash
+        sim.run(i_div, i_div + 1, self._ls(borrow_spread=0.0), scores)
+        # cash moved by the FULL dividend debit (position unchanged that day)
+        assert sim.cash - cash_before == pytest.approx(short_shares * 5.0, rel=1e-9)
+
+    def test_borrow_fee_accrues_on_short_value(self):
+        """Short carry = (RUONIA + spread) x short_mv x days/365, deducted daily."""
+        pan, px = _mk_panel(n_bars=30, n_names=4, ruonia=0.0)
+        f = _flat_factor(px, 2)
+        data = build_tz_data(pan)
+        scores = f.reindex(index=data.dates, columns=data.names).values
+        # two identical sims, spread 0 vs 36.5% (=0.1%/calendar day) — difference is pure carry
+        sim0, sim1 = TZPortfolioSim(data), TZPortfolioSim(data)
+        sim0.run(0, 20, self._ls(borrow_spread=0.0), scores)
+        sim1.run(0, 20, self._ls(borrow_spread=0.365), scores)
+        eq0, eq1 = sim0.equity(19), sim1.equity(19)
+        assert eq0 > eq1                                          # carry costs money
+        # 0.1%/cal day x 0.2e9 short mv (k=1 leg capped at 20%) x ~24 cal days ≈ 4.8 MRUB
+        assert (eq0 - eq1) / 1e9 == pytest.approx(0.0048, abs=0.002)
+
+    def test_sign_flip_triggers_rebalance(self):
+        """A name moving long -> short is a composition change (п.8) and must trade."""
+        pan, px = _mk_panel(n_bars=30, n_names=4, ruonia=0.0)
+        f = pd.DataFrame(2.0, index=px.index, columns=px.columns)   # neutral middle
+        f.iloc[:, 0], f.iloc[:, 3] = 4.0, 1.0        # S0 best (long), S3 worst (short)
+        flip = 15
+        f.iloc[flip:, 0], f.iloc[flip:, 3] = 1.0, 4.0  # swap: S0 worst, S3 best
+        out = simulate_span(pan, f, params=self._ls())
+        # fills happen at start and right after the flip decision
+        assert out["fee"].iloc[flip + 1] > 0.0
+        data = build_tz_data(pan)
+        sim = TZPortfolioSim(data)
+        scores = f.reindex(index=data.dates, columns=data.names).values
+        sim.run(0, flip + 2, self._ls(), scores)
+        assert sim.shares[0] < 0 and sim.shares[3] > 0
+
+    def test_long_only_unchanged_by_default(self):
+        """Regression guard: side='long' path must not short anything."""
+        pan, px = _mk_panel(n_bars=30, n_names=4, ruonia=0.0)
+        f = _flat_factor(px, 2)
+        out = simulate_span(pan, f, params=TZParams(top_k=2))
+        data = build_tz_data(pan)
+        sim = TZPortfolioSim(data)
+        scores = f.reindex(index=data.dates, columns=data.names).values
+        sim.run(0, 10, TZParams(top_k=2), scores)
+        assert (sim.shares >= 0).all()
+        assert out["equity"].iloc[-1] > 0

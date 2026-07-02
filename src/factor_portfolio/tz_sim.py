@@ -1,4 +1,4 @@
-"""ТЗ.txt portfolio simulator: long-only top-K book with a RUONIA cash leg.
+"""ТЗ.txt portfolio simulator: top-K book with a RUONIA cash leg (long-only or long-short).
 
 Implements the execution rules of the ТЗ point by point:
   п.8   rebalance ONLY when the set of held names changes; on that day incumbents are
@@ -6,18 +6,25 @@ Implements the execution rules of the ТЗ point by point:
         positions drift with prices;
   п.9   decide on bar t, trade on bar t+1 at the t+1 price (close or vwap basis); a weight
         adjustment below the 1% step is skipped (entrants and exits always trade);
-  п.10  long-only, capital 1e9 RUB, at most 20% per name, idle cash accrues RUONIA
-        (annual % rate, ACT/365 over calendar-day gaps); the signal->target hook is
-        pluggable so a short/LS variant can drop in later;
-  п.11  a name held into the dividend date credits dividend * 0.87 per share to cash;
+  п.10  capital 1e9 RUB, at most 20% per name, idle cash accrues RUONIA (annual % rate,
+        ACT/365 over calendar-day gaps). Two books via TZParams.side: "long" (п.10
+        'стратегия лонги') and "long_short" (п.10 'стратегия шорты': bottom-K sold short,
+        dollar-neutral 100/100 by default);
+  п.11  a name held long into the dividend date credits dividend * 0.87 per share to cash;
+        a SHORT position pays the FULL dividend to the stock lender (no tax shield);
   п.12  splits multiply the share count via the panel's shares_factor (anchored to the
-        actual price-rebase day, see build_panel._split_share_factor);
+        actual price-rebase day, see build_panel._split_share_factor); signed shares scale
+        the same way;
   п.13  factors are trained on adj_close elsewhere; the simulator trades RAW prices;
-  п.14  commission 0.03% per traded notional; execution priced off close or vwap.
+  п.14  commission 0.03% per traded notional (both legs); execution priced off close|vwap.
 
-The simulator is stateful (positions in shares + cash) so a walk-forward driver can run it
-in segments with per-window parameters while the book stays continuous. Daily equity marks
-cash + shares at close: the unrealized PnL series of п.7, dividends and RUONIA included.
+Short-leg financing: the short's market value pays RUONIA + borrow_spread annually (ACT/365)
+— the standard MOEX margin-short carry (кл.ставка + спред брокера/РЕПО); the sale proceeds
+sit in cash and earn RUONIA, so the net carry of a hedged pair is ≈ −borrow_spread.
+
+The simulator is stateful (positions in signed shares + cash) so a walk-forward driver can
+run it in segments with per-window parameters while the book stays continuous. Daily equity
+marks cash + shares at close: the unrealized PnL series of п.7, dividends and RUONIA included.
 """
 from __future__ import annotations
 
@@ -31,6 +38,7 @@ PER_NAME_CAP = 0.20          # п.10: не более 20% в одну акцию
 REBALANCE_STEP = 0.01        # п.9: изменения веса меньше 1% не исполняем
 CAPITAL_RUB = 1e9            # п.10
 DAYS_IN_YEAR = 365.0         # RUONIA accrual convention (ACT/365)
+BORROW_SPREAD = float(__import__("os").environ.get("ALPHA_BORROW_SPREAD", "0.02"))
 
 
 @dataclass
@@ -40,7 +48,10 @@ class TZParams:
     threshold: float = REBALANCE_STEP    # п.9: шаг ребалансировки
     per_name_cap: float = PER_NAME_CAP
     commission: float = COMMISSION
-    side: str = "long"                   # п.10: "шорты определю позже" — hook for later
+    side: str = "long"                   # "long" (п.10 'лонги') | "long_short" (п.10 'шорты')
+    gross_long: float = 1.0              # LS: long-leg gross as a fraction of equity
+    gross_short: float = 1.0             # LS: short-leg gross (1.0/1.0 = dollar-neutral)
+    borrow_spread: float = BORROW_SPREAD # LS: short carry over RUONIA, annual (ACT/365)
 
 
 @dataclass
@@ -54,6 +65,7 @@ class TZData:
     dividend: np.ndarray         # per-share dividend on its (ex-)date, raw units
     split_step: np.ndarray       # per-day share multiplier (shares_factor_t / _{t-1})
     ruonia_daily: np.ndarray     # cash growth factor per row (rate/100 * cal_days/365)
+    cal_day_frac: np.ndarray     # calendar-day gap / 365 per row (short borrow accrual)
     tradeable: np.ndarray        # close present today (an order can be placed/filled)
 
 
@@ -86,6 +98,7 @@ def build_tz_data(panel: pd.DataFrame, *, price_basis: str = "close") -> TZData:
         dividend=div.values,
         split_step=split_step.values,
         ruonia_daily=ruonia_daily,
+        cal_day_frac=(cal_days / DAYS_IN_YEAR).values,
         tradeable=close.notna().values,
     )
 
@@ -94,8 +107,7 @@ def target_weights_long(scores: np.ndarray, tradeable: np.ndarray, p: TZParams) 
     """п.10 'лонги': equal weight over the top-K names by score, capped per name.
 
     NaN scores abstain; names untradeable today cannot be ordered. Weights sum to at most 1;
-    the remainder stays in RUONIA cash. Swap this function to change strategy logic (п.10:
-    the framework must allow a fast replacement, e.g. a short leg).
+    the remainder stays in RUONIA cash.
     """
     w = np.zeros(len(scores))
     valid = np.isfinite(scores) & tradeable
@@ -106,6 +118,31 @@ def target_weights_long(scores: np.ndarray, tradeable: np.ndarray, p: TZParams) 
     picked = [i for i in order[::-1] if valid[i]][:k]
     w[picked] = min(1.0 / k, p.per_name_cap)
     return w
+
+
+def target_weights_long_short(scores: np.ndarray, tradeable: np.ndarray, p: TZParams) -> np.ndarray:
+    """п.10 'шорты': long the top-K AND short the bottom-K, equal weight per leg.
+
+    Signed weights: +min(gross_long/k, cap) on the best K names, −min(gross_short/k, cap)
+    on the worst K (defaults 1.0/1.0 = dollar-neutral 100/100, gross 2x equity). A name
+    cannot sit in both legs (k is clipped to half the valid universe).
+    """
+    w = np.zeros(len(scores))
+    valid = np.isfinite(scores) & tradeable
+    k = min(p.top_k, int(valid.sum()) // 2)
+    if k <= 0:
+        return w
+    order = [i for i in np.argsort(scores) if valid[i]]   # ascending, NaN excluded
+    w[order[-k:]] = min(p.gross_long / k, p.per_name_cap)
+    w[order[:k]] = -min(p.gross_short / k, p.per_name_cap)
+    return w
+
+
+def target_weights(scores: np.ndarray, tradeable: np.ndarray, p: TZParams) -> np.ndarray:
+    """Dispatch per TZParams.side — the п.10 'быстрая замена логики' seam."""
+    if p.side == "long_short":
+        return target_weights_long_short(scores, tradeable, p)
+    return target_weights_long(scores, tradeable, p)
 
 
 @dataclass
@@ -140,14 +177,15 @@ class TZPortfolioSim:
         delta = target_shares - self.shares
         notional = np.abs(delta) * np.where(can, px, 0.0)
         # п.9: изменения меньше шага не исполняем; входы (0 -> w) и выходы (w -> 0) торгуются всегда
-        entering = (self.shares == 0) & (w > 0)
-        exiting = (self.shares > 0) & (w == 0)
+        entering = (self.shares == 0) & (w != 0)
+        exiting = (self.shares != 0) & (w == 0)
         small = (notional < p.threshold * eq) & ~entering & ~exiting
         delta[small] = 0.0
         delta[~can] = 0.0
         px_eff = np.where(can, px, 0.0)
-        # п.10: плечо не предусмотрено — сначала продажи, затем покупки в пределах кэша
-        # (комиссия покупок заложена в масштаб, кэш не уходит в минус).
+        # Продажи (сокращение лонга ИЛИ открытие/наращивание шорта) приносят кэш первыми,
+        # затем покупки (лонг-входы и шорт-каверы) в пределах кэша — плечо сверх заданного
+        # gross не возникает, кэш не уходит в минус (комиссия покупок заложена в масштаб).
         sells = np.where(delta < 0, delta, 0.0)
         buys = np.where(delta > 0, delta, 0.0)
         sell_notional = float((-sells * px_eff).sum())
@@ -163,7 +201,10 @@ class TZPortfolioSim:
             fee += buy_fee
             self.cash -= buy_notional + buy_fee
         self.shares = self.shares + sells + buys
-        self.held_set = frozenset(np.flatnonzero(self.shares > 0).tolist())
+        # состав книги учитывает сторону позиции: разворот лонг->шорт = смена состава (п.8)
+        self.held_set = frozenset(
+            (int(i), 1 if self.shares[i] > 0 else -1)
+            for i in np.flatnonzero(self.shares != 0))
         return fee
 
     def run(self, i_start: int, i_stop: int, p: TZParams,
@@ -181,17 +222,27 @@ class TZPortfolioSim:
             adj = np.isfinite(step) & (step != 1.0) & (self.shares != 0)
             if adj.any():
                 self.shares = np.where(adj, self.shares * step, self.shares)
-            # 2) п.11: dividends of names held INTO this date, taxed at 13%
+            # 2) п.11: лонг получает дивиденд * 0.87; шорт платит кредитору ПОЛНЫЙ дивиденд
             div_row = d.dividend[i]
             if div_row.any():
-                self.cash += float(np.nansum(self.shares * div_row)) * 0.87
+                longs = np.where(self.shares > 0, self.shares, 0.0)
+                shorts = np.where(self.shares < 0, self.shares, 0.0)
+                self.cash += float(np.nansum(longs * div_row)) * 0.87
+                self.cash += float(np.nansum(shorts * div_row))          # negative: debit
             # 3) п.10: idle cash accrues RUONIA
             self.cash *= 1.0 + d.ruonia_daily[i]
+            # 3b) LS: перенос шорта стоит RUONIA + borrow_spread годовых на его стоимость
+            if p.side == "long_short" and (self.shares < 0).any():
+                px_mark = d.close_ffill[i]
+                short_mv = float(np.nansum(np.where(self.shares < 0,
+                                                    -self.shares * px_mark, 0.0)))
+                self.cash -= short_mv * (d.ruonia_daily[i]
+                                         + p.borrow_spread * d.cal_day_frac[i])
             # 4) п.9: fill yesterday's decision at today's prices
             fee = self._execute(i, p) if self.pending is not None else 0.0
             # 5) decide for tomorrow; п.8: order only when the composition changes
-            w = target_weights_long(scores_by_row[i], d.tradeable[i], p)
-            want = frozenset(np.flatnonzero(w > 0).tolist())
+            w = target_weights(scores_by_row[i], d.tradeable[i], p)
+            want = frozenset((int(j), 1 if w[j] > 0 else -1) for j in np.flatnonzero(w != 0))
             if want != self.held_set:
                 self.pending = w
             eq = self.equity(i)

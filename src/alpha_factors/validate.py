@@ -2,13 +2,15 @@
 
 The engine executes entrypoint(panel) to obtain the factor matrix F[begin, secid], then calls
 validate(panel, F). The candidate is scored through the ТЗ.txt protocol: the factor ranks the
-top-K long-only book with a RUONIA cash leg (tz_sim), driven by the 70/30/30 walk-forward with
-per-window val tuning (tz_walkforward), minitests reported from 2014-01-01. The primary key is
-`fitness`: the walk-forward Calmar by default (ТЗ п.7 "кальмар — главная метрика"), or Sharpe
-over RUONIA when ALPHA_FITNESS_METRIC=sharpe. The IC family versus market-residual forward
-returns stays as diagnostics and feeds the MAP axes (ic_decay_horizon, factor_autocorr);
-complexity_score is merged in by the engine. Never raises: on any failure it returns sentinels
-so the candidate is recorded as invalid.
+top-K book with a RUONIA cash leg (tz_sim; ALPHA_BOOK=long — п.10 'лонги', default — or
+long_short — п.10 'шорты': bottom-K sold short, dollar-neutral), driven by the 70/30/30
+walk-forward with per-window val tuning (tz_walkforward), minitests reported from 2014-01-01.
+The primary key is `fitness`: the walk-forward Calmar by default (ТЗ п.7 "кальмар — главная
+метрика"); ALPHA_FITNESS_METRIC switches it to sharpe / rank_ic (x100) / net_pnl for
+evolution-direction A/B runs. The IC family versus market-residual forward returns stays as
+diagnostics and feeds the MAP axes (ic_decay_horizon, factor_autocorr); complexity_score is
+merged in by the engine. Never raises: on any failure it returns sentinels so the candidate
+is recorded as invalid.
 """
 from __future__ import annotations
 

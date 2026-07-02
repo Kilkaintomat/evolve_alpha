@@ -124,19 +124,25 @@ def main() -> None:
     ap.add_argument("--criterion", choices=["calmar", "sharpe"],
                     default=os.environ.get("ALPHA_FITNESS_METRIC", "calmar"),
                     help="selection criterion (report: Sharpe or Calmar; default Calmar)")
-    # Defaults relaxed 2026-07-02 after exp_2: the literal Table-4 thresholds (t>=3.0,
-    # DSR>=0.95, ADF pass-frac 0.5, autocorr>=0.8) admitted a single momentum family and the
-    # library degenerated; the portfolio wants ~100 diverse factors. Report-literal values
-    # are documented per flag; pass them explicitly (with --strict) to reproduce the paper.
-    ap.add_argument("--tstat-gate", type=float, default=pool.TSTAT_GATE,
-                    help="NW t-stat admission level (report-literal: 3.0)")
+    # Two EXPLICIT gate regimes (feedback 2026-07-02): the relaxed exploration thresholds
+    # must never be mistaken for the report-literal ones. --gates picks the preset; any
+    # individual flag below still overrides its preset value.
+    #   research_relaxed (default): calibrated on exp_2 so a diverse ~100-factor library
+    #                               can form (t>=2.0, DSR>=0.5, ADF 0.25, autocorr>=0.7);
+    #   paper_strict:               Table-4 verbatim (t>=3.0, DSR>=0.95, ADF 0.5,
+    #                               autocorr>=0.8, no soft fallback) — the reporting mode.
+    ap.add_argument("--gates", choices=["research_relaxed", "paper_strict"],
+                    default="research_relaxed",
+                    help="threshold preset; the chosen regime is stamped into the report")
+    ap.add_argument("--tstat-gate", type=float, default=None,
+                    help="NW t-stat admission level (relaxed 2.0 / strict 3.0)")
     ap.add_argument("--adf-alpha", type=float, default=0.05)
-    ap.add_argument("--adf-pass-frac", type=float, default=0.25,
-                    help="share of per-stock ADF passes required (report-literal: 0.5)")
-    ap.add_argument("--dsr-gate", type=float, default=0.5,
-                    help="Deflated Sharpe floor (report-literal: 0.95)")
-    ap.add_argument("--autocorr-gate", type=float, default=0.7,
-                    help="rank-autocorr floor, turnover discipline (report-literal: 0.8)")
+    ap.add_argument("--adf-pass-frac", type=float, default=None,
+                    help="share of per-stock ADF passes required (relaxed 0.25 / strict 0.5)")
+    ap.add_argument("--dsr-gate", type=float, default=None,
+                    help="Deflated Sharpe floor (relaxed 0.5 / strict 0.95)")
+    ap.add_argument("--autocorr-gate", type=float, default=None,
+                    help="rank-autocorr floor (relaxed 0.7 / strict 0.8)")
     ap.add_argument("--icir-upper", type=float, default=1.0)
     ap.add_argument("--style-flag", type=float, default=0.6)
     ap.add_argument("--fallback-top", type=int, default=100,
@@ -147,6 +153,16 @@ def main() -> None:
     ap.add_argument("--market", choices=["resid", "noresid"],
                     default=os.environ.get("ALPHA_MARKET_CLEAN", "resid"))
     args = ap.parse_args()
+
+    _PRESETS = {"research_relaxed": {"tstat_gate": 2.0, "dsr_gate": 0.5,
+                                     "adf_pass_frac": 0.25, "autocorr_gate": 0.7},
+                "paper_strict": {"tstat_gate": pool.HLZ_TSTAT, "dsr_gate": 0.95,
+                                 "adf_pass_frac": 0.5, "autocorr_gate": 0.8}}
+    for key, val in _PRESETS[args.gates].items():
+        if getattr(args, key) is None:
+            setattr(args, key, val)
+    if args.gates == "paper_strict":
+        args.strict = True          # verbatim mode never soft-falls-back
 
     clean = market_clean_enabled(args.market)
     crit = args.criterion
@@ -281,13 +297,20 @@ def main() -> None:
             "market_clean": "resid" if clean else "noresid",
             "protocol": EVAL_PROTOCOL.fingerprint()},
         "pool_pbo": pool_pbo, "pool_pbo_pass": pbo_pass,
-        "mode": mode, "admitted": admitted, "hard_admitted": hard_admitted,
+        "mode": mode, "gates": args.gates, "admitted": admitted, "hard_admitted": hard_admitted,
+        "thresholds": {"tstat": args.tstat_gate, "dsr": args.dsr_gate,
+                       "adf_pass_frac": args.adf_pass_frac, "autocorr": args.autocorr_gate},
         "structural_duplicates": dup_records,
         "factors": rows,
     }
     (out_dir / "stage2_report.json").write_text(json.dumps(report, indent=2, default=float))
 
+    banner = ("PAPER_STRICT (Table-4 verbatim)" if args.gates == "paper_strict"
+              else "RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates")
     lines = [f"# Stage 2 report: exp_{args.exp}", "",
+             f"- **GATE REGIME: {banner}** "
+             f"(t>={args.tstat_gate}, DSR>={args.dsr_gate}, ADF>={args.adf_pass_frac}, "
+             f"autocorr>={args.autocorr_gate})",
              f"- candidates: {len(rows)}; n_trials (DSR): {n_trials}; criterion: {crit}",
              f"- pool PBO (CSCV, val): {pool_pbo:.3f} ({'pass' if pbo_pass else 'FAIL'} < 0.5)",
              f"- mode: {mode}; admitted: {len(admitted)}", "",
