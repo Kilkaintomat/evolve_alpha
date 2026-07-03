@@ -597,6 +597,95 @@ def style_overlap(
     return result
 
 
+def fit_consistency_gate(fit_metrics: dict, *, min_calmar: float = 0.0) -> bool:
+    """Cross-partition sanity gate (registered deviation #10, 2026-07-03).
+
+    Every other gate lives on the V1 selection window; a candidate whose fit-span
+    (2014-2019) book lost money passes them all if the V1 regime suits it — a bet
+    on the regime repeating, not an alpha. This gate requires the fit-span metric
+    card to show NOT-LOSING (calmar > min_calmar, default 0.0), and no more:
+    demanding fit-span STRENGTH would anti-select honest factors that grow into
+    their edge, the same failure mode the ADF gate had.
+
+    For evolved candidates the fit card was the fitness target, so the gate is
+    biased-easy on them by construction; it bites exactly where the hole was
+    observed — archive seeds strong only in the V1 window.
+
+    Args:
+        fit_metrics: the candidate's archive metric card (fitness span). Values
+            may be strings (gigaevo FetchMetrics stringifies metrics).
+        min_calmar: admission floor; -inf disables the gate (archives that
+            predate the metric card have no fit calmar to judge).
+
+    Returns:
+        True when the fit-span calmar clears the floor; missing or non-numeric
+        cards fail closed.
+    """
+    if min_calmar == float("-inf"):
+        return True
+    try:
+        c = float(fit_metrics.get("calmar"))
+    except (TypeError, ValueError):
+        return False
+    return bool(np.isfinite(c) and c > min_calmar)
+
+
+def cross_span_ic_stability(ics_fit: pd.Series, ics_val: pd.Series, *,
+                            min_year_frac: float = 0.6,
+                            roll_pos_frac: float = 0.55) -> dict:
+    """Deviation #10, level 2: IC sign consistency over fit+V1, not V1 alone.
+
+    The level-1 gate judges the BOOK on the fit span, which is contaminated by
+    the monetization regime (a clean cross-sectional signal can still lose money
+    long-only in a high-rate market). This one concatenates the daily IC series
+    of both spans (2014-2019 + 2020-2022) and re-runs the ic_stability battery
+    over the union — 9 yearly signs instead of 3 — plus a pooled Newey-West
+    t-stat. The default year floor 0.6 (vs 0.75 within V1) tolerates a couple of
+    off years across 9; the point is rejecting relations whose sign LIVES in one
+    regime, not demanding uniform strength.
+
+    Unlike ic_stability (majority-sign, direction-agnostic), the required sign
+    here is ANCHORED to the V1 direction: that is the direction the candidate is
+    being admitted on, so a factor whose IC was consistently NEGATIVE through
+    the fit years and flipped positive in V1 must fail, even though its sign is
+    "stable" 6 years out of 9.
+
+    Args:
+        ics_fit: daily IC series on the fit span (forward market-residual returns).
+        ics_val: daily IC series on the V1 span.
+        min_year_frac: floor on the share of years whose mean IC carries the
+            majority sign, over the concatenated span.
+        roll_pos_frac: floor on the share of positive rolling-63 mean ICs.
+
+    Returns:
+        Dict with ic_year_sign_frac_full, ic_roll_pos_frac_full,
+        ic_tstat_nw_full and the boolean stability_full_pass. Either span
+        empty fails closed (NaN diagnostics, pass=False).
+    """
+    fit = pd.Series(ics_fit).dropna()
+    val = pd.Series(ics_val).dropna()
+    out = {"ic_year_sign_frac_full": float("nan"),
+           "ic_roll_pos_frac_full": float("nan"),
+           "ic_tstat_nw_full": float("nan"),
+           "stability_full_pass": False}
+    if fit.empty or val.empty:
+        return out
+    ics = pd.concat([fit, val]).sort_index()
+    if len(ics) < 120 or not isinstance(ics.index, pd.DatetimeIndex):
+        return out
+    anchor = 1.0 if float(val.mean()) >= 0 else -1.0
+    yearly = ics.groupby(ics.index.year).mean()
+    year_frac = float((np.sign(yearly.values) == anchor).mean())
+    roll = ics.rolling(63, min_periods=31).mean().dropna()
+    roll_frac = float((np.sign(roll.values) == anchor).mean()) if len(roll) else 0.0
+    out.update({"ic_year_sign_frac_full": year_frac,
+                "ic_roll_pos_frac_full": roll_frac,
+                "ic_tstat_nw_full": float(ic_tstat_nw(ics, lags=nw_lags_for(ics))),
+                "stability_full_pass": bool(year_frac >= min_year_frac
+                                            and roll_frac >= roll_pos_frac)})
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Factor gate report
 # ---------------------------------------------------------------------------

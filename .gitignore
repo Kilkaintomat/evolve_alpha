@@ -57,6 +57,18 @@ tb_logs/
 
 # exp28 runtime / temp (added 2026-05-28)
 .redis_runtime/
+# alpha redis runtime #2 + crash backups + stray local dbs (added 2026-07-03)
+.redis_runtime2/
+backups/
+db.sqlite3
+dummy.db
+# LaTeX build artifacts of the methodology report (PDF tracked as docs/alpha_factors_report.pdf)
+docs/report_src/*.aux
+docs/report_src/*.fls
+docs/report_src/*.fdb_latexmk
+docs/report_src/*.xdv
+docs/report_src/main.log
+docs/report_src/main.pdf
 src/*_bak_pre_exp28/
 experiments/baselines/pair_only_test/
 experiments/baselines/pair_only_full/

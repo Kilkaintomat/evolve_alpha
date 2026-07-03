@@ -123,3 +123,70 @@ class TestTunerGridUnified:
         from foundation.tz_walkforward import DEFAULT_GRID, FULL_GRID
         assert DEFAULT_GRID is TUNE_GRID and FULL_GRID is TUNE_GRID
         assert TUNE_GRID["top_k"] == (10, 20, 30)
+
+
+class TestFitConsistencyGate:
+    """Registered deviation #10 (2026-07-03): cross-partition sanity gate.
+
+    A candidate whose fit-span (2014-2019) book LOSES money is a regime bet on
+    the V1 window, not an alpha; it must not be admissible however strong its
+    V1 statistics are (observed: exp_7 269a3a21, V1 t_NW 4.27 with fit PnL -56%).
+    The gate demands NOT-LOSING (calmar > 0), never strength: requiring symmetric
+    strength would anti-select honest factors that grow into their edge
+    (exp_8 aed26383, fit calmar +0.16, holdout +45.7%).
+    """
+
+    def test_losing_fit_span_fails(self):
+        assert pool.fit_consistency_gate({"calmar": -0.20}) is False
+
+    def test_marginally_profitable_fit_span_passes(self):
+        assert pool.fit_consistency_gate({"calmar": 0.16}) is True
+
+    def test_missing_or_nan_fit_metric_fails_closed(self):
+        assert pool.fit_consistency_gate({}) is False
+        assert pool.fit_consistency_gate({"calmar": float("nan")}) is False
+        assert pool.fit_consistency_gate({"calmar": "n/a"}) is False
+
+    def test_custom_floor(self):
+        assert pool.fit_consistency_gate({"calmar": 0.16}, min_calmar=0.5) is False
+        # -inf floor disables the gate for archives without metric cards
+        assert pool.fit_consistency_gate({}, min_calmar=float("-inf")) is True
+
+    def test_string_metric_values_coerced(self):
+        # gigaevo FetchMetrics returns metric values as STRINGS (known gotcha)
+        assert pool.fit_consistency_gate({"calmar": "1.19"}) is True
+        assert pool.fit_consistency_gate({"calmar": "-0.20"}) is False
+
+
+class TestCrossSpanICStability:
+    """Deviation #10, level 2: IC sign consistency over fit+V1 (2014-2022), not V1 alone.
+
+    Tests the predictive relation itself (IC), so it is immune to the book /
+    monetization regime that contaminates the level-1 calmar gate.
+    """
+
+    def _ics(self, mean, n, start, seed):
+        rng = np.random.default_rng(seed)
+        idx = pd.bdate_range(start, periods=n)
+        return pd.Series(mean + 0.05 * rng.standard_normal(n), index=idx)
+
+    def test_v1_only_factor_fails_full_span(self):
+        # negative IC through the 6 fit years, positive only in the 3 V1 years
+        fit = self._ics(-0.02, 1500, "2014-01-01", seed=7)
+        val = self._ics(+0.03, 750, "2020-01-01", seed=8)
+        st = pool.cross_span_ic_stability(fit, val)
+        assert st["stability_full_pass"] is False
+        assert st["ic_year_sign_frac_full"] < 0.6
+
+    def test_consistent_factor_passes_full_span(self):
+        fit = self._ics(+0.03, 1500, "2014-01-01", seed=9)
+        val = self._ics(+0.03, 750, "2020-01-01", seed=10)
+        st = pool.cross_span_ic_stability(fit, val)
+        assert st["stability_full_pass"] is True
+        assert st["ic_year_sign_frac_full"] >= 0.6
+        assert st["ic_tstat_nw_full"] > 3.0
+
+    def test_empty_fit_span_fails_closed(self):
+        val = self._ics(+0.03, 750, "2020-01-01", seed=11)
+        st = pool.cross_span_ic_stability(pd.Series(dtype=float), val)
+        assert st["stability_full_pass"] is False

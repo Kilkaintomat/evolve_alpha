@@ -352,6 +352,28 @@ class RedisProgramStorage(ProgramStorage):
 
         await self._conn.execute("transition_status", _tx)
 
+    async def sync_status_sets(self, program: Program) -> None:
+        """Repair status-set drift: the program OBJECT state is authoritative.
+
+        Leaves the id only in the set matching program.state; idempotent.
+        Without this repair a transition skipped as "already in target state"
+        left a stale running entry behind, and the scheduler re-discovered the
+        same orphan on every launch cycle while epochs wedged behind the
+        phantom RUNNING ids (exp_9 2026-07-03: 8 ids x 287 cycles).
+        """
+        self._check_write_allowed("sync_status_sets")
+        current = program.state.value
+
+        async def _sync(r: aioredis.Redis) -> None:
+            pipe = r.pipeline(transaction=False)
+            for s in ProgramState:
+                if s.value != current:
+                    pipe.srem(self._keys.status_set(s.value), program.id)
+            pipe.sadd(self._keys.status_set(current), program.id)
+            await pipe.execute()
+
+        await self._conn.execute("sync_status_sets", _sync)
+
     async def publish_status_event(
         self, status: str, program_id: str, extra: dict[str, Any] | None = None
     ) -> None:

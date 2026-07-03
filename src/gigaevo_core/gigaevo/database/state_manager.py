@@ -91,6 +91,12 @@ class ProgramStateManager:
                     program.short_id,
                     new_state,
                 )
+                # The object already carries the target state, but its id may
+                # still sit in a stale status set (object write and set update
+                # are not atomic in every path). Without this repair the
+                # scheduler re-detects the same orphan on every launch cycle
+                # and epochs wedge behind phantom RUNNING ids (exp_9 07-03).
+                await self.storage.sync_status_sets(program)
                 return
 
             old_state = program.state

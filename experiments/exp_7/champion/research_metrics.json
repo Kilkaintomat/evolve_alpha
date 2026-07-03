@@ -28,9 +28,9 @@
     "269a3a21": 1
   },
   "selection_split": "V1 2020..2022 gates+library / V2 2023 race",
-  "n_trials": 879,
+  "n_trials": 1642,
   "stage2_mode": "soft",
-  "pool_pbo": 0.5476301476301476,
+  "pool_pbo": 0.5052836052836053,
   "library": [
     "269a3a21"
   ],

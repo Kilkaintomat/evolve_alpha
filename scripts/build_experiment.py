@@ -39,6 +39,22 @@ def load_programs(redis_db: int, prefix: str, *, host: str = "localhost",
     return progs
 
 
+def load_done_ids(redis_db: int, prefix: str, *, host: str = "localhost",
+                  port: int = int(__import__("os").environ.get("ALPHA_REDIS_PORT", "6379"))) -> set[str]:
+    """Id программ, когда-либо доведённых до done, плюс текущие члены MAP-Elites архива.
+
+    После redis.resume=true планировщик помечает старые завершённые программы как discarded
+    (orphaned-очистка), но множество status:done и архив переживают резюм; фильтр только по
+    state=="done" схлопывал дисковый архив (133 -> 23 на exp_7 2026-07-03).
+    """
+    r = redis.Redis(host=host, port=port, db=redis_db, decode_responses=True)
+    ids: set[str] = set(r.smembers(f"{prefix}:status:done"))
+    for key in r.scan_iter("*:archive:reverse"):
+        if r.type(key) == "hash":
+            ids |= set(r.hkeys(key))
+    return ids
+
+
 def _write_folder(base: Path, p: dict) -> None:
     d = base / _short(p["id"])
     d.mkdir(parents=True, exist_ok=True)
@@ -65,8 +81,10 @@ def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors",
           primary: str = "fitness", top: int = 15) -> Path:
     """Read the run from Redis and write experiments/exp_<exp_id>/. Returns the archive path."""
     programs = load_programs(redis_db, prefix)
+    done_ids = load_done_ids(redis_db, prefix)
     valid = [p for p in programs
-             if p.get("state") == "done" and float((p.get("metrics") or {}).get("is_valid", 0)) == 1.0]
+             if (p.get("state") == "done" or p.get("id") in done_ids)
+             and float((p.get("metrics") or {}).get("is_valid", 0)) == 1.0]
 
     out = EXPERIMENTS_DIR / f"exp_{exp_id}"
     out.mkdir(parents=True, exist_ok=True)

@@ -1,14 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Фигуры текущей методологии: партиции + walk-forward и equity чемпиона exp_3.
+"""Фигуры отчёта: партиции + walk-forward, факторы exp_9/exp_10, hero-график лидера.
 
 Запуск из корня evolve_alpha:  .venv/bin/python docs/report_src/make_report_figs.py
-Пишет fig_tz_walkforward.pdf и fig_champion_equity.pdf рядом с собой.
+Серии факторов пишет scripts/dump_factor_series.py (exp_9: book long_short weights topk,
+exp_10: book long_short weights signal). PREVIEW_DIR=<dir> дополнительно кладёт png-превью.
 """
+import json
+import math
+import os
 from pathlib import Path
 
 import matplotlib as mpl
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from matplotlib import dates as mdates
 from matplotlib import ticker
@@ -17,6 +22,7 @@ from matplotlib.patches import Rectangle
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent  # evolve_alpha
+PREVIEW = os.environ.get("PREVIEW_DIR")
 
 for p in ["PTSerif-Regular.ttf", "PTSerif-Bold.ttf", "PTSerif-Italic.ttf"]:
     fm.fontManager.addfont(str(HERE / "fonts" / p))
@@ -29,8 +35,8 @@ mpl.rcParams.update({
     "text.color": "#1A1A1A", "axes.grid": False,
 })
 INK = "#1A1A1A"; GREEN = "#2E7D5B"; CRIMS = "#C0392B"; GREY = "#9AA0A6"
-AMBER = "#D98A12"; LGREEN = "#DCEDE5"; LAMBER = "#FBEAD0"; LRED = "#F6E0DD"
-LGREY = "#EEF0F1"; PANEL = "#F1F3F4"
+AMBER = "#D98A12"; BLUE = "#2F6DA3"; LGREEN = "#DCEDE5"; LAMBER = "#FBEAD0"
+LRED = "#F6E0DD"; LGREY = "#EEF0F1"; PANEL = "#F1F3F4"
 
 
 def despine(ax, keep=("left", "bottom")):
@@ -38,27 +44,34 @@ def despine(ax, keep=("left", "bottom")):
         ax.spines[s].set_visible(s in keep)
 
 
+def save(fig, name):
+    fig.savefig(HERE / f"{name}.pdf")
+    if PREVIEW:
+        fig.savefig(Path(PREVIEW) / f"{name}.png", dpi=110)
+    plt.close(fig)
+
+
 # =====================================================================
-# 1. fig_tz_walkforward: партиции данных + скользящее окно 70/30/30
+# 1. fig_tz_walkforward: партиции данных + скользящее окно 70/30/30.
+#    Подписи короткие: роль каждого куска в 2-4 словах.
 # =====================================================================
 fig = plt.figure(figsize=(11.5, 5.2))
 gs = GridSpec(2, 1, height_ratios=[1.0, 1.5], hspace=0.52,
               left=0.045, right=0.975, top=0.90, bottom=0.06)
 
-# --- верх: партиции по календарю ---
 ax = fig.add_subplot(gs[0, 0])
 ax.set_title("Партиции данных", loc="left")
 parts = [
     (2013.23, 2014.0, PANEL,  GREY,  ""),
-    (2014.0, 2020.0, LGREEN, GREEN, "fit 2014–2019\nфитнес эволюции (walk-forward)"),
-    (2020.0, 2024.0, LAMBER, AMBER, "select 2020–2023\nгейты V1 20–22, гонка V2 23"),
-    (2024.0, 2026.45, LRED,   CRIMS, "deferred 2024-01…2026-06\nхолдаут, вскрывается один раз"),
+    (2014.0, 2020.0, LGREEN, GREEN, "fit 2014–2019\nфитнес эволюции"),
+    (2020.0, 2024.0, LAMBER, AMBER, "select 2020–2023\nстатистический отбор"),
+    (2024.0, 2026.45, LRED,   CRIMS, "отложенная выборка 2024+\nоднократная оценка"),
 ]
 for x0, x1, fc, ec, lab in parts:
     ax.add_patch(Rectangle((x0, 0.16), x1 - x0, 0.62, fc=fc, ec=ec, lw=1.4))
     if lab:
         ax.text((x0 + x1) / 2, 0.47, lab, ha="center", va="center", fontsize=10.5)
-ax.annotate("прогрев с 2013-03: только история для факторов",
+ax.annotate("прогрев: только история",
             xy=(2013.62, 0.78), xytext=(2013.25, 1.02), fontsize=9.5, va="bottom",
             arrowprops=dict(arrowstyle="-", lw=0.8, color=GREY))
 for x in [2014, 2020, 2024]:
@@ -67,10 +80,8 @@ ax.set_xlim(2013.0, 2026.7); ax.set_ylim(0, 1.28)
 ax.set_xticks([2014, 2020, 2024, 2026])
 ax.set_yticks([]); despine(ax, keep=("bottom",))
 
-# --- низ: скользящее окно 70/30/30 ---
 ax = fig.add_subplot(gs[1, 0])
-ax.set_title("Скользящее окно внутри партиции: 70 mini-train / 30 val / 30 minitest, шаг 30",
-             loc="left")
+ax.set_title("Скользящее окно: 70 / 30 / 30, шаг 30 дней", loc="left")
 blocks = [(0, 70, LGREY, GREY, "mini-train 70"),
           (70, 100, LAMBER, AMBER, "val 30"),
           (100, 130, LGREEN, GREEN, "minitest 30")]
@@ -86,42 +97,26 @@ for row in range(NROW):
 ax.annotate("", xy=(30, 0.30), xytext=(0, 0.30),
             arrowprops=dict(arrowstyle="-|>", lw=1.6, color=INK))
 ax.text(15, 0.245, "шаг 30", ha="center", va="top", fontsize=10.5)
-ax.text(217, 0.86, "тюнинг top-K и порога: по метрике val\n"
-                   "(одна сетка {10, 20, 30} × {1%})",
+ax.text(217, 0.86, "тюнинг top-K и порога\nребаланса по val-блоку",
         fontsize=10.5, va="top",
         bbox=dict(boxstyle="round,pad=0.45", fc="white", ec=AMBER, lw=1.4))
-ax.text(217, 0.44, "minitest идёт в отчёт: дневные серии\n"
-                   "окон сшиваются в одну непрерывную,\n"
-                   "решение в день t, сделка в день t+1",
+ax.text(217, 0.44, "в отчёт только minitest-дни;\nрешение t, исполнение t+1",
         fontsize=10.5, va="top",
         bbox=dict(boxstyle="round,pad=0.45", fc="white", ec=GREEN, lw=1.4))
 ax.set_xlim(-4, 340); ax.set_ylim(0.14, 1.02)
 ax.set_xticks([0, 70, 100, 130, 160, 190])
 ax.set_xlabel("торговые дни", fontsize=10.5)
 ax.set_yticks([]); despine(ax, keep=("bottom",))
-fig.savefig(HERE / "fig_tz_walkforward.pdf")
-plt.close(fig)
+save(fig, "fig_tz_walkforward")
 
 # =====================================================================
-# 2. fig_champion_equity: чемпион exp_3 против IMOEX и RUONIA
+# Хелперы серий: рыночные ряды, нормировка, капитализация RUONIA, подписи концов.
 # =====================================================================
-import math
-
-import numpy as np
-
-
 def load(path):
     df = pd.read_csv(path, parse_dates=["date"]).set_index("date")
     return df["equity"] / df["equity"].iloc[0]
 
 
-ch = ROOT / "experiments/exp_3/champion"
-res_c = load(ch / "daily_research[close].csv")
-res_v = load(ch / "daily_research[vwap].csv")
-hd_c = load(ch / "daily_holdout[close].csv")
-hd_v = load(ch / "daily_holdout[vwap].csv")
-
-# рыночные ряды из панели: IMOEX (ценовой индекс), MCFTRR (полная доходность), ставка RUONIA
 mkt = pd.concat([
     pd.read_parquet(ROOT / f"data/panel/{p}.parquet", columns=["imoex", "mcftrr", "ruonia"])
       .groupby(level="begin").first()
@@ -144,11 +139,6 @@ def ruonia_curve(dates):
     return pd.Series(np.cumprod(1 + prev * gaps / 365.0), index=dates)
 
 
-imoex_res, imoex_hd = norm_window(mkt["imoex"], res_c.index), norm_window(mkt["imoex"], hd_c.index)
-mcftrr_hd = norm_window(mkt["mcftrr"], hd_c.index)
-ruo_res, ruo_hd = ruonia_curve(res_c.index), ruonia_curve(hd_c.index)
-
-
 def label_ends(ax, items, log=False, gap=0.062):
     """Подписи у концов линий: точка на конце + разнесение наложений по вертикали."""
     lo, hi = ax.get_ylim()
@@ -168,62 +158,68 @@ def label_ends(ax, items, log=False, gap=0.062):
         ax.text(s.index[-1], fi(f), "  " + text, va="center", fontsize=10, color=INK)
 
 
-fig = plt.figure(figsize=(11.5, 4.8))
-gs = GridSpec(1, 2, width_ratios=[1.42, 1.0], wspace=0.17,
-              left=0.058, right=0.968, top=0.87, bottom=0.12)
+# =====================================================================
+# 2. fig_top3_exp9 / fig_top3_exp10: топ-3 каждого прогона, equity + просадка.
+#    Research 2014-2023, long-short книги, комиссия 3 б.п.
+# =====================================================================
+def top3_fig(name, trio, title):
+    if not all((HERE / f"data_factor_{f}.csv").exists() for f, _ in trio):
+        print(name, "нет серий, пропуск"); return
+    ser = {f: load(HERE / f"data_factor_{f}.csv") for f, _ in trio}
+    first = ser[trio[0][0]]
+    imoex_n = norm_window(mkt["imoex"], first.index)
+    ruo_n = ruonia_curve(first.index)
 
-# --- research 2014–2023 ---
-axl = fig.add_subplot(gs[0, 0])
-axl.set_title("Research 2014–2023: капитал, множитель от старта", loc="left")
-axl.plot(res_c.index, res_c, color=GREEN, lw=2.1)
-axl.plot(res_v.index, res_v, color=GREEN, lw=1.3, ls="--", alpha=0.7)
-axl.plot(imoex_res.index, imoex_res, color=GREY, lw=1.8)
-axl.plot(ruo_res.index, ruo_res, color=AMBER, lw=1.4, ls=":")
-axl.set_yscale("log")
-axl.set_yticks([1, 2, 4, 8, 12])
-axl.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"×{v:g}"))
-axl.grid(axis="y", color=LGREY, lw=0.9)
-axl.set_xlim(res_c.index[0], res_c.index[-1] + pd.DateOffset(days=1180))
-axl.xaxis.set_major_locator(mdates.YearLocator(2))
-axl.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
-label_ends(axl, [
-    (f"чемпион close ×{res_c.iloc[-1]:.1f}", res_c, GREEN),
-    (f"чемпион vwap ×{res_v.iloc[-1]:.1f}", res_v, GREEN),
-    (f"IMOEX ×{imoex_res.iloc[-1]:.1f}", imoex_res, GREY),
-    (f"RUONIA ×{ruo_res.iloc[-1]:.1f}", ruo_res, AMBER),
-], log=True)
-axl.text(0.025, 0.955, "Calmar 0.63 · Sharpe 0.85 · комиссия 3 б.п. (close)",
-         transform=axl.transAxes, va="top", fontsize=10,
-         bbox=dict(boxstyle="round,pad=0.45", fc="white", ec=GREEN, lw=1.3))
-despine(axl)
+    fig = plt.figure(figsize=(11.5, 6.4))
+    gs = GridSpec(2, 1, height_ratios=[2.4, 1.0], hspace=0.13,
+                  left=0.055, right=0.972, top=0.93, bottom=0.075)
 
-# --- холдаут 2024-01…2026-06 ---
-axr = fig.add_subplot(gs[0, 1])
-axr.set_title("Холдаут 2024-01…2026-06", loc="left")
-axr.plot(ruo_hd.index, ruo_hd, color=AMBER, lw=1.6, ls=":")
-axr.plot(imoex_hd.index, imoex_hd, color=GREY, lw=1.8)
-axr.plot(hd_c.index, hd_c, color=GREEN, lw=2.1)
-axr.plot(hd_v.index, hd_v, color=GREEN, lw=1.3, ls="--", alpha=0.7)
-axr.axhline(1.0, color=INK, lw=0.7, alpha=0.35)
-axr.grid(axis="y", color=LGREY, lw=0.9)
-axr.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"×{v:g}"))
-axr.set_xlim(ruo_hd.index[0], ruo_hd.index[-1] + pd.DateOffset(days=430))
-axr.set_ylim(0.63, 1.62)
-axr.xaxis.set_major_locator(mdates.YearLocator(1))
-axr.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
-label_ends(axr, [
-    (f"RUONIA {ruo_hd.iloc[-1]-1:+.0%}", ruo_hd, AMBER),
-    (f"чемпион close {hd_c.iloc[-1]-1:+.0%}", hd_c, GREEN),
-    (f"чемпион vwap {hd_v.iloc[-1]-1:+.0%}", hd_v, GREEN),
-    (f"IMOEX {imoex_hd.iloc[-1]-1:+.0%}", imoex_hd, GREY),
-])
-despine(axr)
+    ax = fig.add_subplot(gs[0, 0])
+    ax.set_title(title, loc="left")
+    for f, c in trio:
+        ax.plot(ser[f].index, ser[f], color=c, lw=2.0)
+    ax.plot(imoex_n.index, imoex_n, color=GREY, lw=1.6)
+    ax.plot(ruo_n.index, ruo_n, color=AMBER, lw=1.4, ls=":")
+    ax.axhline(1.0, color=INK, lw=0.7, alpha=0.35)
+    ax.grid(axis="y", color=LGREY, lw=0.9)
+    ax.set_ylabel("equity, × к старту", fontsize=10.5)
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"×{v:g}"))
+    ax.set_xlim(first.index[0], first.index[-1] + pd.DateOffset(days=560))
+    ax.xaxis.set_major_locator(mdates.YearLocator(1))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    ax.tick_params(labelbottom=False)
+    label_ends(ax, [(f"{f} ×{ser[f].iloc[-1]:.1f}", ser[f], c) for f, c in trio] + [
+        (f"IMOEX ×{imoex_n.iloc[-1]:.1f}", imoex_n, GREY),
+        (f"RUONIA ×{ruo_n.iloc[-1]:.1f}", ruo_n, AMBER),
+    ])
+    despine(ax)
 
-fig.savefig(HERE / "fig_champion_equity.pdf")
-plt.close(fig)
-print("done:", HERE / "fig_tz_walkforward.pdf", HERE / "fig_champion_equity.pdf")
-print(f"research: close x{res_c.iloc[-1]:.2f} vwap x{res_v.iloc[-1]:.2f} "
-      f"imoex x{imoex_res.iloc[-1]:.2f} ruonia x{ruo_res.iloc[-1]:.2f}")
-print(f"holdout: close {hd_c.iloc[-1]-1:+.1%} vwap {hd_v.iloc[-1]-1:+.1%} "
-      f"imoex {imoex_hd.iloc[-1]-1:+.1%} mcftrr {mcftrr_hd.iloc[-1]-1:+.1%} "
-      f"ruonia {ruo_hd.iloc[-1]-1:+.1%} (csv-эталон 1.528)")
+    axd = fig.add_subplot(gs[1, 0], sharex=ax)
+    axd.set_title("Просадка от пика", loc="left", fontsize=11.5)
+    for f, c in trio:
+        dd = ser[f] / ser[f].cummax() - 1.0
+        axd.plot(dd.index, dd, color=c, lw=1.2)
+    axd.grid(axis="y", color=LGREY, lw=0.9)
+    axd.set_ylabel("просадка", fontsize=10.5)
+    axd.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    dmin = min((ser[f] / ser[f].cummax() - 1.0).min() for f, _ in trio)
+    axd.set_ylim(dmin * 1.12, 0.01)
+    axd.xaxis.set_major_locator(
+        ticker.FixedLocator([mdates.date2num(pd.Timestamp(f"{y}-01-01"))
+                             for y in range(2015, 2025)]))
+    axd.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    mdd = {f: (ser[f] / ser[f].cummax() - 1.0).min() for f, _ in trio}
+    axd.text(0.012, 0.09,
+             ", ".join(f"{f}: max {v:.0%}" for f, v in mdd.items()),
+             transform=axd.transAxes, fontsize=9.7, color="#555")
+    despine(axd)
+    save(fig, name)
+    print(name, {f: round(float(ser[f].iloc[-1]), 2) for f, _ in trio})
+
+
+VIOL = "#7B5EA7"; TEAL = "#0F7B8E"
+top3_fig("fig_top5_exp9",
+         [("c5be2ca0", GREEN), ("1da41778", BLUE), ("170dbf01", CRIMS),
+          ("9ac694c3", VIOL), ("f9baffb6", TEAL)],
+         "Топ-5 exp_9 (фитнес Calmar, top-K long-short): equity walk-forward "
+         "2014–2023, комиссия 3 б.п.")

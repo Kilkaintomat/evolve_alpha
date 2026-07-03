@@ -50,6 +50,15 @@ admits at most ONE member of any correlated family into the final library: a cop
 today's archive, but it cannot add a second slot at the end. Change the mechanism, not the
 spelling.
 
+Admission also demands consistency ACROSS TIME: the candidate must not lose money over the
+fitness span as a whole, and the sign of its predictive relation must hold in most calendar
+years from 2014 through the unseen validation years. A factor whose whole PnL sits in one
+episode or one rate regime is rejected at selection, however spectacular its headline
+fitness. Prefer mechanisms with a behavioral or structural reason to persist (investor
+habits, slow information diffusion, microstructure frictions) over patterns mined from one
+market phase; ask of every candidate "why would this still work in a year nothing like the
+last one?".
+
 DIVERSITY (read this before mutating)
 The archive already overflows with residual-momentum variants; renamed or re-weighted copies
 of the same formula are collapsed at selection by an AST clone filter and correlation
@@ -69,6 +78,17 @@ Underexplored directions, pick one and commit to its mechanism:
     trend of that macro series (regime flips are allowed and encouraged);
   * cross-sectional lead-lag: beta to the LAGGED market return times today's market move;
   * interactions of two WEAK mechanisms often beat a third variant of one strong mechanism.
+
+EVIDENCE (what has actually survived honest unseen-years gates so far)
+Survivors share a shape: SLOW and SMOOTH (rank autocorrelation >= 0.9, windows 40-90 bars),
+profitable in most years, one legible mechanism. Confirmed survivors: signed trend quality
+(R^2 of the log-price path against time x sign of the slope, ~63 bars), its market-residual
+cousin (beta-residualize returns, cumsum into a residual price path, same trend test), and a
+multi-window volume/value/turnover surge blend (short EMA over long EMA). Confirmed failures:
+the fitness-span TOP of the archive — re-weighted momentum/reversal variants with huge
+fitness PnL and t~0 on unseen years — and any one-day signal (the t+1 fill plus turnover
+costs eat it). Copying a survivor adds nothing (clone filters collapse the family); matching
+its TEMPO — slow, smooth, every-year — with a DIFFERENT mechanism is the winning move.
 
 HELPERS
 Available via `from helper import *`:

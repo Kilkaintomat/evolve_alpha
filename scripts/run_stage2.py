@@ -151,6 +151,14 @@ def main() -> None:
                     help="daily-ICIR tripwire (on 49 names the old 1.0 could never fire)")
     ap.add_argument("--fdr-q", type=float, default=0.10,
                     help="Benjamini-Hochberg FDR level for the relaxed-mode IC gate")
+    ap.add_argument("--fit-calmar-min", type=float, default=0.0,
+                    help="cross-partition sanity floor (deviation #10): the archive "
+                         "fit-span calmar must EXCEED this or the candidate is "
+                         "inadmissible; -inf disables for archives without metric cards")
+    ap.add_argument("--full-span-year-frac", type=float, default=0.6,
+                    help="deviation #10 level 2: share of fit+V1 years whose mean IC "
+                         "must carry the V1 sign (hard gate in paper_strict, "
+                         "diagnostic in research_relaxed)")
     ap.add_argument("--style-flag", type=float, default=0.6)
     ap.add_argument("--book", choices=["long_only", "long_short"], default=None,
                     help="selection book; default follows ALPHA_BOOK so gates can't "
@@ -305,6 +313,17 @@ def main() -> None:
 
     # PASS 2 — gate battery per candidate on the V1 selection series.
     fwd_val = resid_val.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
+
+    # Deviation #10 level 2: the fit-span panel for the full-span (2014-2022) IC
+    # stability. IC only — no walk-forward, so one factor eval per candidate.
+    fit_panel = load_panel("train", include_warmup=True)
+    ret_fit = fit_panel["ret"].unstack("secid")
+    target_fit = (residualize_returns(ret_fit, market_return(fit_panel),
+                                      window_bars=EVAL_PROTOCOL.beta_window_bars)
+                  if clean else ret_fit)
+    fit_dates = ret_fit.index[ret_fit.index >= SIM_START]
+    resid_fit = target_fit.loc[fit_dates]
+    fwd_fit = resid_fit.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
     for f in factors:
         fid = f["id"]
         if fid not in pass1:
@@ -329,13 +348,33 @@ def main() -> None:
             rep["pnl_val"] = float(wf_val.metrics["net_pnl"])
             rep["sortino_val"] = float(wf_val.metrics.get("sortino", float("nan")))
             rep["rank_icir_val"] = float(icir(F_val, fwd_val, method="spearman"))
-            rep["rank_ic_val"] = float(ic_series(F_val, fwd_val, method="spearman").mean())
+            ics_val_s = ic_series(F_val, fwd_val, method="spearman")
+            rep["rank_ic_val"] = float(ics_val_s.mean())
+            # Deviation #10 level 2: IC sign consistency over fit+V1 anchored to the
+            # V1 direction. A fit-span eval crash fails closed (empty fit series).
+            try:
+                F_fit = (_factor_wide(f["code"], fit_panel).astype(float)
+                         .reindex(columns=ret_fit.columns).reindex(fit_dates))
+                ics_fit_s = ic_series(F_fit, fwd_fit, method="spearman")
+            except Exception as fit_exc:  # noqa: BLE001
+                ics_fit_s = pd.Series(dtype=float)
+                rep["ic_stability_full_error"] = f"{type(fit_exc).__name__}: {fit_exc}"
+            rep.update(pool.cross_span_ic_stability(
+                ics_fit_s, ics_val_s, min_year_frac=args.full_span_year_frac))
+            if args.gates == "paper_strict":
+                rep["admissible"] = bool(rep["admissible"] and rep["stability_full_pass"])
             # fitness-span diagnostics come from the archive metrics (the extra TRAIN
             # walk-forward per candidate bought nothing: DSR now lives on V1)
             am = f.get("metrics", {})
             rep["calmar_fit"] = float(am.get("calmar", float("nan")))
             rep["sharpe_fit"] = float(am.get("sharpe", float("nan")))
-            rep["admissible"] = bool(rep["admissible"] and rep["leak_ok"])
+            # Cross-partition sanity (deviation #10): a candidate that LOST money on
+            # the fit span is a regime bet on V1, however strong its V1 statistics
+            # (observed: 269a3a21, V1 t_NW 4.27 over fit PnL -56%).
+            rep["fit_consistency_pass"] = pool.fit_consistency_gate(
+                am, min_calmar=args.fit_calmar_min)
+            rep["admissible"] = bool(rep["admissible"] and rep["leak_ok"]
+                                     and rep["fit_consistency_pass"])
             rows[fid] = rep
         except Exception as exc:  # noqa: BLE001
             rows[fid] = {"error": f"{type(exc).__name__}: {exc}", "admissible": False,
@@ -390,7 +429,8 @@ def main() -> None:
         if args.allow_fallback:
             clean_rows = [(fid, r) for fid, r in rows.items()
                           if r.get("leak_ok") and not r.get("error")
-                          and r.get("icir_band_pass", True) and r.get("autocorr_pass", False)]
+                          and r.get("icir_band_pass", True) and r.get("autocorr_pass", False)
+                          and r.get("fit_consistency_pass", False)]
             clean_rows.sort(key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True)
             admitted = [fid for fid, _ in clean_rows[:args.fallback_top]]
             mode = "soft-fallback"
@@ -404,7 +444,8 @@ def main() -> None:
     report = {
         "params": {k: getattr(args, k.replace("-", "_")) for k in
                    ("tstat_gate", "adf_alpha", "adf_pass_frac", "dsr_gate", "autocorr_gate",
-                    "icir_upper", "fdr_q", "style_flag", "strict")} | {
+                    "icir_upper", "fdr_q", "fit_calmar_min", "full_span_year_frac",
+                    "style_flag", "strict")} | {
             "criterion": crit, "book": book,
             "selection_span": f"{val_dates[0].date()}..{val_dates[-1].date()} (V1)",
             "n_trials_archive": n_trials, "n_eff": n_eff, "n_trials_dsr": n_trials_dsr,
@@ -415,7 +456,9 @@ def main() -> None:
         "pool_pbo": pool_pbo, "pool_pbo_full": pool_pbo_full, "pool_pbo_pass": pbo_pass,
         "mode": mode, "gates": args.gates, "admitted": admitted, "hard_admitted": hard_admitted,
         "thresholds": {"tstat": args.tstat_gate, "dsr": args.dsr_gate,
-                       "adf_pass_frac": args.adf_pass_frac, "autocorr": args.autocorr_gate},
+                       "adf_pass_frac": args.adf_pass_frac, "autocorr": args.autocorr_gate,
+                       "fit_calmar_min": args.fit_calmar_min,
+                       "full_span_year_frac": args.full_span_year_frac},
         "structural_duplicates": dup_records,
         "factors": rows,
     }
@@ -426,7 +469,9 @@ def main() -> None:
     lines = [f"# Stage 2 report: exp_{args.exp}", "",
              f"- **GATE REGIME: {banner}** "
              f"(t>={args.tstat_gate} + FDR q<={args.fdr_q} [relaxed], DSR>={args.dsr_gate}, "
-             f"IC-stability, autocorr>={args.autocorr_gate}; ADF diagnostic-only)",
+             f"IC-stability, autocorr>={args.autocorr_gate}, "
+             f"fit-calmar>{args.fit_calmar_min} [deviation #10], "
+             f"stab9y>={args.full_span_year_frac} [strict-only gate]; ADF diagnostic-only)",
              f"- book: {book}; selection span: V1 {val_dates[0].date()}..{val_dates[-1].date()} "
              f"(V2 2023 reserved for the combiner race)",
              f"- candidates: {len(rows)}; archive trials: {n_trials}; "
@@ -435,17 +480,25 @@ def main() -> None:
              f"- pool PBO (CSCV, {n_clusters} cluster medoids): {pool_pbo:.3f} "
              f"({'pass' if pbo_pass else 'FAIL'} < 0.5); full-matrix: {pool_pbo_full:.3f}",
              f"- mode: {mode}; admitted: {len(admitted)}", "",
-             f"| id | leak | t_NW(v1) | stab | DSR(v1) | autocorr | style | {crit}(v1) | admissible |",
-             "|----|------|----------|------|---------|----------|-------|------------|------------|"]
+             f"| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | {crit}(v1) | admissible |",
+             "|----|------|----------|---------|------|--------|---------|----------|-------|------------|------------|"]
     for fid, r in sorted(rows.items(), key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True):
         if r.get("error"):
-            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | no |")
+            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | | | no |")
             continue
         style_flags = [k.replace("style_overlap_", "") for k, v in r.items()
                        if k.startswith("style_overlap_") and v]
+        fit_cell = f"{r['calmar_fit']:+.2f}" if np.isfinite(r.get("calmar_fit", float("nan"))) else "n/a"
+        if not r.get("fit_consistency_pass"):
+            fit_cell += " FAIL"
+        yf = r.get("ic_year_sign_frac_full", float("nan"))
+        stab9 = f"{yf:.2f}" if np.isfinite(yf) else "n/a"
+        if not r.get("stability_full_pass"):
+            stab9 += "!"
         lines.append(
             f"| {fid[:8]} | {'ok' if r['leak_ok'] else 'LEAK'} | {r['ic_tstat_nw']:+.2f} | "
-            f"{'ok' if r.get('stability_pass') else 'no'} | {r['deflated_sharpe']:.2f} | "
+            f"{fit_cell} | "
+            f"{'ok' if r.get('stability_pass') else 'no'} | {stab9} | {r['deflated_sharpe']:.2f} | "
             f"{r['rank_autocorr']:.3f} | {','.join(style_flags) or '-'} | "
             f"{r['criterion_val']:+.3f} | {'YES' if fid in admitted else 'no'} |")
     (out_dir / "stage2_report.md").write_text("\n".join(lines) + "\n")

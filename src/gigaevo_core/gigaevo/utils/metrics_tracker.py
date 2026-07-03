@@ -17,6 +17,13 @@ from gigaevo.programs.program import EXCLUDE_STAGE_RESULTS, Program
 from gigaevo.programs.program_state import INCOMPLETE_STATES
 from gigaevo.utils.trackers.base import LogWriter
 
+# Programs carry multi-MB payloads even with stage results excluded; one MGET
+# over the whole population (observed: 1656 x 9.6MB) builds a multi-GB reply
+# that the event loop then parses for tens of minutes (exp_10 startup wedge
+# 2026-07-03). Bounded chunks keep each roundtrip small and let other tasks
+# breathe between them.
+MGET_CHUNK = 25
+
 
 class _RunningStats(BaseModel):
     n: int = 0
@@ -159,9 +166,11 @@ class MetricsTracker:
         # Process new programs (first time seen)
         new_ids = [pid for pid in all_ids if pid not in self._seen_ids]
         if new_ids:
-            programs: list[Program] = await self._storage.mget(
-                new_ids, exclude=EXCLUDE_STAGE_RESULTS
-            )
+            programs: list[Program] = []
+            for i in range(0, len(new_ids), MGET_CHUNK):
+                programs.extend(await self._storage.mget(
+                    new_ids[i:i + MGET_CHUNK], exclude=EXCLUDE_STAGE_RESULTS
+                ))
             for prog in programs:
                 if not prog:
                     continue
@@ -184,9 +193,12 @@ class MetricsTracker:
         if not self._seen_fitness:
             return
 
-        programs = await self._storage.mget(
-            list(self._seen_fitness.keys()), exclude=EXCLUDE_STAGE_RESULTS
-        )
+        seen_ids = list(self._seen_fitness.keys())
+        programs = []
+        for i in range(0, len(seen_ids), MGET_CHUNK):
+            programs.extend(await self._storage.mget(
+                seen_ids[i:i + MGET_CHUNK], exclude=EXCLUDE_STAGE_RESULTS
+            ))
         changed_keys: set[str] = set()
 
         for prog in programs:

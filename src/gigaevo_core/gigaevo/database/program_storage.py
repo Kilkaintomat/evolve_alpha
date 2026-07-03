@@ -205,6 +205,16 @@ class ProgramStorage(ABC):
         self, program_id: str, old: str | None, new: str
     ) -> None: ...
 
+    async def sync_status_sets(self, program: Program) -> None:
+        """Reconcile status-set membership with the program OBJECT's state.
+
+        The object write and the set update are separate operations in some
+        code paths; a crash between them strands the id in a stale status set
+        while the object already carries the new state. Default no-op; storages
+        that maintain status sets must override with an idempotent repair.
+        """
+        return None
+
     @abstractmethod
     async def atomic_state_transition(
         self, program: Program, old_state: str | None, new_state: str
