@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 cd /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha
-PID=708856
+PID=$(cat experiments/logs/exp_7_run.pid)
 LOG=experiments/logs/exp_7_postrun.log
 echo "[postrun] waiting for evolution PID $PID ..." >> "$LOG"
 while kill -0 "$PID" 2>/dev/null; do sleep 120; done
