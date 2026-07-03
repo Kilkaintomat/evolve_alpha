@@ -223,3 +223,65 @@ top3_fig("fig_top5_exp9",
           ("9ac694c3", VIOL), ("f9baffb6", TEAL)],
          "Топ-5 exp_9 (фитнес Calmar, top-K long-short): equity walk-forward "
          "2014–2023, комиссия 3 б.п.")
+
+# =====================================================================
+# 3. fig_champion_test: финальный прогон чемпиона exp_9 на отложенной
+#    выборке 2024-01..2026-06, обе оценки исполнения (close и vwap).
+# =====================================================================
+CH = ROOT / "experiments/exp_9/champion"
+if (CH / "daily_holdout[close].csv").exists():
+    eq_c = load(CH / "daily_holdout[close].csv")
+    eq_v = load(CH / "daily_holdout[vwap].csv")
+    imoex_n = norm_window(mkt["imoex"], eq_c.index)
+    ruo_n = ruonia_curve(eq_c.index)
+
+    fig = plt.figure(figsize=(11.5, 6.0))
+    gs = GridSpec(2, 1, height_ratios=[2.4, 1.0], hspace=0.13,
+                  left=0.055, right=0.972, top=0.93, bottom=0.075)
+
+    ax = fig.add_subplot(gs[0, 0])
+    ax.set_title("Финальный прогон на тесте: чемпион exp_9, отложенная выборка "
+                 "2024-01 – 2026-06, комиссия 3 б.п.", loc="left")
+    ax.plot(eq_c.index, eq_c, color=GREEN, lw=2.0)
+    ax.plot(eq_v.index, eq_v, color=BLUE, lw=2.0)
+    ax.plot(imoex_n.index, imoex_n, color=GREY, lw=1.6)
+    ax.plot(ruo_n.index, ruo_n, color=AMBER, lw=1.4, ls=":")
+    ax.axhline(1.0, color=INK, lw=0.7, alpha=0.35)
+    ax.grid(axis="y", color=LGREY, lw=0.9)
+    ax.set_ylabel("equity, × к старту", fontsize=10.5)
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"×{v:g}"))
+    ax.set_xlim(eq_c.index[0], eq_c.index[-1] + pd.DateOffset(days=190))
+    ax.xaxis.set_major_locator(mdates.MonthLocator((1, 7)))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
+    ax.tick_params(labelbottom=False)
+    label_ends(ax, [
+        (f"исполнение close ×{eq_c.iloc[-1]:.2f}", eq_c, GREEN),
+        (f"исполнение vwap ×{eq_v.iloc[-1]:.2f}", eq_v, BLUE),
+        (f"IMOEX ×{imoex_n.iloc[-1]:.2f}", imoex_n, GREY),
+        (f"RUONIA ×{ruo_n.iloc[-1]:.2f}", ruo_n, AMBER),
+    ], gap=0.075)
+    despine(ax)
+
+    axd = fig.add_subplot(gs[1, 0], sharex=ax)
+    axd.set_title("Просадка от пика", loc="left", fontsize=11.5)
+    for s, c in ((eq_c, GREEN), (eq_v, BLUE)):
+        axd.plot(s.index, s / s.cummax() - 1.0, color=c, lw=1.2)
+    axd.grid(axis="y", color=LGREY, lw=0.9)
+    axd.set_ylabel("просадка", fontsize=10.5)
+    axd.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    dmin = min((s / s.cummax() - 1.0).min() for s in (eq_c, eq_v))
+    axd.set_ylim(dmin * 1.12, 0.01)
+    axd.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
+    mddc = (eq_c / eq_c.cummax() - 1.0).min()
+    mddv = (eq_v / eq_v.cummax() - 1.0).min()
+    axd.text(0.012, 0.09, f"close: max {mddc:.0%}, vwap: max {mddv:.0%}",
+             transform=axd.transAxes, fontsize=9.7, color="#555")
+    despine(axd)
+    save(fig, "fig_champion_test")
+    print("fig_champion_test ends:",
+          {"close": round(float(eq_c.iloc[-1]), 3),
+           "vwap": round(float(eq_v.iloc[-1]), 3),
+           "imoex": round(float(imoex_n.iloc[-1]), 3),
+           "ruonia": round(float(ruo_n.iloc[-1]), 3)})
+else:
+    print("fig_champion_test: нет champion-серий, пропуск")
