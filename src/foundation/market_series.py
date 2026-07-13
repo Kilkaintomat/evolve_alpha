@@ -58,3 +58,45 @@ def market_return(panel: pd.DataFrame, *, provider: str | None = None) -> pd.Ser
         raise KeyError(f"panel has no {col!r} column for provider {provider!r}")
     level = panel[col].groupby(level="begin").first().sort_index()
     return level.pct_change()
+
+
+def target_mode(mode: str | None = None) -> str:
+    """IC-target cleaning mode, env ALPHA_TARGET_MODE (default "market").
+
+    market        legacy behaviour: beta-residual vs the market if ALPHA_MARKET_CLEAN
+                  allows it, raw returns otherwise;
+    ruonia_excess forward returns in excess of the RUONIA cash rate (exp_13 contour:
+                  the benchmark to beat is cash, not the index). Note the daily rate is
+                  constant across names, so cross-sectional RANK correlations equal the
+                  raw-return mode; Pearson/PnL-flavoured diagnostics do shift.
+    """
+    mode = mode if mode is not None else os.environ.get("ALPHA_TARGET_MODE", "market")
+    mode = str(mode).strip().lower()
+    if mode not in ("market", "ruonia_excess"):
+        raise ValueError(f"unknown ALPHA_TARGET_MODE {mode!r}")
+    return mode
+
+
+def ruonia_daily_rate(panel: pd.DataFrame) -> pd.Series:
+    """Per-bar RUONIA accrual fraction (rate%/100 * calendar_days/365), tz_sim convention."""
+    ruonia = panel["ruonia"].groupby(level="begin").first().sort_index().ffill()
+    cal_days = ruonia.index.to_series().diff().dt.days.clip(lower=1.0).fillna(0.0)
+    return (ruonia.fillna(0.0) / 100.0 * cal_days / 365.0).rename("ruonia_daily")
+
+
+def ic_target(ret_wide: pd.DataFrame, panel: pd.DataFrame, *,
+              beta_window_bars: int = 250, clean_mode: str | None = None,
+              mode: str | None = None) -> pd.DataFrame:
+    """Forward-return target for IC diagnostics under the configured cleaning mode.
+
+    Single entry point for validate.py / run_stage2.py / run_stage3.py so evolution,
+    the gates and the combiner always agree on what a factor is asked to predict.
+    """
+    from factor_research.ic_metrics import residualize_returns  # local: avoid cycle
+
+    if target_mode(mode) == "ruonia_excess":
+        return ret_wide.sub(ruonia_daily_rate(panel).reindex(ret_wide.index), axis=0)
+    if market_clean_enabled(clean_mode):
+        return residualize_returns(ret_wide, market_return(panel),
+                                   window_bars=beta_window_bars)
+    return ret_wide

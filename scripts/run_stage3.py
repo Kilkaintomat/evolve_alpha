@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # factor code resolves `from helper import *`
 
 from foundation.panel_loader import load_panel
-from foundation.market_series import market_return, market_clean_enabled
+from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.splits import SIM_START, V1_END, V2_START, VAL_START, TEST_START, GATE_START, GATE_END
 from foundation.tz_walkforward import (FULL_GRID, book_side, run_walkforward,
@@ -127,9 +127,8 @@ def _composite_on_panel(mode: str, panel: pd.DataFrame, code_by_id: dict[str, st
     if mode == "ic_blend_rolling":
         # causal rolling ICIR weights vs the tradable forward residual return
         ret = panel["ret"].unstack("secid")
-        target = residualize_returns(ret, market_return(panel),
-                                     window_bars=EVAL_PROTOCOL.beta_window_bars) \
-            if market_clean_enabled() else ret
+        target = ic_target(ret, panel,
+                           beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
         skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
         fwd = target.shift(-skip)
         denom, out = None, None
@@ -157,9 +156,8 @@ def _train_xy(code_by_id: dict[str, str]) -> tuple[pd.DataFrame, pd.Series]:
     """TRAIN design matrix (factor columns) and forward residual-return target, built once."""
     train = load_panel("train")
     ret_tr = train["ret"].unstack("secid")
-    target_tr = residualize_returns(ret_tr, market_return(train),
-                                    window_bars=EVAL_PROTOCOL.beta_window_bars) \
-        if market_clean_enabled() else ret_tr
+    target_tr = ic_target(ret_tr, train,
+                          beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
     fwd = target_tr.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
     cols = {fid: _factor_wide(code, train).stack(future_stack=True)
             for fid, code in code_by_id.items()}
@@ -270,9 +268,8 @@ def main() -> None:
     # 2) VAL: ТЗ walk-forward per candidate -> selection order + correlation series
     val_panel = load_panel("val", include_warmup=True)
     ret_val = val_panel["ret"].unstack("secid")
-    target_val = residualize_returns(ret_val, market_return(val_panel),
-                                     window_bars=EVAL_PROTOCOL.beta_window_bars) \
-        if market_clean_enabled() else ret_val
+    target_val = ic_target(ret_val, val_panel,
+                           beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
     val_dates = ret_val.index[ret_val.index >= GATE_START]
     fwd_val = target_val.loc[val_dates].shift(
         -(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))

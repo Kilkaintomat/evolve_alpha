@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # factor code resolves `from helper import *`
 
 from foundation.panel_loader import load_panel
-from foundation.market_series import market_return, market_clean_enabled
+from foundation.market_series import market_return, market_clean_enabled, ic_target, target_mode
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.splits import SIM_START, V1_END, V2_START, VAL_START, GATE_START, GATE_END
 from foundation.tz_walkforward import book_side, run_walkforward, selection_series
@@ -244,16 +244,16 @@ def main() -> None:
         # archive sharpes are annualized; DSR works on per-bar SR => scale variance by 1/252
         sr_var_trials = float(np.var(np.asarray(sharpes_meta, dtype=float) / math.sqrt(252.0), ddof=1))
     print(f"stage2: exp_{args.exp}, {len(factors)} candidates, n_trials={n_trials}, "
-          f"market={'resid' if clean else 'raw'}, strict={args.strict}")
+          f"market={'resid' if clean else 'raw'}, target={target_mode()}, strict={args.strict}")
 
     # V1 panel rows only (anti-reuse split, registered deviation): every stage-2
     # statistic and every series stage-3 consumes for library formation lives on
     # V1 = 2020..2022; V2 (2023) is reserved for the combiner race / champion ordering.
     val_panel = load_panel("val", include_warmup=True)
     ret_val = val_panel["ret"].unstack("secid")
-    target_val = (residualize_returns(ret_val, market_return(val_panel),
-                                      window_bars=EVAL_PROTOCOL.beta_window_bars)
-                  if clean else ret_val)
+    target_val = ic_target(ret_val, val_panel,
+                           beta_window_bars=EVAL_PROTOCOL.beta_window_bars,
+                           clean_mode=args.market)
     val_dates = ret_val.index[(ret_val.index >= GATE_START) & (ret_val.index <= GATE_END)]
     resid_val = target_val.loc[val_dates]
     mkt_val = market_return(val_panel).reindex(val_dates).fillna(0.0)
@@ -338,9 +338,9 @@ def main() -> None:
     # stability. IC only — no walk-forward, so one factor eval per candidate.
     fit_panel = load_panel("train", include_warmup=True)
     ret_fit = fit_panel["ret"].unstack("secid")
-    target_fit = (residualize_returns(ret_fit, market_return(fit_panel),
-                                      window_bars=EVAL_PROTOCOL.beta_window_bars)
-                  if clean else ret_fit)
+    target_fit = ic_target(ret_fit, fit_panel,
+                           beta_window_bars=EVAL_PROTOCOL.beta_window_bars,
+                           clean_mode=args.market)
     fit_dates = ret_fit.index[ret_fit.index >= SIM_START]
     resid_fit = target_fit.loc[fit_dates]
     fwd_fit = resid_fit.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))

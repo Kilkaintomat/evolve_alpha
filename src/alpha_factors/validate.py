@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from foundation.eval_protocol import EVAL_PROTOCOL
-from foundation.market_series import market_return, market_clean_enabled
+from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.splits import SIM_START
 from foundation.tz_walkforward import run_walkforward
 from factor_research.ic_metrics import residualize_returns, ic_report, ic_series, _xs_corr
@@ -269,12 +269,10 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         ret_wide = panel["ret"].unstack("secid")
         factor = _to_wide(result).astype(float).reindex(columns=ret_wide.columns)
 
-        clean = market_clean_enabled()
-        if clean:
-            target = residualize_returns(ret_wide, market_return(panel),
-                                         window_bars=EVAL_PROTOCOL.beta_window_bars)
-        else:
-            target = ret_wide  # noresid mode: IC diagnostics on raw returns
+        # IC target under the configured mode: beta-residual vs the market (default),
+        # raw, or excess over the RUONIA cash rate (ALPHA_TARGET_MODE=ruonia_excess).
+        target = ic_target(ret_wide, panel,
+                           beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
 
         listed = ret_wide.notna()
         cov = (factor.notna() & listed).sum(axis=1) / listed.sum(axis=1).replace(0, np.nan)
