@@ -116,3 +116,12 @@ experiments/logs/
 !experiments/exp_*/
 experiments/exp_*/*
 !experiments/exp_*/REPORT.md
+
+# fitness-panel copies and pre-rerun snapshots are data, not code (2026-07-13)
+data/panel_fitness/
+data/panel_backup_*/
+docs/report_src2/*.aux
+docs/report_src2/*.fls
+docs/report_src2/*.fdb_latexmk
+docs/report_src2/*.xdv
+docs/report_src2/main.log

@@ -442,6 +442,13 @@ class MutationAgent(LangGraphAgent):
                 if final_code == code_from_llm.strip():
                     final_code = code_from_llm.strip()
 
+            # gemini-3.5-flash artifact (2026-07-09): the structured code field often
+            # arrives with a dangling orphan quote line at the end (a JSON-quoting
+            # remnant) that fails compile downstream (~40% of mutants in exp_11).
+            # Strip orphan quote/fence lines only when that turns unparseable code
+            # into parseable code.
+            final_code = self._strip_orphan_quotes_if_fixes(final_code)
+
             # Guard: reject code that is a JSON template echoed back instead of Python
             if "def " not in final_code and final_code.lstrip().startswith("{"):
                 raise ValueError(
@@ -519,6 +526,31 @@ class MutationAgent(LangGraphAgent):
             return cleaned
         except SyntaxError:
             return code  # Unescaping didn't help — return original
+
+    @staticmethod
+    def _strip_orphan_quotes_if_fixes(code: str) -> str:
+        """Drop leading/trailing lines that are ONLY a quote or fence marker, but keep
+        the result only if that repairs a SyntaxError (valid code is never touched)."""
+        try:
+            ast.parse(code)
+            return code  # already valid — don't touch it
+        except SyntaxError:
+            pass
+        orphans = {'"', "'", '"""', "'''", "```"}
+        lines = code.split("\n")
+        while lines and lines[-1].strip() in orphans:
+            lines.pop()
+        while lines and lines[0].strip() in orphans:
+            lines.pop(0)
+        candidate = "\n".join(lines)
+        if candidate != code:
+            try:
+                ast.parse(candidate)
+                logger.debug("[MutationAgent] stripped orphan quote/fence line(s)")
+                return candidate
+            except SyntaxError:
+                pass
+        return code
 
     def _extract_code_block(self, text: str) -> str:
         """Extract outer fenced code block from LLM response.

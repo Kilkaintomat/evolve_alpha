@@ -43,7 +43,7 @@ sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # factor code resolves 
 from foundation.panel_loader import load_panel
 from foundation.market_series import market_return, market_clean_enabled
 from foundation.eval_protocol import EVAL_PROTOCOL
-from foundation.splits import SIM_START, V1_END, V2_START, VAL_START
+from foundation.splits import SIM_START, V1_END, V2_START, VAL_START, GATE_START, GATE_END
 from foundation.tz_walkforward import book_side, run_walkforward, selection_series
 from factor_research.ic_metrics import residualize_returns, ic_series, icir
 from factor_research import pool
@@ -125,9 +125,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Stage-2 statistical filters (report Table 4).")
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--top", type=int, default=0, help="cap candidates by archive fitness; 0 = all")
-    ap.add_argument("--criterion", choices=["calmar", "sharpe"],
-                    default=os.environ.get("ALPHA_FITNESS_METRIC", "calmar"),
-                    help="selection criterion (report: Sharpe or Calmar; default Calmar)")
+    # argparse does NOT validate defaults against choices: map fitness-metric names
+    # to their selection criteria so running under the evolution env (e.g.
+    # ALPHA_FITNESS_METRIC=ricir) cannot inject an unknown criterion.
+    _CRIT_ALIASES = {"ricir": "rank_icir", "rank_ic": "rank_icir", "net_pnl": "calmar",
+                     "martin": "calmar"}
+    _crit_env = os.environ.get("ALPHA_FITNESS_METRIC", "calmar").strip().lower()
+    ap.add_argument("--criterion", choices=["calmar", "sharpe", "rank_icir"],
+                    default=_CRIT_ALIASES.get(_crit_env, _crit_env),
+                    help="selection criterion (report: Sharpe or Calmar; rank_icir for "
+                         "the IC-fitness contour)")
     # Two EXPLICIT gate regimes (feedback 2026-07-02): the relaxed exploration thresholds
     # must never be mistaken for the report-literal ones. --gates picks the preset; any
     # individual flag below still overrides its preset value.
@@ -135,7 +142,12 @@ def main() -> None:
     #                               can form (t>=2.0, DSR>=0.5, ADF 0.25, autocorr>=0.7);
     #   paper_strict:               Table-4 verbatim (t>=3.0, DSR>=0.95, ADF 0.5,
     #                               autocorr>=0.8, no soft fallback) — the reporting mode.
-    ap.add_argument("--gates", choices=["research_relaxed", "paper_strict"],
+    #   ensemble (2026-07-09):      thresholds for ENSEMBLE MEMBERS, not standalone
+    #                               deployables (t>=1.0, DSR>=0.1, FDR q=0.25): a weak
+    #                               but uncorrelated factor adds value through the
+    #                               combiner (IR ~ IC*sqrt(B)); exp_9 admitted 7/162
+    #                               under research_relaxed and starved the library.
+    ap.add_argument("--gates", choices=["research_relaxed", "paper_strict", "ensemble"],
                     default="research_relaxed",
                     help="threshold preset; the chosen regime is stamped into the report")
     ap.add_argument("--tstat-gate", type=float, default=None,
@@ -149,8 +161,9 @@ def main() -> None:
                     help="rank-autocorr floor (relaxed 0.7 / strict 0.8)")
     ap.add_argument("--icir-upper", type=float, default=0.6,
                     help="daily-ICIR tripwire (on 49 names the old 1.0 could never fire)")
-    ap.add_argument("--fdr-q", type=float, default=0.10,
-                    help="Benjamini-Hochberg FDR level for the relaxed-mode IC gate")
+    ap.add_argument("--fdr-q", type=float, default=None,
+                    help="Benjamini-Hochberg FDR level for the relaxed-mode IC gate "
+                         "(relaxed 0.10 / ensemble 0.25)")
     ap.add_argument("--fit-calmar-min", type=float, default=0.0,
                     help="cross-partition sanity floor (deviation #10): the archive "
                          "fit-span calmar must EXCEED this or the candidate is "
@@ -176,12 +189,19 @@ def main() -> None:
     args = ap.parse_args()
 
     _PRESETS = {"research_relaxed": {"tstat_gate": 2.0, "dsr_gate": 0.5,
-                                     "adf_pass_frac": 0.25, "autocorr_gate": 0.7},
+                                     "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
+                                     "fdr_q": 0.10},
                 "paper_strict": {"tstat_gate": pool.HLZ_TSTAT, "dsr_gate": 0.95,
-                                 "adf_pass_frac": 0.5, "autocorr_gate": 0.8}}
+                                 "adf_pass_frac": 0.5, "autocorr_gate": 0.8,
+                                 "fdr_q": 0.10},
+                "ensemble": {"tstat_gate": 1.0, "dsr_gate": 0.1,
+                             "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
+                             "fdr_q": 0.25}}
     for key, val in _PRESETS[args.gates].items():
         if getattr(args, key) is None:
             setattr(args, key, val)
+    if args.criterion == "rank_icir" and args.gates == "research_relaxed":
+        print("hint: the IC-fitness contour usually pairs with --gates ensemble")
     if args.gates == "paper_strict":
         args.strict = True          # verbatim mode never soft-falls-back
     if args.book:
@@ -234,7 +254,7 @@ def main() -> None:
     target_val = (residualize_returns(ret_val, market_return(val_panel),
                                       window_bars=EVAL_PROTOCOL.beta_window_bars)
                   if clean else ret_val)
-    val_dates = ret_val.index[(ret_val.index >= VAL_START) & (ret_val.index <= V1_END)]
+    val_dates = ret_val.index[(ret_val.index >= GATE_START) & (ret_val.index <= GATE_END)]
     resid_val = target_val.loc[val_dates]
     mkt_val = market_return(val_panel).reindex(val_dates).fillna(0.0)
 
@@ -251,7 +271,7 @@ def main() -> None:
         try:
             leak = check_factor_code(f["code"], val_panel)
             F_val = _factor_wide(f["code"], val_panel).astype(float)
-            wf_val = run_walkforward(val_panel, F_val, sim_start=VAL_START, sim_stop=V1_END)
+            wf_val = run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)
             sel = selection_series(wf_val.daily, mkt_val, book).reindex(val_dates).fillna(0.0)
             pass1[fid] = {"leak": leak, "wf": wf_val,
                           "F_val": F_val.reindex(columns=ret_val.columns).reindex(val_dates)}
@@ -343,13 +363,13 @@ def main() -> None:
             rep["leak_replay"] = leak["replay"]
             rep["sharpe_val"] = float(wf_val.metrics["sharpe"])
             rep["calmar_val"] = float(wf_val.metrics["calmar"])
-            rep["criterion_val"] = rep[f"{crit}_val"]
             rep["mdd_val"] = float(wf_val.metrics["max_drawdown"])
             rep["pnl_val"] = float(wf_val.metrics["net_pnl"])
             rep["sortino_val"] = float(wf_val.metrics.get("sortino", float("nan")))
             rep["rank_icir_val"] = float(icir(F_val, fwd_val, method="spearman"))
             ics_val_s = ic_series(F_val, fwd_val, method="spearman")
             rep["rank_ic_val"] = float(ics_val_s.mean())
+            rep["criterion_val"] = rep[f"{crit}_val"]   # after every *_val is set
             # Deviation #10 level 2: IC sign consistency over fit+V1 anchored to the
             # V1 direction. A fit-span eval crash fails closed (empty fit series).
             try:
@@ -383,8 +403,9 @@ def main() -> None:
 
     # Relaxed-mode multiplicity: Benjamini-Hochberg FDR across the candidate battery on
     # one-sided NW p-values (a fixed t>=2 across ~100+ candidates admits ~3 false
-    # positives under the null). paper_strict keeps the HLZ 3.0 constant instead.
-    if args.gates == "research_relaxed":
+    # positives under the null). paper_strict keeps the HLZ 3.0 constant instead;
+    # ensemble mode runs the same FDR at its looser preset q.
+    if args.gates in ("research_relaxed", "ensemble"):
         pvals = {fid: r["ic_pval_nw"] for fid, r in rows.items()
                  if not r.get("error") and "ic_pval_nw" in r}
         fdr_keep = pool.bh_fdr(pvals, q=args.fdr_q)
@@ -448,6 +469,13 @@ def main() -> None:
                     "style_flag", "strict")} | {
             "criterion": crit, "book": book,
             "selection_span": f"{val_dates[0].date()}..{val_dates[-1].date()} (V1)",
+            # Leak-audit M2 (2026-07-09): the selection window is a DEVELOPMENT window,
+            # not virgin data — the evolution prompt carries distilled outcomes of prior
+            # experiments' gates on overlapping years (task_description DEPRECATED/
+            # EVIDENCE), and this multiplicity is invisible to the FDR/DSR counts here.
+            # The only claim-bearing evidentiary window is the locked 2024+ holdout.
+            "selection_span_status": "development window (prompt carries prior-run "
+                                     "meta-knowledge); evidentiary window = holdout 2024+",
             "n_trials_archive": n_trials, "n_eff": n_eff, "n_trials_dsr": n_trials_dsr,
             "sr_var_trials": sr_var_trials,
             "market_clean": "resid" if clean else "noresid",

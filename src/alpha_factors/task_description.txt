@@ -33,31 +33,53 @@ factor value for every bar. NaN abstains on that name and bar. The value on the 
 live decision; earlier bars let the world model measure the factor over time.
 
 FITNESS
-Primary key is `fitness`: by default the Calmar ratio (annualized return over max drawdown)
-of the ТЗ.txt walk-forward portfolio built from your ranking. This run trades the LONG-SHORT
-book: top-K long + bottom-K short, equal weight per leg, dollar-neutral, K re-tuned on each
-validation block over {10, 20, 30}, per-name cap 20% per leg, cash earning the RUONIA rate,
-3 bps commission. Shorts pay RUONIA + 2%/yr carry on the short's market value and pay the
-FULL dividend on the ex-date (longs receive dividends x0.87): a hedged pair costs about
-2%/yr to hold, and shorting a name through its dividend season forfeits the whole payout.
-The launch flag can switch the metric (Sharpe over RUONIA / RankIC / PnL) and the book
-(long-only per ТЗ п.10 'лонги'). Execution follows the ТЗ: the weight decided on bar t is
-filled at the t+1 price, so the first bar the book earns is t+2 -- a signal that dies within
-a day earns nothing. The full metric card (net_pnl, sharpe, calmar, mdd, sortino) plus
-RankIC/ICIR/ic_tstat and the decay/turnover axes are reported per candidate. Selection later
-applies Newey-West t-stat gates on unseen validation years, collapses AST near-clones, and
-admits at most ONE member of any correlated family into the final library: a copy may sit in
-today's archive, but it cannot add a second slot at the end. Change the mechanism, not the
-spelling.
+Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR minus a turnover penalty.
+Mechanics: every bar the cross-sectional Spearman correlation (RankIC) between your factor
+and the beta-residual return of bar t+2 is computed; the daily ICs are averaged with
+exponential recency weights (half-life 252 bars: the last year dominates, 2014 barely
+counts), divided by their weighted std and annualized (x sqrt(252)). From that skill score
+the harness subtracts 0.005 x the annual gross turnover of the book built from your
+ranking: a ranking that reshuffles daily burns ~0.3-0.6 of fitness, a slow one (rank
+autocorrelation >= 0.9) loses ~0.05. Fitness is measured on data THROUGH 2021 with the
+recent regime weighted most; admission is decided later on UNSEEN 2022-2023. A factor
+tuned to one old episode scores nothing where it matters.
+
+The book your ranking drives is dollar-neutral and CONTINUOUS: names ranked in the top
+20% of the cross-section are held long, the bottom 20% short, weight proportional to rank
+confidence (w_i = s_i / sum|s_j|, gross 1x, per-name cap 20%), the middle 60% abstains.
+BOTH tails pay: the worst-ranked names must genuinely underperform, not merely be "less
+good". Shorts pay RUONIA + 2%/yr carry on the short's market value and the FULL dividend
+on the ex-date (longs receive dividends x0.87): slow signals survive the carry, fast ones
+do not. Execution follows the ТЗ: the weight decided on bar t is filled at the t+1 price,
+so the first bar the book earns is t+2 -- a signal that dies within a day earns nothing.
+The full metric card (rank_icir_recency, signal_turnover_ann, plus the walk-forward book's
+net_pnl / sharpe / calmar / mdd and the decay/turnover axes) is reported per candidate.
+Selection later applies Newey-West t-stat gates on the unseen years, collapses AST
+near-clones, and admits at most ONE member of any correlated family into the final
+library: a copy may sit in today's archive, but it cannot add a second slot at the end.
+Change the mechanism, not the spelling.
 
 Admission also demands consistency ACROSS TIME: the candidate must not lose money over the
 fitness span as a whole, and the sign of its predictive relation must hold in most calendar
-years from 2014 through the unseen validation years. A factor whose whole PnL sits in one
-episode or one rate regime is rejected at selection, however spectacular its headline
-fitness. Prefer mechanisms with a behavioral or structural reason to persist (investor
-habits, slow information diffusion, microstructure frictions) over patterns mined from one
-market phase; ask of every candidate "why would this still work in a year nothing like the
-last one?".
+years through the unseen validation years. A factor whose whole PnL sits in one episode or
+one rate regime is rejected at selection, however spectacular its headline fitness. Prefer
+mechanisms with a behavioral or structural reason to persist (investor habits, slow
+information diffusion, microstructure frictions) over patterns mined from one market phase;
+ask of every candidate "why would this still work in a year nothing like the last one?".
+
+DEPRECATED (saturated families — measured on the finished exp_9, do not add more)
+These mechanism families already have hundreds of evaluated members; the archive keeps at
+most one representative of each, a clone gate rejects near-duplicates BEFORE evaluation
+(clone_rejected=1), and the niche axis style_max_corr forces all members of one family to
+compete for a single archive cell. Adding another variant of these scores NOTHING:
+  * residual/plain momentum re-weightings (12-1, 6-1, any window blend of past returns,
+    beta-residualized or not) — 79 of 246 exp_9 elites were near-clones of this family;
+  * short-term reversal re-spellings (1-5-21 day return flips);
+  * multi-component blends of the above with hand-tuned weights (0.3/0.2/0.2/...) —
+    the whole family anti-predicted the unseen years;
+  * one-day signals of any mechanism (die on the t+1 fill and turnover costs).
+A NEW mechanism = different data fields or a different anomaly logic, not new windows,
+new weights, or a new spelling of ranks over past returns.
 
 DIVERSITY (read this before mutating)
 The archive already overflows with residual-momentum variants; renamed or re-weighted copies
@@ -84,11 +106,16 @@ Survivors share a shape: SLOW and SMOOTH (rank autocorrelation >= 0.9, windows 4
 profitable in most years, one legible mechanism. Confirmed survivors: signed trend quality
 (R^2 of the log-price path against time x sign of the slope, ~63 bars), its market-residual
 cousin (beta-residualize returns, cumsum into a residual price path, same trend test), and a
-multi-window volume/value/turnover surge blend (short EMA over long EMA). Confirmed failures:
-the fitness-span TOP of the archive — re-weighted momentum/reversal variants with huge
-fitness PnL and t~0 on unseen years — and any one-day signal (the t+1 fill plus turnover
-costs eat it). Copying a survivor adds nothing (clone filters collapse the family); matching
-its TEMPO — slow, smooth, every-year — with a DIFFERENT mechanism is the winning move.
+multi-window volume/value/turnover surge blend (short EMA over long EMA). Confirmed failures,
+measured on the finished exp_9 (162 candidates): the fitness-span TOP of the old
+Calmar-fitness archive ANTI-predicted the unseen years (Spearman -0.30 against later ICIR;
+its best decile had the WORST subsequent IC), and any one-day signal dies on the t+1 fill
+plus turnover costs. What DID carry forward: recent-window ranking skill — recency-weighted
+RankICIR through 2021 predicted 2022-2023 quality at rho +0.59. That is exactly what the
+current fitness measures, so climb it honestly: recent, repeatable cross-sectional skill
+with low churn. Copying a survivor adds nothing (clone filters collapse the family);
+matching its TEMPO — slow, smooth, every-year — with a DIFFERENT mechanism is the winning
+move.
 
 HELPERS
 Available via `from helper import *`:

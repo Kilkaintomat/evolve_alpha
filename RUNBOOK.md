@@ -91,3 +91,7 @@ env PYTHONPATH=src ALPHA_REDIS_PORT=6390 .venv/bin/python scripts/build_experime
 env PYTHONPATH=src .venv/bin/python scripts/run_stage2.py --exp 6 --gates paper_strict --book long_short
 env PYTHONPATH=src .venv/bin/python scripts/run_stage3.py --exp 6 --combiner auto --book long_short
 ```
+
+- 2026-07-10: ОДНОКРАТНОЕ ВСКРЫТИЕ ХОЛДАУТА 2024+ для exp_11 и exp_12 (стадия тестирования по команде пользователя): scripts/run_stage3.py без --skip-holdout, логи experiments/logs/exp_{11,12}_holdout_unlock.log, итоги experiments/exp_{11,12}/champion/test_metrics.json. exp_11: holdout[close] PnL +48.4%, Calmar +1.50, LS-alpha Sharpe +1.29, vs_cash -0.09. exp_12: +42.9%, Calmar +1.79, LS-alpha +0.79, vs_cash -0.61. Дальнейшие правки порогов/кода до публикации не выполнять.
+
+- 2026-07-10 (позже): СМЕНА КОНВЕНЦИИ ФОНДИРОВАНИЯ по решению пользователя: пересчёт карточек exp_11/12 в конвенции evolve_strategies (кэш под RUONIA-2%, займ бумаг для шорта бесплатный: ALPHA_RUONIA_HAIRCUT=2 ALPHA_BORROW_SPREAD=0) вместо консервативной (полная RUONIA на кэш, шорт RUONIA+2%). Прежние карточки сохранены в experiments/exp_{11,12}/champion/conservative_convention/. Пересчёт по уже вскрытым данным, новых данных не раскрывает.

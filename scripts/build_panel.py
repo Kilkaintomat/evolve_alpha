@@ -205,6 +205,16 @@ def _add_ohlcv(panel: pd.DataFrame) -> pd.DataFrame:
     denom = pd.to_numeric(
         pd.Series(panel.index.get_level_values("secid").map(shares), index=panel.index),
         errors="coerce")
+    # 2026-07-09 (leak audit M4): shares.csv is a CURRENT (2026) ISSUESIZE snapshot;
+    # dividing historical volume by it misstates turnover by the split factor for any
+    # name that split (VTBR ~5000x). Rescale to the shares outstanding AT THE BAR via
+    # the panel's own shares_factor (share count at t = current count * sf_t / sf_last).
+    # SPOs/buybacks between snapshots remain unmodeled (documented residual).
+    if "shares_factor" in panel.columns:
+        sf = pd.to_numeric(panel["shares_factor"], errors="coerce")
+        sf_last = sf.groupby(level="secid").transform("last")
+        scale = (sf / sf_last.where(sf_last > 0)).fillna(1.0)
+        denom = denom * scale
     panel["turnover"] = panel["volume"] / denom.where(denom > 0)
     return panel
 

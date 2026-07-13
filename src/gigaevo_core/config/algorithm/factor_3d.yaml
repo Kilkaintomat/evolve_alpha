@@ -18,11 +18,15 @@ behavior_space:
   keys:
     - ic_decay_horizon
     - factor_autocorr
-    - complexity_score
+    # 2026-07-09 (exp_11): style_max_corr replaces complexity_score as the third axis —
+    # |corr| to the nearest canonical style anchor, so cells separate MECHANISMS
+    # (bins: <1/3 novel mechanism, 1/3-2/3 style-related, >2/3 style clone).
+    # Complexity stays controlled by the prompt budget + stage-2 gates.
+    - style_max_corr
   bounds:
     - [1.0, 40.0]
     - [0.85, 1.0]
-    - [0.0, 250.0]
+    - [0.0, 1.0]
   resolutions:
     - 5
     - 4
@@ -46,9 +50,14 @@ islands:
       fitness_key_higher_is_better:
         - ${higher_is_better}
     elite_selector:
-      _target_: gigaevo.evolution.strategies.map_elites.FitnessProportionalEliteSelector
+      # 2026-07-09 (exp_11): WeightedEliteSelector replaces FitnessProportional —
+      # sigmoid-scaled fitness TIMES a 1/(1+child_count) novelty penalty, so a
+      # high-fitness family stops monopolizing parenthood (exp_9: 90% of mutations
+      # were exploitation archetypes on the residual-momentum family).
+      _target_: gigaevo.evolution.strategies.map_elites.WeightedEliteSelector
       fitness_key: ${primary_key}
       fitness_key_higher_is_better: ${higher_is_better}
+      lambda_: 10.0
     archive_remover:
       _target_: gigaevo.evolution.strategies.map_elites.FitnessArchiveRemover
       fitness_key: ${primary_key}

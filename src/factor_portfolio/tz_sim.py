@@ -28,6 +28,7 @@ marks cash + shares at close: the unrealized PnL series of п.7, dividends and R
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -39,6 +40,12 @@ REBALANCE_STEP = 0.01        # п.9: изменения веса меньше 1%
 CAPITAL_RUB = 1e9            # п.10
 DAYS_IN_YEAR = 365.0         # RUONIA accrual convention (ACT/365)
 BORROW_SPREAD = float(__import__("os").environ.get("ALPHA_BORROW_SPREAD", "0.02"))
+SHORT_CARRY = os.environ.get("ALPHA_SHORT_CARRY", "full")  # full | none (см. 3b ниже)
+# Tail concentration of the signal scheme: only names ranked in the top/bottom
+# SIGNAL_TAIL fraction get weight, continuous inside the tails, middle abstains.
+# 1.0 (default) keeps the legacy all-names book; exp_9 diagnostics showed the alpha
+# lives in the tails (top-5 LS holdout excess Sharpe +0.87 vs -0.36 for the wide book).
+SIGNAL_TAIL = float(__import__("os").environ.get("ALPHA_SIGNAL_TAIL", "1.0"))
 
 
 @dataclass
@@ -53,6 +60,7 @@ class TZParams:
     gross_short: float = 1.0             # LS: short-leg gross (1.0/1.0 = dollar-neutral)
     borrow_spread: float = BORROW_SPREAD # LS: short carry over RUONIA, annual (ACT/365)
     weight_scheme: str = "topk"          # "topk" | "signal" (report _2: w_i = s_i/sum|s_j|)
+    signal_tail: float = SIGNAL_TAIL     # signal scheme: weight only the top/bottom tail
 
 
 @dataclass
@@ -89,7 +97,12 @@ def build_tz_data(panel: pd.DataFrame, *, price_basis: str = "close") -> TZData:
 
     ruonia = panel["ruonia"].groupby(level="begin").first().reindex(dates).ffill()
     cal_days = pd.Series(dates, index=dates).diff().dt.days.clip(lower=1.0).fillna(0.0)
-    ruonia_daily = (ruonia.fillna(0.0) / 100.0 * cal_days / DAYS_IN_YEAR).values  # 0 on day one
+    # ALPHA_RUONIA_HAIRCUT (annual pp, default 0): evolve_strategies pair-book convention —
+    # capital engaged in positions accrues RUONIA minus a haircut instead of paying an
+    # explicit stock-borrow rate (pair with ALPHA_BORROW_SPREAD=0 to reproduce it fully).
+    haircut = float(os.environ.get("ALPHA_RUONIA_HAIRCUT", "0"))
+    ruonia_daily = ((ruonia.fillna(0.0) - haircut) / 100.0
+                    * cal_days / DAYS_IN_YEAR).values  # 0 on day one
 
     return TZData(
         dates=dates, names=names,
@@ -147,6 +160,10 @@ def target_weights_signal(scores: np.ndarray, tradeable: np.ndarray, p: TZParams
     absolute confidences: sign = side, |s| = fraction of capital, s = +/-1 saturation.
     Continuous entry by default (the report's three-class +1/0/-1 is a coarse special
     case). Gross = sum|w| = 1.0 of equity; per-name cap of п.10 still applies.
+
+    signal_tail < 1.0 concentrates the book: only names whose rank percentile falls in
+    the bottom or top tail keep their (still continuous) confidence, the middle abstains,
+    and the kept confidences are re-demeaned for exact dollar-neutrality.
     """
     w = np.zeros(len(scores))
     valid = np.isfinite(scores) & tradeable
@@ -154,8 +171,16 @@ def target_weights_signal(scores: np.ndarray, tradeable: np.ndarray, p: TZParams
     if n < 4:
         return w
     order = scores[valid].argsort().argsort().astype(float)   # 0..n-1 among valid
-    s = 2.0 * (order + 1.0) / n - 1.0
+    pct = (order + 1.0) / n
+    s = 2.0 * pct - 1.0
     s -= s.mean()
+    tail = float(p.signal_tail)
+    if tail < 1.0 - 1e-12:
+        keep = (pct <= tail) | (pct > 1.0 - tail)   # symmetric tails (n*tail names each)
+        if keep.sum() < 4:
+            return w
+        s = np.where(keep, s, 0.0)
+        s[keep] -= s[keep].mean()
     denom = np.abs(s).sum()
     if denom < 1e-12:
         return w
@@ -185,6 +210,7 @@ class TZPortfolioSim:
     def __post_init__(self) -> None:
         self.shares = np.zeros(len(self.data.names))
         self.cash = float(self.capital)
+        self._traded_notional = 0.0   # per-day observation set by _execute
 
     def equity(self, i: int) -> float:
         px = self.data.close_ffill[i]
@@ -227,6 +253,7 @@ class TZPortfolioSim:
             buy_fee = buy_notional * p.commission
             fee += buy_fee
             self.cash -= buy_notional + buy_fee
+        self._traded_notional = sell_notional + buy_notional   # observation only
         self.shares = self.shares + sells + buys
         # состав книги учитывает сторону позиции: разворот лонг->шорт = смена состава (п.8)
         self.held_set = frozenset(
@@ -251,23 +278,37 @@ class TZPortfolioSim:
                 self.shares = np.where(adj, self.shares * step, self.shares)
             # 2) п.11: лонг получает дивиденд * 0.87; шорт платит кредитору ПОЛНЫЙ дивиденд
             div_row = d.dividend[i]
+            div_long = div_short = 0.0
             if div_row.any():
                 longs = np.where(self.shares > 0, self.shares, 0.0)
                 shorts = np.where(self.shares < 0, self.shares, 0.0)
-                self.cash += float(np.nansum(longs * div_row)) * 0.87
-                self.cash += float(np.nansum(shorts * div_row))          # negative: debit
+                div_long = float(np.nansum(longs * div_row)) * 0.87
+                div_short = float(np.nansum(shorts * div_row))           # negative: debit
+                self.cash += div_long
+                self.cash += div_short
             # 3) п.10: idle cash accrues RUONIA
+            cash_pre_ruonia = self.cash
             self.cash *= 1.0 + d.ruonia_daily[i]
-            # 3b) LS/signal: перенос шорта стоит RUONIA + borrow_spread годовых на его стоимость
-            if (p.side == "long_short" or p.weight_scheme == "signal") \
+            ruonia_pnl = self.cash - cash_pre_ruonia
+            # 3b) LS/signal: перенос шорта. Конвенции (ALPHA_SHORT_CARRY):
+            #   full   (default) — займ бумаг стоит RUONIA + borrow_spread годовых
+            #   none   — займ бесплатный; плата за занятый капитал сидит в
+            #            ALPHA_RUONIA_HAIRCUT (конвенция парного контура evolve_strategies)
+            borrow_cost = 0.0
+            if SHORT_CARRY != "none" and (p.side == "long_short"
+                                          or p.weight_scheme == "signal") \
                     and (self.shares < 0).any():
                 px_mark = d.close_ffill[i]
                 short_mv = float(np.nansum(np.where(self.shares < 0,
                                                     -self.shares * px_mark, 0.0)))
-                self.cash -= short_mv * (d.ruonia_daily[i]
-                                         + p.borrow_spread * d.cal_day_frac[i])
+                borrow_cost = short_mv * (d.ruonia_daily[i]
+                                          + p.borrow_spread * d.cal_day_frac[i])
+                self.cash -= borrow_cost
             # 4) п.9: fill yesterday's decision at today's prices
+            self._traded_notional = 0.0
+            cash_pre_trade = self.cash
             fee = self._execute(i, p) if self.pending is not None else 0.0
+            trade_cash = self.cash - cash_pre_trade
             # 5) decide for tomorrow. п.8: top-K книги ордерят только при смене состава;
             # непрерывная signal-схема пересматривает ВЕСА на каждом ребалансе (отчёт _2:
             # "на нём ... обновляются веса"), а мелкие поправки ниже шага п.9 отсекает
@@ -281,8 +322,21 @@ class TZPortfolioSim:
                 if want != self.held_set:
                     self.pending = w
             eq = self.equity(i)
-            rows.append((d.dates[i], eq, fee, len(self.held_set), self.cash / eq if eq > 0 else 1.0))
-        out = pd.DataFrame(rows, columns=["date", "equity", "fee", "n_held", "cash_frac"]) \
+            # daily observation aggregates (never fed back into the book state)
+            px_mark = d.close_ffill[i]
+            pos = np.where(np.isfinite(px_mark), self.shares * px_mark, 0.0)
+            long_mv = float(pos[pos > 0].sum())
+            short_mv_mark = float(-pos[pos < 0].sum())
+            rows.append((d.dates[i], eq, fee, len(self.held_set),
+                         self.cash / eq if eq > 0 else 1.0,
+                         long_mv, short_mv_mark,
+                         int((self.shares > 0).sum()), int((self.shares < 0).sum()),
+                         ruonia_pnl, borrow_cost, div_long, div_short,
+                         self._traded_notional, trade_cash))
+        out = pd.DataFrame(rows, columns=["date", "equity", "fee", "n_held", "cash_frac",
+                                          "long_mv", "short_mv", "n_long", "n_short",
+                                          "ruonia_pnl", "borrow_cost", "div_long",
+                                          "div_short", "traded_notional", "trade_cash"]) \
             .set_index("date")
         out["ret"] = out["equity"].pct_change()
         return out

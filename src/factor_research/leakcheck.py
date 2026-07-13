@@ -32,6 +32,23 @@ LOOKAHEAD_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"center\s*=\s*True", "centered rolling windows average future bars"),
     (r"\[\s*::\s*-1\s*\]", "time-axis reversal turns trailing windows into leading ones"),
     (r"sort_index\s*\([^)]*ascending\s*=\s*False", "descending time index reverses causality"),
+    # partition-escape guards (2026-07-09 leak audit, C1): self-loaded data bypasses the
+    # fitness-span slice and is INVISIBLE to the prefix replay (identical in full and
+    # truncated runs) — a hard static gate is the only defense at this layer
+    (r"read_parquet", "self-loading data files escapes the fitness partition"),
+    (r"read_csv", "self-loading data files escapes the fitness partition"),
+    (r"read_pickle", "self-loading data files escapes the fitness partition"),
+    (r"read_hdf", "self-loading data files escapes the fitness partition"),
+    (r"load_panel", "project loaders expose partitions the fitness never saw"),
+    (r"panel_loader", "project loaders expose partitions the fitness never saw"),
+    (r"(?:from|import)\s+foundation\b", "foundation modules expose partition boundaries and loaders"),
+    (r"foundation\.", "foundation modules expose partition boundaries and loaders"),
+    (r"(?:from|import)\s+splits\b", "partition boundaries are invisible to factor code by contract"),
+    (r"\bpathlib\b", "filesystem access escapes the handed panel"),
+    # partition-boundary date literals (M1): date-conditioning around fitness/gate/
+    # holdout boundaries smuggles world knowledge of specific years into causal code
+    (r"['\"]20[2-3]\d-\d{2}-\d{2}['\"]", "hardcoded 2020+ date literal (boundary conditioning)"),
+    (r"Timestamp\s*\(\s*['\"]20[2-3]\d", "hardcoded 2020+ Timestamp (boundary conditioning)"),
 )
 
 

@@ -36,4 +36,25 @@ DANGEROUS_PATTERNS = [
     # (cross-sectional rank(ascending=False) is fine; index reversal is not)
     r"\[\s*::\s*-1\s*\]",
     r"sort_index\s*\([^)]*ascending\s*=\s*False",
+    # partition-escape guards (2026-07-09 leak audit, C1): candidate code must consume
+    # ONLY the panel handed to entrypoint — self-loading data files or project loaders
+    # would expose gate/holdout partitions the fitness never saw
+    r"read_parquet",
+    r"read_csv",
+    r"read_pickle",
+    r"read_hdf",
+    # NOTE: ValidateCodeStage compiles these with re.IGNORECASE — patterns must not
+    # collide with English prose in comments/docstrings (a bare Path\s*\( matched
+    # "...path (" in comments and killed legitimate mutants, 2026-07-09)
+    r"load_panel",
+    r"panel_loader",
+    r"(?:from|import)\s+foundation\b",
+    r"foundation\.",
+    r"(?:from|import)\s+splits\b",
+    r"\bpathlib\b",
+    # partition-boundary date literals (M1): hardcoded 2020+ dates smuggle the LLM's
+    # world knowledge of specific years into "causal" code; a factor has no business
+    # date-conditioning around the fitness/gate/holdout boundaries
+    r"['\"]20[2-3]\d-\d{2}-\d{2}['\"]",
+    r"Timestamp\s*\(\s*['\"]20[2-3]\d",
 ]

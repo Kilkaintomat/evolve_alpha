@@ -7,6 +7,7 @@ itself before data is handed to the strategy callbacks.
 """
 from __future__ import annotations
 
+import os
 from typing import Literal
 
 import pandas as pd
@@ -42,6 +43,17 @@ TEST_END    = pd.Timestamp("2026-12-31")
 # champion ordering. ТЗ.txt is silent on selection partitioning — this is report-_2 land.
 V2_START = pd.Timestamp("2023-01-01")
 V1_END = pd.Timestamp("2022-12-31")
+
+# Registered deviation 2026-07-09 (exp_11 contour): the SELECTION (gate) window of
+# stage 2/3 is configurable, decoupled from the fixed parquet partition boundaries.
+# Motivation, measured on the exp_9 archive (diagnostics/recency_span_preflight.json):
+# recency-RankICIR computed through 2019 predicts the next two years at rho +0.14,
+# through 2021 at rho +0.585 — the fitness span must move forward, and the gates then
+# move to the years the fitness has NOT seen. Defaults reproduce the old V1 window.
+# exp_11: ALPHA_FITNESS_END=2021-12-31 (context.py), ALPHA_GATE_START=2022-01-01,
+# ALPHA_GATE_END=2023-12-31; the combiner race is dropped (pre-registered default).
+GATE_START = pd.Timestamp(os.environ.get("ALPHA_GATE_START", "2020-01-01"))
+GATE_END = pd.Timestamp(os.environ.get("ALPHA_GATE_END", "2022-12-31"))
 
 # ТЗ walk-forward: первый minitest-день бэктеста (окна mini-train/val лежат левее и могут
 # заходить в 2013 — «до 2014-01-01 только обучение»).

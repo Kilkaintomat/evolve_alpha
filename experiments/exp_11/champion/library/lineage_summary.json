@@ -1,0 +1,81 @@
+[
+  {
+    "short_id": "febdf85b",
+    "chain_length": 1,
+    "seed_ancestor": "seed_33_trend_quality",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  },
+  {
+    "short_id": "e5b61ebc",
+    "chain_length": 8,
+    "seed_ancestor": "seed_6_high_52w",
+    "generations": [
+      1,
+      2,
+      4,
+      5,
+      7,
+      9,
+      10,
+      11
+    ],
+    "archetypes": [
+      "Approach Synthesis",
+      "Approach Synthesis",
+      "Guided Innovation",
+      "Guided Innovation",
+      "Guided Innovation",
+      "Guided Innovation",
+      "Guided Innovation"
+    ]
+  },
+  {
+    "short_id": "d3ff10d8",
+    "chain_length": 1,
+    "seed_ancestor": "seed_30_clv_cmf",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  },
+  {
+    "short_id": "ee92bbb7",
+    "chain_length": 4,
+    "seed_ancestor": "seed_48_rate_beta_cond",
+    "generations": [
+      1,
+      3,
+      4,
+      5
+    ],
+    "archetypes": [
+      "Guided Innovation",
+      "Guided Innovation",
+      "Approach Synthesis"
+    ]
+  },
+  {
+    "short_id": "2fe60304",
+    "chain_length": 1,
+    "seed_ancestor": "seed_29_obv_slope",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  },
+  {
+    "short_id": "6dc02586",
+    "chain_length": 2,
+    "seed_ancestor": "seed_6_high_52w",
+    "generations": [
+      1,
+      2
+    ],
+    "archetypes": [
+      "Approach Synthesis"
+    ]
+  }
+]

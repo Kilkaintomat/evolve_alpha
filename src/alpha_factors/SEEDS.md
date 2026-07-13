@@ -72,12 +72,27 @@ pressure, sign-consistency momentum, and the stock's own trailing Calmar.
 | 52 | seed_52_trend_multi_ma | Technical | multi-horizon trend agreement (7 MA blend) | Han-Zhou-Zhu 2016 | adj_close |
 | 53 | seed_53_low_mktcorr | Low risk | betting against correlation | Asness-Frazzini-Gormsen-Pedersen 2020 | ret, mkt_ret |
 | 54 | seed_54_shallow_mdd | Path quality | shallow trailing drawdown | Goldberg-Mouti 2022 | adj_close |
+| 55 | seed_55_lead_lag_slow | Lead-lag | DECAYLINEAR-slowed market echo (#46 twin) | Lo-MacKinlay 1990 | ret, mkt_ret |
+| 56 | seed_56_panic_bounce_slow | Reversal | decay-accumulated panic bounce (#41 twin) | Nagel 2012 | adj_close, volume |
+| 57 | seed_57_vwap_press_slow | Price-volume | quarterly VWAP-pressure footprint (#49 twin) | WQ Alpha#41 kin | close, vwap |
+| 58 | seed_58_tug_of_war_slow | Overnight | quarterly tug-of-war legs (#36 twin) | Lou-Polk-Skouras 2019 | open, close |
+| 59 | seed_59_attention_slow | Attention | decay-accumulated volume surge (#28 twin) | Gervais et al 2001 | volume |
+| 60 | seed_60_alpha006_slow | Technical | monthly quiet-accumulation Alpha#6 (#24 twin) | Kakushadze 2016 | open, volume |
 
 Reworks of 2026-07-02: #18 replaced the weak signed-volume-correlation proxy with a proper
 market-liquidity beta (rolling beta to smoothed changes of the market-wide Amihud level);
 #23 and #38 trade DECAYLINEAR(10)-smoothed versions of their one-day alphas, because the ТЗ
 execution (decide t, fill t+1) kills raw daily signals while their smoothed trends keep the
 tradable-horizon IC.
+
+Seeds 55-60 (2026-07-09, exp_11 seed audit): slowed DECAYLINEAR twins of the six
+highest-turnover seeds (#24 #28 #36 #41 #46 #49, raw 100-254x annual gross turnover on the
+tail-signal book), so the overnight / lead-lag / attention / vwap-pressure mechanism
+families enter the archive ALIVE under the ricir fitness with its turnover penalty (the
+raw versions kept for documentation). Measured under the exp_11 contour: #58 fit +2.19
+(21x vs 103x raw), #57 +1.00, #60 +0.66; #55/#56/#59 stay negative — the lead-lag,
+panic-bounce and attention premia are weak or sign-flipped in the recency-weighted window,
+which is information about the regime, not a smoothing artifact.
 
 Proxy notes: #16 uses a static ISSUESIZE for the turnover ratio; #34 proxies option-implied
 vol-of-vol with realized vol; #36/#37 overnight legs cross dividend gaps on ex-dates (raw
