@@ -59,6 +59,10 @@ CLONE_SIG_BARS = int(os.environ.get("ALPHA_CLONE_SIG_BARS", "252"))
 # scripts/calibrate_fitness_exp9.py before changing).
 TURNOVER_PENALTY = float(os.environ.get("ALPHA_TURNOVER_PENALTY", "0.005"))
 SIGNAL_TAIL = float(os.environ.get("ALPHA_SIGNAL_TAIL", "1.0"))
+# exp_14 contour: side of the fitness overlay. "ls" (default) is the dollar-neutral
+# tail spread; "long" is the ТЗ-п.10 long-only book (top tail invested, rest at RUONIA,
+# market beta included) — pair with ALPHA_BOOK=long in the simulator.
+OVERLAY_SIDE = os.environ.get("ALPHA_OVERLAY_SIDE", "ls").strip().lower()
 # martin fitness knobs: half-year blocks, recency half-life in blocks (~252 bars),
 # dispersion penalty (0.5 was the best transfer in the pre-flight sweep)
 MARTIN_BLOCK = int(os.environ.get("ALPHA_MARTIN_BLOCK", "126"))
@@ -107,6 +111,20 @@ def _signal_weights_wide(factor: pd.DataFrame, listed: pd.DataFrame,
     s = s.fillna(0.0)
     denom = s.abs().sum(axis=1)
     return s.div(denom.where(denom > 1e-12), axis=0).fillna(0.0)
+
+
+def _signal_weights_long(factor: pd.DataFrame, listed: pd.DataFrame,
+                         tail: float, cap: float = 0.20) -> pd.DataFrame:
+    """Long-only tail book (exp_14 contour): equal weights on the top `tail` fraction
+    of the day's ranking, per-name cap (ТЗ п.10), the remainder stays in cash.
+
+    w_i = min(1/n_top, cap) for names ranked above 1-tail, 0 otherwise; sum w <= 1.
+    """
+    ranks = factor.where(listed).rank(axis=1, pct=True)
+    top = ranks > 1.0 - tail
+    n_top = top.sum(axis=1)
+    w = top.astype(float).div(n_top.where(n_top > 0), axis=0).clip(upper=cap)
+    return w.fillna(0.0)
 
 
 def _style_max_corr(factor: pd.DataFrame, panel: pd.DataFrame,
@@ -196,6 +214,24 @@ def _overlay_net(w_sig: pd.DataFrame, ret_wide: pd.DataFrame,
     dw = (exec_w - exec_w.shift(1).fillna(0.0)).abs().sum(axis=1)
     carry = fr.short_carry_cost(exec_w, panel)
     return gross - OVERLAY_FEE * dw - carry.reindex(gross.index).fillna(0.0)
+
+
+def _overlay_net_long(w_sig: pd.DataFrame, ret_wide: pd.DataFrame,
+                      panel: pd.DataFrame) -> pd.Series:
+    """Long-only book returns for the martin fitness (exp_14, ALPHA_OVERLAY_SIDE=long).
+
+    Full economics of ТЗ п.10 «лонги»: the invested fraction earns the stocks (market
+    beta INCLUDED — the objective is total return over cash), the idle fraction accrues
+    the full RUONIA rate; T+2 fills, 3 bps on |dw|, no short leg and no borrow.
+    """
+    from foundation.market_series import ruonia_daily_rate
+    exec_w = w_sig.shift(EVAL_PROTOCOL.exec_lag_bars).fillna(0.0)
+    invested = exec_w.sum(axis=1).clip(upper=1.0)
+    gross = (exec_w * ret_wide.fillna(0.0)).sum(axis=1)
+    rate = ruonia_daily_rate(panel).reindex(gross.index).fillna(0.0)
+    cash_leg = (1.0 - invested) * rate
+    dw = (exec_w - exec_w.shift(1).fillna(0.0)).abs().sum(axis=1)
+    return gross + cash_leg - OVERLAY_FEE * dw
 
 
 def _block_upis(net: pd.Series) -> np.ndarray:
@@ -291,14 +327,21 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
         ics = ic_series(factor, target.shift(-skip), method="spearman")
         rank_icir_recency = _recency_icir(ics, FITNESS_HALFLIFE)
-        w_sig = _signal_weights_wide(factor, listed, SIGNAL_TAIL)
+        if OVERLAY_SIDE == "long":
+            w_sig = _signal_weights_long(factor, listed, SIGNAL_TAIL)
+        else:
+            w_sig = _signal_weights_wide(factor, listed, SIGNAL_TAIL)
         signal_turnover_ann = float(
             w_sig.diff().abs().sum(axis=1).iloc[1:].mean() * 252.0)
 
-        # martin components (exp_12): recency-Martin of the honest tail-signal overlay.
+        # martin components (exp_12/14): recency-Martin of the honest book overlay
+        # (dollar-neutral tail spread, or the long-only ТЗ book when OVERLAY_SIDE=long).
         martin_recency = SENTINEL
         if FITNESS_METRIC == "martin":
-            net_overlay = _overlay_net(w_sig, ret_wide, panel)
+            if OVERLAY_SIDE == "long":
+                net_overlay = _overlay_net_long(w_sig, ret_wide, panel)
+            else:
+                net_overlay = _overlay_net(w_sig, ret_wide, panel)
             martin_recency = float(_recency_martin(net_overlay))
 
         # Pre-backtest clone gate (ricir/martin modes: their fitness is known before

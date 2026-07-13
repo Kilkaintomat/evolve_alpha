@@ -188,8 +188,30 @@ def target_weights_signal(scores: np.ndarray, tradeable: np.ndarray, p: TZParams
     return np.clip(w, -p.per_name_cap, p.per_name_cap)
 
 
+def target_weights_signal_long(scores: np.ndarray, tradeable: np.ndarray,
+                               p: TZParams) -> np.ndarray:
+    """Long-only tail book (exp_14): equal weight on the top signal_tail fraction of the
+    day's ranking, per-name cap of п.10, no shorts; the uninvested remainder stays in
+    RUONIA cash. Mirrors validate._signal_weights_long."""
+    w = np.zeros(len(scores))
+    valid = np.isfinite(scores) & tradeable
+    n = int(valid.sum())
+    if n < 4:
+        return w
+    order = scores[valid].argsort().argsort().astype(float)
+    pct = (order + 1.0) / n
+    top = pct > 1.0 - float(p.signal_tail)
+    k = int(top.sum())
+    if k <= 0:
+        return w
+    w[np.flatnonzero(valid)[top]] = min(1.0 / k, p.per_name_cap)
+    return w
+
+
 def target_weights(scores: np.ndarray, tradeable: np.ndarray, p: TZParams) -> np.ndarray:
     """Dispatch per TZParams — the п.10 'быстрая замена логики' seam."""
+    if p.weight_scheme == "signal_long":
+        return target_weights_signal_long(scores, tradeable, p)
     if p.weight_scheme == "signal":
         return target_weights_signal(scores, tradeable, p)
     if p.side == "long_short":
