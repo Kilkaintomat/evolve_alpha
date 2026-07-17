@@ -17,7 +17,7 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     v = panel["volume"].unstack("secid")  # объёмы в штуках
     vw = panel["vwap"].unstack("secid")  # средневзвешенная цена дня (vwap)
     val = panel["value"].unstack("secid")  # рублёвый оборот дня (база для adv)
-    r = c.pct_change()  # доходность
+    r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)
     adv20 = TS_MEAN(val, 20)  # средний оборот
     t1 = 2.21 * RANK(TS_CORR(c - o, SHIFT(v, 1), 15))
     t2 = 0.7 * RANK(o - c)

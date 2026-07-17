@@ -12,6 +12,6 @@ from helper import RANK, TS_SUM, DELTA, SHIFT, SIGN
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")  # цены закрытия
-    r = c.pct_change()  # доходность
+    r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)
     s = SIGN((c - SHIFT(c, 7)) + DELTA(c, 7))  # знак 7-дн. импульса
     return (-1.0 * s) * (1.0 + RANK(1.0 + TS_SUM(r, 250)))  # знак 7-дн. импульса × ранг годовой доходности

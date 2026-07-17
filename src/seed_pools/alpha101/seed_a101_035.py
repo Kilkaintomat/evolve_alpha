@@ -15,5 +15,5 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     h = panel["high"].unstack("secid")  # внутридневные максимумы
     lo = panel["low"].unstack("secid")  # внутридневные минимумы
     v = panel["volume"].unstack("secid")  # объёмы в штуках
-    r = c.pct_change()  # доходность
+    r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)
     return (TS_RANK(v, 32) * (1.0 - TS_RANK((c + h) - lo, 16))) * (1.0 - TS_RANK(r, 32))  # всплеск объёма при низком ценовом уровне и доходности

@@ -14,7 +14,7 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")  # цены закрытия
     v = panel["volume"].unstack("secid")  # объёмы в штуках
     val = panel["value"].unstack("secid")  # рублёвый оборот дня (база для adv)
-    r = c.pct_change()  # доходность
+    r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)
     adv20 = TS_MEAN(val, 20)  # средний оборот
     p1 = -1.0 * RANK(DELTA(c, 7) * (1.0 - RANK(DECAYLINEAR(v / adv20, 9))))
     p2 = 1.0 + RANK(TS_SUM(r, 250))

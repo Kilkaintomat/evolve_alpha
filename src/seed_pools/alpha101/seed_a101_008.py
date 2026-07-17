@@ -13,6 +13,6 @@ from helper import RANK, TS_SUM, SHIFT
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     o = panel["open"].unstack("secid")  # цены открытия
     c = panel["close"].unstack("secid")  # цены закрытия
-    r = c.pct_change()  # доходность
+    r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)
     s = TS_SUM(o, 5) * TS_SUM(r, 5)  # произведение 5-дн. сумм открытия и доходности
     return -1.0 * RANK(s - SHIFT(s, 10))  # минус ранг 10-дн. изменения импульса

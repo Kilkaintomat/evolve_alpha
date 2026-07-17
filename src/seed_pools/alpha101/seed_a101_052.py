@@ -14,7 +14,7 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")  # цены закрытия
     lo = panel["low"].unstack("secid")  # внутридневные минимумы
     v = panel["volume"].unstack("secid")  # объёмы в штуках
-    r = c.pct_change()  # доходность
+    r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)
     tmin = TS_MIN(lo, 5)  # 5-дн. минимум low
     p1 = (-1.0 * tmin) + SHIFT(tmin, 5)
     p2 = RANK((TS_SUM(r, 240) - TS_SUM(r, 20)) / 220)

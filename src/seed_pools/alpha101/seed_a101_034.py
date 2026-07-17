@@ -13,6 +13,6 @@ from helper import RANK, TS_STD, DELTA
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")  # цены закрытия
-    r = c.pct_change()  # доходность
+    r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)
     ratio = TS_STD(r, 2) / TS_STD(r, 5).replace(0.0, np.nan)  # коротко/долгая волатильность
     return RANK((1.0 - RANK(ratio)) + (1.0 - RANK(DELTA(c, 1))))  # ранг сочетания стабильности волатильности и реверсала

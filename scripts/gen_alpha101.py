@@ -25,6 +25,7 @@ Run:  PYTHONPATH=src .venv/bin/python scripts/gen_alpha101.py [--smoke N]
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from pathlib import Path
 
@@ -88,7 +89,7 @@ _DANGEROUS_PATTERNS = (
 FORMULAS: list[dict] = [
     {"num": 1, "fields": "c", "data": "close (returns=close.pct_change())",
      "formula": "(rank(Ts_ArgMax(SignedPower(((returns < 0) ? stddev(returns, 20) : close), 2.), 5)) - 0.5)",
-     "pre": ["r = c.pct_change()  # доходность close-to-close",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "base = _ite(r < 0, TS_STD(r, 20), c)  # при r<0 берём 20-дн. волатильность, иначе close",
              "sp = SIGNEDPOWER(base, 2.0)  # знаковая степень 2"],
      "ret": "RANK(TS_ARGMAX(sp, 5)) - 0.5",
@@ -125,7 +126,7 @@ FORMULAS: list[dict] = [
      "gloss": "по знаку 7-дн. изменения close при высоком обороте, иначе -1"},
     {"num": 8, "fields": "o c", "data": "open, close (returns)",
      "formula": "(-1 * rank(((sum(open, 5) * sum(returns, 5)) - delay((sum(open, 5) * sum(returns, 5)), 10))))",
-     "pre": ["r = c.pct_change()  # доходность",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "s = TS_SUM(o, 5) * TS_SUM(r, 5)  # произведение 5-дн. сумм открытия и доходности"],
      "ret": "-1.0 * RANK(s - SHIFT(s, 10))",
      "gloss": "минус ранг 10-дн. изменения импульса"},
@@ -156,7 +157,7 @@ FORMULAS: list[dict] = [
      "gloss": "минус ранг 5-дн. ковариации рангов close и объёма"},
     {"num": 14, "fields": "o c v", "data": "open, close (returns), volume",
      "formula": "((-1 * rank(delta(returns, 3))) * correlation(open, volume, 10))",
-     "pre": ["r = c.pct_change()  # доходность"],
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)"],
      "ret": "(-1.0 * RANK(DELTA(r, 3))) * TS_CORR(o, v, 10)",
      "gloss": "изменение доходности × корреляция открытия и объёма"},
     {"num": 15, "fields": "h v", "data": "high, volume",
@@ -185,7 +186,7 @@ FORMULAS: list[dict] = [
      "gloss": "минус ранг волатильности тела свечи и корреляции close/open"},
     {"num": 19, "fields": "c", "data": "close (returns)",
      "formula": "((-1 * sign(((close - delay(close, 7)) + delta(close, 7)))) * (1 + rank((1 + sum(returns, 250)))))",
-     "pre": ["r = c.pct_change()  # доходность",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "s = SIGN((c - SHIFT(c, 7)) + DELTA(c, 7))  # знак 7-дн. импульса"],
      "ret": "(-1.0 * s) * (1.0 + RANK(1.0 + TS_SUM(r, 250)))",
      "gloss": "знак 7-дн. импульса × ранг годовой доходности"},
@@ -225,7 +226,7 @@ FORMULAS: list[dict] = [
      "gloss": "смена режима: реверсал к 100-дн. минимуму или короткий реверсал"},
     {"num": 25, "fields": "c h vw val", "data": "close, high, vwap, value (adv20)",
      "formula": "rank(((((-1 * returns) * adv20) * vwap) * (high - close)))",
-     "pre": ["r = c.pct_change()  # доходность",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "adv20 = TS_MEAN(val, 20)  # средний оборот"],
      "ret": "RANK(((-1.0 * r) * adv20 * vw) * (h - c))",
      "gloss": "ранг взвешенного оборотом реверсала к вершине дня"},
@@ -245,7 +246,7 @@ FORMULAS: list[dict] = [
      "gloss": "масштабированное отклонение середины диапазона от close"},
     {"num": 29, "fields": "c", "data": "close (returns)",
      "formula": "(min(product(rank(rank(scale(log(sum(ts_min(rank(rank((-1 * rank(delta((close - 1), 5))))), 2), 1))))), 1), 5) + ts_rank(delay((-1 * returns), 6), 5))",
-     "pre": ["r = c.pct_change()  # доходность",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "base = RANK(RANK(-1.0 * RANK(DELTA(c - 1.0, 5))))  # вложенные ранги 5-дн. изменения (close-1)",
              "tmin = TS_MIN(base, 2)  # 2-дн. временной минимум рангов",
              "scaled = RANK(RANK(SCALE(LOG(tmin))))  # log->scale->rank->rank (sum/·1 и product/·1 = тождество)",
@@ -275,18 +276,18 @@ FORMULAS: list[dict] = [
      "gloss": "ранг обратного гэпа открытие/закрытие"},
     {"num": 34, "fields": "c", "data": "close (returns)",
      "formula": "rank(((1 - rank((stddev(returns, 2) / stddev(returns, 5)))) + (1 - rank(delta(close, 1)))))",
-     "pre": ["r = c.pct_change()  # доходность",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "ratio = TS_STD(r, 2) / TS_STD(r, 5).replace(0.0, np.nan)  # коротко/долгая волатильность"],
      "ret": "RANK((1.0 - RANK(ratio)) + (1.0 - RANK(DELTA(c, 1))))",
      "gloss": "ранг сочетания стабильности волатильности и реверсала"},
     {"num": 35, "fields": "c h lo v", "data": "close, high, low, volume (returns)",
      "formula": "((Ts_Rank(volume, 32) * (1 - Ts_Rank(((close + high) - low), 16))) * (1 - Ts_Rank(returns, 32)))",
-     "pre": ["r = c.pct_change()  # доходность"],
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)"],
      "ret": "(TS_RANK(v, 32) * (1.0 - TS_RANK((c + h) - lo, 16))) * (1.0 - TS_RANK(r, 32))",
      "gloss": "всплеск объёма при низком ценовом уровне и доходности"},
     {"num": 36, "fields": "o c v vw val", "data": "open, close, volume, vwap, value (adv20)",
      "formula": "(((((2.21 * rank(correlation((close - open), delay(volume, 1), 15))) + (0.7 * rank((open - close)))) + (0.73 * rank(Ts_Rank(delay((-1 * returns), 6), 5)))) + rank(abs(correlation(vwap, adv20, 6)))) + (0.6 * rank((((sum(close, 200) / 200) - open) * (close - open)))))",
-     "pre": ["r = c.pct_change()  # доходность",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "adv20 = TS_MEAN(val, 20)  # средний оборот",
              "t1 = 2.21 * RANK(TS_CORR(c - o, SHIFT(v, 1), 15))",
              "t2 = 0.7 * RANK(o - c)",
@@ -305,7 +306,7 @@ FORMULAS: list[dict] = [
      "gloss": "минус позиция close за 10 дней × ранг внутридневного роста"},
     {"num": 39, "fields": "c v val", "data": "close, volume, value (adv20)",
      "formula": "((-1 * rank((delta(close, 7) * (1 - rank(decay_linear((volume / adv20), 9)))))) * (1 + rank(sum(returns, 250))))",
-     "pre": ["r = c.pct_change()  # доходность",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "adv20 = TS_MEAN(val, 20)  # средний оборот",
              "p1 = -1.0 * RANK(DELTA(c, 7) * (1.0 - RANK(DECAYLINEAR(v / adv20, 9))))",
              "p2 = 1.0 + RANK(TS_SUM(r, 250))"],
@@ -369,7 +370,7 @@ FORMULAS: list[dict] = [
      "gloss": "как #49, порог -0.05"},
     {"num": 52, "fields": "c lo v", "data": "close, low, volume (returns)",
      "formula": "((((-1 * ts_min(low, 5)) + delay(ts_min(low, 5), 5)) * rank(((sum(returns, 240) - sum(returns, 20)) / 220))) * ts_rank(volume, 5))",
-     "pre": ["r = c.pct_change()  # доходность",
+     "pre": ["r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)",
              "tmin = TS_MIN(lo, 5)  # 5-дн. минимум low",
              "p1 = (-1.0 * tmin) + SHIFT(tmin, 5)",
              "p2 = RANK((TS_SUM(r, 240) - TS_SUM(r, 20)) / 220)"],
@@ -608,8 +609,53 @@ FORMULAS: list[dict] = [
      "gloss": "внутридневное давление close-open к диапазону"},
 ]
 
-# 19 inapplicable stubs are populated in Task 3.
-STUBS: list[dict] = []
+# 19 inapplicable-missing-field stubs: 18 industry-neutralised + 1 market-cap. Each is a valid
+# seed whose entrypoint returns an all-NaN wide frame; the harness classifies it as inapplicable,
+# NOT an execution error. The docstring names the missing field and cites the formula number.
+_IND = "industry classification"
+_IND_RU = "отраслевая классификация (industry/sector/subindustry)"
+_CAP = "market cap"
+_CAP_RU = "рыночная капитализация (cap)"
+STUBS: list[dict] = [
+    {"num": 48, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(indneutralize(((correlation(delta(close, 1), delta(delay(close, 1), 1), 250) * delta(close, 1)) / close), IndClass.subindustry) / sum(((delta(close, 1) / delay(close, 1))^2), 250))"},
+    {"num": 56, "field": _CAP, "field_ru": _CAP_RU,
+     "formula": "(0 - (1 * (rank((sum(returns, 10) / sum(sum(returns, 2), 3))) * rank((returns * cap)))))"},
+    {"num": 58, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(-1 * Ts_Rank(decay_linear(correlation(IndNeutralize(vwap, IndClass.sector), volume, 3.92795), 7.89291), 5.50322))"},
+    {"num": 59, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(-1 * Ts_Rank(decay_linear(correlation(IndNeutralize(((vwap * 0.728317) + (vwap * (1 - 0.728317))), IndClass.industry), volume, 4.25197), 16.2289), 8.19648))"},
+    {"num": 63, "field": _IND, "field_ru": _IND_RU,
+     "formula": "((rank(decay_linear(delta(IndNeutralize(close, IndClass.industry), 2.25164), 8.22237)) - rank(decay_linear(correlation(((vwap * 0.318108) + (open * (1 - 0.318108))), sum(adv180, 37.2467), 13.557), 12.2883))) * -1)"},
+    {"num": 67, "field": _IND, "field_ru": _IND_RU,
+     "formula": "((rank((high - ts_min(high, 2.14593)))^rank(correlation(IndNeutralize(vwap, IndClass.sector), IndNeutralize(adv20, IndClass.subindustry), 6.02936))) * -1)"},
+    {"num": 69, "field": _IND, "field_ru": _IND_RU,
+     "formula": "((rank(ts_max(delta(IndNeutralize(vwap, IndClass.industry), 2.72412), 4.79344))^Ts_Rank(correlation(((close * 0.490655) + (vwap * (1 - 0.490655))), adv20, 4.92416), 9.0615)) * -1)"},
+    {"num": 70, "field": _IND, "field_ru": _IND_RU,
+     "formula": "((rank(delta(vwap, 1.29456))^Ts_Rank(correlation(IndNeutralize(close, IndClass.industry), adv50, 17.8256), 17.9171)) * -1)"},
+    {"num": 76, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(max(rank(decay_linear(delta(vwap, 1.24383), 11.8259)), Ts_Rank(decay_linear(Ts_Rank(correlation(IndNeutralize(low, IndClass.sector), adv81, 8.14941), 19.569), 17.1543), 19.383)) * -1)"},
+    {"num": 79, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(rank(delta(IndNeutralize(((close * 0.60733) + (open * (1 - 0.60733))), IndClass.sector), 1.23438)) < rank(correlation(Ts_Rank(vwap, 3.60973), Ts_Rank(adv150, 9.18637), 14.6644)))"},
+    {"num": 80, "field": _IND, "field_ru": _IND_RU,
+     "formula": "((rank(Sign(delta(IndNeutralize(((open * 0.868128) + (high * (1 - 0.868128))), IndClass.industry), 4.04545)))^Ts_Rank(correlation(high, adv10, 5.11456), 5.53756)) * -1)"},
+    {"num": 82, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(min(rank(decay_linear(delta(open, 1.46063), 14.8717)), Ts_Rank(decay_linear(correlation(IndNeutralize(volume, IndClass.sector), ((open * 0.634196) + (open * (1 - 0.634196))), 17.4842), 6.92131), 13.4283)) * -1)"},
+    {"num": 87, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(max(rank(decay_linear(delta(((close * 0.369701) + (vwap * (1 - 0.369701))), 1.91233), 2.65461)), Ts_Rank(decay_linear(abs(correlation(IndNeutralize(adv81, IndClass.industry), close, 13.4132)), 4.89768), 14.4535)) * -1)"},
+    {"num": 89, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(Ts_Rank(decay_linear(correlation(((low * 0.967285) + (low * (1 - 0.967285))), adv10, 6.94279), 5.51607), 3.79744) - Ts_Rank(decay_linear(delta(IndNeutralize(vwap, IndClass.industry), 3.48158), 10.1466), 15.3012))"},
+    {"num": 90, "field": _IND, "field_ru": _IND_RU,
+     "formula": "((rank((close - ts_max(close, 4.66719)))^Ts_Rank(correlation(IndNeutralize(adv40, IndClass.subindustry), low, 5.38375), 3.21856)) * -1)"},
+    {"num": 91, "field": _IND, "field_ru": _IND_RU,
+     "formula": "((Ts_Rank(decay_linear(decay_linear(correlation(IndNeutralize(close, IndClass.industry), volume, 9.74928), 16.398), 3.83219), 4.8667) - rank(decay_linear(correlation(vwap, adv30, 4.01303), 2.6809))) * -1)"},
+    {"num": 93, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(Ts_Rank(decay_linear(correlation(IndNeutralize(vwap, IndClass.industry), adv81, 17.4193), 19.848), 7.54455) / rank(decay_linear(delta(((close * 0.524434) + (vwap * (1 - 0.524434))), 2.77377), 16.2664)))"},
+    {"num": 97, "field": _IND, "field_ru": _IND_RU,
+     "formula": "((rank(decay_linear(delta(IndNeutralize(((low * 0.721001) + (vwap * (1 - 0.721001))), IndClass.industry), 3.3705), 20.4523)) - Ts_Rank(decay_linear(Ts_Rank(correlation(Ts_Rank(low, 7.87871), Ts_Rank(adv60, 17.255), 4.97547), 18.5925), 15.7152), 6.71659)) * -1)"},
+    {"num": 100, "field": _IND, "field_ru": _IND_RU,
+     "formula": "(0 - (1 * (((1.5 * scale(indneutralize(indneutralize(rank(((((close - low) - (high - close)) / (high - low)) * volume)), IndClass.subindustry), IndClass.subindustry))) - scale(indneutralize((correlation(close, rank(adv20), 5) - rank(ts_argmin(close, 30))), IndClass.subindustry))) * (volume / adv20))))"},
+]
 
 
 def _sanitise_doc(text: str) -> str:
@@ -722,14 +768,72 @@ def generate_all() -> list[str]:
         _assert_clean(name, text)
         (POOL_DIR / name).write_text(text)
         names.append(name)
+    # Manifest for subset selection; flag the inapplicable formula numbers in the index schema.
+    from seed_pools.manifest import write_manifest
+
+    index = write_manifest("alpha101", names)
+    data = json.loads(index.read_text())
+    data["inapplicable"] = sorted(rec["num"] for rec in STUBS)
+    index.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return sorted(names)
+
+
+def run_smoke(n: int) -> None:
+    """Regenerate, then run n computable seeds (must be causal) + all stubs (must not throw).
+
+    Mirrors scripts/smoke_eval.py: loads the real TRAIN panel and calls the Stage-2 leakcheck
+    (static scan + prefix replay). Computable seeds must be causal; stubs return all-NaN and
+    only need to execute. Run: PYTHONPATH=src .venv/bin/python scripts/gen_alpha101.py --smoke N.
+    """
+    import sys
+
+    sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # bare `from helper import ...`
+    sys.path.insert(0, str(ROOT / "src"))                     # seed_pools.ops, foundation
+    from factor_research.leakcheck import check_factor_code
+    from foundation.panel_loader import load_panel
+
+    panel = load_panel("train", include_warmup=True)
+    print(f"smoke panel {panel.shape}, names {panel.index.get_level_values('secid').nunique()}")
+    comp = [rec["num"] for rec in FORMULAS]
+    # Exercise the tricky paths first: ternary, inline (<5) correlation, signedpower,
+    # greater/less, boolean comparators, division guards.
+    priority = [1, 7, 9, 21, 29, 46, 15, 45, 75, 77, 96, 98, 54, 84, 71, 88, 101, 60, 62, 81]
+    ordered = [x for x in priority if x in comp] + [x for x in comp if x not in priority]
+    sample = ordered[: min(n, len(ordered))]
+    failures: list[tuple[str, str]] = []
+    for num in sample:
+        path = POOL_DIR / f"seed_a101_{num:03d}.py"
+        res = check_factor_code(path.read_text(), panel)
+        print(f"  seed_a101_{num:03d}  causal={'ok' if res['ok'] else 'FAIL'}")
+        if not res["ok"]:
+            why = (res["static_findings"][0]["reason"] if res["static_findings"]
+                   else f"replay {res['replay']['n_mismatch']}+{res['replay']['n_nan_mismatch']} "
+                        f"(err={res['replay']['error']})")
+            failures.append((f"seed_a101_{num:03d}", why))
+    for num in sorted(rec["num"] for rec in STUBS):
+        path = POOL_DIR / f"seed_a101_{num:03d}.py"
+        res = check_factor_code(path.read_text(), panel)
+        err = res["replay"].get("error")
+        if err:
+            failures.append((f"seed_a101_{num:03d}(stub)", err))
+    print(f"smoke: {len(sample)} computable causal, {len(STUBS)} stubs executed")
+    if failures:
+        print("\nSMOKE FAILURES:")
+        for name, why in failures:
+            print(f"  {name}: {why}")
+        raise SystemExit(1)
+    print("smoke OK")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate the Alpha101 seed pool.")
-    ap.parse_args()
+    ap.add_argument("--smoke", type=int, default=0, metavar="N",
+                    help="after generating, run N computable seeds + all stubs through the leakcheck")
+    args = ap.parse_args()
     names = generate_all()
     print(f"generated {len(names)} Alpha101 seed files in {POOL_DIR}")
+    if args.smoke:
+        run_smoke(args.smoke)
 
 
 if __name__ == "__main__":
