@@ -314,15 +314,15 @@ Both inherit the same `max_mutations_per_generation` and the 60 seeds (`initial_
 
 **If any of A1-A4 prove wrong,** the fallback in the same section applies; none blocks the phase.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Family attribution under 2-parent crossover.** Each mutant has 2 lineage parents (exploit+explore). "Dominant family" needs a primary-parent convention.
    - Known: `parent_roles['exploit']` marks the primary parent (SEL-05).
    - Unclear: whether to trace family via exploit only, or count a mutant toward both families.
-   - Recommendation: trace via **exploit** (the program being refined); document the choice in the smoke report so baseline and roles use the same rule.
+   - RESOLVED: trace via **exploit** (the program being refined); document the choice in the smoke report so baseline and roles use the same rule.
 2. **Cell coverage denominator under dynamic expansion.** `DynamicBehaviorSpace` grows the grid 10% on out-of-range values, so the 60-cell nominal can change.
-   - Recommendation: report both raw occupied-cell count and coverage vs the current grid size; compare like-for-like between the two smoke runs (same seeds → same early expansion).
-3. **Whether to also expose `num_top_k` vs `num_archive` inspirations separately (ShinkaEvolve-style).** For now a single `num_inspirations` (1 top + 1 random) is simpler; split only if Phase 2 archetypes need it.
+   - RESOLVED: report both raw occupied-cell count and coverage vs the current grid size; compare like-for-like between the two smoke runs (same seeds → same early expansion).
+3. **Whether to also expose `num_top_k` vs `num_archive` inspirations separately (ShinkaEvolve-style).** RESOLVED: a single `num_inspirations` (1 top + 1 random); split only if Phase 2 archetypes need it.
 
 ## Security Domain
 
