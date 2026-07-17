@@ -174,10 +174,12 @@ def main() -> None:
     fig, ax = plt.subplots(figsize=(12.6, 6.2))
     ax.axvspan(SPANS["fit"][0], SPANS["fit"][1], color="#e8eaf0", alpha=0.8)
     ax.axvspan(SPANS["select"][0], SPANS["select"][1], color="#f7ecd4", alpha=0.8)
-    ax.text(pd.Timestamp("2016-10-01"), 0.96, "подбор (fit) 2014–2019",
-            transform=ax.get_xaxis_transform(), ha="center", color="#5a6472")
-    ax.text(pd.Timestamp("2021-12-01"), 0.96, "отбор (select)\n2020–2023",
-            transform=ax.get_xaxis_transform(), ha="center", color="#8a7340")
+    ax.text(pd.Timestamp("2017-01-01"), 0.025, "подбор (fit)\n2014–2019",
+            transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+            color="#5a6472", fontsize=9)
+    ax.text(pd.Timestamp("2022-01-01"), 0.025, "отбор (select)\n2020–2023",
+            transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+            color="#8a7340", fontsize=9)
 
     for i, sid in enumerate(top3):
         eq = sim_wide(singles[sid]["F"], panel, span)["equity"]
@@ -198,15 +200,17 @@ def main() -> None:
     ax.set_yscale("log")
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"x{v:g}"))
     ax.set_ylabel("рост капитала, во сколько раз (лог-шкала)")
-    ax.set_title(f"{exp_name}: смесь допущенных факторов и топ-3 одиночных против RUONIA и IMOEX, "
-                 "2014–2023 (книга топ-10/дроп-1)")
+    ax.set_title(f"{exp_name}: смесь допущенных факторов и топ-3 одиночных\n"
+                 "против RUONIA и IMOEX, 2014–2023 (книга топ-10/дроп-1)", fontsize=11)
     note = ("Смесь: равные веса кросс-секционных рангов всех допущенных факторов. "
-            "Холдаут 2024+ не используется. " )
+            "Комиссия 3 б.п. с каждой сделки.\nХолдаут 2024+ не используется.")
     if research_only:
-        note += "Research-only: гейты отбора не пройдены. "
-    ax.annotate(note, (0.01, -0.13), xycoords="axes fraction", fontsize=8, color="#5a6472")
-    ax.legend(loc="upper left", fontsize=9, ncol=2)
-    fig.tight_layout()
+        note += " Статистические гейты отбора не пройдены, результат исследовательский."
+    ax.annotate(note, (0.0, -0.16), xycoords="axes fraction", fontsize=8,
+                color="#5a6472", annotation_clip=False)
+    ax.legend(loc="upper left", fontsize=8, ncol=2, framealpha=0.95, edgecolor="#d7dbdd")
+    ax.margins(x=0.01)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
     out_pdf = out_dir / "fig_growth_mix.pdf"
     fig.savefig(out_pdf)
     plt.close(fig)

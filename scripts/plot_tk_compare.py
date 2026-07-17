@@ -67,17 +67,21 @@ def draw(span_key: str, exps: list[dict], panel: pd.DataFrame, out_pdf: Path,
     tk.setup_house_style()
     fig, ax = plt.subplots(figsize=(13.2, 6.6))
     if span_key == "full":
+        # подписи зон внизу, легенда вверху слева: не пересекаются
         ax.axvspan(SPANS["fit"][0], SPANS["fit"][1], color="#e8eaf0", alpha=0.8)
         ax.axvspan(SPANS["select"][0], SPANS["select"][1], color="#f7ecd4", alpha=0.8)
-        ax.text(pd.Timestamp("2016-10-01"), 0.965, "подбор (fit) 2014–2019",
-                transform=ax.get_xaxis_transform(), ha="center", color="#5a6472", fontsize=9)
-        ax.text(pd.Timestamp("2021-12-01"), 0.965, "отбор (select)\n2020–2023",
-                transform=ax.get_xaxis_transform(), ha="center", color="#8a7340", fontsize=9)
+        ax.text(pd.Timestamp("2017-01-01"), 0.025, "подбор (fit)\n2014–2019",
+                transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+                color="#5a6472", fontsize=9)
+        ax.text(pd.Timestamp("2022-01-01"), 0.025, "отбор (select)\n2020–2023",
+                transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+                color="#8a7340", fontsize=9)
         if "test" in SPANS:
             ax.axvspan(SPANS["test"][0], SPANS["test"][1], color="#f7dcd7", alpha=0.8)
             mid = SPANS["test"][0] + (SPANS["test"][1] - SPANS["test"][0]) / 2
-            ax.text(mid, 0.965, "тест (холдаут) 2024+\nв отборе не участвовал",
-                    transform=ax.get_xaxis_transform(), ha="center", color="#9c4a3c", fontsize=9)
+            ax.text(mid, 0.025, "тест (холдаут) 2024+\nв отборе не участвовал",
+                    transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+                    color="#9c4a3c", fontsize=9)
 
     for e, colors, mix_color in ((exps[0], E15_COLORS, "#16324f"),
                                  (exps[1], E16_COLORS, "#7a1f12")):
@@ -112,9 +116,12 @@ def draw(span_key: str, exps: list[dict], panel: pd.DataFrame, out_pdf: Path,
                     if "test" in SPANS else "Холдаут 2024+ не используется.")
     ax.annotate("Книга топ-10/дроп-1. Смесь: равные веса кросс-секционных рангов всех допущенных "
                 f"факторов. Комиссия 3 б.п. с каждой сделки.\n{holdout_note}",
-                (0.01, -0.15), xycoords="axes fraction", fontsize=8, color="#5a6472")
-    ax.legend(loc="upper left", fontsize=8, ncol=2)
-    fig.tight_layout()
+                (0.0, -0.16), xycoords="axes fraction", fontsize=8, color="#5a6472",
+                annotation_clip=False)
+    ax.legend(loc="upper left", fontsize=8, ncol=2, framealpha=0.95,
+              edgecolor="#d7dbdd")
+    ax.margins(x=0.01)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
     fig.savefig(out_pdf)
     plt.close(fig)
 

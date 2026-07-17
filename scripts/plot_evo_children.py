@@ -106,28 +106,30 @@ def render(name: str, rows: list[dict], attempts: int, outdir: Path) -> Path:
         1, 2, figsize=(12.8, 4.8), gridspec_kw={"width_ratios": [2, 1]})
 
     ax.scatter(xs[valid], fit[valid], s=14, alpha=0.55, color="#3b6ea5",
-               label="валидный ребёнок (фитнес)")
+               label="валидный кандидат (фитнес)")
     ax.scatter(xs[~valid], np.full((~valid).sum(), floor), s=22, marker="x",
-               color="#a33327", alpha=0.5, label="невалидный ребёнок (на полу)")
+               color="#a33327", alpha=0.5, label="невалидный кандидат (условный уровень)")
     ax.plot(xs, best, drawstyle="steps-post", color="#16324f", lw=1.8,
-            label="лучший на данный момент")
+            label="лучший достигнутый фитнес")
     ax.axhline(floor, color="grey", lw=0.6, ls=":")
-    ax.set_xlabel("порядковый номер сохранённого ребёнка")
-    ax.set_ylabel("fitness")
-    ax.set_title(f"{name}: фитнес каждого ребёнка (точки), лучший на данный момент (линия),\n"
-                 "невалидные дети на полу", fontsize=10)
-    ax.legend(loc="lower right", fontsize=8)
+    ax.set_xlabel("порядковый номер кандидата в порядке появления")
+    ax.set_ylabel("фитнес")
+    ax.set_title(f"{name}: фитнес каждого кандидата эволюции", fontsize=11)
+    ax.legend(loc="upper left", bbox_to_anchor=(0, 1.0), fontsize=8,
+              framealpha=0.95, edgecolor="#d7dbdd")
+    ax.margins(x=0.01)
     ax.grid(alpha=0.25)
 
     persisted = len(rows)
     n_valid = int(valid.sum())
     bars = [attempts, persisted, n_valid]
-    labels = ["попытки\nмутаций", "сохранённые\nдети", "валидные\nдети"]
+    labels = ["попытки\nмутаций", "сохранённые\nкандидаты", "валидные\nкандидаты"]
     bp = axf.bar(labels, bars, color=["#a33327", "#3b6ea5", "#2e7d32"], width=0.6)
+    axf.set_ylim(0, max(bars) * 1.12 if bars else 1)
     for rect, v in zip(bp, bars):
         axf.annotate(f"{v}", (rect.get_x() + rect.get_width() / 2, rect.get_height()),
                      ha="center", va="bottom", fontsize=10)
-    axf.set_title(f"Воронка валидности\n({persisted} сохранённых детей)", fontsize=10)
+    axf.set_title(f"Воронка валидности ({persisted} кандидатов)", fontsize=11)
     axf.grid(axis="y", alpha=0.25)
 
     fig.tight_layout()
@@ -167,24 +169,28 @@ def render_metrics(name: str, rows: list[dict], outdir: Path) -> Path:
             if ok[i]:
                 cur = max(cur, y[i]) if direction == "max" else min(cur, y[i])
             best[i] = cur if np.isfinite(cur) else np.nan
-        lbl = "лучший на данный момент" + (" (минимум)" if direction == "min" else "")
+        lbl = ("лучший достигнутый уровень (минимум)" if direction == "min"
+               else "лучший достигнутый уровень")
         ax.plot(xs, best, drawstyle="steps-post", color="#16324f", lw=1.6, label=lbl)
         ax.set_title(title, fontsize=10)
         ax.grid(alpha=0.25)
-        ax.legend(fontsize=7, loc="best")
+        ax.legend(fontsize=7, loc="best", framealpha=0.9, edgecolor="#d7dbdd")
+        ax.margins(x=0.01)
 
     ax9 = axes.flat[8]
     cum_share = np.cumsum(valid) / np.arange(1, len(rows) + 1)
     ax9.plot(xs, cum_share, color="#2e7d32", lw=1.6)
     ax9.set_ylim(0, 1.02)
-    ax9.set_title("Накопленная доля валидных детей", fontsize=10)
+    ax9.set_title("Накопленная доля валидных кандидатов", fontsize=10)
     ax9.grid(alpha=0.25)
+    ax9.margins(x=0.01)
 
-    for ax in axes.flat:
-        ax.set_xlabel("порядковый номер сохранённого ребёнка", fontsize=8)
-    fig.suptitle(f"{name}: метрики каждого валидного ребёнка (точки) и лучший на данный момент "
-                 "(линия); PnL/MDD в %", fontsize=12)
-    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    for i, ax in enumerate(axes.flat):
+        if i >= 6:   # подпись оси X только на нижнем ряду
+            ax.set_xlabel("порядковый номер кандидата", fontsize=8)
+    fig.suptitle(f"{name}: метрики каждого валидного кандидата (точки) "
+                 "и лучший достигнутый уровень (линия); PnL и MDD в процентах", fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.965))
     out = outdir / "metrics_children.png"
     fig.savefig(out, dpi=125)
     plt.close(fig)
