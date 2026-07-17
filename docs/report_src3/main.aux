@@ -1,0 +1,43 @@
+\relax 
+\ProvideDocumentCommand \xpg@aux {mm}{}
+\catcode `"\active 
+\@writefile{toc}{\xpg@aux {}{russian}}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Как работает бэктест}{1}{}\protected@file@percent }
+\newlabel{sec:backtest}{{1}{1}{Как работает бэктест}{section.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Конвейер оценки кандидата и роли окон данных. Критерий оптимизации вычисляется только на окне подбора; окно отбора служит для статистических проверок; тест вскрывается однократно.}}{1}{}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:pipeline}{{1}{1}{Как работает бэктест}{figure.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Правило топ-10 с одной заменой в день}{1}{}\protected@file@percent }
+\newlabel{sec:topk}{{2}{1}{Правило топ-10 с одной заменой в день}{section.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Один день книги: продаётся худшая по текущему баллу из держимых бумаг, если она покинула объединённый топ-10; на вырученные деньги покупается лучшая из недержимых. Максимум одна замена в день, средний срок удержания позиции около 10 торговых дней.}}{1}{}\protected@file@percent }
+\newlabel{fig:topk}{{2}{1}{Правило топ-10 с одной заменой в день}{figure.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Стартовый пул: 158 факторов Alpha158}{1}{}\protected@file@percent }
+\newlabel{sec:seeds}{{3}{1}{Стартовый пул: 158 факторов Alpha158}{section.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces 29 скользящих семейств Alpha158; каждое семейство даёт пять факторов с окнами 5, 10, 20, 30 и 60 дней. Полный манифест: \texttt  {src/seed\_pools/alpha158}, валидационный отчёт: \texttt  {experiments/seed\_pools}.}}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Задача оптимизации и фитнес}{2}{}\protected@file@percent }
+\newlabel{sec:task}{{4}{2}{Задача оптимизации и фитнес}{section.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Ход эволюции exp\_16}{3}{}\protected@file@percent }
+\newlabel{sec:evolution}{{5}{3}{Ход эволюции exp\_16}{section.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces exp\_16: фитнес каждого сохранённого кандидата в порядке появления, линия лучшего достигнутого фитнеса и воронка валидности. Из 1170 попыток мутаций сохранены все 1170 кандидатов, валидны 1056 (90\%). Лучший фитнес вырос с 3.2 у сидов до 12.7 к эпохе 20 (у exp\_15 аналогично: 1152 кандидата, 74\% валидных, рост лучшего фитнеса с 6.4 до 9.4).}}{3}{}\protected@file@percent }
+\newlabel{fig:evo}{{3}{3}{Ход эволюции exp\_16}{figure.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces exp\_16: метрики каждого валидного кандидата и лучший достигнутый уровень. Видно направление давления критерия: PnL лучших кандидатов растёт, лучшие Ulcer и MDD снижаются, при этом покрытие держится у единицы, а RankIC остаётся в диапазоне 0.01--0.03, типичном для дневных кросс-секционных сигналов.}}{3}{}\protected@file@percent }
+\newlabel{fig:metrics}{{4}{3}{Ход эволюции exp\_16}{figure.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Результаты: рост капитала и сравнение с эталонами}{3}{}\protected@file@percent }
+\newlabel{sec:results}{{6}{3}{Результаты: рост капитала и сравнение с эталонами}{section.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Рост капитала на всём периоде 2014--2026: топ-3 одиночных фактора и смесь каждого эксперимента против RUONIA и IMOEX. Зоны: подбор, отбор, тест.}}{4}{}\protected@file@percent }
+\newlabel{fig:full}{{5}{4}{Результаты: рост капитала и сравнение с эталонами}{figure.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Тест 2024--2026 отдельно. Ставка RUONIA в этот период высокая (16--21\% годовых), индекс IMOEX за два с половиной года потерял 18\%.}}{4}{}\protected@file@percent }
+\newlabel{fig:test}{{6}{4}{Результаты: рост капитала и сравнение с эталонами}{figure.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Метрики смеси и лучшего одиночного фактора каждого эксперимента на всём периоде и на тесте. Лучший фактор выбран по Martin на окне отбора до вскрытия теста. Sharpe и Sortino считаются на доходностях сверх RUONIA, поэтому у самой RUONIA они равны нулю.}}{5}{}\protected@file@percent }
+\newlabel{tab:metrics}{{2}{5}{Результаты: рост капитала и сравнение с эталонами}{table.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Инсайты найденных факторов}{5}{}\protected@file@percent }
+\newlabel{sec:insights}{{7}{5}{Инсайты найденных факторов}{section.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Топ-3 фактора каждого эксперимента по Martin на окне отбора: происхождение, глубина цепочки мутаций от сида, механизм.}}{5}{}\protected@file@percent }
+\newlabel{tab:factors}{{3}{5}{Инсайты найденных факторов}{table.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Как модель пришла к этим факторам}{6}{}\protected@file@percent }
+\newlabel{sec:llm}{{8}{6}{Как модель пришла к этим факторам}{section.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9}Смесь: конструкция, веса, инсайты}{6}{}\protected@file@percent }
+\newlabel{sec:mix}{{9}{6}{Смесь: конструкция, веса, инсайты}{section.9}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Веса смеси exp\_15: 16 допущенных факторов, все веса равны $1/16=0.0625$. Martin приведён по окну отбора 2020--2023.}}{6}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Веса смеси exp\_16: 25 допущенных факторов, все веса равны $1/25=0.04$.}}{7}{}\protected@file@percent }
+\gdef \@abspage@last{7}
