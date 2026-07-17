@@ -52,13 +52,27 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (заполняется роадмаппером) | | |
+| SEL-01 | Phase 1 | Pending |
+| SEL-02 | Phase 1 | Pending |
+| SEL-03 | Phase 1 | Pending |
+| SEL-04 | Phase 1 | Pending |
+| SEL-05 | Phase 1 | Pending |
+| VER-01 | Phase 1 | Pending |
+| VER-02 | Phase 1 | Pending |
+| MUT-01 | Phase 2 | Pending |
+| MUT-02 | Phase 2 | Pending |
+| MUT-03 | Phase 2 | Pending |
+| MEM-01 | Phase 3 | Pending |
+| MEM-02 | Phase 3 | Pending |
+| MEM-03 | Phase 3 | Pending |
 
 **Coverage:**
-- v1 requirements: 10 total
-- Mapped to phases: 0
-- Unmapped: 10 ⚠️
+- v1 requirements: 13 total
+- Mapped to phases: 13
+- Unmapped: 0 ✓
+
+> Примечание: исходный счётчик «10 total» был устаревшим — фактически в v1 перечислено 13 ID (SEL 5 + MUT 3 + MEM 3 + VER 2). Счётчик исправлен при создании роадмапа.
 
 ---
 *Requirements defined: 2026-07-17*
-*Last updated: 2026-07-17 after initial definition*
+*Last updated: 2026-07-17 after roadmap creation (13 требований размечены по 3 фазам; v1 count исправлен 10 → 13)*
