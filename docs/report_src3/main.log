@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.5.20)  17 JUL 2026 12:21
+This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.5.20)  17 JUL 2026 12:25
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -711,12 +711,12 @@ File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 ) [1
 
 ]
-Underfull \hbox (badness 10000) in paragraph at lines 158--158
+Underfull \hbox (badness 10000) in paragraph at lines 165--165
 []|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
  []
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(0)/m/n' will be
-(Font)              scaled to size 7.01999pt on input line 159.
+(Font)              scaled to size 7.01999pt on input line 166.
 
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono scale = 0.78.
@@ -731,7 +731,7 @@ Package fontspec Info:
 (fontspec)             DejaVu Sans Mono scale = 0.78.
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(0)/m/n' will be
-(Font)              scaled to size 7.79999pt on input line 159.
+(Font)              scaled to size 7.79999pt on input line 166.
 
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono/B scale = 0.78.
@@ -758,7 +758,7 @@ Package fontspec Info:
 (fontspec)             Mono/BI/OT:script=cyrl;language=dflt;"
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(1)/m/n' will be
-(Font)              scaled to size 7.01999pt on input line 159.
+(Font)              scaled to size 7.01999pt on input line 166.
 
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono scale = 0.78.
@@ -777,9 +777,9 @@ Package fontspec Info:
 (fontspec)             DejaVu Sans Mono scale = 0.78.
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(1)/m/n' will be
-(Font)              scaled to size 7.79999pt on input line 165.
+(Font)              scaled to size 7.79999pt on input line 172.
 
-Overfull \hbox (1.07181pt too wide) detected at line 197
+Overfull \hbox (1.07181pt too wide) detected at line 204
 \OT1/cmr/m/n/10 ([]) [][]
  []
 
@@ -801,7 +801,7 @@ L3 programming layer <2026-04-28>
 Here is how much of TeX's memory you used:
  20942 strings out of 469213
  458885 string characters out of 5464822
- 948577 words of memory out of 5000000
+ 951851 words of memory out of 5000000
  49333 multiletter control sequences out of 15000+600000
  634417 words of font info for 110 fonts, out of 8000000 for 9000
  704 hyphenation exceptions out of 8191

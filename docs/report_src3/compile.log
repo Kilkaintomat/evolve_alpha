@@ -12,30 +12,12 @@ For additional information on amsmath, use the `?' option.
 *geometry* driver: auto-detecting
 *geometry* detected driver: xetex
 (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd) [1]
-Underfull \hbox (badness 10000) in paragraph at lines 158--158
+Underfull \hbox (badness 10000) in paragraph at lines 165--165
 []|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
 [2]
-
-LaTeX Warning: Reference `subsec:stat' on page 3 undefined on input line 183.
-
-
-LaTeX Warning: Reference `subsec:final' on page 3 undefined on input line 183.
-
-
-LaTeX Warning: Reference `subsec:stat' on page 3 undefined on input line 195.
-
-[3] [4]
-
-LaTeX Warning: Reference `subsec:stat' on page 5 undefined on input line 258.
-
-(./gen/metrics_table.tex) [5] [6] [7] [8] (./gen/weights15.tex) (./gen/weights16.tex) [9] [10] (./main.aux)
-
-LaTeX Warning: There were undefined references.
-
-
-LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
-
- )
+Overfull \hbox (1.07181pt too wide) detected at line 204
+\OT1/cmr/m/n/10 ([]) [][]
+[3] [4] (./gen/metrics_table.tex) [5] [6] [7] [8] (./gen/weights15.tex) (./gen/weights16.tex) [9] [10] (./main.aux) )
 (see the transcript file for additional information)
 Output written on main.pdf (10 pages).
 Transcript written on main.log.
@@ -53,10 +35,10 @@ For additional information on amsmath, use the `?' option.
 *geometry* driver: auto-detecting
 *geometry* detected driver: xetex
 (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd) [1]
-Underfull \hbox (badness 10000) in paragraph at lines 158--158
+Underfull \hbox (badness 10000) in paragraph at lines 165--165
 []|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
 [2]
-Overfull \hbox (1.07181pt too wide) detected at line 197
+Overfull \hbox (1.07181pt too wide) detected at line 204
 \OT1/cmr/m/n/10 ([]) [][]
 [3] [4] (./gen/metrics_table.tex) [5] [6] [7] [8] (./gen/weights15.tex) (./gen/weights16.tex) [9] [10] (./main.aux) )
 (see the transcript file for additional information)
