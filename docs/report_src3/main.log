@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.5.20)  17 JUL 2026 12:25
+This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.5.20)  17 JUL 2026 12:32
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -771,14 +771,13 @@ Package fontspec Info:
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono scale = 0.78.
 
-[2]
 
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono scale = 0.78.
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(1)/m/n' will be
 (Font)              scaled to size 7.79999pt on input line 172.
-
+[2]
 Overfull \hbox (1.07181pt too wide) detected at line 204
 \OT1/cmr/m/n/10 ([]) [][]
  []
@@ -792,19 +791,19 @@ File: figs/fig_growth_compare_full.pdf Graphic file (type pdf)
 <use figs/fig_growth_compare_full.pdf>
 File: figs/fig_growth_compare_test.pdf Graphic file (type pdf)
 <use figs/fig_growth_compare_test.pdf>
- (./gen/metrics_table.tex) [5] [6] [7] [8] (./gen/weights15.tex) (./gen/weights16.tex) [9] [10] (./main.aux)
+ (./gen/metrics_table.tex) [5] [6] [7] (./gen/weights15.tex) (./gen/weights16.tex) [8] [9] (./main.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2026-04-28>
  ***********
  ) 
 Here is how much of TeX's memory you used:
- 20942 strings out of 469213
- 458885 string characters out of 5464822
- 951851 words of memory out of 5000000
- 49333 multiletter control sequences out of 15000+600000
+ 20939 strings out of 469213
+ 458828 string characters out of 5464822
+ 955850 words of memory out of 5000000
+ 49330 multiletter control sequences out of 15000+600000
  634417 words of font info for 110 fonts, out of 8000000 for 9000
  704 hyphenation exceptions out of 8191
- 93i,13n,113p,1027b,1262s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 93i,13n,113p,1015b,1262s stack positions out of 10000i,1000n,20000p,200000b,200000s
 
-Output written on main.pdf (10 pages).
+Output written on main.pdf (9 pages).
