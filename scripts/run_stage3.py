@@ -31,6 +31,12 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # factor code resolves `from helper import *`
+# Contour helper override (2026-07-17, exp_15/16): see run_stage2.py — ALPHA_HELPER_DIR
+# points at the problem-dir snapshot whose helper the archive was evolved against;
+# inserted ahead of the default. Unset -> behaviour unchanged.
+_helper_dir = os.environ.get("ALPHA_HELPER_DIR", "").strip()
+if _helper_dir:
+    sys.path.insert(0, _helper_dir)
 
 from foundation.panel_loader import load_panel
 from foundation.market_series import market_return, market_clean_enabled, ic_target
@@ -174,6 +180,21 @@ def _fit_ladder(mode: str, code_by_id: dict[str, str], params: dict | None = Non
     return Combiner(mode=mode, params=params or {}).fit(X, y, recency_halflife=RECENCY_HALFLIFE)
 
 
+def _no_cluster_library(series: dict[str, "np.ndarray"], scores: dict[str, float],
+                        max_lib: int) -> tuple[list[str], dict[str, int]]:
+    """--no-cluster library (POST-02): every candidate is its own cluster.
+
+    Admission gates, AST/value dedup and the stage-2 multiplicity counters
+    (n_trials_dsr, PBO medoids) stay upstream (audit 2026-07-17 item 3 — those
+    are TRIAL counters, not selection; removing them would make DSR/PBO
+    anti-conservative). Here only the library formation changes: candidates are
+    ordered by the V1 criterion and capped at --max-lib; cluster ids are the
+    identity assignment over ALL candidates so the report stays consistent.
+    """
+    ranked = sorted(series, key=lambda f: scores.get(f, -1e18), reverse=True)
+    return ranked[:max_lib], {fid: i + 1 for i, fid in enumerate(ranked)}
+
+
 def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
               capital_scale: float = 1.0, adv_window: int = 60, flag_frac: float = 0.05) -> dict:
     """Coarse ТЗ capacity check: max single-name position versus ruble ADV.
@@ -211,6 +232,9 @@ def main() -> None:
                          "(the report's 0.70 notion, minus the greedy path-dependence)")
     ap.add_argument("--max-lib", type=int, default=100,
                     help="cap the orthogonal library at this many factors (portfolio width)")
+    ap.add_argument("--no-cluster", action="store_true",
+                    help="bypass correlation clustering: every candidate is its own "
+                         "cluster (admission gates and dedup upstream remain)")
     ap.add_argument("--combiner", default="auto",
                     choices=["auto", "ic_blend", "ic_blend_rolling", "ridge", "elasticnet",
                              "lightgbm", "lambdarank"],
@@ -300,9 +324,14 @@ def main() -> None:
     # 3) diversified library: correlation clustering at 0.70, one representative per
     # cluster picked by NW t-stat (more stable than a val-Calmar argmax), clusters
     # ordered by the representative's V1 criterion. Replaces the greedy admit walk.
-    reps, cluster_assign = pool.cluster_library(series, tstats,
-                                                corr_cut=args.corr_gate,
-                                                max_clusters=args.max_lib)
+    # --no-cluster (POST-02) keeps every admitted candidate as its own cluster.
+    if args.no_cluster:
+        reps, cluster_assign = _no_cluster_library(series, scores, args.max_lib)
+        print(f"clustering BYPASSED (--no-cluster): {len(reps)} candidates admitted as-is")
+    else:
+        reps, cluster_assign = pool.cluster_library(series, tstats,
+                                                    corr_cut=args.corr_gate,
+                                                    max_clusters=args.max_lib)
     library = sorted(reps, key=lambda f: scores.get(f, -1e18), reverse=True)
     print(f"factor_library ({len(library)} cluster reps of {len(series)} candidates, "
           f"corr_cut={args.corr_gate}, book={book}): {[l[:8] for l in library]}")
@@ -453,6 +482,8 @@ def main() -> None:
         "library_val_criterion": {fid: scores.get(fid) for fid in library},
         "library_val_icir": {fid: icir_val.get(fid) for fid in library},
     }
+    if args.no_cluster:  # stamped only when set: default report stays byte-identical
+        out["no_cluster"] = True
 
     # 3b) combiner comparison — ALWAYS runs (2026-07-10): the four pre-declared arms
     # (pre-registered rolling ICIR, its static ancestor, ridge, LightGBM) are scored on

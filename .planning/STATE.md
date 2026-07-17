@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "05-07 tooling: 3 инструмента + 69 тестов готовы; генерация фигур отложена до 50/50 (запустит оркестратор)"
-last_updated: "2026-07-17T05:27:42.846Z"
-last_activity: "2026-07-17 -- 05-02 stat-tests audit complete (AUD-01): дефектов нет, рекомендация по книге stage-2 для 05-06"
+stopped_at: "05-06 complete: отбор без кластеризации exp_15 (16) / exp_16 (25), stage-2 на topk-книге; фигуры 05-07 может генерировать оркестратор"
+last_updated: "2026-07-17T06:13:17.353Z"
+last_activity: "2026-07-17 -- 05-06 complete: отбор exp_15 (16 факторов, PBO 0.182) и exp_16 (25 факторов, PBO 0.424) без кластеризации на topk-книге; strict 4/6; холдаут закрыт"
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 16
-  completed_plans: 9
+  completed_plans: 10
   percent: 20
 ---
 
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-07-17)
 
 ## Current Position
 
-Phase: 5 (Эксперименты Martin/Ulcer) — EXECUTING (exp_15/16 live, 05-02 аудит закрыт); Phase 4 — 4/5 (04-05 executing); Phase 1 — Complete 2026-07-17 (01-03/01-04 отменены пользователем)
-Plan: 05-02 complete (1/7 планов фазы 5; критический путь запуска выполнен оркестратором fast-path)
+Phase: 5 (Эксперименты Martin/Ulcer) — EXECUTING (exp_15/16 завершены 50/50, отбор без кластеризации выполнен); Phase 4 — 4/5 (04-05 executing); Phase 1 — Complete 2026-07-17 (01-03/01-04 отменены пользователем)
+Plan: 05-06 complete (RUN-01 + POST-02 закрыты: --no-cluster, ALPHA_STAGE2_BOOK, отбор 16/25 факторов); остаётся 05-07 (фигуры/отчёт)
 Status: Executing Phase 5
-Last activity: 2026-07-17 -- 05-02 stat-tests audit complete (AUD-01): дефектов нет, рекомендация по книге stage-2 для 05-06
+Last activity: 2026-07-17 -- 05-06 complete: отбор exp_15 (16 факторов, PBO 0.182) и exp_16 (25 факторов, PBO 0.424) без кластеризации на topk-книге; strict 4/6; холдаут закрыт
 
-Progress: [█████░░░░░] 50%
+Progress: [██████░░░░] 63%
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Progress: [█████░░░░░] 50%
 *Updated after each plan completion*
 | Phase 05 P02 | 14min | 2 tasks | 2 files |
 | Phase 05 P07 | 20m (tooling pass) | 3 tasks | 8 files |
+| Phase 05 P06 | 30min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -73,6 +74,9 @@ Recent decisions affecting current work:
 - [Phase ?]: 05-02 аудит: кросс-секционный Pearson-IC инвариантен к ruonia_excess, вопреки ожиданию плана — сдвигаются только статистики уровня; закреплено тестом
 - [Phase 05]: 05-07: панель компаунд train+val эталона заменена на PnL fit % (фитнес tk-контура только на fit-спане); полосы IC decay по Ньюи-Уэсту с окном pool.nw_lags_for
 - [Phase 05]: 05-07: plot_exp15_16_results.py разделён на plot_ic_decay.py + plot_tk_backtest.py + tk_postproc.py (директива оркестратора); греп-замки и языковые правила закреплены юнит-тестами
+- [Phase 05]: 05-06: рабочая книга stage-2 exp_15/16 = topk (ALPHA_STAGE2_BOOK=topk, дефолт tz байт-в-байт); книга stage-3 остаётся tz walk-forward (аудит ограничил перевод областью stage-2)
+- [Phase 05]: 05-06: отбор без кластеризации через run_stage3 --no-cluster (identity-кластеры); кластеризация ВНУТРИ stage-2 сохранена как счётчики испытаний DSR/PBO (audit item 3)
+- [Phase 05]: 05-06: ALPHA_HELPER_DIR — stage-2/3 резолвят helper против снапшота контура (фикс ImportError SLOPE_T/RSQUARE_T; 20% архива exp_16 возвращено в гейты)
 
 ### Pending Todos
 
@@ -94,6 +98,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-17T05:27:42.830Z
-Stopped at: 05-07 tooling: 3 инструмента + 69 тестов готовы; генерация фигур отложена до 50/50 (запустит оркестратор)
+Last session: 2026-07-17T06:13:17.332Z
+Stopped at: 05-06 complete: отбор без кластеризации exp_15 (16) / exp_16 (25), stage-2 на topk-книге; остаётся генерация фигур 05-07
 Resume file: None
