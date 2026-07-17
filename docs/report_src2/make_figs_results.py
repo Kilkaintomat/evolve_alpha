@@ -257,6 +257,16 @@ if LINEAR:
     POOLED = _mix_from_wides(pooled_wides)
     print(f"объединённая смесь топ-10: final x{POOLED.iloc[-1]:.2f}")
 
+    # exp_14: long-only книга 5% (линейна по построению: капитал либо в кэше, либо
+    # в акциях; двойного счёта нет) — склейка champion research+holdout серий
+    ch14 = ROOT / "experiments/exp_14/champion"
+    _r = pd.read_csv(ch14 / "daily_research[close].csv",
+                     parse_dates=["date"]).set_index("date")["equity"]
+    _h = pd.read_csv(ch14 / "daily_holdout[close].csv",
+                     parse_dates=["date"]).set_index("date")["equity"]
+    BOOK14 = pd.concat([_r / _r.iloc[0], _h / _h.iloc[0] * (_r.iloc[-1] / _r.iloc[0])])
+    print(f"exp_14 long-only книга: final x{BOOK14.iloc[-1]:.2f}")
+
     # сводный график: топ-3 одиночных фактора (по итоговому росту линейной альфы,
     # дубликаты сидов между библиотеками уже слиты по имени) и смеси трёх экспериментов
     top3 = sorted(ALL_SINGLES.items(), key=lambda kv: -kv[1].iloc[-1])[:3]
@@ -281,6 +291,8 @@ if LINEAR:
                 label=f"exp_{exp_id}: все допущенные ({eq.iloc[-1]:.2f} млн)")
     ax.plot(POOLED.index, POOLED.values * START_RUB, lw=2.0, color="#C0392B",
             label=f"объединённая топ-10 ({POOLED.iloc[-1]:.2f} млн)")
+    ax.plot(BOOK14.index, BOOK14.values * START_RUB, lw=2.2, color="#2E7D5B",
+            label=f"exp_14: long-only 5% книга ({BOOK14.iloc[-1]:.2f} млн)")
     ax.plot(ruonia_eq.index, ruonia_eq.values, lw=1.7, color="#555555",
             ls=(0, (2, 2)), label=f"RUONIA ({ruonia_eq.iloc[-1]:.2f} млн)")
     ax.plot(imoex_eq.index, imoex_eq.values, lw=1.7, color="#8497AB",
@@ -289,7 +301,8 @@ if LINEAR:
     ymax = max(ruonia_eq.max(), imoex_eq.max(),
                max(eq.max() for _, eq in top3),
                max(eq.max() for eq in MIXES.values()),
-               max(eq.max() for eq in ADMITTED_MIXES.values()), POOLED.max())
+               max(eq.max() for eq in ADMITTED_MIXES.values()), POOLED.max(),
+               BOOK14.max())
     for x0, x1, txt in [(SIM_START, FIT_END, "окно фитнеса 2014–2021"),
                         (FIT_END, GATE_END, "отбор\n2022–2023"),
                         (TEST_START, end, "тест 2024+\n(вскрыт однократно)")]:
@@ -330,6 +343,7 @@ if LINEAR:
            [(f"смесь exp_{e}", eq) for e, eq in MIXES.items()] + \
            [(f"exp_{e}: все допущенные", eq) for e, eq in ADMITTED_MIXES.items()] + \
            [("объединённая топ-10", POOLED)] + \
+           [("exp_14: long-only книга", BOOK14)] + \
            [("RUONIA", ruonia_eq / START_RUB), ("IMOEX", imoex_eq / START_RUB)]
     for name, eq in rows:
         st = _stats(eq)

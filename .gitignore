@@ -125,3 +125,11 @@ docs/report_src2/*.fls
 docs/report_src2/*.fdb_latexmk
 docs/report_src2/*.xdv
 docs/report_src2/main.log
+
+# runtime redis + latex build logs
+.redis_runtime*/
+texput.log
+compile.log
+*.compile.log
+docs/report_src2/*.log
+docs/report_src3/*.log
