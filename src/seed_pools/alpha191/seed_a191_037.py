@@ -1,0 +1,13 @@
+"""GTJA #37: Guotai-Junan Alpha191 factor. Data: o ret."""
+from __future__ import annotations
+
+import pandas as pd
+
+from helper import RANK, TS_SUM, SHIFT
+
+
+def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+    c = panel["close"].unstack("secid")
+    o = panel["open"].unstack("secid")
+    ret = c.pct_change()
+    return -1 * RANK(TS_SUM(o, 5) * TS_SUM(ret, 5) - SHIFT(TS_SUM(o, 5) * TS_SUM(ret, 5), 10))
