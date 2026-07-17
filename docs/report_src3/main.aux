@@ -17,28 +17,37 @@
 \@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces 29 скользящих семейств Alpha158; каждое семейство даёт пять факторов с окнами 5, 10, 20, 30 и 60 дней. Полный манифест: \texttt  {src/seed\_pools/alpha158}, валидационный отчёт: \texttt  {experiments/seed\_pools}.}}{3}{}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {4}Задача оптимизации и фитнес}{3}{}\protected@file@percent }
 \newlabel{sec:task}{{4}{3}{Задача оптимизации и фитнес}{section.4}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {5}Ход эволюции exp\_16}{3}{}\protected@file@percent }
-\newlabel{sec:evolution}{{5}{3}{Ход эволюции exp\_16}{section.5}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {6}Результаты: рост капитала и сравнение с эталонами}{3}{}\protected@file@percent }
-\newlabel{sec:results}{{6}{3}{Результаты: рост капитала и сравнение с эталонами}{section.6}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces exp\_16: фитнес каждого сохранённого кандидата в порядке появления, линия лучшего достигнутого фитнеса и воронка валидности. Из 1170 попыток мутаций сохранены все 1170 кандидатов, валидны 1056 (90\%). Лучший фитнес среди порождённых кандидатов вырос с 3.2 до 12.7 к эпохе 20 (у exp\_15: 1152 кандидата, 74\% валидных, рост с 4.1 до 9.4).}}{4}{}\protected@file@percent }
-\newlabel{fig:evo}{{3}{4}{Ход эволюции exp\_16}{figure.3}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces exp\_16: метрики каждого валидного кандидата и лучший достигнутый уровень. Видно направление давления критерия: PnL лучших кандидатов растёт, лучшие Ulcer и MDD снижаются, при этом покрытие держится у единицы, а RankIC остаётся в диапазоне 0.01--0.03, типичном для дневных кросс-секционных сигналов.}}{4}{}\protected@file@percent }
-\newlabel{fig:metrics}{{4}{4}{Ход эволюции exp\_16}{figure.4}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Рост капитала на всём периоде 2014--2026: топ-3 одиночных фактора и смесь каждого эксперимента против RUONIA и IMOEX. Зоны: подбор, отбор, тест.}}{5}{}\protected@file@percent }
-\newlabel{fig:full}{{5}{5}{Результаты: рост капитала и сравнение с эталонами}{figure.5}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Тест 2024--2026 отдельно. Ставка RUONIA в этот период высокая (16--21\% годовых), индекс IMOEX за два с половиной года потерял 18\%.}}{5}{}\protected@file@percent }
-\newlabel{fig:test}{{6}{5}{Результаты: рост капитала и сравнение с эталонами}{figure.6}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {7}Инсайты найденных факторов}{5}{}\protected@file@percent }
-\newlabel{sec:insights}{{7}{5}{Инсайты найденных факторов}{section.7}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Метрики смеси и лучшего одиночного фактора каждого эксперимента на всём периоде и на тесте. Лучший фактор выбран по Martin на окне отбора до вскрытия теста; это критерий сравнения в отчёте, в допуске факторов он не участвует. Sharpe и Sortino считаются на доходностях сверх RUONIA, поэтому у самой RUONIA они равны нулю.}}{6}{}\protected@file@percent }
-\newlabel{tab:metrics}{{3}{6}{Результаты: рост капитала и сравнение с эталонами}{table.3}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Топ-3 фактора каждого эксперимента по Martin на окне отбора (критерий сравнения в отчёте): происхождение, глубина цепочки мутаций от сида, механизм.}}{6}{}\protected@file@percent }
-\newlabel{tab:factors}{{4}{6}{Инсайты найденных факторов}{table.4}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {8}Как модель пришла к этим факторам}{6}{}\protected@file@percent }
-\newlabel{sec:llm}{{8}{6}{Как модель пришла к этим факторам}{section.8}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {9}Смесь: конструкция, веса, инсайты}{7}{}\protected@file@percent }
-\newlabel{sec:mix}{{9}{7}{Смесь: конструкция, веса, инсайты}{section.9}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Веса смеси exp\_15: 16 допущенных факторов, все веса равны $1/16=0.0625$. Martin по окну 2020--2023 приведён справочно и в допуске не участвовал.}}{7}{}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Веса смеси exp\_16: 25 допущенных факторов, все веса равны $1/25=0.04$. Martin приведён справочно и в допуске не участвовал.}}{7}{}\protected@file@percent }
-\gdef \@abspage@last{8}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Объекты и обозначения}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Окна данных}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Основная задача}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}Чем плох Calmar}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.5}Действующий критерий и калибровка $\lambda $}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.6}Статистический отбор: зачем и что проверяет каждый тест}{5}{}\protected@file@percent }
+\newlabel{subsec:stat}{{4.6}{5}{Статистический отбор: зачем и что проверяет каждый тест}{subsection.4.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.7}Финальная проверка на тесте}{5}{}\protected@file@percent }
+\newlabel{subsec:final}{{4.7}{5}{Финальная проверка на тесте}{subsection.4.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Ход эволюции exp\_16}{5}{}\protected@file@percent }
+\newlabel{sec:evolution}{{5}{5}{Ход эволюции exp\_16}{section.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Результаты: рост капитала и сравнение с эталонами}{5}{}\protected@file@percent }
+\newlabel{sec:results}{{6}{5}{Результаты: рост капитала и сравнение с эталонами}{section.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces exp\_16: фитнес каждого сохранённого кандидата в порядке появления, линия лучшего достигнутого фитнеса и воронка валидности. Из 1170 попыток мутаций сохранены все 1170 кандидатов, валидны 1056 (90\%). Лучший фитнес среди порождённых кандидатов вырос с 3.2 до 12.7 к эпохе 20 (у exp\_15: 1152 кандидата, 74\% валидных, рост с 4.1 до 9.4).}}{6}{}\protected@file@percent }
+\newlabel{fig:evo}{{3}{6}{Ход эволюции exp\_16}{figure.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces exp\_16: метрики каждого валидного кандидата и лучший достигнутый уровень. Видно направление давления критерия: PnL лучших кандидатов растёт, лучшие Ulcer и MDD снижаются, при этом покрытие держится у единицы, а RankIC остаётся в диапазоне 0.01--0.03, типичном для дневных кросс-секционных сигналов.}}{6}{}\protected@file@percent }
+\newlabel{fig:metrics}{{4}{6}{Ход эволюции exp\_16}{figure.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Рост капитала на всём периоде 2014--2026: топ-3 одиночных фактора и смесь каждого эксперимента против RUONIA и IMOEX. Зоны: подбор, отбор, тест.}}{7}{}\protected@file@percent }
+\newlabel{fig:full}{{5}{7}{Результаты: рост капитала и сравнение с эталонами}{figure.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Тест 2024--2026 отдельно. Ставка RUONIA в этот период высокая (16--21\% годовых), индекс IMOEX за два с половиной года потерял 18\%.}}{7}{}\protected@file@percent }
+\newlabel{fig:test}{{6}{7}{Результаты: рост капитала и сравнение с эталонами}{figure.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Инсайты найденных факторов}{7}{}\protected@file@percent }
+\newlabel{sec:insights}{{7}{7}{Инсайты найденных факторов}{section.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Метрики смеси и лучшего одиночного фактора каждого эксперимента на всём периоде и на тесте. Лучший фактор выбран по Martin на окне отбора до вскрытия теста; это критерий сравнения в отчёте, в допуске факторов он не участвует. Sharpe и Sortino считаются на доходностях сверх RUONIA, поэтому у самой RUONIA они равны нулю.}}{8}{}\protected@file@percent }
+\newlabel{tab:metrics}{{3}{8}{Результаты: рост капитала и сравнение с эталонами}{table.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Топ-3 фактора каждого эксперимента по Martin на окне отбора (критерий сравнения в отчёте): происхождение, глубина цепочки мутаций от сида, механизм.}}{8}{}\protected@file@percent }
+\newlabel{tab:factors}{{4}{8}{Инсайты найденных факторов}{table.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Как модель пришла к этим факторам}{8}{}\protected@file@percent }
+\newlabel{sec:llm}{{8}{8}{Как модель пришла к этим факторам}{section.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9}Смесь: конструкция, веса, инсайты}{9}{}\protected@file@percent }
+\newlabel{sec:mix}{{9}{9}{Смесь: конструкция, веса, инсайты}{section.9}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Веса смеси exp\_15: 16 допущенных факторов, все веса равны $1/16=0.0625$. Martin по окну 2020--2023 приведён справочно и в допуске не участвовал.}}{9}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces \texorpdfstring {\xpg@aux {}{russian}}{}\ignorespaces Веса смеси exp\_16: 25 допущенных факторов, все веса равны $1/25=0.04$. Martin приведён справочно и в допуске не участвовал.}}{9}{}\protected@file@percent }
+\gdef \@abspage@last{10}
