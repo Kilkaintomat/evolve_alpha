@@ -25,7 +25,7 @@ def _short(pid: str) -> str:
     return pid.split("-")[0][:8]
 
 
-def load_programs(redis_db: int, prefix: str, *, host: str = "localhost",
+def load_programs(redis_db: int, prefix: str, *, host: str = os.environ.get("ALPHA_REDIS_HOST", "localhost"),
                   port: int = int(__import__("os").environ.get("ALPHA_REDIS_PORT", "6379"))) -> list[dict]:
     r = redis.Redis(host=host, port=port, db=redis_db, decode_responses=True)
     progs: list[dict] = []
@@ -39,7 +39,7 @@ def load_programs(redis_db: int, prefix: str, *, host: str = "localhost",
     return progs
 
 
-def load_done_ids(redis_db: int, prefix: str, *, host: str = "localhost",
+def load_done_ids(redis_db: int, prefix: str, *, host: str = os.environ.get("ALPHA_REDIS_HOST", "localhost"),
                   port: int = int(__import__("os").environ.get("ALPHA_REDIS_PORT", "6379"))) -> set[str]:
     """Id программ, когда-либо доведённых до done, плюс текущие члены MAP-Elites архива.
 
