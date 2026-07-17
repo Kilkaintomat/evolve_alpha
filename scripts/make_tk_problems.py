@@ -114,8 +114,9 @@ HELPERS_LINE_NEW = ("  elementwise:               SIGN, LOG\n"
                     "                             RESI_T, QUANTILE, GREATER, LESS, IMAX, IMIN, SMA_CN, WMA_CN, COUNT,\n"
                     "                             SUMIF, HIGHDAY, LOWDAY, REGRESI\n")
 
-BOOK_TEXT = '''Mechanics of the book (qlib TopkDropoutStrategy): every bar the 32 names are ranked by
-your factor; the book always holds the 10 best, and per bar at most ONE swap happens --
+BOOK_TEXT = '''Mechanics of the book (qlib TopkDropoutStrategy): every bar the listed names are ranked
+by your factor (universe of 50 MOEX stocks; 32 listed on the fit window); the book always
+holds the 10 best, and per bar at most ONE swap happens --
 the worst-scored held name (once it leaves the combined top-10) is sold and the best
 not-held name is bought with the freed cash. Capital enters a position in an EQUAL share
 at buy time and then drifts with prices (no daily re-equalisation). Each trade side pays
