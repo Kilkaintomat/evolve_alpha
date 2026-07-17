@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.5.20)  17 JUL 2026 12:04
+This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.5.20)  17 JUL 2026 12:16
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -701,22 +701,22 @@ Package caption Info: End \AtBeginDocument code.
 * \@reversemarginfalse
 * (1in=72.27pt=25.4mm, 1cm=28.453pt)
 
-LaTeX Font Info:    Trying to load font information for U+msa on input line 51.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 52.
 (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 51.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 52.
  (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 ) [1
 
 ]
-Underfull \hbox (badness 10000) in paragraph at lines 157--157
+Underfull \hbox (badness 10000) in paragraph at lines 158--158
 []|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
  []
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(0)/m/n' will be
-(Font)              scaled to size 7.01999pt on input line 158.
+(Font)              scaled to size 7.01999pt on input line 159.
 
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono scale = 0.78.
@@ -731,7 +731,7 @@ Package fontspec Info:
 (fontspec)             DejaVu Sans Mono scale = 0.78.
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(0)/m/n' will be
-(Font)              scaled to size 7.79999pt on input line 158.
+(Font)              scaled to size 7.79999pt on input line 159.
 
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono/B scale = 0.78.
@@ -758,7 +758,7 @@ Package fontspec Info:
 (fontspec)             Mono/BI/OT:script=cyrl;language=dflt;"
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(1)/m/n' will be
-(Font)              scaled to size 7.01999pt on input line 158.
+(Font)              scaled to size 7.01999pt on input line 159.
 
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono scale = 0.78.
@@ -777,18 +777,16 @@ Package fontspec Info:
 (fontspec)             DejaVu Sans Mono scale = 0.78.
 
 LaTeX Font Info:    Font shape `TU/DejaVuSansMono(1)/m/n' will be
-(Font)              scaled to size 7.79999pt on input line 164.
+(Font)              scaled to size 7.79999pt on input line 165.
 File: figs/evo_children.png Graphic file (type bmp)
 <figs/evo_children.png>
- [3]
 File: figs/metrics_children.png Graphic file (type bmp)
 <figs/metrics_children.png>
- [4]
 File: figs/fig_growth_compare_full.pdf Graphic file (type pdf)
 <use figs/fig_growth_compare_full.pdf>
 File: figs/fig_growth_compare_test.pdf Graphic file (type pdf)
 <use figs/fig_growth_compare_test.pdf>
- (./gen/metrics_table.tex) [5] [6] (./gen/weights15.tex) (./gen/weights16.tex) [7] [8] (./main.aux)
+ (./gen/metrics_table.tex) [3] [4] [5] [6] (./gen/weights15.tex) (./gen/weights16.tex) [7] [8] (./main.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2026-04-28>
@@ -797,7 +795,7 @@ L3 programming layer <2026-04-28>
 Here is how much of TeX's memory you used:
  20935 strings out of 469213
  458747 string characters out of 5464822
- 948433 words of memory out of 5000000
+ 953433 words of memory out of 5000000
  49326 multiletter control sequences out of 15000+600000
  634417 words of font info for 110 fonts, out of 8000000 for 9000
  704 hyphenation exceptions out of 8191

@@ -12,9 +12,9 @@ For additional information on amsmath, use the `?' option.
 *geometry* driver: auto-detecting
 *geometry* detected driver: xetex
 (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd) [1]
-Underfull \hbox (badness 10000) in paragraph at lines 157--157
+Underfull \hbox (badness 10000) in paragraph at lines 158--158
 []|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
-[2] [3] [4] (./gen/metrics_table.tex) [5] [6] (./gen/weights15.tex) (./gen/weights16.tex) [7] [8] (./main.aux)
+[2] (./gen/metrics_table.tex) [3] [4] [5] [6] (./gen/weights15.tex) (./gen/weights16.tex) [7] [8] (./main.aux)
 
 LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
 
@@ -36,9 +36,9 @@ For additional information on amsmath, use the `?' option.
 *geometry* driver: auto-detecting
 *geometry* detected driver: xetex
 (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd) [1]
-Underfull \hbox (badness 10000) in paragraph at lines 157--157
+Underfull \hbox (badness 10000) in paragraph at lines 158--158
 []|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
-[2] [3] [4] (./gen/metrics_table.tex) [5] [6] (./gen/weights15.tex) (./gen/weights16.tex) [7] [8] (./main.aux) )
+[2] (./gen/metrics_table.tex) [3] [4] [5] [6] (./gen/weights15.tex) (./gen/weights16.tex) [7] [8] (./main.aux) )
 (see the transcript file for additional information)
 Output written on main.pdf (8 pages).
 Transcript written on main.log.
