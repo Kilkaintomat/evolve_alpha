@@ -1,0 +1,256 @@
+"""Transfer-validation harness for the Alpha158 / Alpha101 / Alpha191 seed pools (SEED-05).
+
+Final blocking gate of phase 04: every generated formula executes on the real train panel
+and earns a per-formula verdict:
+
+  * valid                      — runs, wide (begin x secid), finite after inf-neutralisation,
+                                 coverage >= COVERAGE_MIN and live-cell NaN share <= NAN_FRAC_MAX;
+  * high-NaN                   — runs, but too sparse (coverage < COVERAGE_MIN or live-cell NaN
+                                 share above threshold); reported with numbers, not a failure;
+  * inapplicable-missing-field — documented stub for a field absent from the MOEX panel
+                                 (industry classification / market cap); recorded by name with
+                                 the reason, never an execution error.
+
+Every file also passes BOTH static guards plus the behavioural replay:
+
+  gate 1: factor_research.leakcheck.check_factor_code = scan_source (case-SENSITIVE
+          lookahead / partition-escape patterns) + prefix-replay causal consistency;
+  gate 2: gigaevo.programs.constants.DANGEROUS_PATTERNS compiled with re.IGNORECASE exactly
+          as the evolution-time ValidateCodeStage compiles them (validation.py:52-54) —
+          zero matches required on the full source of each generated file. The evolution
+          contour applies this gate only to activated seeds, so the harness runs it on all
+          450 files up front.
+
+Trusted offline script (mirrors scripts/run_stage2.py): it may import foundation and loads
+ONLY the train partition (include_warmup=True); the test partition stays physically locked
+behind ALPHA_PARTITION (PermissionError).
+
+Run: PYTHONPATH=src .venv/bin/python scripts/validate_seed_pools.py
+"""
+from __future__ import annotations
+
+import os
+
+# Pin numeric-library threads before numpy/pandas import (launch-script discipline).
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+
+import argparse
+import ast
+import importlib.util
+import re
+import sys
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # seeds resolve `from helper import ...`
+
+from foundation.panel_loader import load_panel               # noqa: E402  (trusted offline)
+from factor_research.leakcheck import check_factor_code      # noqa: E402  (gate 1 + replay)
+from gigaevo.programs.constants import DANGEROUS_PATTERNS    # noqa: E402  (gate 2 source)
+from seed_pools import manifest                              # noqa: E402
+
+POOLS = ("alpha158", "alpha101", "alpha191")
+
+# Mirrors alpha_factors.validate.COVERAGE_MIN: same env knob, same default (validate.py:28).
+COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
+# Live-cell NaN share above this -> high-NaN (04-RESEARCH §Validation Harness step 2).
+NAN_FRAC_MAX = 0.5
+
+# Stubs declare themselves in the module docstring with this exact phrase (04-03 convention).
+STUB_MARK = "inapplicable-missing-field"
+_STUB_REASON_RX = re.compile(r"inapplicable-missing-field\s*\(([^)]+)\)")
+
+
+def _compile_gate2() -> list[re.Pattern[str]]:
+    """Compile DANGEROUS_PATTERNS exactly as gigaevo ValidateCodeStage does (IGNORECASE)."""
+    return [re.compile(p, re.IGNORECASE) for p in DANGEROUS_PATTERNS]
+
+
+def _entrypoint(path: Path) -> Callable[[pd.DataFrame], Any]:
+    """Load a seed module from file and return its entrypoint (smoke_eval.py idiom)."""
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.entrypoint
+
+
+def _stub_reason(text: str) -> str | None:
+    """Return the missing-field reason if the module docstring declares a stub, else None."""
+    try:
+        doc = ast.get_docstring(ast.parse(text)) or ""
+    except SyntaxError:
+        return None
+    if STUB_MARK not in doc:
+        return None
+    m = _STUB_REASON_RX.search(doc)
+    return m.group(1).strip() if m else "missing field (unspecified)"
+
+
+def _to_wide(result: Any) -> pd.DataFrame:
+    """Normalise a factor result to a wide (begin x secid) frame (run_stage2.py:62-65 idiom)."""
+    if isinstance(result, pd.Series):
+        if isinstance(result.index, pd.MultiIndex):
+            return result.unstack("secid")
+        raise TypeError("Series factor must carry a (begin, secid) MultiIndex")
+    if isinstance(result, pd.DataFrame):
+        if isinstance(result.index, pd.MultiIndex):
+            return result.iloc[:, 0].unstack("secid")
+        return result
+    raise TypeError(f"factor must be a wide frame or a (begin, secid) Series, got {type(result)}")
+
+
+def _measure(F: pd.DataFrame, listed: pd.DataFrame) -> tuple[float, float, int]:
+    """Coverage / live-cell NaN share / inf-cell count for a wide factor.
+
+    Coverage follows the alpha_factors.validate convention: per bar, the share of listed
+    names (ret not NaN) the factor covers, averaged over bars. Non-finite cells (isolated
+    zero-variance correlation edge cases) are counted and treated as dead cells.
+    """
+    F = F.astype(float).reindex(index=listed.index, columns=listed.columns)
+    n_inf = int(np.isinf(F.to_numpy()).sum())
+    if n_inf:
+        F = F.replace([np.inf, -np.inf], np.nan)
+    cov = (F.notna() & listed).sum(axis=1) / listed.sum(axis=1).replace(0, np.nan)
+    coverage = float(cov.dropna().mean()) if cov.notna().any() else 0.0
+    n_live = int(listed.to_numpy().sum())
+    nan_frac = float((F.isna() & listed).to_numpy().sum() / n_live) if n_live else 1.0
+    return coverage, nan_frac, n_inf
+
+
+def validate_pool(pool: str, panel: pd.DataFrame, listed: pd.DataFrame,
+                  rx_gate2: list[re.Pattern[str]]) -> dict[str, Any]:
+    """Execute + verdict + double static gate + prefix replay for every file of one pool."""
+    t0 = time.time()
+    formulas: list[dict[str, Any]] = []
+    error_details: list[dict[str, str]] = []
+    inapplicable_names: list[str] = []
+    n_valid = n_high_nan = n_inapplicable = n_leak_fail = n_dangerous_fail = 0
+
+    for path in manifest.select(pool):
+        text = path.read_text()
+        stub_reason = _stub_reason(text)
+        rec: dict[str, Any] = {"name": path.stem}
+
+        # Gate 2 (all 450 files): any IGNORECASE match of any pattern fails the file.
+        hits2 = [rx.pattern for rx in rx_gate2 if rx.search(text)]
+        rec["dangerous_ok"] = not hits2
+        if hits2:
+            n_dangerous_fail += 1
+            rec["dangerous_hits"] = hits2[:5]
+
+        # Gate 1 + prefix replay (leakcheck) on the source of every file.
+        gate1 = check_factor_code(text, panel)
+        rec["leak_ok"] = bool(gate1["ok"])
+        if not gate1["ok"] and stub_reason is None:
+            n_leak_fail += 1
+            rec["leak_findings"] = ([f["reason"] for f in gate1["static_findings"]][:5]
+                                    or [str(gate1["replay"].get("error")
+                                            or f"replay mismatch {gate1['replay']['n_mismatch']}")])
+
+        # Execution + verdict. Stubs execute too (they must not raise), but their verdict
+        # is inapplicable-missing-field by declaration, never an error.
+        try:
+            F = _to_wide(_entrypoint(path)(panel))
+            coverage, nan_frac, n_inf = _measure(F, listed)
+            rec.update({"coverage": round(coverage, 4), "nan_frac": round(nan_frac, 4),
+                        "n_inf": n_inf})
+            if stub_reason is not None:
+                rec["verdict"] = STUB_MARK
+                rec["reason"] = stub_reason
+                inapplicable_names.append(path.stem)
+                n_inapplicable += 1
+            elif coverage >= COVERAGE_MIN and nan_frac <= NAN_FRAC_MAX:
+                rec["verdict"] = "valid"
+                n_valid += 1
+            else:
+                rec["verdict"] = "high-NaN"
+                n_high_nan += 1
+        except Exception as exc:  # noqa: BLE001 - every raise is a transfer failure to report
+            rec["verdict"] = "error"
+            rec["error"] = f"{type(exc).__name__}: {exc}"
+            error_details.append({"name": path.stem, "error": rec["error"]})
+
+        formulas.append(rec)
+
+    return {
+        "count": len(formulas),
+        "valid": n_valid,
+        "high_nan": n_high_nan,
+        "inapplicable": n_inapplicable,
+        "errors": len(error_details),
+        "leak_fail": n_leak_fail,
+        "dangerous_fail": n_dangerous_fail,
+        "elapsed_s": round(time.time() - t0, 1),
+        "inapplicable_names": inapplicable_names,
+        "error_details": error_details,
+        "formulas": formulas,
+    }
+
+
+def build_report(pool_names: list[str]) -> dict[str, Any]:
+    """Run the full harness over the requested pools and return the aggregate report dict."""
+    panel = load_panel("train", include_warmup=True)  # NEVER the test partition
+    listed = panel["ret"].unstack("secid").notna()
+    rx_gate2 = _compile_gate2()
+
+    pools: dict[str, Any] = {}
+    for pool in pool_names:
+        pools[pool] = validate_pool(pool, panel, listed, rx_gate2)
+        p = pools[pool]
+        print(f"[{pool}] count={p['count']} valid={p['valid']} high_nan={p['high_nan']} "
+              f"inapplicable={p['inapplicable']} errors={p['errors']} "
+              f"leak_fail={p['leak_fail']} dangerous_fail={p['dangerous_fail']} "
+              f"({p['elapsed_s']}s)")
+
+    totals = {k: sum(p[k] for p in pools.values())
+              for k in ("count", "valid", "high_nan", "inapplicable",
+                        "errors", "leak_fail", "dangerous_fail")}
+    report = {
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "panel": {
+            "partition": "train",
+            "include_warmup": True,
+            "rows": int(len(panel)),
+            "dates": int(panel.index.get_level_values("begin").nunique()),
+            "names": int(panel.index.get_level_values("secid").nunique()),
+        },
+        "thresholds": {"coverage_min": COVERAGE_MIN, "nan_frac_max": NAN_FRAC_MAX},
+        "pools": pools,
+        "totals": totals,
+    }
+    print(f"TOTALS count={totals['count']} valid={totals['valid']} "
+          f"high_nan={totals['high_nan']} inapplicable={totals['inapplicable']} "
+          f"errors={totals['errors']} leak_fail={totals['leak_fail']} "
+          f"dangerous_fail={totals['dangerous_fail']}")
+    return report
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Alpha158/101/191 transfer-validation harness")
+    ap.add_argument("--pools", nargs="+", default=list(POOLS), choices=POOLS,
+                    help="pools to validate (default: all three)")
+    ap.add_argument("--report-dir", default=str(ROOT / "experiments" / "seed_pools"),
+                    help="directory for validation_report.{json,md}")
+    args = ap.parse_args()
+
+    report = build_report(list(args.pools))
+
+    t = report["totals"]
+    clean = (t["errors"] == 0 and t["leak_fail"] == 0 and t["dangerous_fail"] == 0
+             and t["valid"] + t["high_nan"] + t["inapplicable"] == t["count"])
+    if not clean:
+        print("VALIDATION FAILED: execution errors or static-gate failures present",
+              file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
