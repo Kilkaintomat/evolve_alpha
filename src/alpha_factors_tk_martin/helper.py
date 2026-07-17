@@ -161,3 +161,14 @@ def SIGN(x):
 def LOG(x):
     """Natural log; non-positive inputs map to NaN."""
     return np.log(x.where(x > 0))
+
+# --- Phase-5 snapshot extension (not present in src/alpha_factors/helper.py) ---
+# Re-export the seed-pool statistical ops so candidates may import them via
+# `from helper import ...`, the canonical import path the task description
+# documents. Backed by the embedded seed_pools/ops.py copy in this problem dir.
+from seed_pools.ops import (COVARIANCE, SIGNEDPOWER, PRODUCT, SLOPE_T, RSQUARE_T,
+                            RESI_T, QUANTILE, GREATER, LESS, IMAX, IMIN, SMA_CN,
+                            WMA_CN, COUNT, SUMIF, HIGHDAY, LOWDAY, REGRESI)
+__all__ += ["COVARIANCE", "SIGNEDPOWER", "PRODUCT", "SLOPE_T", "RSQUARE_T",
+            "RESI_T", "QUANTILE", "GREATER", "LESS", "IMAX", "IMIN", "SMA_CN",
+            "WMA_CN", "COUNT", "SUMIF", "HIGHDAY", "LOWDAY", "REGRESI"]

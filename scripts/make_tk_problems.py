@@ -94,6 +94,26 @@ FIT_NEW = '''        if FITNESS_METRIC == "tk_martin":
             out["fitness"] = float(fitness_pre)
 '''
 
+HELPER_EXT = '''
+
+# --- Phase-5 snapshot extension (not present in src/alpha_factors/helper.py) ---
+# Re-export the seed-pool statistical ops so candidates may import them via
+# `from helper import ...`, the canonical import path the task description
+# documents. Backed by the embedded seed_pools/ops.py copy in this problem dir.
+from seed_pools.ops import (COVARIANCE, SIGNEDPOWER, PRODUCT, SLOPE_T, RSQUARE_T,
+                            RESI_T, QUANTILE, GREATER, LESS, IMAX, IMIN, SMA_CN,
+                            WMA_CN, COUNT, SUMIF, HIGHDAY, LOWDAY, REGRESI)
+__all__ += ["COVARIANCE", "SIGNEDPOWER", "PRODUCT", "SLOPE_T", "RSQUARE_T",
+            "RESI_T", "QUANTILE", "GREATER", "LESS", "IMAX", "IMIN", "SMA_CN",
+            "WMA_CN", "COUNT", "SUMIF", "HIGHDAY", "LOWDAY", "REGRESI"]
+'''
+
+HELPERS_LINE_OLD = "  elementwise:               SIGN, LOG\n"
+HELPERS_LINE_NEW = ("  elementwise:               SIGN, LOG\n"
+                    "  pool ops (same import):    COVARIANCE, SIGNEDPOWER, PRODUCT, SLOPE_T (rolling OLS slope), RSQUARE_T,\n"
+                    "                             RESI_T, QUANTILE, GREATER, LESS, IMAX, IMIN, SMA_CN, WMA_CN, COUNT,\n"
+                    "                             SUMIF, HIGHDAY, LOWDAY, REGRESI\n")
+
 BOOK_TEXT = '''Mechanics of the book (qlib TopkDropoutStrategy): every bar the 32 names are ranked by
 your factor; the book always holds the 10 best, and per bar at most ONE swap happens --
 the worst-scored held name (once it leaves the combined top-10) is sold and the best
@@ -187,6 +207,10 @@ def build(dst_name: str, fitness_text: str, metrics_fit_desc: str) -> Path:
     shutil.copy2(OPS, sp / "ops.py")
     (sp / "__init__.py").write_text('"""Embedded copy of seed_pools (ops only) for the candidate sandbox."""\n')
 
+    # helper: re-export the ops under the documented `from helper import ...` path
+    with (dst / "helper.py").open("a") as fh:
+        fh.write(HELPER_EXT)
+
     # validate.py: additive TK branch
     v = (dst / "validate.py").read_text()
     anchor = "FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)\n"
@@ -210,6 +234,8 @@ def build(dst_name: str, fitness_text: str, metrics_fit_desc: str) -> Path:
     m = re.search(r"(?ms)^FITNESS\n(.*?)(?=^Selection later applies)", t)
     assert m, "FITNESS section anchor drifted"
     t = t[:m.start(1)] + fitness_text + t[m.end(1):]
+    assert HELPERS_LINE_OLD in t
+    t = t.replace(HELPERS_LINE_OLD, HELPERS_LINE_NEW, 1)
     (dst / "task_description.txt").write_text(t)
 
     # metrics.yaml: fitness description + tk_* specs

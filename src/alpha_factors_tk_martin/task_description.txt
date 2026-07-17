@@ -120,6 +120,9 @@ Available via `from helper import *`:
   time series (trailing):    TS_MEAN, TS_STD, TS_SKEW, TS_MAX, TS_MIN, TS_SUM, TS_RANK, TS_ARGMAX,
                              TS_ARGMIN, EMA, DELTA, SHIFT, DECAYLINEAR, REGBETA, CORR, TS_CORR
   elementwise:               SIGN, LOG
+  pool ops (same import):    COVARIANCE, SIGNEDPOWER, PRODUCT, SLOPE_T (rolling OLS slope), RSQUARE_T,
+                             RESI_T, QUANTILE, GREATER, LESS, IMAX, IMIN, SMA_CN, WMA_CN, COUNT,
+                             SUMIF, HIGHDAY, LOWDAY, REGRESI
 Window arguments count daily bars. RANK/ZSCORE rank across names per bar; TS_* roll into the past.
 SHIFT/DELTA require positive periods (negative periods read the future and are rejected). Never
 normalize with full-history statistics (e.g. (x - x.mean()) / x.std() over the whole frame),
