@@ -1,0 +1,35 @@
+# @package _global_
+
+# Role-structured parent selection on a 10-elite slate (exploit + explore parents,
+# inspirations as prompt context). Additive config: inherits factor_3d (behavior_space
+# 5x4x3, islands, evolution_strategy) and overrides only the cross-group globals below.
+# The default factor_3d contour and exp11/12 resumes stay byte-for-byte untouched.
+#
+# Usage:
+#   python run.py ... experiment=alpha_factors algorithm=factor_3d_roles
+
+defaults:
+  - factor_3d      # inherit _base (mutation_operator refs), behavior_space, islands, evolution_strategy
+  - _self_         # our body overrides win
+
+# 5 -> 10 (pair space C(5,2)=10 -> C(10,2)=45)  [SEL-03]
+max_elites_per_generation: 10
+
+# Replace the global parent_selector (was AllCombinationsParentSelector)  [SEL-01, SEL-02]
+parent_selector:
+  _target_: gigaevo.evolution.mutation.parent_selector.RoleBasedParentSelector
+  fitness_key: ${primary_key}
+  fitness_key_higher_is_better: ${higher_is_better}
+  num_inspirations: 2
+  lambda_: 10.0    # sigmoid pressure for exploit sampling (matches WeightedEliteSelector)
+
+# Role-aware operator that stamps parent_roles into child metadata  [SEL-05]
+mutation_operator:
+  _target_: gigaevo.evolution.mutation.role_operator.RoleAwareLLMMutationOperator
+  llm_wrapper: ${ref:llm}
+  mutation_mode: ${mutation_mode}    # MUST stay "rewrite" (diff mode rejects 2 parents)
+  problem_context: ${problem_context}
+  strip_comments_and_docstrings: ${strip_comments_and_docstrings}
+  prompts_dir: ${prompts.dir}
+  prompt_fetcher: ${prompt_fetcher}
+  num_inspirations: 2
