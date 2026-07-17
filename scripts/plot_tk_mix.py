@@ -83,6 +83,41 @@ def index_series(panel: pd.DataFrame, col: str,
     return s / s.iloc[0]
 
 
+def bench_stats(panel: pd.DataFrame,
+                span: tuple[pd.Timestamp, pd.Timestamp]) -> dict[str, dict]:
+    """RUONIA and IMOEX metric rows on the span (IMOEX excess metrics over RUONIA)."""
+    import numpy as np
+    rate = tk.slice_span(ruonia_daily_rate(panel), span)
+    r_eq = (1.0 + rate).cumprod()
+    n_r = max(len(r_eq), 1)
+    r_cagr = float(r_eq.iloc[-1] ** (252.0 / n_r) - 1.0) if len(r_eq) else 0.0
+    ruonia = {"pnl": float(r_eq.iloc[-1] - 1.0) if len(r_eq) else 0.0,
+              "sharpe": 0.0, "calmar": None, "sortino": None,
+              "mdd": 0.0, "martin": None, "days": int(n_r)}
+
+    lvl = panel["imoex"].groupby(level="begin").first().sort_index()
+    lvl = tk.slice_span(lvl, span).dropna()
+    ret = lvl.pct_change().fillna(0.0)
+    excess = (ret - rate.reindex(ret.index).fillna(0.0)).to_numpy()
+    path = (lvl / lvl.iloc[0]).to_numpy()
+    peak = np.maximum.accumulate(path)
+    mdd = float((1.0 - path / peak).max()) if path.size else 0.0
+    dd = path / peak - 1.0
+    ulcer = float(np.sqrt(np.mean(dd * dd))) if path.size else 0.0
+    n = max(len(path), 1)
+    cagr = float(path[-1] ** (252.0 / n) - 1.0) if path.size else 0.0
+    sd = float(np.std(excess, ddof=1)) if excess.size > 2 else 0.0
+    sharpe = float(np.mean(excess) / sd * np.sqrt(252.0)) if sd > 1e-12 else 0.0
+    downside = excess[excess < 0]
+    dsd = float(np.std(downside, ddof=1)) if downside.size > 2 else 0.0
+    sortino = float(np.mean(excess) / dsd * np.sqrt(252.0)) if dsd > 1e-12 else 0.0
+    imoex = {"pnl": float(path[-1] - 1.0) if path.size else 0.0,
+             "sharpe": sharpe, "calmar": float(cagr / mdd) if mdd > 1e-9 else None,
+             "sortino": sortino, "mdd": mdd,
+             "martin": float((cagr - r_cagr) / max(ulcer, 1e-3)), "days": int(n)}
+    return {"ruonia": ruonia, "imoex": imoex}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp", type=int, required=True)
@@ -163,25 +198,42 @@ def main() -> None:
     plt.close(fig)
 
     # --- table ---
+    benches = {span_key: bench_stats(panel, span) for span_key, span in SPANS.items()}
     span_names = {"fit": "трейн (fit 2014-2019)", "select": "тест (select 2020-2023)",
                   "full": "общая (2014-2023)"}
+
+    def _n(v, spec="+.2f"):
+        return format(v, spec) if v is not None else "-"
+
     lines = [f"# {exp_name}: лучший одиночный фактор против смеси (книга топ-10/дроп-1)", "",
              f"Лучший одиночный фактор: {best_id} (максимальный Martin на select среди допущенных). "
              f"Смесь: равновзвешенные кросс-секционные ранги всех {len(wides)} допущенных факторов. "
-             "Sharpe и Sortino на доходностях сверх RUONIA. Холдаут 2024+ не используется.", "",
-             "| Портфель | Выборка | PnL, % | Sharpe | Calmar | Sortino | MDD, % | Martin |",
-             "|---|---|---|---|---|---|---|---|"]
+             "Sharpe и Sortino на доходностях сверх RUONIA (для строки RUONIA они равны нулю по построению). "
+             "«Сверх RUONIA/IMOEX» = разница накопленного PnL с бенчмарком на той же выборке, "
+             "в процентных пунктах. Холдаут 2024+ не используется.", "",
+             "| Портфель | Выборка | PnL, % | сверх RUONIA, п.п. | сверх IMOEX, п.п. | Sharpe | Calmar | Sortino | MDD, % | Martin |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for label, key in ((f"фактор {best_id}", "best"), (f"смесь ({len(wides)})", "mix")):
         for span_key in ("fit", "select", "full"):
             r = result[key][span_key]
-            lines.append(f"| {label} | {span_names[span_key]} | {r['pnl']*100:+.1f} | "
-                         f"{r['sharpe']:+.2f} | {r['calmar']:+.2f} | {r['sortino']:+.2f} | "
-                         f"{r['mdd']*100:.1f} | {r['martin']:+.2f} |")
+            b = benches[span_key]
+            lines.append(
+                f"| {label} | {span_names[span_key]} | {r['pnl']*100:+.1f} | "
+                f"{(r['pnl']-b['ruonia']['pnl'])*100:+.1f} | {(r['pnl']-b['imoex']['pnl'])*100:+.1f} | "
+                f"{r['sharpe']:+.2f} | {r['calmar']:+.2f} | {r['sortino']:+.2f} | "
+                f"{r['mdd']*100:.1f} | {r['martin']:+.2f} |")
+    for bench_key, bench_label in (("ruonia", "RUONIA (бенчмарк)"), ("imoex", "IMOEX (бенчмарк)")):
+        for span_key in ("fit", "select", "full"):
+            b = benches[span_key][bench_key]
+            lines.append(
+                f"| {bench_label} | {span_names[span_key]} | {b['pnl']*100:+.1f} | - | - | "
+                f"{_n(b['sharpe'])} | {_n(b['calmar'])} | {_n(b['sortino'])} | "
+                f"{b['mdd']*100:.1f} | {_n(b['martin'])} |")
     (out_dir / "metrics_mix_vs_best.md").write_text("\n".join(lines) + "\n")
     (out_dir / "metrics_mix_vs_best.json").write_text(json.dumps(
         {"exp": exp_name, "best_id": best_id, "n_mix": len(wides),
          "rule": "best single = max Martin on select among admitted",
-         "result": result}, indent=1))
+         "result": result, "benchmarks": benches}, indent=1))
     print("\n".join(lines))
     print(f"\n{exp_name}: {out_pdf} + metrics_mix_vs_best.md/json")
 
