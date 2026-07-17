@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: ROADMAP.md и STATE.md созданы, Traceability в REQUIREMENTS.md заполнена (13/13)
-last_updated: "2026-07-17T04:59:22.845Z"
-last_activity: 2026-07-17 -- Phase 4 execution started
+status: executing
+stopped_at: "05-07 tooling: 3 инструмента + 69 тестов готовы; генерация фигур отложена до 50/50 (запустит оркестратор)"
+last_updated: "2026-07-17T05:27:42.846Z"
+last_activity: "2026-07-17 -- 05-02 stat-tests audit complete (AUD-01): дефектов нет, рекомендация по книге stage-2 для 05-06"
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 16
-  completed_plans: 8
+  completed_plans: 9
   percent: 20
 ---
 
@@ -53,6 +53,7 @@ Progress: [█████░░░░░] 50%
 
 *Updated after each plan completion*
 | Phase 05 P02 | 14min | 2 tasks | 2 files |
+| Phase 05 P07 | 20m (tooling pass) | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,8 @@ Recent decisions affecting current work:
 - [Phase ?]: 05-02 аудит: книга stage-2 — рекомендован аддитивный env-переключатель на top-k книгу (вариант б), реализация в 05-06; дефолт tz не меняется
 - [Phase ?]: 05-02 аудит: дефектов pool.py не найдено — отклонения от первоисточников (делитель T-l в NW, нормировка ранга в CSCV) задокументированы как ограничения, код не менялся
 - [Phase ?]: 05-02 аудит: кросс-секционный Pearson-IC инвариантен к ruonia_excess, вопреки ожиданию плана — сдвигаются только статистики уровня; закреплено тестом
+- [Phase 05]: 05-07: панель компаунд train+val эталона заменена на PnL fit % (фитнес tk-контура только на fit-спане); полосы IC decay по Ньюи-Уэсту с окном pool.nw_lags_for
+- [Phase 05]: 05-07: plot_exp15_16_results.py разделён на plot_ic_decay.py + plot_tk_backtest.py + tk_postproc.py (директива оркестратора); греп-замки и языковые правила закреплены юнит-тестами
 
 ### Pending Todos
 
@@ -91,6 +94,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-17T04:59:10.456Z
-Stopped at: ROADMAP.md и STATE.md созданы, Traceability в REQUIREMENTS.md заполнена (13/13)
+Last session: 2026-07-17T05:27:42.830Z
+Stopped at: 05-07 tooling: 3 инструмента + 69 тестов готовы; генерация фигур отложена до 50/50 (запустит оркестратор)
 Resume file: None
