@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.5.20)  17 JUL 2026 12:41
+This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.5.20)  17 JUL 2026 12:44
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -771,14 +771,8 @@ Package fontspec Info:
 Package fontspec Info: 
 (fontspec)             DejaVu Sans Mono scale = 0.78.
 
-
-Package fontspec Info: 
-(fontspec)             DejaVu Sans Mono scale = 0.78.
-
-LaTeX Font Info:    Font shape `TU/DejaVuSansMono(1)/m/n' will be
-(Font)              scaled to size 7.79999pt on input line 172.
 [2]
-Overfull \hbox (1.07181pt too wide) detected at line 204
+Overfull \hbox (1.07181pt too wide) detected at line 203
 \OT1/cmr/m/n/10 ([]) [][]
  []
 
@@ -803,11 +797,11 @@ L3 programming layer <2026-04-28>
  ***********
  ) 
 Here is how much of TeX's memory you used:
- 20959 strings out of 469213
- 459462 string characters out of 5464822
- 955979 words of memory out of 5000000
- 49348 multiletter control sequences out of 15000+600000
- 634417 words of font info for 110 fonts, out of 8000000 for 9000
+ 20955 strings out of 469213
+ 459338 string characters out of 5464822
+ 956979 words of memory out of 5000000
+ 49347 multiletter control sequences out of 15000+600000
+ 634393 words of font info for 107 fonts, out of 8000000 for 9000
  704 hyphenation exceptions out of 8191
  93i,13n,113p,1015b,1262s stack positions out of 10000i,1000n,20000p,200000b,200000s
 

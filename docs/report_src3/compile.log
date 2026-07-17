@@ -15,7 +15,7 @@ For additional information on amsmath, use the `?' option.
 Underfull \hbox (badness 10000) in paragraph at lines 165--165
 []|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
 [2]
-Overfull \hbox (1.07181pt too wide) detected at line 204
+Overfull \hbox (1.07181pt too wide) detected at line 203
 \OT1/cmr/m/n/10 ([]) [][]
 [3] [4] [5] (./gen/metrics_table.tex) [6] [7] [8] (./gen/weights15.tex) (./gen/weights16.tex) [9] [10] (./main.aux)
 
@@ -42,7 +42,7 @@ For additional information on amsmath, use the `?' option.
 Underfull \hbox (badness 10000) in paragraph at lines 165--165
 []|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
 [2]
-Overfull \hbox (1.07181pt too wide) detected at line 204
+Overfull \hbox (1.07181pt too wide) detected at line 203
 \OT1/cmr/m/n/10 ([]) [][]
 [3] [4] [5] (./gen/metrics_table.tex) [6] [7] [8] (./gen/weights15.tex) (./gen/weights16.tex) [9] [10] (./main.aux) )
 (see the transcript file for additional information)
