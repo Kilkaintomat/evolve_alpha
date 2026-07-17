@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -301,11 +302,91 @@ def generate(out_dir: Path) -> list[str]:
     return files
 
 
+# --- smoke: run a representative subset on the real train panel ----------------
+
+# One representative per structural pattern; the first 12 cover every new pool operator
+# (GREATER, LESS, SLOPE_T, RSQUARE_T, RESI_T, QUANTILE, IMAX, IMIN) plus TS_CORR/LOG and the
+# volume-weighted family, so `--smoke 12` exercises the whole operator kit.
+REPRESENTATIVES = [
+    "seed_a158_kmid",    # KBAR arithmetic body
+    "seed_a158_kup",     # GREATER (elementwise max of open, close)
+    "seed_a158_klow",    # LESS (elementwise min of open, close)
+    "seed_a158_vwap0",   # raw price ratio (vwap / close)
+    "seed_a158_beta20",  # SLOPE_T (regression on the time ramp)
+    "seed_a158_rsqr20",  # RSQUARE_T
+    "seed_a158_resi20",  # RESI_T
+    "seed_a158_qtlu20",  # QUANTILE (0.8)
+    "seed_a158_imax20",  # IMAX (index of the max inside the window)
+    "seed_a158_imin20",  # IMIN
+    "seed_a158_corr20",  # TS_CORR of close with LOG(volume + 1)
+    "seed_a158_wvma20",  # volume-weighted price-move volatility
+    "seed_a158_sump20",  # GREATER + TS_SUM (RSI-style up ratio)
+    "seed_a158_rsv20",   # stochastic channel position
+    "seed_a158_cord20",  # change-vs-change price-volume correlation
+    "seed_a158_ma20",    # TS_MEAN
+]
+
+
+def smoke(n: int, out_dir: Path) -> None:
+    """Execute N representative seeds on the real train panel and prove they are causal.
+
+    Loads load_panel("train", include_warmup=True) - the FITNESS_PARTITION seeds see during
+    evolution; test stays physically locked. Runs each representative's entrypoint via importlib
+    and check_factor_code (static scan + prefix replay). Any exception or a failed leak check
+    exits non-zero, mirroring scripts/smoke_eval.py's fail-loud contract.
+    """
+    import importlib.util
+
+    src = ROOT / "src"
+    sys.path.insert(0, str(src / "alpha_factors"))   # resolve `from helper import ...`
+    sys.path.insert(0, str(src))                     # resolve `from seed_pools.ops import ...`
+    from foundation.panel_loader import load_panel
+    from factor_research.leakcheck import check_factor_code
+    import pandas as pd
+
+    panel = load_panel("train", include_warmup=True)   # never load_panel("test")
+    names = panel.index.get_level_values("secid").nunique()
+    print(f"panel {panel.shape} names {names}")
+    reps = REPRESENTATIVES[:n]
+    failures: list[tuple[str, str]] = []
+    for stem in reps:
+        path = out_dir / f"{stem}.py"
+        try:
+            spec = importlib.util.spec_from_file_location(stem, path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            wide = mod.entrypoint(panel)
+            wide = wide if isinstance(wide, pd.DataFrame) else wide.unstack("secid")
+            res = check_factor_code(path.read_text(), panel)
+            leak_ok = bool(res["ok"])
+            cov = float(wide.notna().to_numpy().mean())
+        except Exception as exc:  # noqa: BLE001 - a seed must never raise
+            failures.append((stem, repr(exc)))
+            print(f"{stem:22s} ERROR {exc!r:.100}")
+            continue
+        print(f"{stem:22s} shape={wide.shape} coverage={cov:.2f} leak={'ok' if leak_ok else 'FAIL'}")
+        if not leak_ok:
+            why = (res["static_findings"][0]["reason"] if res["static_findings"]
+                   else f"replay {res['replay'].get('error') or res['replay']}")
+            failures.append((stem, f"leak: {why}"))
+    if failures:
+        print("\nSMOKE FAILURES (each seed must execute and be causal):")
+        for stem, why in failures:
+            print(f"  {stem}: {why}")
+        sys.exit(1)
+    print(f"\nsmoke ok: {len(reps)} representative Alpha158 seeds execute and are causal on train")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate the Alpha158 seed pool.")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT,
                     help="output directory for the seed files")
+    ap.add_argument("--smoke", type=int, default=0, metavar="N",
+                    help="run N representative seeds on the train panel instead of generating")
     args = ap.parse_args()
+    if args.smoke:
+        smoke(args.smoke, args.out)
+        return
     files = generate(args.out)
     from seed_pools.manifest import write_manifest
 
