@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
+status: planning
 stopped_at: ROADMAP.md и STATE.md созданы, Traceability в REQUIREMENTS.md заполнена (13/13)
-last_updated: "2026-07-17T02:12:28.688Z"
-last_activity: 2026-07-17 -- Phase 1 закрыта (01-03/01-04 отменены пользователем); Phase 5 (эксперименты Martin/Ulcer) в планировании; Phase 4 04-05 в фоне
+last_updated: "2026-07-17T04:59:22.845Z"
+last_activity: 2026-07-17 -- Phase 4 execution started
 progress:
-  total_phases: 4
-  completed_phases: 0
-  total_plans: 5
-  completed_plans: 0
-  percent: 0
+  total_phases: 5
+  completed_phases: 1
+  total_plans: 16
+  completed_plans: 8
+  percent: 20
 ---
 
 # Project State
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-07-17)
 
 ## Current Position
 
-Phase: 5 (Эксперименты Martin/Ulcer) — PLANNING; Phase 4 — 4/5 (04-05 executing); Phase 1 — Complete 2026-07-17 (01-03/01-04 отменены пользователем)
-Plan: TBD
-Status: Planning Phase 5
-Last activity: 2026-07-17 -- Phase 4 execution started
+Phase: 5 (Эксперименты Martin/Ulcer) — EXECUTING (exp_15/16 live, 05-02 аудит закрыт); Phase 4 — 4/5 (04-05 executing); Phase 1 — Complete 2026-07-17 (01-03/01-04 отменены пользователем)
+Plan: 05-02 complete (1/7 планов фазы 5; критический путь запуска выполнен оркестратором fast-path)
+Status: Executing Phase 5
+Last activity: 2026-07-17 -- 05-02 stat-tests audit complete (AUD-01): дефектов нет, рекомендация по книге stage-2 для 05-06
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -52,6 +52,7 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: —
 
 *Updated after each plan completion*
+| Phase 05 P02 | 14min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -66,6 +67,9 @@ Recent decisions affecting current work:
 - [Phase 1]: 2026-07-17 закрыта на объёме 01-01+01-02 — пользователь снял смоук-верификацию разнообразия (01-03/01-04 отменены, «верим без проверки»)
 - [Phase 5]: бэктест экспериментов = механика qlib TopkDropoutStrategy (равная доля на входе без выравнивания, рециклинг выручки, кэш-резерв только под комиссию, 3bp обе стороны, RUONIA-бенчмарк, кэш не паркуется); λ в net_pnl−λ·Ulcer — лёгкий штраф ~20-30% вклада pnl, калибровка на сидах; холдаут 2024+ закрыт
 - [Phase 5]: пользователь 2026-07-17 требует довести оба эксперимента до завершения под надзором (проверки хода, исправление сбоев, резюмы)
+- [Phase ?]: 05-02 аудит: книга stage-2 — рекомендован аддитивный env-переключатель на top-k книгу (вариант б), реализация в 05-06; дефолт tz не меняется
+- [Phase ?]: 05-02 аудит: дефектов pool.py не найдено — отклонения от первоисточников (делитель T-l в NW, нормировка ранга в CSCV) задокументированы как ограничения, код не менялся
+- [Phase ?]: 05-02 аудит: кросс-секционный Pearson-IC инвариантен к ruonia_excess, вопреки ожиданию плана — сдвигаются только статистики уровня; закреплено тестом
 
 ### Pending Todos
 
@@ -87,6 +91,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-17
+Last session: 2026-07-17T04:59:10.456Z
 Stopped at: ROADMAP.md и STATE.md созданы, Traceability в REQUIREMENTS.md заполнена (13/13)
 Resume file: None

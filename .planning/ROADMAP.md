@@ -87,7 +87,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 Plans:
 - [ ] 05-01-PLAN.md — симулятор top-k=10/drop-n=1 по механике qlib + юнит-тесты (BT-01, BT-03) [wave 1]
-- [ ] 05-02-PLAN.md — аудит статистических тестов stage-2 на RUONIA-excess (AUD-01) [wave 1]
+- [x] 05-02-PLAN.md — аудит статистических тестов stage-2 на RUONIA-excess (AUD-01) [wave 1]
 - [ ] 05-03-PLAN.md — каркас exp_15/exp_16: problem-диры, сиды alpha158 симлинками, redis :6392, лончер/вотчдог/резюм/postrun (RUN-01) [wave 1]
 - [ ] 05-04-PLAN.md — фитнес-проводка martin_tk / pnl_ulcer через ALPHA_FITNESS_METRIC + topk_walkforward + примитивы Ulcer/Martin (FIT-01, BT-02, BT-03) [wave 2]
 - [ ] 05-05-PLAN.md — калибровка λ на пуле alpha158, технический смоук, ЗАПУСК обоих экспериментов (FIT-02, RUN-01) [wave 3]
@@ -105,4 +105,4 @@ Plans:
 | 2. Архетипы мутаций и диагностика родителя | 0/TBD | Not started | - |
 | 3. Память уроков | 0/TBD | Not started | - |
 | 4. Пулы сидов Alpha158 / Alpha101 / Alpha191 | 5/5 | Complete   | 2026-07-17 |
-| 5. Эксперименты Martin ratio и net_pnl − λ·Ulcer | 0/7 | Planned | - |
+| 5. Эксперименты Martin ratio и net_pnl − λ·Ulcer | 1/7 | In Progress|  |
