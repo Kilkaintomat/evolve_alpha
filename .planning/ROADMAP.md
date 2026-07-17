@@ -31,7 +31,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   5. Отчёт фазы сравнивает смоук `factor_3d_roles` с бейзлайн-смоуком `factor_3d` тем же бюджетом, и доля доминирующей семьи и доля повторных пар в новом режиме ниже бейзлайна.
 **Plans**: 4 plans
 - [ ] 01-01-PLAN.md — RoleBasedParentSelector + RoleAwareLLMMutationOperator + юнит-тесты (SEL-01, SEL-02, SEL-05)
-- [ ] 01-02-PLAN.md — конфиг factor_3d_roles + гейты композиции и заморозки (SEL-03, SEL-04)
+- [x] 01-02-PLAN.md — конфиг factor_3d_roles + гейты композиции и заморозки (SEL-03, SEL-04)
 - [ ] 01-03-PLAN.md — смоук-инструмент разнообразия smoke_diversity_report.py + тесты (VER-01)
 - [ ] 01-04-PLAN.md — бюджет-капнутый A/B-смоук + сравнительный отчёт фазы (VER-02)
 
@@ -76,7 +76,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Роли родителей и расширение элит | 0/4 | Not started | - |
+| 1. Роли родителей и расширение элит | 1/4 | In Progress|  |
 | 2. Архетипы мутаций и диагностика родителя | 0/TBD | Not started | - |
 | 3. Память уроков | 0/TBD | Not started | - |
 | 4. Пулы сидов Alpha158 / Alpha101 / Alpha191 | 3/5 | In Progress|  |
