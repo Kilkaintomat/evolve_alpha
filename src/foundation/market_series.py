@@ -67,8 +67,13 @@ def target_mode(mode: str | None = None) -> str:
                   allows it, raw returns otherwise;
     ruonia_excess forward returns in excess of the RUONIA cash rate (exp_13 contour:
                   the benchmark to beat is cash, not the index). Note the daily rate is
-                  constant across names, so cross-sectional RANK correlations equal the
-                  raw-return mode; Pearson/PnL-flavoured diagnostics do shift.
+                  constant across names, so ALL cross-sectional correlations — Spearman
+                  (rank) AND Pearson — are exactly invariant versus the raw-return mode:
+                  the per-day constant shift cancels under per-day centering (verified
+                  numerically, stat-tests audit 2026-07-17 item 1; regression test
+                  tests/test_stat_audit_ruonia.py). What shifts are the return-LEVEL
+                  statistics along time — per-name mean returns, book PnL, Sharpe/DSR
+                  of book series — which is the point of the cash benchmark.
     """
     mode = mode if mode is not None else os.environ.get("ALPHA_TARGET_MODE", "market")
     mode = str(mode).strip().lower()

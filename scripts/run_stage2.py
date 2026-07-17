@@ -49,6 +49,7 @@ from factor_research.ic_metrics import residualize_returns, ic_series, icir
 from factor_research import pool
 from factor_research.dedup import DEFAULT_THRESHOLD, dedup_codes
 from factor_research.leakcheck import check_factor_code
+from factor_portfolio.stage2_book import stage2_book, topk_v1_book
 
 EXPERIMENTS = ROOT / "experiments"
 
@@ -207,6 +208,17 @@ def main() -> None:
     if args.book:
         os.environ["ALPHA_BOOK"] = "long_short" if args.book == "long_short" else "long"
     book = book_side()
+    # V1 book layer (audit 2026-07-17 item 1): ALPHA_STAGE2_BOOK=tz (default,
+    # legacy walk-forward — behaviour unchanged) or topk (one-pass top-k/drop-1
+    # simulator of the exp_15/16 contour). The top-k book is long-only by
+    # construction, so it cannot pair with a long_short selection book.
+    book_layer = stage2_book()
+    if book_layer == "topk" and book == "long_short":
+        raise SystemExit("ALPHA_STAGE2_BOOK=topk is a long-only book; "
+                         "it cannot be combined with --book long_short")
+    if book_layer != "tz":
+        print(f"stage2 V1 book layer: {book_layer} "
+              f"(simulate_topk_dropout; audit 2026-07-17 action item 1)")
 
     clean = market_clean_enabled(args.market)
     crit = args.criterion
@@ -271,7 +283,11 @@ def main() -> None:
         try:
             leak = check_factor_code(f["code"], val_panel)
             F_val = _factor_wide(f["code"], val_panel).astype(float)
-            wf_val = run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)
+            if book_layer == "topk":
+                wf_val = topk_v1_book(F_val, val_panel,
+                                      sim_start=GATE_START, sim_stop=GATE_END)
+            else:
+                wf_val = run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)
             sel = selection_series(wf_val.daily, mkt_val, book).reindex(val_dates).fillna(0.0)
             pass1[fid] = {"leak": leak, "wf": wf_val,
                           "F_val": F_val.reindex(columns=ret_val.columns).reindex(val_dates)}
@@ -490,6 +506,8 @@ def main() -> None:
         "structural_duplicates": dup_records,
         "factors": rows,
     }
+    if book_layer != "tz":  # stamped only off-default: legacy reports stay byte-identical
+        report["params"]["stage2_book"] = book_layer
     (out_dir / "stage2_report.json").write_text(json.dumps(report, indent=2, default=float))
 
     banner = ("PAPER_STRICT (Table-4 verbatim)" if args.gates == "paper_strict"
@@ -507,7 +525,11 @@ def main() -> None:
              f"criterion: {crit}",
              f"- pool PBO (CSCV, {n_clusters} cluster medoids): {pool_pbo:.3f} "
              f"({'pass' if pbo_pass else 'FAIL'} < 0.5); full-matrix: {pool_pbo_full:.3f}",
-             f"- mode: {mode}; admitted: {len(admitted)}", "",
+             f"- mode: {mode}; admitted: {len(admitted)}", "",]
+    if book_layer != "tz":
+        lines.insert(4, f"- stage2 V1 book layer: {book_layer} (top-k/drop-1 one-pass "
+                        f"simulator; audit 2026-07-17 item 1)")
+    lines += [
              f"| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | {crit}(v1) | admissible |",
              "|----|------|----------|---------|------|--------|---------|----------|-------|------------|------------|"]
     for fid, r in sorted(rows.items(), key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True):
