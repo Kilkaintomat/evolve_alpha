@@ -147,7 +147,7 @@ def _fname(num: int) -> str:
     return f"seed_a191_{num:03d}.py"
 
 
-def generate() -> list[str]:
+def generate() -> list[dict]:
     from seed_pools.manifest import write_manifest
 
     POOL_DIR.mkdir(parents=True, exist_ok=True)
@@ -159,14 +159,92 @@ def generate() -> list[str]:
         path.write_text(_render(row))
         written.append(path.name)
     write_manifest("alpha191", written)
-    return written
+    _augment_manifest(rows)
+    return rows
 
 
-def main() -> None:
+def _augment_manifest(rows: list[dict]) -> None:
+    """Add benchmark_adapt / inapplicable disposition lists (from the inventory) to index.json."""
+    index = POOL_DIR / "index.json"
+    data = json.loads(index.read_text())
+    data["benchmark_adapt"] = [_fname(r["num"]) for r in rows if r["cls"] == "benchmark-adapt"]
+    data["inapplicable"] = [_fname(r["num"]) for r in rows
+                            if r["cls"] == "inapplicable-missing-field"]
+    index.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+def _smoke(rows: list[dict], n: int) -> int:
+    """Execute a representative sample through check_factor_code (scan + prefix-replay), fail-loud.
+
+    The sample is forced to include >=1 benchmark-adapt (#182), >=1 SMA_CN formula, and
+    >=3 low-confidence formulas — the rows Plan 04-05 cross-checks first.
+    """
+    sys.path.insert(0, str(ROOT / "src"))
+    sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # resolve `from helper import ...`
+    from foundation.panel_loader import load_panel
+    from factor_research.leakcheck import check_factor_code
+
+    by_num = {r["num"]: r for r in rows}
+    picked: list[int] = []
+
+    def add(num: int) -> None:
+        if num in by_num and num not in picked:
+            picked.append(num)
+
+    add(182)  # benchmark-adapt using imoex
+    for r in rows:  # a second benchmark-adapt if present
+        if r["cls"] == "benchmark-adapt":
+            add(r["num"])
+            break
+    for r in rows:  # >=1 SMA_CN formula
+        if "SMA_CN" in r["expr"]:
+            add(r["num"])
+            break
+    lows = [r["num"] for r in rows if r["conf"] == "low"]
+    for num in lows[:3]:  # >=3 low-confidence
+        add(num)
+    # fill with evenly spaced formulas up to n
+    step = max(1, len(rows) // max(1, n))
+    for r in rows[::step]:
+        if len(picked) >= n:
+            break
+        add(r["num"])
+    picked = sorted(picked)[:max(n, len(picked))]
+
+    panel = load_panel("train", include_warmup=True)
+    print(f"smoke: panel {panel.shape}, {len(picked)} seeds: {picked}")
+    failures: list[tuple[int, str]] = []
+    for num in picked:
+        code = (POOL_DIR / _fname(num)).read_text()
+        res = check_factor_code(code, panel)
+        conf = by_num[num]["conf"]
+        cls = by_num[num]["cls"]
+        if not res["ok"]:
+            why = (res["static_findings"][0]["reason"] if res["static_findings"]
+                   else res["replay"].get("error") or f"replay mismatch {res['replay']}")
+            failures.append((num, why))
+            print(f"  #{num:3d} [{cls}/{conf}] FAIL: {why}")
+        else:
+            print(f"  #{num:3d} [{cls}/{conf}] ok")
+    if failures:
+        print(f"\nSMOKE FAILED ({len(failures)} seed(s) must execute and be causal):")
+        for num, why in failures:
+            print(f"  #{num}: {why}")
+        return 1
+    print(f"\nsmoke OK: {len(picked)}/{len(picked)} seeds clean (scan + prefix-replay)")
+    return 0
+
+
+def main() -> int:
     ap = argparse.ArgumentParser(description="Render the Alpha191 seed pool from the inventory.")
-    ap.parse_args()
-    written = generate()
-    print(f"generated {len(written)} Alpha191 seeds into {POOL_DIR.relative_to(ROOT)}")
+    ap.add_argument("--smoke", type=int, metavar="N", default=0,
+                    help="after generating, run N sampled seeds through check_factor_code (fail-loud)")
+    args = ap.parse_args()
+    rows = generate()
+    print(f"generated {len(rows)} Alpha191 seeds into {POOL_DIR.relative_to(ROOT)}")
+    if args.smoke:
+        return _smoke(rows, args.smoke)
+    return 0
 
 
 if __name__ == "__main__":
