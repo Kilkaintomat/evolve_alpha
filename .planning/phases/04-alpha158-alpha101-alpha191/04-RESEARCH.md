@@ -407,13 +407,13 @@ This phase emits **static formula code** that runs only inside the existing subp
 | A4 | qlib repo is MIT-licensed | Licensing | Low; confirm the LICENSE file when porting Alpha158. |
 | A5 | qlib `IdxMax`/`ts_argmax` conventions as described | Operator Kit / Pitfall 7 | Off-by-window-index in IMAX/IMIN/IMXD; unit-test. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Full Alpha191 per-formula field audit.** I have the reference's high-level field set + benchmark flags (#75, #182) but did not enumerate all 191 bodies. *Recommendation:* Wave-0 task in the plan — parse `GTJA_Alpha191.py` locally and classify each of 191 as computable / benchmark-adapt / inapplicable; the SEED-05 harness then confirms empirically.
-2. **Industry adaptation policy for the 18 Alpha101 formulas.** Strict `inapplicable` (CONTEXT default) vs a market-demean proxy for `IndNeutralize`. *Recommendation:* generate as documented `inapplicable` stubs by default; offer the demean-adapted variant as an optional second file if the user wants coverage. Confirm with user.
-3. **Cross-check depth & tolerance.** How many formulas per pool and what `rtol`, given SMA-based formulas can't match the reference exactly. *Recommendation:* ≥5/pool, `rtol 1e-3` for exact ops, exclude SMA-based from tight tolerance.
-4. **Report location.** `experiments/seed_pools/` (matches offline-artifact convention) vs `docs/`. *Recommendation:* `experiments/seed_pools/validation_report.{json,md}`.
-5. **`returns` fidelity for Alpha101.** `ret` (total return) vs `close.pct_change()` (price return). *Recommendation:* `close.pct_change()` for paper fidelity; note the choice in each seed docstring.
+1. **Full Alpha191 per-formula field audit.** I have the reference's high-level field set + benchmark flags (#75, #182) but did not enumerate all 191 bodies. *Recommendation:* Wave-0 task in the plan — parse `GTJA_Alpha191.py` locally and classify each of 191 as computable / benchmark-adapt / inapplicable; the SEED-05 harness then confirms empirically. **RESOLVED: принято, 04-04 Task 1 (Wave-0 аудит + формульный inventory experiments/seed_pools/alpha191_formula_inventory.md).**
+2. **Industry adaptation policy for the 18 Alpha101 formulas.** Strict `inapplicable` (CONTEXT default) vs a market-demean proxy for `IndNeutralize`. *Recommendation:* generate as documented `inapplicable` stubs by default; offer the demean-adapted variant as an optional second file if the user wants coverage. Confirm with user. **RESOLVED: дефолт принят (документированные заглушки, 04-03 Task 3); demean-вариант остаётся опцией на будущее по запросу пользователя.**
+3. **Cross-check depth & tolerance.** How many formulas per pool and what `rtol`, given SMA-based formulas can't match the reference exactly. *Recommendation:* ≥5/pool, `rtol 1e-3` for exact ops, exclude SMA-based from tight tolerance. **RESOLVED: принято, 04-05 Task 3 (+ взвешивание выборки к формулам с низкой уверенностью из inventory).**
+4. **Report location.** `experiments/seed_pools/` (matches offline-artifact convention) vs `docs/`. *Recommendation:* `experiments/seed_pools/validation_report.{json,md}`. **RESOLVED: принято, 04-05.**
+5. **`returns` fidelity for Alpha101.** `ret` (total return) vs `close.pct_change()` (price return). *Recommendation:* `close.pct_change()` for paper fidelity; note the choice in each seed docstring. **RESOLVED: принято, 04-03 (returns = close.pct_change(), фиксируется в докстрингах).**
 
 ## Sources
 
