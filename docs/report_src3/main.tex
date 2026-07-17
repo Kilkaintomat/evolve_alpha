@@ -1,5 +1,6 @@
 \input{preamble_report}
 \setmonofont{DejaVu Sans Mono}[Scale=0.78]
+\definecolor{buyblue}{HTML}{2F6DA3}
 
 \begin{document}
 
@@ -18,30 +19,37 @@
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  node distance=5mm and 7mm,
-  box/.style={draw=panelline, fill=panel, rounded corners=2pt, align=center,
-              minimum height=11mm, inner sep=5pt, font=\small},
-  arr/.style={-{Stealth[length=2.6mm]}, thick, draw=ink}]
-\node[box] (panel) {Панель MOEX\\\footnotesize 50 бумаг: цены, объёмы,\\\footnotesize дивиденды, IMOEX, RUONIA};
-\node[box, right=of panel] (factor) {Фактор $x$\\\footnotesize программа на Python,\\\footnotesize только данные $\le t$};
-\node[box, right=of factor] (scores) {Баллы $s_{i,t}$\\\footnotesize порядок бумаг,\\\footnotesize не величина доходности};
-\node[box, right=of scores] (book) {Книга $B$\\\footnotesize топ-10, $\le 1$ замена в день,\\\footnotesize 3 б.п., исполнение $T{+}1$};
-\node[box, right=of book] (path) {Путь $P_t$\\\footnotesize и метрики: NetPnL,\\\footnotesize Ulcer, MDD, Sharpe};
-\draw[arr] (panel) -- (factor);
-\draw[arr] (factor) -- (scores);
-\draw[arr] (scores) -- (book);
-\draw[arr] (book) -- (path);
-\begin{scope}[yshift=-23mm]
-\draw[fill=panel, draw=panelline] (0,0) rectangle (6.6,0.7);
-\draw[fill=lamber, draw=panelline] (6.6,0) rectangle (11.0,0.7);
-\draw[fill=red!12, draw=panelline] (11.0,0) rectangle (13.8,0.7);
-\node[font=\footnotesize] at (3.3,0.35) {подбор (fit) 2014--2019: здесь оптимизируется критерий};
-\node[font=\footnotesize] at (8.8,0.35) {отбор (select) 2020--2023};
-\node[font=\footnotesize] at (12.4,0.35) {тест 2024+};
+  stage/.style={draw=panelline, fill=panel, rounded corners=3pt, align=center,
+                minimum width=31mm, minimum height=17mm, inner sep=4pt, font=\small},
+  num/.style={circle, fill=accent, text=white, font=\footnotesize\bfseries,
+              inner sep=0pt, minimum size=4.6mm},
+  arr/.style={-{Stealth[length=3mm]}, line width=1pt, draw=ink!75},
+  lbl/.style={font=\footnotesize, text=ink!70}]
+\node[stage] (s1) {\textbf{Данные}\\[1pt]\footnotesize панель MOEX: 50 бумаг,\\\footnotesize цены, объёмы, дивиденды};
+\node[stage, right=9mm of s1] (s2) {\textbf{Фактор}\\[1pt]\footnotesize программа $x$\\\footnotesize видит только $\le t$};
+\node[stage, right=9mm of s2] (s3) {\textbf{Рейтинг}\\[1pt]\footnotesize баллы $s_{i,t}$: порядок\\\footnotesize бумаг на завтра};
+\node[stage, right=9mm of s3] (s4) {\textbf{Книга}\\[1pt]\footnotesize топ-10, одна замена\\\footnotesize в день, $T{+}1$, 3 б.п.};
+\node[stage, right=9mm of s4] (s5) {\textbf{Оценка}\\[1pt]\footnotesize путь $P_t$; критерий\\\footnotesize $F_\lambda=\mathrm{NetPnL}-\lambda\,\mathrm{Ulcer}$};
+\foreach \i in {1,...,5} \node[num] at ([xshift=1.5mm,yshift=-1.5mm]s\i.north west) {\i};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4); \draw[arr] (s4) -- (s5);
+\begin{scope}[shift={(0.4,-3.55)}]
+  \draw[fill=panel,   draw=panelline] (0,0)    rectangle (7.2,0.75);
+  \draw[fill=lamber,  draw=panelline] (7.2,0)  rectangle (12.0,0.75);
+  \draw[fill=red!12,  draw=panelline] (12.0,0) rectangle (15.0,0.75);
+  \node[font=\footnotesize\bfseries] at (3.6,0.375)  {подбор (fit)};
+  \node[font=\footnotesize\bfseries] at (9.6,0.375)  {отбор (select)};
+  \node[font=\footnotesize\bfseries] at (13.5,0.375) {тест};
+  \foreach \x/\y in {0/2014, 2.4/2016, 4.8/2018, 7.2/2020, 9.6/2022, 12.0/2024, 14.4/2026}{
+    \draw[panelline] (\x,0) -- (\x,-0.12);
+    \node[font=\scriptsize, text=ink!60, below] at (\x,-0.1) {\y};}
+  \node[lbl, align=center] (u1) at (3.6,1.55)  {здесь оптимизируется критерий};
+  \node[lbl, align=center] (u2) at (9.6,1.55)  {статистические гейты отбора};
+  \node[lbl, align=center] (u3) at (13.5,1.55) {вскрывается один раз};
+  \foreach \i/\x in {1/3.6, 2/9.6, 3/13.5} \draw[arr, draw=ink!45, line width=0.7pt] (u\i.south) -- (\x,0.8);
 \end{scope}
 \end{tikzpicture}%
 }
-\caption{Конвейер оценки кандидата и роли окон данных. Критерий оптимизации вычисляется только на окне подбора; окно отбора служит для статистических проверок; тест вскрывается однократно.}
+\caption{Конвейер оценки кандидата (сверху) и роли окон данных (снизу). Критерий вычисляется только на окне подбора 2014--2019; окно отбора 2020--2023 не участвует в оптимизации и служит для статистических проверок; тест 2024+ закрыт и вскрывается однократно.}
 \label{fig:pipeline}
 \end{figure}
 
@@ -61,26 +69,48 @@
 
 \begin{figure}[H]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[font=\small,
-  cell/.style={draw=panelline, minimum width=34mm, minimum height=5.6mm, inner sep=1pt},
-  held/.style={cell, fill=lgreen},
-  cand/.style={cell, fill=panel},
-  outc/.style={cell, fill=red!12},
-  arr/.style={-{Stealth[length=2.6mm]}, thick}]
-\node[font=\small\bfseries] at (0, 0.95) {Рейтинг дня $t$ по баллам};
-\foreach \i/\txt/\sty in {1/{1. бумага A (держим)}/held, 2/{2. бумага B (держим)}/held,
-  3/{3. бумага C (не держим)}/cand, 4/{...\ ещё 7 держимых ...}/held,
-  5/{11. бумага D (не держим)}/cand, 6/{14. бумага E (держим, худшая)}/outc}
-  \node[\sty] (r\i) at (0, {0.3-0.62*\i}) {\txt};
-\node[font=\small\bfseries] at (7.6, 0.95) {Действия на закрытии дня $t{+}1$};
-\node[outc, minimum width=52mm] (sell) at (7.6, -1.0) {продать E: выпала из топ-10};
-\node[held, minimum width=52mm] (buy) at (7.6, -2.2) {купить C: лучшая из недержимых};
-\node[cand, minimum width=52mm] (keep) at (7.6, -3.4) {остальные 9 позиций не трогаются};
-\draw[arr, draw=red!60!black] (r6.east) -- (sell.west);
-\draw[arr, draw=sigGreen] (r3.east) -- (buy.west);
-\draw[arr, draw=ink] (sell.south) -- node[right, font=\footnotesize]{выручка минус 3 б.п.} (buy.north);
-\end{tikzpicture}
-\caption{Один день книги: продаётся худшая по текущему баллу из держимых бумаг, если она покинула объединённый топ-10; на вырученные деньги покупается лучшая из недержимых. Максимум одна замена в день, средний срок удержания позиции около 10 торговых дней.}
+  slot/.style={draw=panelline, minimum width=12mm, minimum height=7.2mm, inner sep=0pt, font=\small},
+  heldslot/.style={slot, fill=lgreen},
+  sellslot/.style={slot, fill=red!14, draw=red!60!black, line width=1pt},
+  buyslot/.style={slot, fill=blue!10, draw=buyblue, line width=1pt},
+  rk/.style={draw=panelline, fill=white, minimum width=10mm, minimum height=8mm, inner sep=0pt, font=\footnotesize, align=center},
+  rkheld/.style={rk, fill=lgreen},
+  arr/.style={-{Stealth[length=3mm]}, line width=1.1pt},
+  side/.style={font=\small\bfseries, anchor=east}]
+% --- свежий рейтинг дня ---
+\node[side] at (-0.75, 0) {Рейтинг дня $t$};
+\foreach \x/\n/\sty/\tick in {0/1/rkheld/{B}, 1/2/rkheld/{A}, 2/3/buyslot/{C}, 3/4/rkheld/{F}, 4/5/rkheld/{G},
+  5/6/rkheld/{H}, 6/7/rkheld/{I}, 7/8/rkheld/{J}, 8/9/rkheld/{K}, 9/10/rkheld/{L}, 10/11/rk/{D}, 11/12/rk/{M}, 12/13/rk/{N}, 13/14/sellslot/{E}}
+  \node[\sty] (rank\n) at (\x*1.09, 0) {\shortstack{\scriptsize №\n\\[-1pt]\tick}};
+\draw[dashed, thick, ink!50] (10.36,-0.6) -- (10.36,0.95) node[above, font=\scriptsize, text=ink!60] {граница топ-10};
+% --- книга до ---
+\node[side] at (-0.75, -2.3) {Книга до};
+\foreach \x/\t in {0/A, 1/B, 2/F, 3/G, 4/H, 5/I, 6/J, 7/K, 8/L}
+  \node[heldslot] at (\x*1.28, -2.3) {\t};
+\node[sellslot] (before) at (9*1.28, -2.3) {E};
+% --- книга после ---
+\node[side] at (-0.75, -4.3) {Книга после};
+\foreach \x/\t in {0/A, 1/B, 2/F, 3/G, 4/H, 5/I, 6/J, 7/K, 8/L}
+  \node[heldslot] at (\x*1.28, -4.3) {\t};
+\node[buyslot] (after) at (9*1.28, -4.3) {C};
+% --- сделка справа от книг ---
+\node[draw=panelline, fill=panel, rounded corners=3pt, font=\footnotesize, align=center,
+      minimum width=32mm] (cash) at (14.15, -3.3)
+  {продажа E\\\scriptsize комиссия 3 б.п.\\[2pt]$\downarrow$ выручка $\downarrow$\\[2pt]покупка C\\\scriptsize комиссия 3 б.п.};
+\draw[arr, red!60!black] (before.east) -- ++(0.45,0) |- ([yshift=6mm]cash.west);
+\draw[arr, buyblue] ([yshift=-6mm]cash.west) -| ++(-0.45,-0.35) -- (after.east);
+\node[font=\footnotesize, text=ink!60, anchor=west] at (-0.05, -5.35)
+  {девять позиций A, B, F, G, H, I, J, K, L не тронуты: их доли меняются только с ценами};
+% --- легенда ---
+\node[anchor=west, font=\scriptsize] at (-0.05, -6.05) {
+  \tikz{\node[heldslot, minimum width=5mm, minimum height=3.6mm]{};}\ держим\qquad
+  \tikz{\node[sellslot, minimum width=5mm, minimum height=3.6mm]{};}\ худшая держимая, выпала из топ-10: продажа\qquad
+  \tikz{\node[buyslot, minimum width=5mm, minimum height=3.6mm]{};}\ лучшая недержимая: покупка};
+\end{tikzpicture}%
+}
+\caption{Один день правила топ-10 с одной заменой. Сверху свежий рейтинг по баллам: девять держимых бумаг остались в топ-10, бумага E опустилась на место 14, лучшая недержимая C стоит на месте 3. Ниже книга до и после ребаланса: продаётся только E, на выручку покупается C, остальные девять позиций не изменяются. Средний срок удержания позиции около десяти торговых дней.}
 \label{fig:topk}
 \end{figure}
 
@@ -91,19 +121,20 @@
 
 \begin{table}[H]
 \centering\footnotesize
-\begin{tabular}{llp{86mm}}
+\begin{tabularx}{\textwidth}{l p{52mm} X}
 \toprule
 Группа & Факторы & Смысл \\
 \midrule
 Свечные (9) & KMID, KMID2, KLEN, KUP, KUP2, KLOW, KLOW2, KSFT, KSFT2 & геометрия дневной свечи: тело $(c-o)/o$, размах $(h-l)/o$, верхняя и нижняя тени, сдвиг закрытия внутри диапазона, версии с нормировкой на размах \\
 Ценовые (4) & OPEN0, HIGH0, LOW0, VWAP0 & отношение открытия, максимума, минимума и VWAP к закрытию дня \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
+\caption{Разовые признаки пула: свечные и ценовые.}
 \end{table}
 
 \begin{table}[H]
 \centering\footnotesize
-\begin{tabular}{lp{74mm}lp{74mm}}
+\begin{tabularx}{\textwidth}{l X l X}
 \toprule
 Семейство & Смысл (окно $d$) & Семейство & Смысл (окно $d$) \\
 \midrule
@@ -123,7 +154,7 @@ IMAX$d$ & давность максимума & VSUMN$d$ & то же для па
 IMIN$d$ & давность минимума & VSUMD$d$ & разность VSUMP и VSUMN \\
 IMXD$d$ & разность давностей максимума и минимума &  &  \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{29 скользящих семейств Alpha158; каждое семейство даёт пять факторов с окнами 5, 10, 20, 30 и 60 дней. Полный манифест: \texttt{src/seed\_pools/alpha158}, валидационный отчёт: \texttt{experiments/seed\_pools}.}
 \end{table}
 
@@ -192,7 +223,7 @@ IMXD$d$ & разность давностей максимума и миниму
 \label{tab:metrics}
 \end{table}
 
-Сравнение с эталонами. На всём периоде 2014--2026 обе смеси и все лучшие факторы обгоняют эталоны на порядок: смесь exp\_16 даёт $+3993\%$ против $+261\%$ у RUONIA и $+75\%$ у IMOEX, то есть $+3732$ и $+3918$ процентных пунктов соответственно; лучший фактор exp\_16 даёт $+11872\%$. На тесте 2024--2026 картина жёстче: RUONIA принесла $+53.1\%$, IMOEX потерял $17.9\%$. Индекс обгоняют все портфели с запасом $+38$--$74$ п.п., а вот ставку RUONIA обгоняет только смесь exp\_16 ($+56.1\%$, запас $+3.0$~п.п.); смесь exp\_15 ($+47.5\%$) и лучшие одиночные факторы ($+19.9\%$ и $+49.6\%$) уступают ставке. Вывод: альфа относительно рынка сохраняется и вне всех окон подбора, но при двузначной безрисковой ставке полностью инвестированная длинная книга проходит планку RUONIA только в диверсифицированной форме.
+Сравнение с эталонами. На всём периоде 2014--2026 обе смеси и все лучшие факторы обгоняют эталоны на порядок: смесь exp\_16 даёт $+3993\%$ против $+261\%$ у RUONIA и $+75\%$ у IMOEX, то есть $+3732$ и $+3918$ процентных пунктов соответственно; лучший фактор exp\_16 даёт $+11872\%$. На тесте 2024--2026 условия строже: RUONIA принесла $+53.1\%$, IMOEX потерял $17.9\%$. Индекс обгоняют все портфели с запасом $+38$--$74$ п.п., а вот ставку RUONIA обгоняет только смесь exp\_16 ($+56.1\%$, запас $+3.0$~п.п.); смесь exp\_15 ($+47.5\%$) и лучшие одиночные факторы ($+19.9\%$ и $+49.6\%$) уступают ставке. Вывод: альфа относительно рынка сохраняется и вне всех окон подбора, но при двузначной безрисковой ставке полностью инвестированная длинная книга проходит планку RUONIA только в диверсифицированной форме.
 
 \section{Инсайты найденных факторов}
 \label{sec:insights}
@@ -226,7 +257,7 @@ exp\_16 & c44fe834 & сид SUMD30 & 0 & баланс сумм роста и п�
 \section{Как модель пришла к этим факторам}
 \label{sec:llm}
 
-Каждая мутация получает двух родителей (exploit с высоким фитнесом и explore из редко посещаемой ниши архива) и до двух вдохновляющих примеров; модель переписывает код родителя, ребёнок проходит гейты и симуляцию. Восстановленные по метаданным архива цепочки лидеров короткие: 00f05f38 получен за две мутации от сида BETA20 (эпоха 1: добавлена бета-нейтрализация и объёмное подтверждение; эпоха 3: добавлен фильтр Паркинсона и укорочено окно до 45), 6b0aae84 получен за одну мутацию от RSQR10 на эпохе 9. Остальные лидеры отбора есть сиды, прошедшие сквозь эволюцию без изменений: архив MAP-Elites хранит лучшего в каждой нише, и сильному сиду мутанты его ниши проиграли.
+Каждая мутация получает двух родителей (exploit с высоким фитнесом и explore из редко посещаемой ниши архива) и до двух вдохновляющих примеров; модель переписывает код родителя, ребёнок проходит гейты и симуляцию. Восстановленные по метаданным архива цепочки лидеров короткие: 00f05f38 получен за две мутации от сида BETA20 (эпоха 1: добавлена бета-нейтрализация и объёмное подтверждение; эпоха 3: добавлен фильтр Паркинсона и укорочено окно до 45), 6b0aae84 получен за одну мутацию от RSQR10 на эпохе 9. Остальные лидеры отбора есть сиды, прошедшие эволюцию без изменений: архив MAP-Elites хранит лучшего в каждой нише, и сильному сиду мутанты его ниши проиграли.
 
 Воронка exp\_16: 1170 попыток мутаций, 1170 сохранённых кандидатов, 1056 валидных (90\%); exp\_15: 1152, 1152 и 851 (74\%). Лучший фитнес вырос за 50 эпох с 6.4 до 9.4 (exp\_15) и с 3.2 до 12.7 (exp\_16), причём весь прирост exp\_16 случился к эпохе 20: дальнейшие 30 эпох расширяли архив (35 и 42 занятых ниши к финалу), но лучшего кандидата не улучшили. Практический вывод: при пуле сидов такого качества выгоднее меньше эпох на эксперимент и больше параллельных экспериментов с разными критериями.
 

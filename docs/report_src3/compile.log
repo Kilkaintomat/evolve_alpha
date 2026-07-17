@@ -12,14 +12,15 @@ For additional information on amsmath, use the `?' option.
 *geometry* driver: auto-detecting
 *geometry* detected driver: xetex
 (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd) [1]
-Overfull \hbox (70.83171pt too wide) in paragraph at lines 94--102
- [][] 
+Underfull \hbox (badness 10000) in paragraph at lines 157--157
+[]|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
+[2] [3] [4] (./gen/metrics_table.tex) [5] [6] (./gen/weights15.tex) (./gen/weights16.tex) [7] [8] (./main.aux)
 
-Overfull \hbox (71.0788pt too wide) in paragraph at lines 106--127
- [][] 
-[2] [3] (./gen/metrics_table.tex) [4] [5] (./gen/weights15.tex) (./gen/weights16.tex) [6] [7] (./main.aux) )
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
 (see the transcript file for additional information)
-Output written on main.pdf (7 pages).
+Output written on main.pdf (8 pages).
 Transcript written on main.log.
 This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex)
  restricted \write18 enabled.
@@ -35,12 +36,9 @@ For additional information on amsmath, use the `?' option.
 *geometry* driver: auto-detecting
 *geometry* detected driver: xetex
 (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/jovyan/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd) [1]
-Overfull \hbox (70.83171pt too wide) in paragraph at lines 94--102
- [][] 
-
-Overfull \hbox (71.0788pt too wide) in paragraph at lines 106--127
- [][] 
-[2] [3] (./gen/metrics_table.tex) [4] [5] (./gen/weights15.tex) (./gen/weights16.tex) [6] [7] (./main.aux) )
+Underfull \hbox (badness 10000) in paragraph at lines 157--157
+[]|\TU/PTSerif(0)/m/n/8 положение цены в канале максимум–
+[2] [3] [4] (./gen/metrics_table.tex) [5] [6] (./gen/weights15.tex) (./gen/weights16.tex) [7] [8] (./main.aux) )
 (see the transcript file for additional information)
-Output written on main.pdf (7 pages).
+Output written on main.pdf (8 pages).
 Transcript written on main.log.
