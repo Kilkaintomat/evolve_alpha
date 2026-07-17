@@ -1,0 +1,173 @@
+"""Extra operator vocabulary for the Alpha158/101/191 pools, via `from seed_pools.ops import ...`.
+
+These are the operators the three formula libraries need that are NOT already in
+`alpha_factors.helper` (which stays byte-identical so the evolution DSL vocabulary is
+unchanged). Same contract as `helper`: candidates work on a wide (begin index, secid columns)
+frame; cross-sectional operators act per bar (axis=1); time-series operators roll strictly into
+the past. Window arguments count bars of the daily working horizon. All operators are NaN-safe
+and never read the future (SMA_CN's recursion is past-only, so seeds still pass prefix-replay).
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+__all__ = [
+    "COVARIANCE", "SIGNEDPOWER", "PRODUCT", "SLOPE_T", "RSQUARE_T", "RESI_T",
+    "QUANTILE", "GREATER", "LESS", "IMAX", "IMIN",
+    "SMA_CN", "WMA_CN", "COUNT", "SUMIF", "HIGHDAY", "LOWDAY", "REGRESI",
+]
+
+
+def _mp(window: int, frac: float = 0.5, floor: int = 2) -> int:
+    return max(floor, int(window * frac))
+
+
+# --- rolling pairwise / power / product ----------------------------------------
+
+def COVARIANCE(x, y, d: int):
+    """Elementwise trailing rolling covariance of two aligned frames over *d* bars."""
+    return x.rolling(d, min_periods=max(5, _mp(d))).cov(y, pairwise=False)
+
+
+def SIGNEDPOWER(x, a):
+    """Signed power sign(x)*|x|**a, preserving the sign of x (Kakushadze convention)."""
+    return np.sign(x) * np.abs(x) ** a
+
+
+def PRODUCT(x, d: int):
+    """Trailing rolling product over *d* bars."""
+    return x.rolling(d, min_periods=_mp(d)).apply(np.prod, raw=True)
+
+
+# --- rolling regression on the time ramp (qlib BETA / RSQR / RESI) -------------
+
+def _reg_on_time(a: np.ndarray) -> tuple[float, float, float]:
+    """OLS of the window *a* on its local time ramp; return (slope, r2, residual_at_last)."""
+    y = np.asarray(a, dtype=float)
+    t_all = np.arange(len(y), dtype=float)
+    mask = ~np.isnan(y)
+    if int(mask.sum()) < 2:
+        return np.nan, np.nan, np.nan
+    t, yy = t_all[mask], y[mask]
+    tc = t - t.mean()
+    denom = float((tc * tc).sum())
+    if denom <= 0.0:
+        return np.nan, np.nan, np.nan
+    yc = yy - yy.mean()
+    slope = float((tc * yc).sum() / denom)
+    intercept = float(yy.mean() - slope * t.mean())
+    ss_tot = float((yc * yc).sum())
+    ss_res = float(((yy - (slope * t + intercept)) ** 2).sum())
+    r2 = 1.0 - ss_res / ss_tot if ss_tot > 0.0 else np.nan
+    last = len(y) - 1
+    resid_last = float(y[last] - (slope * last + intercept)) if not np.isnan(y[last]) else np.nan
+    return slope, r2, resid_last
+
+
+def SLOPE_T(x, d: int):
+    """Trailing rolling OLS slope of x regressed on the time ramp over *d* bars (qlib BETA)."""
+    return x.rolling(d, min_periods=max(5, _mp(d))).apply(lambda a: _reg_on_time(a)[0], raw=True)
+
+
+def RSQUARE_T(x, d: int):
+    """Trailing rolling R^2 of x regressed on the time ramp over *d* bars (qlib RSQR)."""
+    return x.rolling(d, min_periods=max(5, _mp(d))).apply(lambda a: _reg_on_time(a)[1], raw=True)
+
+
+def RESI_T(x, d: int):
+    """Trailing rolling OLS residual (current bar) of x on the time ramp over *d* bars (qlib RESI)."""
+    return x.rolling(d, min_periods=max(5, _mp(d))).apply(lambda a: _reg_on_time(a)[2], raw=True)
+
+
+# --- rolling quantile / elementwise min-max ------------------------------------
+
+def QUANTILE(x, d: int, q: float):
+    """Trailing rolling q-quantile over *d* bars (qlib QTLU q=0.8 / QTLD q=0.2)."""
+    return x.rolling(d, min_periods=_mp(d)).quantile(q)
+
+
+def GREATER(x, y):
+    """Elementwise maximum of x and y (scalar y allowed)."""
+    return np.maximum(x, y)
+
+
+def LESS(x, y):
+    """Elementwise minimum of x and y (scalar y allowed)."""
+    return np.minimum(x, y)
+
+
+# --- index-of-extreme inside the window vs bars-since-extreme -------------------
+
+def IMAX(x, d: int):
+    """qlib IdxMax: index of the maximum INSIDE the trailing window (0 = oldest bar)."""
+    return x.rolling(d, min_periods=_mp(d)).apply(lambda a: float(np.nanargmax(a)), raw=True)
+
+
+def IMIN(x, d: int):
+    """qlib IdxMin: index of the minimum INSIDE the trailing window (0 = oldest bar)."""
+    return x.rolling(d, min_periods=_mp(d)).apply(lambda a: float(np.nanargmin(a)), raw=True)
+
+
+def HIGHDAY(x, d: int):
+    """GTJA HIGHDAY: bars since the maximum of the trailing window (0 = current bar)."""
+    return x.rolling(d, min_periods=_mp(d)).apply(
+        lambda a: float(len(a) - 1 - np.nanargmax(a)), raw=True)
+
+
+def LOWDAY(x, d: int):
+    """GTJA LOWDAY: bars since the minimum of the trailing window (0 = current bar)."""
+    return x.rolling(d, min_periods=_mp(d)).apply(
+        lambda a: float(len(a) - 1 - np.nanargmin(a)), raw=True)
+
+
+# --- GTJA recursive / weighted smoothing ---------------------------------------
+
+def _sma_recur(col: np.ndarray, n: int, m: int) -> np.ndarray:
+    """Past-only recursion Y_t=(m*x_t+(n-m)*Y_{t-1})/n; seed with the first valid value."""
+    out = np.full(len(col), np.nan, dtype=float)
+    prev = np.nan
+    for i in range(len(col)):
+        v = col[i]
+        if np.isnan(v):
+            out[i] = prev            # carry the last smoothed value across gaps
+            continue
+        prev = v if np.isnan(prev) else (m * v + (n - m) * prev) / n
+        out[i] = prev
+    return out
+
+
+def SMA_CN(x, n: int, m: int):
+    """GTJA recursive smoothing Y_t=(m*x_t+(n-m)*Y_{t-1})/n over past bars only."""
+    if isinstance(x, pd.DataFrame):
+        data = {c: _sma_recur(x[c].to_numpy(dtype=float), n, m) for c in x.columns}
+        return pd.DataFrame(data, index=x.index, columns=x.columns)
+    return pd.Series(_sma_recur(np.asarray(x, dtype=float), n, m), index=x.index)
+
+
+def WMA_CN(x, n: int):
+    """GTJA weighted moving average with 0.9**i decay (recent bars weigh most), past-only."""
+    w = 0.9 ** np.arange(n - 1, -1, -1, dtype=float)   # oldest ... newest
+    w /= w.sum()
+    return x.rolling(n).apply(lambda a: float(np.dot(a, w)), raw=True)
+
+
+# --- rolling conditional aggregation / regression residual ---------------------
+
+def COUNT(cond, d: int):
+    """Trailing rolling count of True in the boolean *cond* over *d* bars."""
+    return cond.astype(float).rolling(d, min_periods=_mp(d)).sum()
+
+
+def SUMIF(x, cond, d: int):
+    """Trailing rolling sum of x over bars where *cond* is True, within *d* bars."""
+    return x.where(cond, 0.0).rolling(d, min_periods=_mp(d)).sum()
+
+
+def REGRESI(y, x, d: int):
+    """Trailing rolling OLS residual of y on x at the current bar over *d* bars."""
+    mp = max(5, _mp(d))
+    beta = y.rolling(d, min_periods=mp).cov(x, pairwise=False) / x.rolling(d, min_periods=mp).var()
+    my = y.rolling(d, min_periods=mp).mean()
+    mx = x.rolling(d, min_periods=mp).mean()
+    return (y - my) - beta * (x - mx)
