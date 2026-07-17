@@ -105,14 +105,14 @@ def draw(span_key: str, exps: list[dict], panel: pd.DataFrame, out_pdf: Path,
     else:
         ax.yaxis.set_minor_formatter(fmt)
     ax.set_ylabel("рост капитала, во сколько раз (лог-шкала)")
-    ax.set_title("exp_15 (Martin ratio) против exp_16 (net_pnl − 12.4·Ulcer): "
-                 f"топ-3 одиночных фактора и смесь каждого, {title_suffix}", fontsize=12)
+    ax.set_title("exp_15 (Martin ratio) против exp_16 (net_pnl − 12.4·Ulcer):\n"
+                 f"топ-3 одиночных фактора и смесь каждого, {title_suffix}", fontsize=11)
     holdout_note = ("Тест (холдаут) 2024+ вскрыт по решению от 17.07.2026; состав кривых "
                     "зафиксирован по select и по холдауту не пересматривался."
                     if "test" in SPANS else "Холдаут 2024+ не используется.")
     ax.annotate("Книга топ-10/дроп-1. Смесь: равные веса кросс-секционных рангов всех допущенных "
-                f"факторов. Комиссия 3 б.п. с каждой сделки. {holdout_note}",
-                (0.01, -0.12), xycoords="axes fraction", fontsize=8, color="#5a6472")
+                f"факторов. Комиссия 3 б.п. с каждой сделки.\n{holdout_note}",
+                (0.01, -0.15), xycoords="axes fraction", fontsize=8, color="#5a6472")
     ax.legend(loc="upper left", fontsize=8, ncol=2)
     fig.tight_layout()
     fig.savefig(out_pdf)
