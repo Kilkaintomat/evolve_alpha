@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 2: Архетипы мутаций и диагностика родителя** - Каталог архетипов-директив с сэмплированием на мутацию + блок диагностики слабостей родителя в промпте
 - [ ] **Phase 3: Память уроков** - Категоризация и агрегация исходов прогона в самообновляющийся раздел task_description с бюджетом строк
 - [x] **Phase 4: Пулы сидов Alpha158 / Alpha101 / Alpha191** - Три канонических пула сид-факторов на Python поверх панели MOEX в формате initial_programs с полным валидационным отчётом переноса (completed 2026-07-17)
-- [ ] **Phase 5: Эксперименты Martin ratio и net_pnl − λ·Ulcer** - Новый контур бэктеста long-only top-k=10/drop-n=1 (механика qlib, бенчмарк RUONIA, 3bp) + два параллельных эволюционных эксперимента из пула alpha158 с аудитом стат-тестов до запуска и полным пакетом графиков после
+- [x] **Phase 5: Эксперименты Martin ratio и net_pnl − λ·Ulcer** - Новый контур бэктеста long-only top-k=10/drop-n=1 (механика qlib, бенчмарк RUONIA, 3bp) + два параллельных эволюционных эксперимента из пула alpha158 с аудитом стат-тестов до запуска и полным пакетом графиков после
 
 ## Phase Details
 
@@ -86,11 +86,11 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 7 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — симулятор top-k=10/drop-n=1 по механике qlib + юнит-тесты (BT-01, BT-03) [wave 1]
+- [x] 05-01-PLAN.md — симулятор top-k=10/drop-n=1 по механике qlib + юнит-тесты (BT-01, BT-03) [wave 1] — закрыт fast-path оркестратора (topk_sim.py + tests, коммит 8fdc94e)
 - [x] 05-02-PLAN.md — аудит статистических тестов stage-2 на RUONIA-excess (AUD-01) [wave 1]
-- [ ] 05-03-PLAN.md — каркас exp_15/exp_16: problem-диры, сиды alpha158 симлинками, redis :6392, лончер/вотчдог/резюм/postrun (RUN-01) [wave 1]
-- [ ] 05-04-PLAN.md — фитнес-проводка martin_tk / pnl_ulcer через ALPHA_FITNESS_METRIC + topk_walkforward + примитивы Ulcer/Martin (FIT-01, BT-02, BT-03) [wave 2]
-- [ ] 05-05-PLAN.md — калибровка λ на пуле alpha158, технический смоук, ЗАПУСК обоих экспериментов (FIT-02, RUN-01) [wave 3]
+- [x] 05-03-PLAN.md — каркас exp_15/exp_16 (RUN-01) [wave 1] — закрыт fast-path: снапшоты alpha_factors_tk_* (копии, не симлинки), redis :6392, launch/watchdog_exp1516
+- [x] 05-04-PLAN.md — фитнес-проводка (FIT-01, BT-02, BT-03) [wave 2] — закрыт fast-path: tk_martin/tk_pnl_ulcer в validate снапшотов, walk-forward в TK-режиме не используется
+- [x] 05-05-PLAN.md — калибровка λ + смоук + запуск (FIT-02, RUN-01) [wave 3] — закрыт fast-path: λ=12.4 (experiments/exp_tk/lambda_calibration.json), запуск 07:34, оба 50/50
 - [x] 05-06-PLAN.md — надзор до 50/50, stage-2, отбор без кластеризации (run_stage3 --no-cluster) (RUN-01, POST-02) [wave 4]
 - [x] 05-07-PLAN.md — пакет графиков: эволюция, IC decay, устойчивость, бэктест fit/select + таблицы метрик (POST-01, POST-03, POST-04) [wave 5]
 
@@ -105,4 +105,4 @@ Plans:
 | 2. Архетипы мутаций и диагностика родителя | 0/TBD | Not started | - |
 | 3. Память уроков | 0/TBD | Not started | - |
 | 4. Пулы сидов Alpha158 / Alpha101 / Alpha191 | 5/5 | Complete   | 2026-07-17 |
-| 5. Эксперименты Martin ratio и net_pnl − λ·Ulcer | 3/7 | In Progress|  |
+| 5. Эксперименты Martin ratio и net_pnl − λ·Ulcer | 7/7 (01/03/04/05 fast-path) | Complete | 2026-07-17 |
