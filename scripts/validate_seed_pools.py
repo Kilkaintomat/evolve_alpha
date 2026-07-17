@@ -38,6 +38,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXP
 import argparse
 import ast
 import importlib.util
+import json
 import re
 import sys
 import time
@@ -66,6 +67,27 @@ NAN_FRAC_MAX = 0.5
 # Stubs declare themselves in the module docstring with this exact phrase (04-03 convention).
 STUB_MARK = "inapplicable-missing-field"
 _STUB_REASON_RX = re.compile(r"inapplicable-missing-field\s*\(([^)]+)\)")
+
+# Accepted transfer conventions confirmed by independent verification — documented so the
+# report reader does not mistake them for errors.
+NOTES: tuple[str, ...] = (
+    "alpha158 RANK{5,10,20,30,60}: helper.TS_RANK is a weak rank (share of window values "
+    "<= current); qlib uses the pandas average rank. Independent verification showed the "
+    "numeric divergence vs qlib occurs ONLY inside rolling windows containing tied prices "
+    "(100% of diffs in tied windows, 0 diffs outside ties). helper.py is frozen and shared "
+    "with the 60 live evolution seeds — accepted convention, verdicts for these 5 stand.",
+    "alpha158 corr5 (6 cells), cord5 (4), corr10 (1): isolated +/-inf cells from "
+    "zero-variance rolling-correlation edge cases (~46k live cells per formula, RESEARCH "
+    "Pitfall 5). The harness counts them per formula (n_inf) and folds them into coverage "
+    "as dead cells; they sit far below any high-NaN threshold.",
+    "alpha101: the 19 inapplicable-missing-field stubs (18 industry-neutralised formulas + "
+    "1 market-cap formula, #56) are declared in src/seed_pools/alpha101/index.json; they "
+    "execute (all-NaN wide frame) and are classified, never counted as errors.",
+    "alpha191: 5 benchmark-adapt formulas (#30, #75, #149, #181, #182) approximate the "
+    "GTJA CSI300 benchmark with IMOEX per the committed inventory "
+    "(experiments/seed_pools/alpha191_formula_inventory.md); 0 inapplicable formulas — "
+    "GTJA-191 uses no industry/cap fields.",
+)
 
 
 def _compile_gate2() -> list[re.Pattern[str]]:
@@ -224,12 +246,92 @@ def build_report(pool_names: list[str]) -> dict[str, Any]:
         "thresholds": {"coverage_min": COVERAGE_MIN, "nan_frac_max": NAN_FRAC_MAX},
         "pools": pools,
         "totals": totals,
+        "notes": list(NOTES),
     }
     print(f"TOTALS count={totals['count']} valid={totals['valid']} "
           f"high_nan={totals['high_nan']} inapplicable={totals['inapplicable']} "
           f"errors={totals['errors']} leak_fail={totals['leak_fail']} "
           f"dangerous_fail={totals['dangerous_fail']}")
     return report
+
+
+def _md_lines(report: dict[str, Any]) -> list[str]:
+    """Human-readable report (run_stage2.py md idiom): tables per pool, named lists, gates."""
+    t = report["totals"]
+    th = report["thresholds"]
+    pn = report["panel"]
+    lines = [
+        "# Seed-pool transfer validation report (Alpha158 / Alpha101 / Alpha191)",
+        "",
+        f"Generated: {report['generated_at']} | panel: train+warmup "
+        f"({pn['rows']} rows, {pn['dates']} dates, {pn['names']} names) | "
+        f"coverage_min={th['coverage_min']} nan_frac_max={th['nan_frac_max']}",
+        "",
+        "Both static gates run on the source of every generated file: gate 1 = "
+        "leakcheck.scan_source (case-sensitive) inside check_factor_code with prefix-replay; "
+        "gate 2 = gigaevo DANGEROUS_PATTERNS compiled with re.IGNORECASE.",
+        "",
+        "## Totals",
+        "",
+        "| count | valid | high-NaN | inapplicable | errors | leak_fail | dangerous_fail |",
+        "|------:|------:|---------:|-------------:|-------:|----------:|---------------:|",
+        f"| {t['count']} | {t['valid']} | {t['high_nan']} | {t['inapplicable']} "
+        f"| {t['errors']} | {t['leak_fail']} | {t['dangerous_fail']} |",
+        "",
+    ]
+    for pool, p in report["pools"].items():
+        lines += [
+            f"## {pool}",
+            "",
+            "| count | valid | high-NaN | inapplicable | errors | leak_fail | dangerous_fail |",
+            "|------:|------:|---------:|-------------:|-------:|----------:|---------------:|",
+            f"| {p['count']} | {p['valid']} | {p['high_nan']} | {p['inapplicable']} "
+            f"| {p['errors']} | {p['leak_fail']} | {p['dangerous_fail']} |",
+            "",
+            f"Gate summary: leakcheck (scan+replay) {'PASS' if p['leak_fail'] == 0 else 'FAIL'} "
+            f"on all applicable files; DANGEROUS_PATTERNS "
+            f"{'PASS' if p['dangerous_fail'] == 0 else 'FAIL'} on all files.",
+            "",
+        ]
+        if p["inapplicable_names"]:
+            lines.append(f"Inapplicable ({len(p['inapplicable_names'])}, by name):")
+            reasons = {r["name"]: r.get("reason", "") for r in p["formulas"]
+                       if r.get("verdict") == STUB_MARK}
+            for name in p["inapplicable_names"]:
+                lines.append(f"- `{name}` — {reasons.get(name, '')}")
+            lines.append("")
+        high = [r for r in p["formulas"] if r.get("verdict") == "high-NaN"]
+        if high:
+            lines.append(f"High-NaN ({len(high)} — sparse but executed; not failures):")
+            lines.append("")
+            lines.append("| formula | coverage | nan_frac | n_inf |")
+            lines.append("|---------|---------:|---------:|------:|")
+            for r in high:
+                lines.append(f"| `{r['name']}` | {r['coverage']:.3f} "
+                             f"| {r['nan_frac']:.3f} | {r['n_inf']} |")
+            lines.append("")
+        inf_recs = [r for r in p["formulas"] if r.get("n_inf", 0) > 0]
+        if inf_recs:
+            lines.append("Non-finite cells (counted, folded into coverage as dead cells): "
+                         + ", ".join(f"`{r['name']}`={r['n_inf']}" for r in inf_recs))
+            lines.append("")
+        if p["error_details"]:
+            lines.append("Execution errors (MUST be fixed — blocking):")
+            for e in p["error_details"]:
+                lines.append(f"- `{e['name']}`: {e['error']}")
+            lines.append("")
+    lines += ["## Notes (accepted conventions)", ""]
+    lines += [f"- {n}" for n in report["notes"]]
+    return lines
+
+
+def _write_reports(report: dict[str, Any], report_dir: Path) -> None:
+    """Emit validation_report.{json,md} (run_stage2.py emission idiom)."""
+    report_dir.mkdir(parents=True, exist_ok=True)
+    (report_dir / "validation_report.json").write_text(
+        json.dumps(report, indent=2, default=float))
+    (report_dir / "validation_report.md").write_text("\n".join(_md_lines(report)) + "\n")
+    print(f"report written: {report_dir / 'validation_report.json'} + .md")
 
 
 def main() -> int:
@@ -241,6 +343,7 @@ def main() -> int:
     args = ap.parse_args()
 
     report = build_report(list(args.pools))
+    _write_reports(report, Path(args.report_dir))
 
     t = report["totals"]
     clean = (t["errors"] == 0 and t["leak_fail"] == 0 and t["dangerous_fail"] == 0

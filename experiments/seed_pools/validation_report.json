@@ -1,0 +1,4162 @@
+{
+  "generated_at": "2026-07-17T04:08:40Z",
+  "panel": {
+    "partition": "train",
+    "include_warmup": true,
+    "rows": 46417,
+    "dates": 1707,
+    "names": 32
+  },
+  "thresholds": {
+    "coverage_min": 0.5,
+    "nan_frac_max": 0.5
+  },
+  "pools": {
+    "alpha158": {
+      "count": 158,
+      "valid": 158,
+      "high_nan": 0,
+      "inapplicable": 0,
+      "errors": 0,
+      "leak_fail": 0,
+      "dangerous_fail": 0,
+      "elapsed_s": 54.1,
+      "inapplicable_names": [],
+      "error_details": [],
+      "formulas": [
+        {
+          "name": "seed_a158_beta10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_beta20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_beta30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_beta5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_beta60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntd10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9982,
+          "nan_frac": 0.0003,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntd20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntd30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9924,
+          "nan_frac": 0.0012,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntd5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntd60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9836,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntn10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9982,
+          "nan_frac": 0.0003,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntn20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntn30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9924,
+          "nan_frac": 0.0012,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntn5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntn60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9836,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntp10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9982,
+          "nan_frac": 0.0003,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntp20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntp30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9924,
+          "nan_frac": 0.0012,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntp5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cntp60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9836,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cord10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9759,
+          "nan_frac": 0.0096,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cord20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9694,
+          "nan_frac": 0.0129,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cord30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.963,
+          "nan_frac": 0.0164,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cord5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9705,
+          "nan_frac": 0.0127,
+          "n_inf": 4,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_cord60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9439,
+          "nan_frac": 0.0266,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_corr10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9882,
+          "nan_frac": 0.0049,
+          "n_inf": 1,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_corr20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9846,
+          "nan_frac": 0.0073,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_corr30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9788,
+          "nan_frac": 0.0104,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_corr5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9853,
+          "nan_frac": 0.006,
+          "n_inf": 6,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_corr60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9603,
+          "nan_frac": 0.0198,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_high0",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imax10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imax20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imax30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9643,
+          "nan_frac": 0.0157,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imax5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9848,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imax60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9451,
+          "nan_frac": 0.0259,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imin10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imin20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imin30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9643,
+          "nan_frac": 0.0157,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imin5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9848,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imin60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9451,
+          "nan_frac": 0.0259,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imxd10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imxd20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imxd30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9643,
+          "nan_frac": 0.0157,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imxd5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9848,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_imxd60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9451,
+          "nan_frac": 0.0259,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_klen",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_klow",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_klow2",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_kmid",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_kmid2",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_ksft",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_ksft2",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_kup",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_kup2",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_low0",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_ma10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_ma20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_ma30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_ma5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_ma60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_max10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_max20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_max30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9643,
+          "nan_frac": 0.0157,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_max5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9848,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_max60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9451,
+          "nan_frac": 0.0259,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_min10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_min20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_min30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9643,
+          "nan_frac": 0.0157,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_min5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9848,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_min60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9451,
+          "nan_frac": 0.0259,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_open0",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtld10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtld20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtld30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtld5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtld60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtlu10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtlu20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtlu30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtlu5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_qtlu60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rank10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9881,
+          "nan_frac": 0.0057,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rank20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9744,
+          "nan_frac": 0.0128,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rank30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9606,
+          "nan_frac": 0.0199,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rank5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rank60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9195,
+          "nan_frac": 0.0413,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_resi10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_resi20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_resi30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_resi5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_resi60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_roc10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_roc20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9732,
+          "nan_frac": 0.0133,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_roc30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9597,
+          "nan_frac": 0.0202,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_roc5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_roc60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9191,
+          "nan_frac": 0.0409,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsqr10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0022,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsqr20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsqr30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsqr5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9949,
+          "nan_frac": 0.0027,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsqr60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsv10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsv20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsv30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9643,
+          "nan_frac": 0.0157,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsv5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9848,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_rsv60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9451,
+          "nan_frac": 0.0259,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_std10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_std20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_std30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_std5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_std60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumd10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumd20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumd30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9801,
+          "nan_frac": 0.0097,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumd5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumd60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9599,
+          "nan_frac": 0.02,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumn10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumn20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumn30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9801,
+          "nan_frac": 0.0097,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumn5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sumn60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9599,
+          "nan_frac": 0.02,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sump10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sump20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sump30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9801,
+          "nan_frac": 0.0097,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sump5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_sump60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9599,
+          "nan_frac": 0.02,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vma10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vma20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vma30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vma5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vma60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vstd10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vstd20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vstd30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vstd5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vstd60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9612,
+          "nan_frac": 0.0193,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumd10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumd20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumd30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9801,
+          "nan_frac": 0.0097,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumd5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumd60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9599,
+          "nan_frac": 0.02,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumn10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumn20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumn30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9801,
+          "nan_frac": 0.0097,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumn5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsumn60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9599,
+          "nan_frac": 0.02,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsump10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsump20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsump30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9801,
+          "nan_frac": 0.0097,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsump5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vsump60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9599,
+          "nan_frac": 0.02,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_vwap0",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_wvma10",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_wvma20",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_wvma30",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9801,
+          "nan_frac": 0.0097,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_wvma5",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a158_wvma60",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9599,
+          "nan_frac": 0.02,
+          "n_inf": 0,
+          "verdict": "valid"
+        }
+      ]
+    },
+    "alpha101": {
+      "count": 101,
+      "valid": 78,
+      "high_nan": 4,
+      "inapplicable": 19,
+      "errors": 0,
+      "leak_fail": 0,
+      "dangerous_fail": 0,
+      "elapsed_s": 24.5,
+      "inapplicable_names": [
+        "seed_a101_048",
+        "seed_a101_056",
+        "seed_a101_058",
+        "seed_a101_059",
+        "seed_a101_063",
+        "seed_a101_067",
+        "seed_a101_069",
+        "seed_a101_070",
+        "seed_a101_076",
+        "seed_a101_079",
+        "seed_a101_080",
+        "seed_a101_082",
+        "seed_a101_087",
+        "seed_a101_089",
+        "seed_a101_090",
+        "seed_a101_091",
+        "seed_a101_093",
+        "seed_a101_097",
+        "seed_a101_100"
+      ],
+      "error_details": [],
+      "formulas": [
+        {
+          "name": "seed_a101_001",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9967,
+          "nan_frac": 0.0012,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_002",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9692,
+          "nan_frac": 0.0134,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_003",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.2578,
+          "nan_frac": 0.7404,
+          "n_inf": 12369,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a101_004",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9653,
+          "nan_frac": 0.0156,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_005",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9753,
+          "nan_frac": 0.0101,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_006",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_007",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9907,
+          "nan_frac": 0.0031,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_008",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9673,
+          "nan_frac": 0.0143,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_009",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_010",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_011",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9795,
+          "nan_frac": 0.008,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_012",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_013",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_014",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_015",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.6508,
+          "nan_frac": 0.3058,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_016",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9719,
+          "nan_frac": 0.012,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_017",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.979,
+          "nan_frac": 0.0102,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_018",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9753,
+          "nan_frac": 0.0101,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_019",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8526,
+          "nan_frac": 0.0857,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_020",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9788,
+          "nan_frac": 0.0084,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_021",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_022",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9636,
+          "nan_frac": 0.0165,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_023",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.999,
+          "nan_frac": 0.0006,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_024",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.997,
+          "nan_frac": 0.0014,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_025",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9734,
+          "nan_frac": 0.0113,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_026",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9329,
+          "nan_frac": 0.0486,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_027",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_028",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9633,
+          "nan_frac": 0.0165,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_029",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9853,
+          "nan_frac": 0.0071,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_030",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9845,
+          "nan_frac": 0.0074,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_031",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9611,
+          "nan_frac": 0.0177,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_032",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.848,
+          "nan_frac": 0.0871,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_033",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_034",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.998,
+          "nan_frac": 0.0011,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_035",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9401,
+          "nan_frac": 0.0298,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_036",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8755,
+          "nan_frac": 0.069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_037",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.864,
+          "nan_frac": 0.0753,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_038",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9732,
+          "nan_frac": 0.0114,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_039",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8526,
+          "nan_frac": 0.0857,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_040",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_041",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_042",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_043",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9585,
+          "nan_frac": 0.0208,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_044",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8433,
+          "nan_frac": 0.1078,
+          "n_inf": 1587,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_045",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9505,
+          "nan_frac": 0.0343,
+          "n_inf": 211,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_046",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_047",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9689,
+          "nan_frac": 0.0134,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_048",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_049",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_050",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.6588,
+          "nan_frac": 0.3142,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_051",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_052",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8565,
+          "nan_frac": 0.0829,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_053",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8858,
+          "nan_frac": 0.1011,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_054",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9797,
+          "nan_frac": 0.008,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_055",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8536,
+          "nan_frac": 0.0983,
+          "n_inf": 2524,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_056",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "market cap"
+        },
+        {
+          "name": "seed_a101_057",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9673,
+          "nan_frac": 0.0146,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_058",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_059",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_060",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9765,
+          "nan_frac": 0.0097,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_061",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_062",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_063",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_064",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_065",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_066",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.877,
+          "nan_frac": 0.1057,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_067",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_068",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_069",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_070",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_071",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.6707,
+          "nan_frac": 0.2567,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_072",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8945,
+          "nan_frac": 0.0778,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_073",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9494,
+          "nan_frac": 0.0247,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_074",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_075",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_076",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_077",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9437,
+          "nan_frac": 0.0282,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_078",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.5111,
+          "nan_frac": 0.4693,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_079",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_080",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_081",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_082",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_083",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9547,
+          "nan_frac": 0.0321,
+          "n_inf": 16,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_084",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.935,
+          "nan_frac": 0.0366,
+          "n_inf": 380,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_085",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9525,
+          "nan_frac": 0.0247,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_086",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_087",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_088",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.6718,
+          "nan_frac": 0.2778,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_089",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_090",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_091",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_092",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0067,
+          "nan_frac": 0.9934,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a101_093",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_094",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8698,
+          "nan_frac": 0.0862,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_095",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_096",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a101_097",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_098",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.2426,
+          "nan_frac": 0.7574,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a101_099",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a101_100",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "inapplicable-missing-field",
+          "reason": "industry classification"
+        },
+        {
+          "name": "seed_a101_101",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        }
+      ]
+    },
+    "alpha191": {
+      "count": 191,
+      "valid": 181,
+      "high_nan": 10,
+      "inapplicable": 0,
+      "errors": 0,
+      "leak_fail": 0,
+      "dangerous_fail": 0,
+      "elapsed_s": 47.3,
+      "inapplicable_names": [],
+      "error_details": [],
+      "formulas": [
+        {
+          "name": "seed_a191_001",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9704,
+          "nan_frac": 0.0128,
+          "n_inf": 2,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_002",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9768,
+          "nan_frac": 0.0097,
+          "n_inf": 26,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_003",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9809,
+          "nan_frac": 0.0072,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_004",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_005",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9329,
+          "nan_frac": 0.0486,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_006",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9746,
+          "nan_frac": 0.0106,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_007",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.98,
+          "nan_frac": 0.008,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_008",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9746,
+          "nan_frac": 0.0106,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_009",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.99,
+          "nan_frac": 0.0036,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_010",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9945,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_011",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9784,
+          "nan_frac": 0.0083,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_012",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9753,
+          "nan_frac": 0.0101,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_013",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_014",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_015",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_016",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.6588,
+          "nan_frac": 0.3142,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_017",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9583,
+          "nan_frac": 0.0266,
+          "n_inf": 718,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_018",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_019",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_020",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9926,
+          "nan_frac": 0.0036,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_021",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9926,
+          "nan_frac": 0.0036,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_022",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9941,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_023",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_024",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9941,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_025",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8526,
+          "nan_frac": 0.0857,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_026",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.848,
+          "nan_frac": 0.0871,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_027",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9771,
+          "nan_frac": 0.0114,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_028",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.986,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_029",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9926,
+          "nan_frac": 0.0036,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_030",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9342,
+          "nan_frac": 0.0331,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_031",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_032",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.6541,
+          "nan_frac": 0.3039,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_033",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8566,
+          "nan_frac": 0.0828,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_034",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_035",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9551,
+          "nan_frac": 0.0214,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_036",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.1426,
+          "nan_frac": 0.8559,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_037",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9674,
+          "nan_frac": 0.0142,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_038",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.999,
+          "nan_frac": 0.0006,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_039",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8531,
+          "nan_frac": 0.0854,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_040",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9875,
+          "nan_frac": 0.0042,
+          "n_inf": 39,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_041",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9758,
+          "nan_frac": 0.0099,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_042",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_043",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9994,
+          "nan_frac": 0.0001,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_044",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9394,
+          "nan_frac": 0.0306,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_045",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8929,
+          "nan_frac": 0.0562,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_046",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9855,
+          "nan_frac": 0.007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_047",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0044,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_048",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9845,
+          "nan_frac": 0.0074,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_049",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9856,
+          "nan_frac": 0.0047,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_050",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9856,
+          "nan_frac": 0.0047,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_051",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9856,
+          "nan_frac": 0.0047,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_052",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9632,
+          "nan_frac": 0.0162,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_053",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9977,
+          "nan_frac": 0.0003,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_054",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9753,
+          "nan_frac": 0.0101,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_055",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9664,
+          "nan_frac": 0.0144,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_056",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_057",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.986,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_058",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_059",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9697,
+          "nan_frac": 0.0127,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_060",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9691,
+          "nan_frac": 0.013,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_061",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9136,
+          "nan_frac": 0.0442,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_062",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8433,
+          "nan_frac": 0.1078,
+          "n_inf": 1587,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_063",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9998,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_064",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0,
+          "nan_frac": 1.0,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_065",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_066",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_067",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9998,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_068",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.99,
+          "nan_frac": 0.0036,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_069",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_070",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9985,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_071",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9856,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_072",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0044,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_073",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9503,
+          "nan_frac": 0.024,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_074",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.4555,
+          "nan_frac": 0.5275,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_075",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9865,
+          "nan_frac": 0.0023,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_076",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9697,
+          "nan_frac": 0.0127,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_077",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9435,
+          "nan_frac": 0.0284,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_078",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9667,
+          "nan_frac": 0.0146,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_079",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9998,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_080",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9764,
+          "nan_frac": 0.0097,
+          "n_inf": 95,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_081",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_082",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0044,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_083",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9719,
+          "nan_frac": 0.012,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_084",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_085",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9585,
+          "nan_frac": 0.0208,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_086",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_087",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8713,
+          "nan_frac": 0.1112,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_088",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9732,
+          "nan_frac": 0.0133,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_089",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_090",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.4968,
+          "nan_frac": 0.482,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_091",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9543,
+          "nan_frac": 0.0215,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_092",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8634,
+          "nan_frac": 0.078,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_093",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_094",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9924,
+          "nan_frac": 0.0012,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_095",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_096",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.986,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_097",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_098",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9342,
+          "nan_frac": 0.0332,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_099",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_100",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_101",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_102",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.994,
+          "nan_frac": 0.0025,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_103",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_104",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9636,
+          "nan_frac": 0.0165,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_105",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.2578,
+          "nan_frac": 0.7404,
+          "n_inf": 12369,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_106",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9732,
+          "nan_frac": 0.0133,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_107",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9788,
+          "nan_frac": 0.0084,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_108",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9196,
+          "nan_frac": 0.0422,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_109",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9879,
+          "nan_frac": 0.0037,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_110",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9697,
+          "nan_frac": 0.0127,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_111",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8398,
+          "nan_frac": 0.1456,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_112",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9975,
+          "nan_frac": 0.0004,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_113",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9505,
+          "nan_frac": 0.0343,
+          "n_inf": 211,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_114",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9752,
+          "nan_frac": 0.0103,
+          "n_inf": 16,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_115",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9523,
+          "nan_frac": 0.0249,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_116",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_117",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9402,
+          "nan_frac": 0.0298,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_118",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_119",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.2455,
+          "nan_frac": 0.7457,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_120",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_121",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8686,
+          "nan_frac": 0.0874,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_122",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_123",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_124",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9673,
+          "nan_frac": 0.0146,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_125",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9058,
+          "nan_frac": 0.0486,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_126",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_127",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_128",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9857,
+          "nan_frac": 0.0045,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_129",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9977,
+          "nan_frac": 0.0003,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_130",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.1427,
+          "nan_frac": 0.8545,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_131",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.936,
+          "nan_frac": 0.0337,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_132",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9883,
+          "nan_frac": 0.0055,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_133",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_134",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.984,
+          "nan_frac": 0.0078,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_135",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.972,
+          "nan_frac": 0.0138,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_136",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_137",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9788,
+          "nan_frac": 0.0084,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_138",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.0526,
+          "nan_frac": 0.9413,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_139",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9772,
+          "nan_frac": 0.0089,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_140",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.6421,
+          "nan_frac": 0.3073,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_141",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.3695,
+          "nan_frac": 0.6233,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_142",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.979,
+          "nan_frac": 0.0102,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_143",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_144",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9882,
+          "nan_frac": 0.0032,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_145",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9796,
+          "nan_frac": 0.0095,
+          "n_inf": 16,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_146",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_147",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9867,
+          "nan_frac": 0.0064,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_148",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_149",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8518,
+          "nan_frac": 0.0862,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_150",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_151",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9734,
+          "nan_frac": 0.0131,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_152",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9693,
+          "nan_frac": 0.0152,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_153",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9855,
+          "nan_frac": 0.007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_154",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_155",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_156",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9669,
+          "nan_frac": 0.0147,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_157",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9854,
+          "nan_frac": 0.007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_158",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_159",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9658,
+          "nan_frac": 0.015,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_160",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_161",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9746,
+          "nan_frac": 0.0103,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_162",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9924,
+          "nan_frac": 0.0035,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_163",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9734,
+          "nan_frac": 0.0113,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_164",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.6777,
+          "nan_frac": 0.3071,
+          "n_inf": 14123,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_165",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9383,
+          "nan_frac": 0.031,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_166",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9747,
+          "nan_frac": 0.0124,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_167",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9977,
+          "nan_frac": 0.0003,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_168",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9846,
+          "nan_frac": 0.0073,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_169",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9815,
+          "nan_frac": 0.009,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_170",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9689,
+          "nan_frac": 0.0134,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_171",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9232,
+          "nan_frac": 0.0705,
+          "n_inf": 2935,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_172",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9706,
+          "nan_frac": 0.0123,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_173",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_174",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_175",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9802,
+          "nan_frac": 0.0077,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_176",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.8536,
+          "nan_frac": 0.0983,
+          "n_inf": 2524,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_177",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0122,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_178",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 1.0,
+          "nan_frac": 0.0,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_179",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.291,
+          "nan_frac": 0.7083,
+          "n_inf": 0,
+          "verdict": "high-NaN"
+        },
+        {
+          "name": "seed_a191_180",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9684,
+          "nan_frac": 0.0165,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_181",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9747,
+          "nan_frac": 0.0124,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_182",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_183",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9707,
+          "nan_frac": 0.0145,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_184",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.864,
+          "nan_frac": 0.0753,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_185",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9822,
+          "nan_frac": 0.0069,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_186",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9622,
+          "nan_frac": 0.0169,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_187",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9953,
+          "nan_frac": 0.0007,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_188",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9813,
+          "nan_frac": 0.0071,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_189",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9955,
+          "nan_frac": 0.0021,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_190",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9685,
+          "nan_frac": 0.0159,
+          "n_inf": 0,
+          "verdict": "valid"
+        },
+        {
+          "name": "seed_a191_191",
+          "dangerous_ok": true,
+          "leak_ok": true,
+          "coverage": 0.9633,
+          "nan_frac": 0.0165,
+          "n_inf": 4,
+          "verdict": "valid"
+        }
+      ]
+    }
+  },
+  "totals": {
+    "count": 450,
+    "valid": 417,
+    "high_nan": 14,
+    "inapplicable": 19,
+    "errors": 0,
+    "leak_fail": 0,
+    "dangerous_fail": 0
+  },
+  "notes": [
+    "alpha158 RANK{5,10,20,30,60}: helper.TS_RANK is a weak rank (share of window values <= current); qlib uses the pandas average rank. Independent verification showed the numeric divergence vs qlib occurs ONLY inside rolling windows containing tied prices (100% of diffs in tied windows, 0 diffs outside ties). helper.py is frozen and shared with the 60 live evolution seeds \u2014 accepted convention, verdicts for these 5 stand.",
+    "alpha158 corr5 (6 cells), cord5 (4), corr10 (1): isolated +/-inf cells from zero-variance rolling-correlation edge cases (~46k live cells per formula, RESEARCH Pitfall 5). The harness counts them per formula (n_inf) and folds them into coverage as dead cells; they sit far below any high-NaN threshold.",
+    "alpha101: the 19 inapplicable-missing-field stubs (18 industry-neutralised formulas + 1 market-cap formula, #56) are declared in src/seed_pools/alpha101/index.json; they execute (all-NaN wide frame) and are classified, never counted as errors.",
+    "alpha191: 5 benchmark-adapt formulas (#30, #75, #149, #181, #182) approximate the GTJA CSI300 benchmark with IMOEX per the committed inventory (experiments/seed_pools/alpha191_formula_inventory.md); 0 inapplicable formulas \u2014 GTJA-191 uses no industry/cap fields."
+  ]
+}
