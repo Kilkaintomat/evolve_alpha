@@ -25,8 +25,8 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tk_postproc as tk  # noqa: E402
-from plot_tk_mix import (SPANS, build_spans, full_panel, index_series,  # noqa: E402
-                         rank_blend, sim_wide)
+from plot_tk_mix import (SPANS, build_spans, full_panel, holdout_panel,  # noqa: E402
+                         index_series, rank_blend, sim_wide)
 
 from foundation.market_series import ruonia_daily_rate  # noqa: E402
 
@@ -34,19 +34,26 @@ E15_COLORS = ["#2F6DA3", "#5B93C4", "#8FB8DC"]   # cool family
 E16_COLORS = ["#C0392B", "#D96C48", "#E89B77"]   # warm family
 
 
-def load_exp(exp: int, panel: pd.DataFrame) -> dict:
+def load_exp(exp: int, rank_panel: pd.DataFrame,
+             draw_panel: pd.DataFrame | None = None) -> dict:
+    """Ranking (top-3 by select-Martin) is computed on rank_panel WITHOUT the
+    holdout, so opening 2024+ can never change which curves are shown; the
+    curves themselves are then built on draw_panel."""
+    if draw_panel is None:
+        draw_panel = rank_panel
     exp_dir = Path("experiments") / f"exp_{exp}"
     factors, _ = tk.load_selected_factors(exp_dir, top_fallback=5)
     singles = {}
-    wides = []
+    draw_wides = []
     for f in factors:
-        F = tk.factor_wide(f["code"], panel)
-        wides.append(F)
-        martin = sim_wide(F, panel, SPANS["select"])["martin"]
-        singles[f["short_id"]] = {"F": F, "select_martin": float(martin)}
+        F_rank = tk.factor_wide(f["code"], rank_panel)
+        martin = sim_wide(F_rank, rank_panel, SPANS["select"])["martin"]
+        F_draw = F_rank if draw_panel is rank_panel else tk.factor_wide(f["code"], draw_panel)
+        draw_wides.append(F_draw)
+        singles[f["short_id"]] = {"F": F_draw, "select_martin": float(martin)}
     top3 = sorted(singles, key=lambda sid: -singles[sid]["select_martin"])[:3]
     return {"name": f"exp_{exp}", "singles": singles, "top3": top3,
-            "mix_F": rank_blend(wides), "n": len(wides)}
+            "mix_F": rank_blend(draw_wides), "n": len(draw_wides)}
 
 
 def eq_of(F: pd.DataFrame, panel: pd.DataFrame, span) -> pd.Series:
@@ -64,8 +71,13 @@ def draw(span_key: str, exps: list[dict], panel: pd.DataFrame, out_pdf: Path,
         ax.axvspan(SPANS["select"][0], SPANS["select"][1], color="#f7ecd4", alpha=0.8)
         ax.text(pd.Timestamp("2016-10-01"), 0.965, "подбор (fit) 2014–2019",
                 transform=ax.get_xaxis_transform(), ha="center", color="#5a6472", fontsize=9)
-        ax.text(pd.Timestamp("2021-12-01"), 0.965, "тест (select) 2020–2023",
+        ax.text(pd.Timestamp("2021-12-01"), 0.965, "отбор (select)\n2020–2023",
                 transform=ax.get_xaxis_transform(), ha="center", color="#8a7340", fontsize=9)
+        if "test" in SPANS:
+            ax.axvspan(SPANS["test"][0], SPANS["test"][1], color="#f7dcd7", alpha=0.8)
+            mid = SPANS["test"][0] + (SPANS["test"][1] - SPANS["test"][0]) / 2
+            ax.text(mid, 0.965, "тест (холдаут) 2024+\nв отборе не участвовал",
+                    transform=ax.get_xaxis_transform(), ha="center", color="#9c4a3c", fontsize=9)
 
     for e, colors, mix_color in ((exps[0], E15_COLORS, "#16324f"),
                                  (exps[1], E16_COLORS, "#7a1f12")):
@@ -87,12 +99,19 @@ def draw(span_key: str, exps: list[dict], panel: pd.DataFrame, out_pdf: Path,
     ax.set_yscale("log")
     fmt = mticker.FuncFormatter(lambda v, _: f"x{v:g}")
     ax.yaxis.set_major_formatter(fmt)
-    ax.yaxis.set_minor_formatter(fmt)
+    lo, hi = ax.get_ylim()
+    if hi / max(lo, 1e-9) > 30:   # широкий диапазон: подписи только на декадах
+        ax.yaxis.set_minor_formatter(mticker.NullFormatter())
+    else:
+        ax.yaxis.set_minor_formatter(fmt)
     ax.set_ylabel("рост капитала, во сколько раз (лог-шкала)")
     ax.set_title("exp_15 (Martin ratio) против exp_16 (net_pnl − 12.4·Ulcer): "
                  f"топ-3 одиночных фактора и смесь каждого, {title_suffix}", fontsize=12)
+    holdout_note = ("Тест (холдаут) 2024+ вскрыт по решению от 17.07.2026; состав кривых "
+                    "зафиксирован по select и по холдауту не пересматривался."
+                    if "test" in SPANS else "Холдаут 2024+ не используется.")
     ax.annotate("Книга топ-10/дроп-1. Смесь: равные веса кросс-секционных рангов всех допущенных "
-                "факторов. Комиссия 3 б.п. с каждой сделки. Холдаут 2024+ не используется.",
+                f"факторов. Комиссия 3 б.п. с каждой сделки. {holdout_note}",
                 (0.01, -0.12), xycoords="axes fraction", fontsize=8, color="#5a6472")
     ax.legend(loc="upper left", fontsize=8, ncol=2)
     fig.tight_layout()
@@ -101,15 +120,33 @@ def draw(span_key: str, exps: list[dict], panel: pd.DataFrame, out_pdf: Path,
 
 
 def main() -> None:
-    build_spans()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--include-holdout", action="store_true",
+                    help="вскрыть тест 2024+ (нужен ALPHA_PARTITION=test; только по явной команде)")
+    a = ap.parse_args()
+
     from foundation.panel_loader import load_panel
-    panel = full_panel(load_panel)
-    exps = [load_exp(15, panel), load_exp(16, panel)]
+    rank_panel = full_panel(load_panel)   # ранжирование всегда БЕЗ холдаута
+    if a.include_holdout:
+        panel = holdout_panel(load_panel)
+        panel_end = panel.index.get_level_values("begin").max()
+        build_spans(include_holdout=True, panel_end=panel_end)
+        full_suffix = f"весь период 2014–{panel_end.year}"
+    else:
+        build_spans()
+        panel = rank_panel
+        full_suffix = "весь период 2014–2023"
+
+    exps = [load_exp(15, rank_panel, panel), load_exp(16, rank_panel, panel)]
 
     out_dir = Path("experiments/exp_tk")
     out_dir.mkdir(parents=True, exist_ok=True)
-    jobs = [("full", out_dir / "fig_growth_compare_full.pdf", "весь период 2014–2023"),
-            ("select", out_dir / "fig_growth_compare_select.pdf", "тест (select) 2020–2023")]
+    jobs = [("full", out_dir / "fig_growth_compare_full.pdf", full_suffix),
+            ("select", out_dir / "fig_growth_compare_select.pdf", "отбор (select) 2020–2023")]
+    if a.include_holdout:
+        jobs.append(("test", out_dir / "fig_growth_compare_test.pdf",
+                     f"тест (холдаут) 2024–{SPANS['test'][1].year}"))
     for span_key, out_pdf, suffix in jobs:
         draw(span_key, exps, panel, out_pdf, suffix)
         for exp in (15, 16):

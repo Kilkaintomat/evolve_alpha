@@ -40,9 +40,23 @@ FEE = 3e-4
 SPANS: dict[str, tuple[pd.Timestamp, pd.Timestamp]] = {}
 
 
-def build_spans() -> None:
+TEST_START = pd.Timestamp("2024-01-01")
+
+
+def build_spans(include_holdout: bool = False,
+                panel_end: pd.Timestamp | None = None) -> None:
     SPANS.update({"fit": tk.FIT_SPAN, "select": tk.SELECT_SPAN,
                   "full": (tk.FIT_SPAN[0], tk.SELECT_SPAN[1])})
+    if include_holdout:
+        end = panel_end if panel_end is not None else pd.Timestamp("2026-12-31")
+        SPANS["test"] = (TEST_START, end)
+        SPANS["full"] = (tk.FIT_SPAN[0], end)
+
+
+def holdout_panel(load_panel) -> pd.DataFrame:
+    """Warmup + fit + select + test (2024+). Requires ALPHA_PARTITION=test:
+    the holdout is opened ONLY on the user's explicit order (2026-07-17)."""
+    return load_panel("train_val_test", include_warmup=True)
 
 
 def full_panel(load_panel) -> pd.DataFrame:
