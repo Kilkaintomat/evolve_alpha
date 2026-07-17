@@ -216,9 +216,8 @@ def validate_pool(pool: str, panel: pd.DataFrame, listed: pd.DataFrame,
     }
 
 
-def build_report(pool_names: list[str]) -> dict[str, Any]:
+def build_report(pool_names: list[str], panel: pd.DataFrame) -> dict[str, Any]:
     """Run the full harness over the requested pools and return the aggregate report dict."""
-    panel = load_panel("train", include_warmup=True)  # NEVER the test partition
     listed = panel["ret"].unstack("secid").notna()
     rx_gate2 = _compile_gate2()
 
@@ -253,6 +252,59 @@ def build_report(pool_names: list[str]) -> dict[str, Any]:
           f"errors={totals['errors']} leak_fail={totals['leak_fail']} "
           f"dangerous_fail={totals['dangerous_fail']}")
     return report
+
+
+def _cross_check(panel: pd.DataFrame, ref_path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Compare selected seeds against externally reimplemented reference values.
+
+    The reference JSON holds ONLY numeric values + metadata, produced by a private,
+    uncommitted pandas-2 scratch port that reimplements each formula's mathematics from
+    its source (qlib config / Kakushadze Appendix A / GTJA report per the committed
+    inventory). Cells are fixed as-of dates with the live names of those dates (Pitfall 6).
+    SMA_CN-based formulas are excluded from the exact comparison by design (Pitfall 2).
+    """
+    ref = json.loads(ref_path.read_text())
+    records: list[dict[str, Any]] = []
+    for chk in ref["checks"]:
+        path = Path(__file__).resolve().parents[1] / "src" / "seed_pools" / chk["pool"] / chk["file"]
+        rec: dict[str, Any] = {k: chk[k] for k in
+                               ("pool", "file", "formula", "confidence", "tolerance_class",
+                                "rtol", "atol", "note")}
+        try:
+            F = _to_wide(_entrypoint(path)(panel)).astype(float)
+        except Exception as exc:  # noqa: BLE001
+            rec.update({"status": "fail", "error": f"{type(exc).__name__}: {exc}",
+                        "n_compared": 0, "n_bad": 0, "n_missing": 0,
+                        "max_abs_diff": None, "max_rel_diff": None})
+            records.append(rec)
+            continue
+        max_abs = max_rel = 0.0
+        n_cmp = n_bad = n_missing = 0
+        for date_str, cells in chk["values"].items():
+            ts = pd.Timestamp(date_str)
+            row = F.loc[ts] if ts in F.index else None
+            for secid, ref_val in cells.items():
+                got = float(row[secid]) if row is not None and secid in row.index else float("nan")
+                if not np.isfinite(got):
+                    n_missing += 1
+                    continue
+                d = abs(got - float(ref_val))
+                max_abs = max(max_abs, d)
+                max_rel = max(max_rel, d / max(abs(float(ref_val)), 1e-12))
+                n_cmp += 1
+                if d > chk["atol"] + chk["rtol"] * abs(float(ref_val)):
+                    n_bad += 1
+        within = n_bad == 0 and n_missing == 0 and n_cmp > 0
+        if chk["tolerance_class"] == "sma":
+            status = "sma-relaxed"  # diff reported, no hard tolerance (Pitfall 2)
+        else:
+            status = "ok" if within else "fail"
+        rec.update({"status": status, "n_compared": n_cmp, "n_bad": n_bad,
+                    "n_missing": n_missing, "max_abs_diff": max_abs, "max_rel_diff": max_rel})
+        records.append(rec)
+    meta = {k: ref[k] for k in ("generated_at", "method", "min_periods_policy",
+                                "sma_note", "asof_dates") if k in ref}
+    return records, meta
 
 
 def _md_lines(report: dict[str, Any]) -> list[str]:
@@ -320,6 +372,32 @@ def _md_lines(report: dict[str, Any]) -> list[str]:
             for e in p["error_details"]:
                 lines.append(f"- `{e['name']}`: {e['error']}")
             lines.append("")
+    if report.get("cross_check"):
+        cc = report["cross_check"]
+        meta = report.get("cross_check_meta", {})
+        n_fail = sum(1 for r in cc if r["status"] == "fail")
+        lines += [
+            "## Cross-check vs reimplemented reference "
+            f"({len(cc)} formulas, {n_fail} failures)",
+            "",
+            f"Method: {meta.get('method', '')}",
+            "",
+            f"min_periods alignment: {meta.get('min_periods_policy', '')}",
+            "",
+            f"SMA exclusion: {meta.get('sma_note', '')}",
+            "",
+            f"As-of dates (fixed, live names of each date): "
+            f"{', '.join(meta.get('asof_dates', []))}",
+            "",
+            "| pool | formula | confidence | n | max_abs_diff | max_rel_diff | status |",
+            "|------|---------|-----------|--:|-------------:|-------------:|--------|",
+        ]
+        for r in cc:
+            lines.append(
+                f"| {r['pool']} | `{r['file']}` — {r['formula']} | {r['confidence']} "
+                f"| {r['n_compared']} | {r['max_abs_diff']:.3e} | {r['max_rel_diff']:.3e} "
+                f"| {r['status']} |")
+        lines.append("")
     lines += ["## Notes (accepted conventions)", ""]
     lines += [f"- {n}" for n in report["notes"]]
     return lines
@@ -342,15 +420,25 @@ def main() -> int:
                     help="directory for validation_report.{json,md}")
     args = ap.parse_args()
 
-    report = build_report(list(args.pools))
+    panel = load_panel("train", include_warmup=True)  # NEVER the test partition
+    report = build_report(list(args.pools), panel)
+
+    cc_fail = 0
+    ref_path = Path(args.report_dir) / "cross_check_reference.json"
+    if ref_path.exists():
+        report["cross_check"], report["cross_check_meta"] = _cross_check(panel, ref_path)
+        cc_fail = sum(1 for r in report["cross_check"] if r["status"] == "fail")
+        print(f"cross-check: {len(report['cross_check'])} formulas, {cc_fail} failures")
+
     _write_reports(report, Path(args.report_dir))
 
     t = report["totals"]
     clean = (t["errors"] == 0 and t["leak_fail"] == 0 and t["dangerous_fail"] == 0
-             and t["valid"] + t["high_nan"] + t["inapplicable"] == t["count"])
+             and t["valid"] + t["high_nan"] + t["inapplicable"] == t["count"]
+             and cc_fail == 0)
     if not clean:
-        print("VALIDATION FAILED: execution errors or static-gate failures present",
-              file=sys.stderr)
+        print("VALIDATION FAILED: execution errors, static-gate failures or "
+              "cross-check divergence present", file=sys.stderr)
         return 1
     return 0
 
