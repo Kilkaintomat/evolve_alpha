@@ -85,7 +85,9 @@ def draw(span_key: str, exps: list[dict], panel: pd.DataFrame, out_pdf: Path,
             label=f"IMOEX (x{imoex.iloc[-1]:.2f})")
 
     ax.set_yscale("log")
-    ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"x{v:g}"))
+    fmt = mticker.FuncFormatter(lambda v, _: f"x{v:g}")
+    ax.yaxis.set_major_formatter(fmt)
+    ax.yaxis.set_minor_formatter(fmt)
     ax.set_ylabel("рост капитала, во сколько раз (лог-шкала)")
     ax.set_title("exp_15 (Martin ratio) против exp_16 (net_pnl − 12.4·Ulcer): "
                  f"топ-3 одиночных фактора и смесь каждого, {title_suffix}", fontsize=12)
