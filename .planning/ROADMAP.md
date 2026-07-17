@@ -91,8 +91,8 @@ Plans:
 - [ ] 05-03-PLAN.md — каркас exp_15/exp_16: problem-диры, сиды alpha158 симлинками, redis :6392, лончер/вотчдог/резюм/postrun (RUN-01) [wave 1]
 - [ ] 05-04-PLAN.md — фитнес-проводка martin_tk / pnl_ulcer через ALPHA_FITNESS_METRIC + topk_walkforward + примитивы Ulcer/Martin (FIT-01, BT-02, BT-03) [wave 2]
 - [ ] 05-05-PLAN.md — калибровка λ на пуле alpha158, технический смоук, ЗАПУСК обоих экспериментов (FIT-02, RUN-01) [wave 3]
-- [ ] 05-06-PLAN.md — надзор до 50/50, stage-2, отбор без кластеризации (run_stage3 --no-cluster) (RUN-01, POST-02) [wave 4]
-- [ ] 05-07-PLAN.md — пакет графиков: эволюция, IC decay, устойчивость, бэктест fit/select + таблицы метрик (POST-01, POST-03, POST-04) [wave 5]
+- [x] 05-06-PLAN.md — надзор до 50/50, stage-2, отбор без кластеризации (run_stage3 --no-cluster) (RUN-01, POST-02) [wave 4]
+- [x] 05-07-PLAN.md — пакет графиков: эволюция, IC decay, устойчивость, бэктест fit/select + таблицы метрик (POST-01, POST-03, POST-04) [wave 5]
 
 ## Progress
 
@@ -105,4 +105,4 @@ Plans:
 | 2. Архетипы мутаций и диагностика родителя | 0/TBD | Not started | - |
 | 3. Память уроков | 0/TBD | Not started | - |
 | 4. Пулы сидов Alpha158 / Alpha101 / Alpha191 | 5/5 | Complete   | 2026-07-17 |
-| 5. Эксперименты Martin ratio и net_pnl − λ·Ulcer | 1/7 | In Progress|  |
+| 5. Эксперименты Martin ratio и net_pnl − λ·Ulcer | 3/7 | In Progress|  |
