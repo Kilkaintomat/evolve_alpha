@@ -5,7 +5,7 @@ milestone_name: milestone
 status: executing
 stopped_at: ROADMAP.md и STATE.md созданы, Traceability в REQUIREMENTS.md заполнена (13/13)
 last_updated: "2026-07-17T02:12:28.688Z"
-last_activity: 2026-07-17 -- Phase 4 execution started
+last_activity: 2026-07-17 -- Phase 1 закрыта (01-03/01-04 отменены пользователем); Phase 5 (эксперименты Martin/Ulcer) в планировании; Phase 4 04-05 в фоне
 progress:
   total_phases: 4
   completed_phases: 0
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-17)
 
 **Core value:** Больше разнообразных и качественных мутаций за тот же бюджет LLM/CPU без слома сравнимости с exp11/12
-**Current focus:** Phase 4 — Пулы сидов Alpha158 / Alpha101 / Alpha191
+**Current focus:** Phase 5 — Эксперименты Martin ratio и net_pnl − λ·Ulcer (планирование → реализация → запуск → надзор до завершения); Phase 4 — 04-05 валидация 450 формул в фоне
 
 ## Current Position
 
-Phase: 4 (Пулы сидов Alpha158 / Alpha101 / Alpha191) — EXECUTING
-Plan: 1 of 5
-Status: Executing Phase 4
+Phase: 5 (Эксперименты Martin/Ulcer) — PLANNING; Phase 4 — 4/5 (04-05 executing); Phase 1 — Complete 2026-07-17 (01-03/01-04 отменены пользователем)
+Plan: TBD
+Status: Planning Phase 5
 Last activity: 2026-07-17 -- Phase 4 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -63,6 +63,9 @@ Recent decisions affecting current work:
 - [Phase 1]: Отдельный конфиг `factor_3d_roles` вместо правки `factor_3d` — резюмы и сравнимость exp11/12 дороже удобства дефолта
 - [Phase 1]: Роли родителей по схеме ShinkaEvolve / DeepMind AlphaEvolve — реакция на монополию семьи residual-momentum (~90% мутаций в exp_9)
 - [Phase 1]: Гейт фазы = корректность + смоук-метрики разнообразия, без полного A/B (полный A/B дорог и зависит от бюджета OpenRouter)
+- [Phase 1]: 2026-07-17 закрыта на объёме 01-01+01-02 — пользователь снял смоук-верификацию разнообразия (01-03/01-04 отменены, «верим без проверки»)
+- [Phase 5]: бэктест экспериментов = механика qlib TopkDropoutStrategy (равная доля на входе без выравнивания, рециклинг выручки, кэш-резерв только под комиссию, 3bp обе стороны, RUONIA-бенчмарк, кэш не паркуется); λ в net_pnl−λ·Ulcer — лёгкий штраф ~20-30% вклада pnl, калибровка на сидах; холдаут 2024+ закрыт
+- [Phase 5]: пользователь 2026-07-17 требует довести оба эксперимента до завершения под надзором (проверки хода, исправление сбоев, резюмы)
 
 ### Pending Todos
 
