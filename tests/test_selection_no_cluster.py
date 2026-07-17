@@ -65,3 +65,21 @@ def test_default_cluster_path_preserved():
     src = (ROOT / "scripts" / "run_stage3.py").read_text()
     assert "pool.cluster_library(series, tstats," in src
     assert "--no-cluster" in src
+
+
+def test_alpha_helper_dir_override(monkeypatch, tmp_path):
+    """ALPHA_HELPER_DIR resolves `from helper import *` against the contour
+    snapshot (exp_15/16 archives use seed_pools re-exports like SLOPE_T that
+    the base src/alpha_factors/helper.py does not carry)."""
+    helper_dir = tmp_path / "problem_snapshot"
+    helper_dir.mkdir()
+    saved = list(sys.path)
+    try:
+        monkeypatch.setenv("ALPHA_HELPER_DIR", str(helper_dir))
+        _load_run_stage3()
+        assert sys.path[0] == str(helper_dir)
+    finally:
+        sys.path[:] = saved
+    # run_stage2.py carries the same seam (textual guard: same env, same order)
+    src2 = (ROOT / "scripts" / "run_stage2.py").read_text()
+    assert "ALPHA_HELPER_DIR" in src2

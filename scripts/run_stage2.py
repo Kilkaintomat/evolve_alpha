@@ -39,6 +39,15 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))  # factor code resolves `from helper import *`
+# Contour helper override (2026-07-17, exp_15/16): archives evolved against a problem-dir
+# SNAPSHOT (src/alpha_factors_tk_*) may use helper operators the base helper does not
+# export (seed_pools re-exports such as SLOPE_T / RSQUARE_T). ALPHA_HELPER_DIR points at
+# that problem dir and is inserted AHEAD of the default so `from helper import *` (and
+# the snapshot's embedded seed_pools package) resolve against the helper the candidates
+# were written for. Unset -> behaviour unchanged.
+_helper_dir = os.environ.get("ALPHA_HELPER_DIR", "").strip()
+if _helper_dir:
+    sys.path.insert(0, _helper_dir)
 
 from foundation.panel_loader import load_panel
 from foundation.market_series import market_return, market_clean_enabled, ic_target, target_mode
