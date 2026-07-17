@@ -17,7 +17,7 @@ relaunch() { # $1=N $2=db $3=pdir $4=env
     nohup .venv/bin/python src/gigaevo_core/run.py \
       problem.name=alpha_factors problem.dir="$B/src/$PDIR" experiment=alpha_factors \
       algorithm=factor_3d_roles llm=gemini31_flash_lite \
-      max_generations=50 redis.host=127.0.0.1 redis.port=6391 redis.db="$DB" redis.resume=true \
+      max_generations=50 redis.host=127.0.0.1 redis.port=6392 redis.db="$DB" redis.resume=true \
       experiment_name="alpha_factors_exp${N}_resume" \
       max_concurrent_dags=20 engine_config.max_in_flight=20 max_mutations_per_generation=20 \
       >> "experiments/logs/exp_${N}_run.log" 2>&1 &
