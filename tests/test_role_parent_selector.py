@@ -279,6 +279,22 @@ class TestRoleBasedParentSelector:
         top, mid, low = (counts[p.id] for p in slate)
         assert low > mid > top
 
+    def test_num_parents_accepted_but_ignored(self):
+        """Hydra-composition compatibility (integration finding, 01-02 gate).
+
+        The composed parent_selector node inherits
+        ``num_parents: ${num_parents}`` from config/evolution/default.yaml,
+        so the constructor must accept it — while ALWAYS yielding exactly
+        2 real parents regardless of the value.
+        """
+        random.seed(61)
+        slate = _mk_slate([3.0, 2.0, 1.0, 0.5], [3, 2, 1, 0])
+        for num_parents in (2, 3):
+            selector = _selector(num_parents=num_parents)
+            assert selector.num_parents == num_parents
+            for selection in _take(selector, slate, 5):
+                assert len(selection) == 2
+
     def test_missing_fitness_key_raises(self):
         """Same contract as WeightedEliteSelector: missing key is an error."""
         broken = Program(
