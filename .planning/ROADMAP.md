@@ -79,4 +79,4 @@ Decimal phases appear between their surrounding integers in numeric order.
 | 1. Роли родителей и расширение элит | 0/4 | Not started | - |
 | 2. Архетипы мутаций и диагностика родителя | 0/TBD | Not started | - |
 | 3. Память уроков | 0/TBD | Not started | - |
-| 4. Пулы сидов Alpha158 / Alpha101 / Alpha191 | 2/5 | In Progress|  |
+| 4. Пулы сидов Alpha158 / Alpha101 / Alpha191 | 3/5 | In Progress|  |
