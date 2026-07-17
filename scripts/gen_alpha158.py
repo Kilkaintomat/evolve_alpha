@@ -150,20 +150,155 @@ def _kbar_price_specs() -> list[tuple[str, str, list[str], list[str], list[str],
 
 
 def _emit(out_dir: Path, stem: str, doc: str, helper_ops: list[str], pool_ops: list[str],
-          reads: list[str], ret: str) -> str:
-    """Render + write one seed from a family spec; return its basename (no extension)."""
-    body = [_RD[k] for k in reads] + [f"return {ret}  # итоговый признак Alpha158 (wide begin x secid)"]
-    name = f"seed_a158_{stem}"
-    _write(out_dir, f"{name}.py", _render(stem.upper(), _imports(helper_ops, pool_ops), doc, body))
-    return name
+          reads: list[str], extra: list[str], ret: str) -> str:
+    """Render + write one seed from a family spec; return its filename (with .py)."""
+    body = [_RD[k] for k in reads] + list(extra)
+    body += [f"return {ret}  # итоговый признак Alpha158 (wide begin x secid)"]
+    filename = f"seed_a158_{stem}.py"
+    _write(out_dir, filename, _render(stem.upper(), _imports(helper_ops, pool_ops), doc, body))
+    return filename
+
+
+# --- family 2: 29 rolling operators x windows [5,10,20,30,60] (145) -------------
+
+def _rolling_family_specs() -> list[tuple[str, list[str], list[str], list[str], list[str], str, str]]:
+    """The 29 rolling Alpha158 families, one template each (parametrised by window {d}).
+
+    Each tuple is (fam, helper_ops, pool_ops, read_keys, extra_body_lines, return_expr, doc);
+    "{d}" is substituted per window. Every expression is the raw qlib loader definition (÷close
+    or ÷volume normalisations, eps=1e-12), ported to trailing wide-frame operators. qlib defines
+    ROC as Ref($close,d)/$close (past-over-current), reproduced verbatim here.
+    """
+    cite = "qlib Alpha158DL.get_feature_config()"
+    return [
+        ("roc", ["SHIFT"], [], ["c"], [], "SHIFT(c, {d}) / c",
+         f"Alpha158 ROC{{d}}: rate of change, close {{d}} bars ago over the latest close. {cite} "
+         f"feature; trailing price ratio, past-over-current per qlib. Data: close."),
+        ("ma", ["TS_MEAN"], [], ["c"], [], "TS_MEAN(c, {d}) / c",
+         f"Alpha158 MA{{d}}: simple moving average of close over {{d}} bars, over the latest close. "
+         f"{cite} feature; trend level with the price unit removed. Data: close."),
+        ("std", ["TS_STD"], [], ["c"], [], "TS_STD(c, {d}) / c",
+         f"Alpha158 STD{{d}}: standard deviation of close over {{d}} bars, over the latest close. "
+         f"{cite} feature; realised volatility of the price level. Data: close."),
+        ("beta", [], ["SLOPE_T"], ["c"], [], "SLOPE_T(c, {d}) / c",
+         f"Alpha158 BETA{{d}}: slope of close on the time ramp over {{d}} bars, over close. {cite} "
+         f"feature; trend speed per bar with the price unit removed. Data: close."),
+        ("rsqr", [], ["RSQUARE_T"], ["c"], [], "RSQUARE_T(c, {d})",
+         f"Alpha158 RSQR{{d}}: R-squared of close on the time ramp over {{d}} bars. {cite} feature; "
+         f"how linear the trend is over the window. Data: close."),
+        ("resi", [], ["RESI_T"], ["c"], [], "RESI_T(c, {d}) / c",
+         f"Alpha158 RESI{{d}}: residual of close on the time ramp at the current bar over {{d}} bars, "
+         f"over close. {cite} feature; deviation from the fitted trend. Data: close."),
+        ("max", ["TS_MAX"], [], ["h", "c"], [], "TS_MAX(h, {d}) / c",
+         f"Alpha158 MAX{{d}}: highest high over {{d}} bars, over the latest close. {cite} feature; "
+         f"upper channel level normalised. Data: high, close."),
+        ("min", ["TS_MIN"], [], ["lo", "c"], [], "TS_MIN(lo, {d}) / c",
+         f"Alpha158 MIN{{d}}: lowest low over {{d}} bars, over the latest close. {cite} feature; "
+         f"lower channel level normalised. Data: low, close."),
+        ("qtlu", [], ["QUANTILE"], ["c"], [], "QUANTILE(c, {d}, 0.8) / c",
+         f"Alpha158 QTLU{{d}}: 80th percentile of close over {{d}} bars, over the latest close. "
+         f"{cite} feature; upper quantile band of the price. Data: close."),
+        ("qtld", [], ["QUANTILE"], ["c"], [], "QUANTILE(c, {d}, 0.2) / c",
+         f"Alpha158 QTLD{{d}}: 20th percentile of close over {{d}} bars, over the latest close. "
+         f"{cite} feature; lower quantile band of the price. Data: close."),
+        ("rank", ["TS_RANK"], [], ["c"], [], "TS_RANK(c, {d})",
+         f"Alpha158 RANK{{d}}: percentile of the current close within its trailing {{d}} bars. "
+         f"{cite} feature; time-series rank of the price level. Data: close."),
+        ("rsv", ["TS_MAX", "TS_MIN"], [], ["h", "lo", "c"], [],
+         "(c - TS_MIN(lo, {d})) / (TS_MAX(h, {d}) - TS_MIN(lo, {d}) + 1e-12)",
+         f"Alpha158 RSV{{d}}: where the close sits in the {{d}}-bar high-low channel, in [0, 1]. "
+         f"{cite} feature; stochastic channel position. Data: high, low, close."),
+        ("imax", [], ["IMAX"], ["h"], [], "IMAX(h, {d}) / {d}",
+         f"Alpha158 IMAX{{d}}: position of the highest high inside the {{d}}-bar window over {{d}}. "
+         f"{cite} feature; Aroon-style recency of the high. Data: high."),
+        ("imin", [], ["IMIN"], ["lo"], [], "IMIN(lo, {d}) / {d}",
+         f"Alpha158 IMIN{{d}}: position of the lowest low inside the {{d}}-bar window over {{d}}. "
+         f"{cite} feature; Aroon-style recency of the low. Data: low."),
+        ("imxd", [], ["IMAX", "IMIN"], ["h", "lo"], [], "(IMAX(h, {d}) - IMIN(lo, {d})) / {d}",
+         f"Alpha158 IMXD{{d}}: signed gap between the high and low positions in the {{d}}-bar window "
+         f"over {{d}}. {cite} feature; Aroon oscillator proxy. Data: high, low."),
+        ("corr", ["TS_CORR", "LOG"], [], ["c", "v"], [], "TS_CORR(c, LOG(v + 1), {d})",
+         f"Alpha158 CORR{{d}}: correlation of close with log volume over {{d}} bars. {cite} feature; "
+         f"price-volume co-movement. Data: close, volume."),
+        ("cord", ["TS_CORR", "LOG", "SHIFT"], [], ["c", "v"],
+         ["pr = c / SHIFT(c, 1)                # дневное отношение цен",
+          "vr = LOG(v / SHIFT(v, 1) + 1)       # лог-отношение объёмов"],
+         "TS_CORR(pr, vr, {d})",
+         f"Alpha158 CORD{{d}}: correlation of the price ratio with the log volume ratio over {{d}} "
+         f"bars. {cite} feature; change-vs-change price-volume link. Data: close, volume."),
+        ("cntp", ["TS_MEAN", "SHIFT"], [], ["c"],
+         ["up = (c > SHIFT(c, 1)).astype(float)  # индикатор дня роста"],
+         "TS_MEAN(up, {d})",
+         f"Alpha158 CNTP{{d}}: share of up days over the past {{d}} bars. {cite} feature; fraction "
+         f"of rising closes. Data: close."),
+        ("cntn", ["TS_MEAN", "SHIFT"], [], ["c"],
+         ["dn = (c < SHIFT(c, 1)).astype(float)  # индикатор дня падения"],
+         "TS_MEAN(dn, {d})",
+         f"Alpha158 CNTN{{d}}: share of down days over the past {{d}} bars. {cite} feature; fraction "
+         f"of falling closes. Data: close."),
+        ("cntd", ["TS_MEAN", "SHIFT"], [], ["c"],
+         ["up = (c > SHIFT(c, 1)).astype(float)  # дни роста",
+          "dn = (c < SHIFT(c, 1)).astype(float)  # дни падения"],
+         "TS_MEAN(up, {d}) - TS_MEAN(dn, {d})",
+         f"Alpha158 CNTD{{d}}: up-day share minus down-day share over {{d}} bars. {cite} feature; "
+         f"net directional count. Data: close."),
+        ("sump", ["TS_SUM", "SHIFT"], ["GREATER"], ["c"],
+         ["dc = c - SHIFT(c, 1)                 # дневное приращение close"],
+         "TS_SUM(GREATER(dc, 0.0), {d}) / (TS_SUM(dc.abs(), {d}) + 1e-12)",
+         f"Alpha158 SUMP{{d}}: total gain over the absolute total move across {{d}} bars. {cite} "
+         f"feature; RSI-style up ratio. Data: close."),
+        ("sumn", ["TS_SUM", "SHIFT"], ["GREATER"], ["c"],
+         ["dc = c - SHIFT(c, 1)                 # дневное приращение close"],
+         "TS_SUM(GREATER(-dc, 0.0), {d}) / (TS_SUM(dc.abs(), {d}) + 1e-12)",
+         f"Alpha158 SUMN{{d}}: total loss over the absolute total move across {{d}} bars. {cite} "
+         f"feature; RSI-style down ratio. Data: close."),
+        ("sumd", ["TS_SUM", "SHIFT"], ["GREATER"], ["c"],
+         ["dc = c - SHIFT(c, 1)                 # дневное приращение close"],
+         "(TS_SUM(GREATER(dc, 0.0), {d}) - TS_SUM(GREATER(-dc, 0.0), {d})) / (TS_SUM(dc.abs(), {d}) + 1e-12)",
+         f"Alpha158 SUMD{{d}}: gain minus loss over the absolute total move across {{d}} bars. "
+         f"{cite} feature; RSI-style net ratio. Data: close."),
+        ("vma", ["TS_MEAN"], [], ["v"], [], "TS_MEAN(v, {d}) / (v + 1e-12)",
+         f"Alpha158 VMA{{d}}: volume moving average over {{d}} bars, over the latest volume. {cite} "
+         f"feature; volume trend normalised. Data: volume."),
+        ("vstd", ["TS_STD"], [], ["v"], [], "TS_STD(v, {d}) / (v + 1e-12)",
+         f"Alpha158 VSTD{{d}}: volume standard deviation over {{d}} bars, over the latest volume. "
+         f"{cite} feature; volume volatility normalised. Data: volume."),
+        ("wvma", ["TS_STD", "TS_MEAN", "SHIFT"], [], ["c", "v"],
+         ["wv = (c / SHIFT(c, 1) - 1.0).abs() * v  # ход цены, взвешенный объёмом"],
+         "TS_STD(wv, {d}) / (TS_MEAN(wv, {d}) + 1e-12)",
+         f"Alpha158 WVMA{{d}}: volume-weighted price-move volatility over {{d}} bars. {cite} feature; "
+         f"dispersion over mean of |price move| times volume. Data: close, volume."),
+        ("vsump", ["TS_SUM", "SHIFT"], ["GREATER"], ["v"],
+         ["dv = v - SHIFT(v, 1)                 # дневное приращение объёма"],
+         "TS_SUM(GREATER(dv, 0.0), {d}) / (TS_SUM(dv.abs(), {d}) + 1e-12)",
+         f"Alpha158 VSUMP{{d}}: total volume rise over the absolute total volume move across {{d}} "
+         f"bars. {cite} feature; volume RSI up ratio. Data: volume."),
+        ("vsumn", ["TS_SUM", "SHIFT"], ["GREATER"], ["v"],
+         ["dv = v - SHIFT(v, 1)                 # дневное приращение объёма"],
+         "TS_SUM(GREATER(-dv, 0.0), {d}) / (TS_SUM(dv.abs(), {d}) + 1e-12)",
+         f"Alpha158 VSUMN{{d}}: total volume drop over the absolute total volume move across {{d}} "
+         f"bars. {cite} feature; volume RSI down ratio. Data: volume."),
+        ("vsumd", ["TS_SUM", "SHIFT"], ["GREATER"], ["v"],
+         ["dv = v - SHIFT(v, 1)                 # дневное приращение объёма"],
+         "(TS_SUM(GREATER(dv, 0.0), {d}) - TS_SUM(GREATER(-dv, 0.0), {d})) / (TS_SUM(dv.abs(), {d}) + 1e-12)",
+         f"Alpha158 VSUMD{{d}}: volume rise minus drop over the absolute total volume move across "
+         f"{{d}} bars. {cite} feature; volume RSI net ratio. Data: volume."),
+    ]
 
 
 def generate(out_dir: Path) -> list[str]:
-    """Generate the KBAR + price seeds; return the list of basenames written."""
-    written: list[str] = []
+    """Generate all 158 Alpha158 seeds (13 KBAR+price, 145 rolling); return the filenames."""
+    files: list[str] = []
     for stem, doc, hops, pops, reads, ret in _kbar_price_specs():
-        written.append(_emit(out_dir, stem, doc, hops, pops, reads, ret))
-    return written
+        files.append(_emit(out_dir, stem, doc, hops, pops, reads, [], ret))
+    for fam, hops, pops, reads, extra_t, ret_t, doc_t in _rolling_family_specs():
+        for d in WINDOWS:
+            ds = str(d)
+            doc = doc_t.replace("{d}", ds)
+            extra = [e.replace("{d}", ds) for e in extra_t]
+            ret = ret_t.replace("{d}", ds)
+            files.append(_emit(out_dir, f"{fam}{d}", doc, hops, pops, reads, extra, ret))
+    return files
 
 
 def main() -> None:
@@ -171,8 +306,12 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT,
                     help="output directory for the seed files")
     args = ap.parse_args()
-    written = generate(args.out)
-    print(f"generated {len(written)} Alpha158 KBAR+price seeds -> {args.out}")
+    files = generate(args.out)
+    from seed_pools.manifest import write_manifest
+
+    index = write_manifest("alpha158", files)
+    print(f"generated {len(files)} Alpha158 seeds -> {args.out}")
+    print(f"manifest ({len(files)}) -> {index}")
 
 
 if __name__ == "__main__":
