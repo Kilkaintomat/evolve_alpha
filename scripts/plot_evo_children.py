@@ -66,7 +66,10 @@ def load_children(db: int, host: str, port: int, prefix: str) -> list[dict]:
         except (TypeError, ValueError):
             epoch = 0
         rows.append({"epoch": epoch, "order": str(pr.get("created_at") or pr.get("id") or key),
-                     "fitness": fit, "valid": valid})
+                     "fitness": fit, "valid": valid,
+                     "m": {k: _fnum(metrics.get(k)) for k in
+                           ("net_pnl", "sharpe", "calmar", "mdd", "tk_ulcer",
+                            "tk_martin", "rank_ic", "coverage")}})
     rows.sort(key=lambda r: (r["epoch"], r["order"]))
     return rows
 
@@ -134,6 +137,60 @@ def render(name: str, rows: list[dict], attempts: int, outdir: Path) -> Path:
     return out
 
 
+# (title, metrics key, scale, direction) — direction: max = higher is better
+_METRIC_PANELS = [
+    ("PnL fit, %", "net_pnl", 100.0, "max"),
+    ("Sharpe (избыток над RUONIA)", "sharpe", 1.0, "max"),
+    ("Calmar", "calmar", 1.0, "max"),
+    ("MDD, %", "mdd", 100.0, "min"),
+    ("Ulcer index", "tk_ulcer", 1.0, "min"),
+    ("Martin ratio", "tk_martin", 1.0, "max"),
+    ("RankIC", "rank_ic", 1.0, "max"),
+    ("Покрытие вселенной (coverage)", "coverage", 1.0, "max"),
+]
+
+
+def render_metrics(name: str, rows: list[dict], outdir: Path) -> Path:
+    xs = np.arange(1, len(rows) + 1)
+    valid = np.array([r["valid"] for r in rows], dtype=bool)
+
+    fig, axes = plt.subplots(3, 3, figsize=(15, 11))
+    for ax, (title, key, scale, direction) in zip(axes.flat, _METRIC_PANELS):
+        vals = np.array([(r["m"].get(key) if r["valid"] else None) for r in rows],
+                        dtype=object)
+        y = np.array([v * scale if v is not None else np.nan for v in vals])
+        ok = np.isfinite(y)
+        ax.scatter(xs[ok], y[ok], s=9, alpha=0.4, color="#3b6ea5")
+        best = np.full(len(rows), np.nan)
+        cur = -np.inf if direction == "max" else np.inf
+        for i in range(len(rows)):
+            if ok[i]:
+                cur = max(cur, y[i]) if direction == "max" else min(cur, y[i])
+            best[i] = cur if np.isfinite(cur) else np.nan
+        lbl = "лучший на данный момент" + (" (минимум)" if direction == "min" else "")
+        ax.plot(xs, best, drawstyle="steps-post", color="#16324f", lw=1.6, label=lbl)
+        ax.set_title(title, fontsize=10)
+        ax.grid(alpha=0.25)
+        ax.legend(fontsize=7, loc="best")
+
+    ax9 = axes.flat[8]
+    cum_share = np.cumsum(valid) / np.arange(1, len(rows) + 1)
+    ax9.plot(xs, cum_share, color="#2e7d32", lw=1.6)
+    ax9.set_ylim(0, 1.02)
+    ax9.set_title("Накопленная доля валидных детей", fontsize=10)
+    ax9.grid(alpha=0.25)
+
+    for ax in axes.flat:
+        ax.set_xlabel("порядковый номер сохранённого ребёнка", fontsize=8)
+    fig.suptitle(f"{name}: метрики каждого валидного ребёнка (точки) и лучший на данный момент "
+                 "(линия); PnL/MDD в %", fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    out = outdir / "metrics_children.png"
+    fig.savefig(out, dpi=125)
+    plt.close(fig)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--redis-db", type=int, required=True)
@@ -150,8 +207,9 @@ def main() -> None:
     outdir = Path(a.out)
     outdir.mkdir(parents=True, exist_ok=True)
     out = render(a.name, rows, attempts, outdir)
+    out_m = render_metrics(a.name, rows, outdir)
     n_valid = sum(r["valid"] for r in rows)
-    print(f"{a.name}: детей {len(rows)} (валидных {n_valid}, попыток {attempts}) -> {out}")
+    print(f"{a.name}: детей {len(rows)} (валидных {n_valid}, попыток {attempts}) -> {out}, {out_m}")
 
 
 if __name__ == "__main__":
