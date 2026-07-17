@@ -83,7 +83,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. Фитнес A = Martin ratio и фитнес B = net_pnl − λ·UlcerIndex реализованы; λ откалибрована на пуле сидов так, что медианный вклад штрафа составляет ~20-30% медианного вклада net_pnl; значение задокументировано (FIT-01, FIT-02).
   5. Оба эксперимента запущены параллельно на отдельных redis db (gemini-3.1-flash-lite, 50 эпох, max_in_flight=20, сиды = 158 файлов alpha158), под автоматическим надзором (watchdog + рецепт резюма) и оба дошли до 50/50 без невосстановленных сбоев (RUN-01).
   6. Построены: графики эволюции по конвенции plot_epoch_metrics (образец evo_plots.jpg); отбор факторов без кластеризации; для отобранных IC decay и наглядные графики стат-тестов устойчивости; графики бэктеста и таблица метрик на выборках fit 2014-2019 и select 2020-2023 (образец fig_growth_exp14.pdf); холдаут 2024+ не вскрыт (POST-01, POST-02, POST-03, POST-04).
-**Plans**: TBD
+**Plans**: 7 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — симулятор top-k=10/drop-n=1 по механике qlib + юнит-тесты (BT-01, BT-03) [wave 1]
+- [ ] 05-02-PLAN.md — аудит статистических тестов stage-2 на RUONIA-excess (AUD-01) [wave 1]
+- [ ] 05-03-PLAN.md — каркас exp_15/exp_16: problem-диры, сиды alpha158 симлинками, redis :6392, лончер/вотчдог/резюм/postrun (RUN-01) [wave 1]
+- [ ] 05-04-PLAN.md — фитнес-проводка martin_tk / pnl_ulcer через ALPHA_FITNESS_METRIC + topk_walkforward + примитивы Ulcer/Martin (FIT-01, BT-02, BT-03) [wave 2]
+- [ ] 05-05-PLAN.md — калибровка λ на пуле alpha158, технический смоук, ЗАПУСК обоих экспериментов (FIT-02, RUN-01) [wave 3]
+- [ ] 05-06-PLAN.md — надзор до 50/50, stage-2, отбор без кластеризации (run_stage3 --no-cluster) (RUN-01, POST-02) [wave 4]
+- [ ] 05-07-PLAN.md — пакет графиков: эволюция, IC decay, устойчивость, бэктест fit/select + таблицы метрик (POST-01, POST-03, POST-04) [wave 5]
 
 ## Progress
 
@@ -96,4 +105,4 @@ Decimal phases appear between their surrounding integers in numeric order.
 | 2. Архетипы мутаций и диагностика родителя | 0/TBD | Not started | - |
 | 3. Память уроков | 0/TBD | Not started | - |
 | 4. Пулы сидов Alpha158 / Alpha101 / Alpha191 | 5/5 | Complete   | 2026-07-17 |
-| 5. Эксперименты Martin ratio и net_pnl − λ·Ulcer | 0/TBD | Planning | - |
+| 5. Эксперименты Martin ratio и net_pnl − λ·Ulcer | 0/7 | Planned | - |
