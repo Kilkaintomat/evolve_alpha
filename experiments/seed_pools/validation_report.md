@@ -1,6 +1,6 @@
 # Seed-pool transfer validation report (Alpha158 / Alpha101 / Alpha191)
 
-Generated: 2026-07-17T04:20:30Z | panel: train+warmup (46417 rows, 1707 dates, 32 names) | coverage_min=0.5 nan_frac_max=0.5
+Generated: 2026-07-23T07:07:15Z | panel: train+warmup (46417 rows, 1707 dates, 32 names) | coverage_min=0.5 nan_frac_max=0.5
 
 Both static gates run on the source of every generated file: gate 1 = leakcheck.scan_source (case-sensitive) inside check_factor_code with prefix-replay; gate 2 = gigaevo DANGEROUS_PATTERNS compiled with re.IGNORECASE.
 
@@ -8,7 +8,7 @@ Both static gates run on the source of every generated file: gate 1 = leakcheck.
 
 | count | valid | high-NaN | inapplicable | errors | leak_fail | dangerous_fail |
 |------:|------:|---------:|-------------:|-------:|----------:|---------------:|
-| 450 | 417 | 14 | 19 | 0 | 0 | 0 |
+| 450 | 434 | 16 | 0 | 0 | 0 | 0 |
 
 ## alpha158
 
@@ -24,39 +24,20 @@ Non-finite cells (counted, folded into coverage as dead cells): `seed_a158_cord5
 
 | count | valid | high-NaN | inapplicable | errors | leak_fail | dangerous_fail |
 |------:|------:|---------:|-------------:|-------:|----------:|---------------:|
-| 101 | 78 | 4 | 19 | 0 | 0 | 0 |
+| 101 | 95 | 6 | 0 | 0 | 0 | 0 |
 
 Gate summary: leakcheck (scan+replay) PASS on all applicable files; DANGEROUS_PATTERNS PASS on all files.
 
-Inapplicable (19, by name):
-- `seed_a101_048` — industry classification
-- `seed_a101_056` — market cap
-- `seed_a101_058` — industry classification
-- `seed_a101_059` — industry classification
-- `seed_a101_063` — industry classification
-- `seed_a101_067` — industry classification
-- `seed_a101_069` — industry classification
-- `seed_a101_070` — industry classification
-- `seed_a101_076` — industry classification
-- `seed_a101_079` — industry classification
-- `seed_a101_080` — industry classification
-- `seed_a101_082` — industry classification
-- `seed_a101_087` — industry classification
-- `seed_a101_089` — industry classification
-- `seed_a101_090` — industry classification
-- `seed_a101_091` — industry classification
-- `seed_a101_093` — industry classification
-- `seed_a101_097` — industry classification
-- `seed_a101_100` — industry classification
-
-High-NaN (4 — sparse but executed; not failures):
+High-NaN (6 — sparse but executed; not failures):
 
 | formula | coverage | nan_frac | n_inf |
 |---------|---------:|---------:|------:|
 | `seed_a101_003` | 0.258 | 0.740 | 12369 |
 | `seed_a101_092` | 0.007 | 0.993 | 0 |
 | `seed_a101_096` | 0.000 | 1.000 | 0 |
+| `seed_a101_097` | 0.059 | 0.934 | 0 |
 | `seed_a101_098` | 0.243 | 0.757 | 0 |
+| `seed_a101_100` | 0.153 | 0.846 | 0 |
 
 Non-finite cells (counted, folded into coverage as dead cells): `seed_a101_003`=12369, `seed_a101_044`=1587, `seed_a101_045`=211, `seed_a101_055`=2524, `seed_a101_083`=16, `seed_a101_084`=380
 
@@ -107,10 +88,10 @@ As-of dates (fixed, live names of each date): 2019-12-24, 2019-12-25, 2019-12-26
 | alpha101 | `seed_a101_012.py` — Alpha#12 = sign(delta(volume,1))*(-1*delta(close,1)) | high | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha101 | `seed_a101_033.py` — Alpha#33 = rank(-1*((1-(open/close))^1)) | high | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha101 | `seed_a101_041.py` — Alpha#41 = ((high*low)^0.5)-vwap | high | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha101 | `seed_a101_054.py` — Alpha#54 = (-1*((low-close)*(open^5)))/((low-high)*(close^5)) | high | 160 | 0.000e+00 | 0.000e+00 | ok |
+| alpha101 | `seed_a101_054.py` — Alpha#54 = (-1*((low-close)*(open^5)))/((low-high)*(close^5)) | high | 160 | 2.220e-16 | 2.632e-16 | ok |
 | alpha101 | `seed_a101_101.py` — Alpha#101 = (close-open)/((high-low)+.001) | high | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_004.py` — GTJA #4 (volume/band conditional) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_030.py` — GTJA #30 adapted: WMA((ret - beta60*bm)^2, 20) on IMOEX market model | low | 160 | 6.939e-18 | 7.240e-16 | ok |
+| alpha191 | `seed_a191_030.py` — GTJA #30 adapted: WMA((ret - beta60*bm)^2, 20) on IMOEX market model | low | 160 | 6.939e-18 | 7.883e-16 | ok |
 | alpha191 | `seed_a191_054.py` — GTJA #54 = -1*RANK(STD(ABS(c-o),10)+(c-o)+CORR(c,o,10)) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_055.py` — GTJA #55 = SUM(inner137, 20) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_137.py` — GTJA #137 (16*(...)/TR-part*GREATER) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
@@ -119,7 +100,7 @@ As-of dates (fixed, live names of each date): 2019-12-24, 2019-12-25, 2019-12-26
 | alpha191 | `seed_a191_143.py` — GTJA #143 = cumprod(1 + up-day return) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_149.py` — GTJA #149 adapted: 252-day IMOEX beta | low | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_165.py` — GTJA #165 = (MAX(SUMAC,48)-MIN(SUMAC,48))/STD(c,48) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_166.py` — GTJA #166 (rolling 20-bar return skewness form) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
+| alpha191 | `seed_a191_166.py` — GTJA #166 (rolling 20-bar return skewness form) | low | 160 | 3.375e-14 | 8.430e-14 | ok |
 | alpha191 | `seed_a191_172.py` — GTJA #172 = MEAN(ABS(...DMI...)*100, 6) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_186.py` — GTJA #186 = (ADX + DELAY(ADX,6))/2 | low | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_183.py` — GTJA #183 = (MAX(SUMAC,24)-MIN(SUMAC,24))/STD(c,24) | low | 160 | 0.000e+00 | 0.000e+00 | ok |

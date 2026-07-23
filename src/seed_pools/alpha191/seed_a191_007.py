@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import pandas as pd
 
-from helper import RANK, DELTA
-from seed_pools.ops import GREATER, LESS
+from helper import RANK, DELTA, TS_MAX, TS_MIN
 
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
     v = panel["volume"].unstack("secid")
     vw = panel["vwap"].unstack("secid")
-    return (RANK(GREATER(vw - c, 3)) + RANK(LESS(vw - c, 3))) * RANK(DELTA(v, 3))
+    return (RANK(TS_MAX(vw - c, 3)) + RANK(TS_MIN(vw - c, 3))) * RANK(DELTA(v, 3))

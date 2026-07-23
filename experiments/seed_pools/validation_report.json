@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-07-17T04:20:30Z",
+  "generated_at": "2026-07-23T07:07:15Z",
   "panel": {
     "partition": "train",
     "include_warmup": true,
@@ -20,7 +20,7 @@
       "errors": 0,
       "leak_fail": 0,
       "dangerous_fail": 0,
-      "elapsed_s": 54.5,
+      "elapsed_s": 87.2,
       "inapplicable_names": [],
       "error_details": [],
       "formulas": [
@@ -1450,34 +1450,14 @@
     },
     "alpha101": {
       "count": 101,
-      "valid": 78,
-      "high_nan": 4,
-      "inapplicable": 19,
+      "valid": 95,
+      "high_nan": 6,
+      "inapplicable": 0,
       "errors": 0,
       "leak_fail": 0,
       "dangerous_fail": 0,
-      "elapsed_s": 24.5,
-      "inapplicable_names": [
-        "seed_a101_048",
-        "seed_a101_056",
-        "seed_a101_058",
-        "seed_a101_059",
-        "seed_a101_063",
-        "seed_a101_067",
-        "seed_a101_069",
-        "seed_a101_070",
-        "seed_a101_076",
-        "seed_a101_079",
-        "seed_a101_080",
-        "seed_a101_082",
-        "seed_a101_087",
-        "seed_a101_089",
-        "seed_a101_090",
-        "seed_a101_091",
-        "seed_a101_093",
-        "seed_a101_097",
-        "seed_a101_100"
-      ],
+      "elapsed_s": 60.6,
+      "inapplicable_names": [],
       "error_details": [],
       "formulas": [
         {
@@ -1907,11 +1887,10 @@
           "name": "seed_a101_048",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8518,
+          "nan_frac": 0.0862,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_049",
@@ -1980,11 +1959,10 @@
           "name": "seed_a101_056",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.994,
+          "nan_frac": 0.0028,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "market cap"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_057",
@@ -1999,21 +1977,19 @@
           "name": "seed_a101_058",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.857,
+          "nan_frac": 0.1087,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_059",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8416,
+          "nan_frac": 0.1184,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_060",
@@ -2046,11 +2022,10 @@
           "name": "seed_a101_063",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8541,
+          "nan_frac": 0.0846,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_064",
@@ -2083,11 +2058,10 @@
           "name": "seed_a101_067",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8852,
+          "nan_frac": 0.0904,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_068",
@@ -2102,21 +2076,19 @@
           "name": "seed_a101_069",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.9549,
+          "nan_frac": 0.0221,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_070",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8619,
+          "nan_frac": 0.1053,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_071",
@@ -2167,11 +2139,10 @@
           "name": "seed_a101_076",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.7848,
+          "nan_frac": 0.1563,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_077",
@@ -2195,21 +2166,19 @@
           "name": "seed_a101_079",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8144,
+          "nan_frac": 0.1184,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_080",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.9625,
+          "nan_frac": 0.0175,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_081",
@@ -2224,11 +2193,10 @@
           "name": "seed_a101_082",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8553,
+          "nan_frac": 0.1121,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_083",
@@ -2270,11 +2238,10 @@
           "name": "seed_a101_087",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8249,
+          "nan_frac": 0.1292,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_088",
@@ -2289,31 +2256,28 @@
           "name": "seed_a101_089",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.9394,
+          "nan_frac": 0.0306,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_090",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8624,
+          "nan_frac": 0.109,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_091",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8582,
+          "nan_frac": 0.1105,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_092",
@@ -2328,11 +2292,10 @@
           "name": "seed_a101_093",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.8121,
+          "nan_frac": 0.136,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "valid"
         },
         {
           "name": "seed_a101_094",
@@ -2365,11 +2328,10 @@
           "name": "seed_a101_097",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.0595,
+          "nan_frac": 0.9339,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "high-NaN"
         },
         {
           "name": "seed_a101_098",
@@ -2393,11 +2355,10 @@
           "name": "seed_a101_100",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.1532,
+          "nan_frac": 0.8459,
           "n_inf": 0,
-          "verdict": "inapplicable-missing-field",
-          "reason": "industry classification"
+          "verdict": "high-NaN"
         },
         {
           "name": "seed_a101_101",
@@ -2418,7 +2379,7 @@
       "errors": 0,
       "leak_fail": 0,
       "dangerous_fail": 0,
-      "elapsed_s": 47.1,
+      "elapsed_s": 75.4,
       "inapplicable_names": [],
       "error_details": [],
       "formulas": [
@@ -2480,7 +2441,7 @@
           "name": "seed_a191_007",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.98,
+          "coverage": 0.9795,
           "nan_frac": 0.008,
           "n_inf": 0,
           "verdict": "valid"
@@ -2786,8 +2747,8 @@
           "name": "seed_a191_041",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.9758,
-          "nan_frac": 0.0099,
+          "coverage": 0.9762,
+          "nan_frac": 0.0095,
           "n_inf": 0,
           "verdict": "valid"
         },
@@ -2993,8 +2954,8 @@
           "name": "seed_a191_064",
           "dangerous_ok": true,
           "leak_ok": true,
-          "coverage": 0.0,
-          "nan_frac": 1.0,
+          "coverage": 0.0001,
+          "nan_frac": 0.9999,
           "n_inf": 0,
           "verdict": "high-NaN"
         },
@@ -4146,9 +4107,9 @@
   },
   "totals": {
     "count": 450,
-    "valid": 417,
-    "high_nan": 14,
-    "inapplicable": 19,
+    "valid": 434,
+    "high_nan": 16,
+    "inapplicable": 0,
     "errors": 0,
     "leak_fail": 0,
     "dangerous_fail": 0
@@ -4333,8 +4294,8 @@
       "n_compared": 160,
       "n_bad": 0,
       "n_missing": 0,
-      "max_abs_diff": 0.0,
-      "max_rel_diff": 0.0
+      "max_abs_diff": 2.220446049250313e-16,
+      "max_rel_diff": 2.631982005972448e-16
     },
     {
       "pool": "alpha101",
@@ -4382,7 +4343,7 @@
       "n_bad": 0,
       "n_missing": 0,
       "max_abs_diff": 6.938893903907228e-18,
-      "max_rel_diff": 7.240122482527579e-16
+      "max_rel_diff": 7.883276955723626e-16
     },
     {
       "pool": "alpha191",
@@ -4525,8 +4486,8 @@
       "n_compared": 160,
       "n_bad": 0,
       "n_missing": 0,
-      "max_abs_diff": 0.0,
-      "max_rel_diff": 0.0
+      "max_abs_diff": 3.375077994860476e-14,
+      "max_rel_diff": 8.429654774230439e-14
     },
     {
       "pool": "alpha191",

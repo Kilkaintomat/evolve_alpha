@@ -7,7 +7,8 @@ for beta) and MCFTRR (benchmark) come from data/raw/{imoex,mcftrr}.csv, fetched 
 scripts/fetch_market_indices.py from the MOEX ISS API.
 
 Output: data/panel/{train,val,test}.parquet, MultiIndex (begin, secid), daily, columns:
-    close, adj_close, ret, dividend, div_yield, imoex, mkt_ret, mcftrr, usdrub, ruonia, brent
+    close, adj_close, ret, dividend, div_yield, imoex, mkt_ret, mcftrr, usdrub, ruonia, brent,
+    plus (see _add_ohlcv): open/high/low/volume/value/vwap/num_trades, turnover, cap, sector
 ``ret`` is the total return from the split/dividend-adjusted price. Ragged histories stay NaN
 before each listing and across halts (no forward-fill of stock prices). Realized forward
 returns are never written.
@@ -216,6 +217,46 @@ def _add_ohlcv(panel: pd.DataFrame) -> pd.DataFrame:
         scale = (sf / sf_last.where(sf_last > 0)).fillna(1.0)
         denom = denom * scale
     panel["turnover"] = panel["volume"] / denom.where(denom > 0)
+    # market cap = traded price * as-of shares outstanding (same split-consistent share
+    # count used for turnover, per the M4 leak-audit note above); used by Alpha101 #56.
+    # Same-bar close, so no forward leak; SPO/buyback between ISSUESIZE snapshots is the
+    # same documented residual as turnover.
+    panel["cap"] = panel["close"] * denom.where(denom > 0)
+    # sector: MOEX sector-index membership (scripts/fetch_sector.py). TIME-AWARE (FROM-gated):
+    # the label applies only from the membership start date `sector_from` onward; bars before
+    # it fall back to whole-market ("" -> INDNEUTRALIZE treats it as one group), so a young
+    # sector index (e.g. MOEXRE, ~2020) never back-classifies a long-history name and there is
+    # no forward leak. Empty where a name is in no sector index. `sector_till` is recorded in
+    # the csv but not upper-gated: leaving a sector index reflects size/liquidity, not a sector
+    # change, so we keep the label after TILL.
+    sector_path = RAW_DIR / "sector.csv"
+    begins_s = pd.Series(panel.index.get_level_values("begin"), index=panel.index)
+    secids_ix = panel.index.get_level_values("secid")
+    sector = pd.Series("", index=panel.index, dtype=object)
+    if sector_path.exists():
+        sdf = pd.read_csv(sector_path)
+        key = sdf["secid"].astype(str).str.upper()
+        lab = dict(zip(key, sdf["sector"].fillna("").astype(str)))
+        frm = (dict(zip(key, pd.to_datetime(sdf["sector_from"], errors="coerce")))
+               if "sector_from" in sdf.columns else {})
+        base = pd.Series(secids_ix.map(lab), index=panel.index).fillna("").astype(str)
+        from_ts = pd.Series(secids_ix.map(frm), index=panel.index)
+        in_window = from_ts.isna() | (begins_s >= from_ts)
+        sector = base.where(in_window, "")
+        first_bar = begins_s.groupby(secids_ix).min()
+        gated = []
+        for sec, fb in first_bar.items():
+            f = frm.get(str(sec))
+            if lab.get(str(sec), "") and pd.notna(f) and pd.Timestamp(f) > fb:
+                lost = int(((secids_ix == sec) & (begins_s < pd.Timestamp(f)).to_numpy()).sum())
+                gated.append((str(sec), lab[str(sec)], str(pd.Timestamp(f).date()),
+                              str(fb.date()), lost))
+        if gated:
+            print("  sector FROM-gated (whole-market before index membership):")
+            for sc, lb, ff, fbb, lost in sorted(gated):
+                print(f"    {sc} [{lb}] FROM {ff} > first bar {fbb}: "
+                      f"{lost} early bars -> whole-market")
+    panel["sector"] = sector.astype(str)
     return panel
 
 

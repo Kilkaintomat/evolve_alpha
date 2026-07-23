@@ -14,5 +14,5 @@ from helper import RANK, TS_ARGMAX, DECAYLINEAR
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")  # цены закрытия
     vw = panel["vwap"].unstack("secid")  # средневзвешенная цена дня (vwap)
-    dl = DECAYLINEAR(RANK(TS_ARGMAX(c, 30)), 2).replace(0.0, np.nan)  # свежесть 30-дн. максимума (защита от 0)
+    dl = DECAYLINEAR(RANK(30 - TS_ARGMAX(c, 30)), 2).replace(0.0, np.nan)  # WorldQuant ts_argmax = индекс 30-дн. максимума от старшего бара (защита от 0)
     return 0.0 - ((c - vw) / dl)  # минус отклонение close от vwap, нормированное свежестью максимума

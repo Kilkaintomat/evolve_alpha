@@ -22,10 +22,12 @@ _WARMUP_DATES = int(os.environ.get("ALPHA_WARMUP_DATES", "300"))
 
 # Columns a factor candidate may read. Realized forward returns are never included; the
 # total-return benchmark (mcftrr) is held out of the factor view and loaded separately for
-# the champion report.
+# the champion report. `cap` (close x as-of shares) and `sector` (MOEX sector-index
+# membership, string; empty where a name has no sector) are exposed for the Alpha101
+# formulas that need market cap / IndNeutralize; both carry no forward information.
 _EXPOSED_COLUMNS: tuple[str, ...] = (
     "close", "adj_close", "ret", "dividend", "div_yield", "shares_factor",
-    "open", "high", "low", "volume", "value", "vwap", "turnover",
+    "open", "high", "low", "volume", "value", "vwap", "turnover", "cap", "sector",
     "imoex", "mkt_ret", "usdrub", "ruonia", "brent",
 )
 _REALIZED_COLUMNS: tuple[str, ...] = ("fwd_ret", "fwd_resid", "target", "future_ret")

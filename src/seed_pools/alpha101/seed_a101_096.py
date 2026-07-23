@@ -24,5 +24,5 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     tc = TS_RANK(c, 7)
     ta = TS_RANK(adv60, 4)
     corrB = tc.rolling(3, min_periods=3).corr(ta, pairwise=False)  # 3-дн. корр. (окно<5, инлайн)
-    b = TS_RANK(DECAYLINEAR(TS_ARGMAX(corrB, 12), 14), 13)
+    b = TS_RANK(DECAYLINEAR(12 - TS_ARGMAX(corrB, 12), 14), 13)  # WorldQuant ts_argmax = индекс максимума от старшего бара
     return GREATER(a, b) * -1.0  # минус максимум сглаженных корреляций vwap/volume и close/adv

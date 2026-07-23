@@ -14,7 +14,7 @@ import pandas as pd
 
 __all__ = [
     "COVARIANCE", "SIGNEDPOWER", "PRODUCT", "SLOPE_T", "RSQUARE_T", "RESI_T",
-    "QUANTILE", "GREATER", "LESS", "IMAX", "IMIN",
+    "QUANTILE", "GREATER", "LESS", "INDNEUTRALIZE", "IMAX", "IMIN",
     "SMA_CN", "WMA_CN", "COUNT", "SUMIF", "HIGHDAY", "LOWDAY", "REGRESI",
 ]
 
@@ -95,6 +95,45 @@ def GREATER(x, y):
 def LESS(x, y):
     """Elementwise minimum of x and y (scalar y allowed)."""
     return np.minimum(x, y)
+
+
+def INDNEUTRALIZE(x, groups=None):
+    """WorldQuant IndNeutralize(x, group): cross-sectionally demean x within each group.
+
+    Kakushadze 2016 (arXiv:1601.00991): IndNeutralize(x, g) subtracts, per bar, the mean of
+    x within group g. `groups` selects the grouping of x's secid columns:
+      * None                    -> whole universe as one group (plain cross-sectional demean);
+      * Series / dict           -> a static secid->sector map (same sector every bar);
+      * DataFrame (bar x secid) -> a PER-BAR sector label. Used for the FROM-gated MOEX
+        ``sector`` column, where a name is whole-market before it joins its sector index.
+    Cells with no/empty ("") sector on a bar fall back to whole-market demeaning for that bar.
+    MOEX has no industry field, so `groups` is the MOEX sector-index membership
+    (scripts/fetch_sector.py, panel column ``sector``). Rank-only uses are unchanged within a
+    group (a per-group constant shift preserves order); TS_CORR/DELTA/TS_RANK see the demeaned
+    series and do change."""
+    if not isinstance(x, pd.DataFrame):
+        return x - x.mean()
+    if groups is None:
+        return x.sub(x.mean(axis=1), axis=0)
+
+    mkt = x.mean(axis=1)  # per-bar whole-market mean = the fallback
+    if isinstance(groups, pd.DataFrame):
+        gf = groups.reindex(index=x.index, columns=x.columns)
+    else:
+        g = pd.Series(groups).reindex(x.columns)
+        gf = pd.DataFrame(np.repeat(g.to_numpy()[None, :], len(x), axis=0),
+                          index=x.index, columns=x.columns)
+    empty = gf.isna() | (gf.astype(str).isin(("", "nan")))
+    out = x.sub(mkt, axis=0)  # everyone starts at whole-market demean; sector cells overwritten
+    labels = [s for s in pd.unique(gf.where(~empty).to_numpy().ravel())
+              if isinstance(s, str) and s != ""]
+    for s in labels:
+        m = (gf == s) & ~empty
+        mv = m & x.notna()
+        cnt = mv.sum(axis=1)
+        grp_mean = x.where(mv).sum(axis=1) / cnt.where(cnt > 0)
+        out = out.mask(m, x.sub(grp_mean, axis=0))
+    return out
 
 
 # --- index-of-extreme inside the window vs bars-since-extreme -------------------

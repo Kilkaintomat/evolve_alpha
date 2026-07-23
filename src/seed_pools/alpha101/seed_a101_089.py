@@ -1,14 +1,22 @@
-"""Alpha#89 (Kakushadze 2016): inapplicable-missing-field (industry classification).
+"""Alpha#89 (Kakushadze 2016): (Ts_Rank(decay_linear(correlation(((low * 0.967285) + (low * (1 - 0.967285))), adv10, 6.94279), 5.51607), 3.79744) - Ts_Rank(decay_linear(delta(IndNeutralize(vwap, IndClass.industry), 3.48158), 10.1466), 15.3012)).
 
-Formula: (Ts_Rank(decay_linear(correlation(((low * 0.967285) + (low * (1 - 0.967285))), adv10, 6.94279), 5.51607), 3.79744) - Ts_Rank(decay_linear(delta(IndNeutralize(vwap, IndClass.industry), 3.48158), 10.1466), 15.3012)).
-Data: none — this formula needs industry classification, absent from the MOEX panel; the harness records it as inapplicable-missing-field, not an execution error.
+Data: low, vwap, value. IndNeutralize by per-bar MOEX sector (panel column 'sector', FROM-gated via scripts/fetch_sector.py); whole-market fallback where a name has no sector on a bar. adv{d}=TS_MEAN(value, d).
 Source: arXiv:1601.00991 Appendix A.
 """
 from __future__ import annotations
 
 import pandas as pd
 
+from helper import TS_RANK, DECAYLINEAR, TS_CORR, TS_MEAN, DELTA
+from seed_pools.ops import INDNEUTRALIZE
+
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
-    # Требуется отраслевая классификация (industry/sector/subindustry), которого нет в панели MOEX — возвращаем all-NaN wide-фрейм.
-    return panel["close"].unstack("secid") * float("nan")
+    lo = panel["low"].unstack("secid")
+    vw = panel["vwap"].unstack("secid")
+    val = panel["value"].unstack("secid")
+    sec = panel["sector"].unstack("secid")
+    mix = lo * 0.967285 + lo * (1 - 0.967285)
+    t1 = TS_RANK(DECAYLINEAR(TS_CORR(mix, TS_MEAN(val, 10), 6), 5), 3)
+    t2 = TS_RANK(DECAYLINEAR(DELTA(INDNEUTRALIZE(vw, sec), 3), 10), 15)
+    return t1 - t2

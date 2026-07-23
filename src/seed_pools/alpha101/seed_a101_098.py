@@ -18,6 +18,6 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     adv15 = TS_MEAN(val, 15)
     corr4 = vw.rolling(4, min_periods=4).corr(TS_SUM(adv5, 26), pairwise=False)  # 4-дн. корр. (окно<5, инлайн)
     p1 = RANK(DECAYLINEAR(corr4, 7))
-    inner = TS_RANK(TS_ARGMIN(TS_CORR(RANK(o), RANK(adv15), 20), 8), 6)
+    inner = TS_RANK(8 - TS_ARGMIN(TS_CORR(RANK(o), RANK(adv15), 20), 8), 6)  # WorldQuant ts_argmin = индекс минимума от старшего бара
     p2 = RANK(DECAYLINEAR(inner, 8))
     return p1 - p2  # разность сглаженных корреляций vwap/adv и позиции open/adv

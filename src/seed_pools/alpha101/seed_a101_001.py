@@ -23,4 +23,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     r = c.pct_change(fill_method=None)  # доходность close-to-close (без forward-fill)
     base = _ite(r < 0, TS_STD(r, 20), c)  # при r<0 берём 20-дн. волатильность, иначе close
     sp = SIGNEDPOWER(base, 2.0)  # знаковая степень 2
-    return RANK(TS_ARGMAX(sp, 5)) - 0.5  # ранг дня максимума знак-квадрата за 5 дней, центрируем на 0
+    return RANK(5 - TS_ARGMAX(sp, 5)) - 0.5  # WorldQuant ts_argmax = индекс максимума от старшего бара (окно - «баров назад»); ранг за 5 дней, центр на 0
