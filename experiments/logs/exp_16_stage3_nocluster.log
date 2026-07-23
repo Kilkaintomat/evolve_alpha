@@ -1,0 +1,32 @@
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+loaded 78 archived factors from exp_16; n_trials=1328; criterion=calmar; combiner=auto
+stage2 admitted 25 candidates (mode=soft)
+clustering BYPASSED (--no-cluster): 25 candidates admitted as-is
+factor_library (25 cluster reps of 25 candidates, corr_cut=0.7, book=long): ['00f05f38', '9515c3be', 'c44fe834', 'e2a83893', 'f64a0daf', '69713bbc', '3b6aaf1c', 'bb37b672', '0d8b6619', '536aee47', '0f3404d6', 'bc979656', '9198e191', '8176d0b9', '3c2aff8f', 'fca7fa3f', 'c6a6d83f', 'b8f38d9f', 'f2f3e501', '08ac93e1', '1ed513a2', 'b88d8eda', 'da5ac8d4', '63d65f68', '14fd9e1c']
+  combiner[ic_blend        ] V2 calmar=+10.664 (V1 +0.434)
+  combiner[ic_blend_rolling] V2 calmar=+12.755 (V1 +0.440)
+  combiner[ridge_a1.0      ] V2 calmar=+4.387 (V1 +0.037)
+  combiner[lgbm_7l         ] V2 calmar=+4.450 (V1 +0.369)
+combiner chosen (default-with-margin on V2): ic_blend_rolling (calmar=+12.755)
+
+=== COMBINER COMPARISON (selection window 2020-01-01 .. 2022-12-31, book=long, ladder fit on TRAIN) ===
+  book[ic_blend        ] calmar=+0.43 sharpe=+0.47 pnl=+64.4% mdd=41.5%
+  LS[ic_blend      ]         calmar=+1.09 sharpe=+1.57 vs_cash=+1.14 pnl=+71.5% beta=-0.02
+  book[ic_blend_rolling] calmar=+0.44 sharpe=+0.49 pnl=+67.7% mdd=42.6%
+  LS[ic_blend_rolling]       calmar=+1.02 sharpe=+1.46 vs_cash=+1.03 pnl=+65.2% beta=-0.02
+  book[ridge_a1.0      ] calmar=+0.04 sharpe=+0.03 pnl=+5.7% mdd=50.6%
+  LS[ridge_a1.0    ]         calmar=+0.17 sharpe=+0.33 vs_cash=-0.15 pnl=+9.6% beta=+0.02
+  book[lgbm_7l         ] calmar=+0.37 sharpe=+0.42 pnl=+56.0% mdd=43.2%
+  LS[lgbm_7l       ]         calmar=+0.45 sharpe=+0.89 vs_cash=+0.33 pnl=+26.7% beta=-0.00
+
+=== RESEARCH (walk-forward 2014-01-01 .. 2023-12-31, combiner=ic_blend_rolling) ===
+research[close]              calmar=+0.64 sharpe=+0.91 pnl=+1272.2% mdd=47.0% cash=1% k~16
+research[vwap]               calmar=+0.60 sharpe=+0.86 pnl=+1111.1% mdd=47.0% cash=1% k~18
+research[0.10% fee]          calmar=+0.49 sharpe=+0.68 pnl=+720.1% mdd=47.6% cash=1% k~18
+research[0.30% fee]          calmar=+0.32 sharpe=+0.42 pnl=+359.3% mdd=51.0% cash=1% k~20
+LS-diag research             calmar=+0.13 sharpe=+0.49 vs_cash=+0.03 pnl=+51.0% beta=-0.04
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.claude/worktrees/agent-a55ada59ae2ff34a2/experiments/exp_16/champion/research_metrics.json (+ daily_*.csv)

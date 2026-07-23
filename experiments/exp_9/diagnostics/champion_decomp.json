@@ -1,0 +1,165 @@
+{
+  "reproduced_bit_for_bit": false,
+  "equity_max_abs_diff_rub": 2.384185791015625e-07,
+  "cash_identity_max_abs_rub": 4.1909515857696533e-07,
+  "annualized_contribution_frac": {
+    "ruonia_pnl": 0.17238982233699993,
+    "div_long": 0.10328669410714518,
+    "div_short": -0.01395331924708567,
+    "borrow_cost": -0.19100051440367513,
+    "fee": -0.0347693817126034,
+    "price_pnl": 0.08477264333105215
+  },
+  "yearly_contribution_frac": {
+    "2024": {
+      "ruonia_pnl": 0.1697190432,
+      "div_long": 0.108735807,
+      "div_short": -0.0274401108,
+      "borrow_cost": -0.1864536592,
+      "fee": -0.0342504453,
+      "price_pnl": 0.1732423695
+    },
+    "2025": {
+      "ruonia_pnl": 0.1868428284,
+      "div_long": 0.1128139403,
+      "div_short": -0.0064465216,
+      "borrow_cost": -0.2069817617,
+      "fee": -0.0352742485,
+      "price_pnl": -0.1003009157
+    },
+    "2026": {
+      "ruonia_pnl": 0.0620991255,
+      "div_long": 0.029289367,
+      "div_short": 0.0,
+      "borrow_cost": -0.0704229713,
+      "fee": -0.0149152332,
+      "price_pnl": 0.1329349657
+    }
+  },
+  "gross_frac_mean": 1.9780809780724917,
+  "long_mv_frac_mean": 0.9953238062301943,
+  "short_mv_frac_mean": 0.9827571718422974,
+  "n_long_mean": 14.460032626427406,
+  "n_short_mean": 14.460032626427406,
+  "turnover_ann": 115.69034473751076,
+  "fees_total_rub": 97963651.28805992,
+  "top_k_schedule_counts": {
+    "10": 13,
+    "20": 5,
+    "30": 3
+  },
+  "stored_fee_sweep": {
+    "holdout_close": {
+      "calmar": 0.5473900548412246,
+      "sharpe": -0.3632217370268917,
+      "sortino": -0.461978122591894,
+      "max_drawdown": 0.21068456202221153,
+      "net_pnl": 0.3040895783122408,
+      "cagr": 0.1153266339595378,
+      "mean_cash_frac": 0.987433365612103,
+      "mean_n_held": 28.920065252854812,
+      "fees_total": 97963651.28805992,
+      "days": 613,
+      "capacity": {
+        "max_position_rub": 140011764.63530415,
+        "adv_p10_rub": 156435276.54,
+        "participation_vs_p10_adv": 0.8950140130285997,
+        "flagged": true
+      },
+      "params_schedule_tail": [
+        {
+          "minitest_start": "2026-02-17",
+          "top_k": 10,
+          "threshold": 0.01
+        },
+        {
+          "minitest_start": "2026-04-01",
+          "top_k": 10,
+          "threshold": 0.01
+        },
+        {
+          "minitest_start": "2026-05-14",
+          "top_k": 10,
+          "threshold": 0.01
+        }
+      ]
+    },
+    "holdout_close_10bps": {
+      "calmar": 0.08652262728272248,
+      "sharpe": -0.9382624759510241,
+      "sortino": -1.1757785016880327,
+      "max_drawdown": 0.2887296397160958,
+      "net_pnl": 0.06186012392665674,
+      "cagr": 0.024981647002630503,
+      "mean_cash_frac": 0.9863283889213107,
+      "mean_n_held": 31.07340946166395,
+      "fees_total": 281662334.2904744,
+      "days": 613,
+      "capacity": {
+        "max_position_rub": 128841745.10691836,
+        "adv_p10_rub": 156435276.54,
+        "participation_vs_p10_adv": 0.8236105561137544,
+        "flagged": true
+      },
+      "params_schedule_tail": [
+        {
+          "minitest_start": "2026-02-17",
+          "top_k": 10,
+          "threshold": 0.01
+        },
+        {
+          "minitest_start": "2026-04-01",
+          "top_k": 10,
+          "threshold": 0.01
+        },
+        {
+          "minitest_start": "2026-05-14",
+          "top_k": 10,
+          "threshold": 0.01
+        }
+      ]
+    },
+    "holdout_close_30bps": {
+      "calmar": -0.4020179639910581,
+      "sharpe": -2.6361109224214836,
+      "sortino": -3.2164249500281885,
+      "max_drawdown": 0.4454828643745864,
+      "net_pnl": -0.38124632095267796,
+      "cagr": -0.1790921141287759,
+      "mean_cash_frac": 0.9830737114252757,
+      "mean_n_held": 33.94127243066884,
+      "fees_total": 624257854.4156096,
+      "days": 613,
+      "capacity": {
+        "max_position_rub": 103676625.54838648,
+        "adv_p10_rub": 156435276.54,
+        "participation_vs_p10_adv": 0.6627445410107144,
+        "flagged": true
+      },
+      "params_schedule_tail": [
+        {
+          "minitest_start": "2026-02-17",
+          "top_k": 20,
+          "threshold": 0.01
+        },
+        {
+          "minitest_start": "2026-04-01",
+          "top_k": 20,
+          "threshold": 0.01
+        },
+        {
+          "minitest_start": "2026-05-14",
+          "top_k": 20,
+          "threshold": 0.01
+        }
+      ]
+    }
+  },
+  "stored_capacity": {
+    "max_position_rub": 140011764.63530415,
+    "adv_p10_rub": 156435276.54,
+    "participation_vs_p10_adv": 0.8950140130285997,
+    "flagged": true
+  },
+  "note_cash_frac": "~99% cash is partly mechanical for an LS book: short-sale proceeds sit in cash (cash \u2248 equity + short_mv \u2212 long_mv); judge exposure by gross_frac, not cash_frac"
+}

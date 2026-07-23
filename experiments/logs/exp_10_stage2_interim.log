@@ -1,0 +1,298 @@
+# Experiment exp_10
+
+- programs stored: 1407
+- valid factors: 342  (seeds 29, evolved 313)
+- best fitness: 2.997  (e8650f89, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | e8650f89 | evolved | e8650f89 | +2.997 | +299.7% | +1.549 | +4.673 | 0.056 | +2.93 | +0.0226 | 4.01 | 3.6 | 0.921 | 21 | 0.82 |
+| 2 | d40da2d2 | evolved | d40da2d2 | +2.994 | +299.4% | +1.556 | +3.970 | 0.065 | +2.93 | +0.0217 | 3.88 | 4.1 | 0.922 | 21 | 0.82 |
+| 3 | cfae58c7 | evolved | cfae58c7 | +2.945 | +294.5% | +1.521 | +4.179 | 0.062 | +2.85 | +0.0215 | 3.83 | 3.8 | 0.921 | 21 | 0.82 |
+| 4 | 8f476b19 | evolved | 8f476b19 | +2.899 | +289.9% | +1.455 | +3.519 | 0.072 | +2.46 | +0.0243 | 4.26 | 4.5 | 0.929 | 18 | 0.81 |
+| 5 | 2e72ebef | evolved | 2e72ebef | +2.768 | +276.8% | +1.453 | +3.330 | 0.074 | +2.79 | +0.0202 | 3.64 | 3.8 | 0.927 | 22 | 0.82 |
+| 6 | 2989cb9a | evolved | 2989cb9a | +2.765 | +276.5% | +1.450 | +3.402 | 0.073 | +2.59 | +0.0217 | 3.79 | 4.5 | 0.936 | 21 | 0.82 |
+| 7 | a9b97c17 | evolved | a9b97c17 | +2.753 | +275.3% | +1.443 | +3.535 | 0.070 | +2.53 | +0.0220 | 3.87 | 4.7 | 0.934 | 21 | 0.82 |
+| 8 | 2506e2e2 | evolved | 2506e2e2 | +2.751 | +275.1% | +1.454 | +3.241 | 0.076 | +2.59 | +0.0222 | 3.93 | 4.7 | 0.927 | 21 | 0.82 |
+| 9 | 24dfe0a4 | evolved | 24dfe0a4 | +2.745 | +274.5% | +1.449 | +3.223 | 0.076 | +2.80 | +0.0221 | 3.92 | 5.6 | 0.922 | 24 | 0.82 |
+| 10 | 1e4160a1 | evolved | 1e4160a1 | +2.738 | +273.8% | +1.390 | +1.850 | 0.133 | +1.85 | +0.0276 | 3.66 | 27.4 | 0.965 | 18 | 0.52 |
+| 11 | 12ff4d2a | evolved | 12ff4d2a | +2.735 | +273.5% | +1.497 | +2.717 | 0.091 | +2.67 | +0.0172 | 2.83 | 5.8 | 0.950 | 20 | 0.84 |
+| 12 | dfe9825b | evolved | dfe9825b | +2.685 | +268.5% | +1.421 | +3.291 | 0.074 | +2.54 | +0.0227 | 3.98 | 6.2 | 0.924 | 24 | 0.82 |
+| 13 | 2a27e255 | evolved | 2a27e255 | +2.683 | +268.3% | +1.348 | +1.788 | 0.136 | +1.77 | +0.0301 | 3.93 | 12.2 | 0.966 | 17 | 0.51 |
+| 14 | 97a79e6e | evolved | 97a79e6e | +2.683 | +268.3% | +1.348 | +1.788 | 0.136 | +1.77 | +0.0301 | 3.93 | 12.2 | 0.966 | 18 | 0.51 |
+| 15 | 2bc1e484 | evolved | 2bc1e484 | +2.681 | +268.1% | +1.391 | +3.029 | 0.080 | +2.55 | +0.0223 | 3.98 | 4.7 | 0.921 | 17 | 0.82 |
+
+wrote experiments/exp_10
+<factor>:65: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:66: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:65: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:66: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:65: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:66: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:66: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:67: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:66: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:67: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:66: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:67: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:64: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:65: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:64: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:65: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:64: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:65: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:55: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:61: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:81: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:55: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:61: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:81: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:55: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:61: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:81: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:74: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:80: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:87: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:103: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:74: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:80: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:87: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:103: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:74: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:80: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:87: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:103: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:62: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:68: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:75: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:96: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:62: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:68: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:75: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:96: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:62: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:68: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:75: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:96: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:60: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:64: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:68: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:76: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:60: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:64: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:68: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:76: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:60: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:64: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:68: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:76: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:20: FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead. To opt-in to the future behavior, set `pd.set_option('future.no_silent_downcasting', True)`
+<factor>:20: FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead. To opt-in to the future behavior, set `pd.set_option('future.no_silent_downcasting', True)`
+<factor>:20: FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead. To opt-in to the future behavior, set `pd.set_option('future.no_silent_downcasting', True)`
+<factor>:23: FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead. To opt-in to the future behavior, set `pd.set_option('future.no_silent_downcasting', True)`
+<factor>:23: FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead. To opt-in to the future behavior, set `pd.set_option('future.no_silent_downcasting', True)`
+<factor>:23: FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead. To opt-in to the future behavior, set `pd.set_option('future.no_silent_downcasting', True)`
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+<factor>:65: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:66: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:66: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:67: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:64: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:65: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:97: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:55: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:61: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:81: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:82: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:81: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:82: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:80: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:60: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:64: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:68: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:76: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:20: FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead. To opt-in to the future behavior, set `pd.set_option('future.no_silent_downcasting', True)`
+<factor>:23: FutureWarning: Downcasting object dtype arrays on .fillna, .ffill, .bfill is deprecated and will change in a future version. Call result.infer_objects(copy=False) instead. To opt-in to the future behavior, set `pd.set_option('future.no_silent_downcasting', True)`
+<factor>:63: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/statsmodels/regression/linear_model.py:955: RuntimeWarning: divide by zero encountered in log
+  llf = -nobs2*np.log(2*np.pi) - nobs2*np.log(ssr / nobs) - nobs2
+AST dedup: dropped 132 structural clone(s) at threshold 0.95:
+  d40da2d2 ~ e8650f89 (sim 1.00)
+  cfae58c7 ~ e8650f89 (sim 1.00)
+  8f476b19 ~ e8650f89 (sim 1.00)
+  2e72ebef ~ e8650f89 (sim 1.00)
+  2989cb9a ~ e8650f89 (sim 1.00)
+  a9b97c17 ~ e8650f89 (sim 1.00)
+  2506e2e2 ~ e8650f89 (sim 1.00)
+  24dfe0a4 ~ e8650f89 (sim 1.00)
+  1e4160a1 ~ e8650f89 (sim 1.00)
+  12ff4d2a ~ e8650f89 (sim 1.00)
+  dfe9825b ~ e8650f89 (sim 1.00)
+  2a27e255 ~ e8650f89 (sim 1.00)
+  97a79e6e ~ e8650f89 (sim 1.00)
+  2bc1e484 ~ e8650f89 (sim 1.00)
+  23449dff ~ e8650f89 (sim 1.00)
+  f86f9fff ~ e8650f89 (sim 1.00)
+  e198b27f ~ e8650f89 (sim 1.00)
+  1f5f2f02 ~ e8650f89 (sim 1.00)
+  b493fcec ~ e8650f89 (sim 1.00)
+  568c9362 ~ e8650f89 (sim 1.00)
+  3dffe1d3 ~ e8650f89 (sim 1.00)
+  9df2145f ~ e8650f89 (sim 1.00)
+  0e4dc304 ~ e8650f89 (sim 1.00)
+  08ece9d7 ~ e8650f89 (sim 1.00)
+  2328438c ~ e8650f89 (sim 1.00)
+  b6a4081f ~ e8650f89 (sim 1.00)
+  1d9c66b6 ~ e8650f89 (sim 1.00)
+  72d093bc ~ e8650f89 (sim 1.00)
+  126707e8 ~ e8650f89 (sim 1.00)
+  de3810ea ~ e8650f89 (sim 1.00)
+  ea48b34e ~ e8650f89 (sim 1.00)
+  0b8b6cb4 ~ e8650f89 (sim 1.00)
+  7d6755ba ~ e8650f89 (sim 1.00)
+  437c1c03 ~ e8650f89 (sim 1.00)
+  f7aecd53 ~ e8650f89 (sim 1.00)
+  ec24f224 ~ e8650f89 (sim 1.00)
+  66a542a0 ~ e8650f89 (sim 1.00)
+  03d4e552 ~ e8650f89 (sim 1.00)
+  c2d72489 ~ e8650f89 (sim 1.00)
+  56c28186 ~ e8650f89 (sim 1.00)
+  7ef2a5a1 ~ e8650f89 (sim 1.00)
+  986c5645 ~ e8650f89 (sim 1.00)
+  fd45c555 ~ e8650f89 (sim 1.00)
+  5317bfcb ~ e8650f89 (sim 1.00)
+  953bb2ac ~ e8650f89 (sim 1.00)
+  8d2ff104 ~ e8650f89 (sim 1.00)
+  fe363f8f ~ e8650f89 (sim 1.00)
+  0e7daf0d ~ e8650f89 (sim 1.00)
+  312bf91b ~ e8650f89 (sim 1.00)
+  fbb3e2c7 ~ e8650f89 (sim 1.00)
+  2a67b7e1 ~ e8650f89 (sim 1.00)
+  8c4cb134 ~ e8650f89 (sim 1.00)
+  1c74c4fe ~ e8650f89 (sim 1.00)
+  f4d0f535 ~ e8650f89 (sim 1.00)
+  ca8206d3 ~ e8650f89 (sim 1.00)
+  95e82252 ~ e8650f89 (sim 1.00)
+  c3951140 ~ e8650f89 (sim 1.00)
+  55938cef ~ e8650f89 (sim 1.00)
+  daa5d98a ~ e8650f89 (sim 1.00)
+  e0833633 ~ e8650f89 (sim 1.00)
+  8433ef00 ~ e8650f89 (sim 1.00)
+  172bfe81 ~ e8650f89 (sim 1.00)
+  b82cc713 ~ e8650f89 (sim 1.00)
+  163bd827 ~ e8650f89 (sim 1.00)
+  651c9219 ~ e8650f89 (sim 1.00)
+  688cf249 ~ 2f127234 (sim 0.96)
+  3a637b6b ~ 7e699f73 (sim 0.98)
+  26a3476f ~ e8650f89 (sim 1.00)
+  ceaf0772 ~ e8650f89 (sim 1.00)
+  9a4e9bdb ~ e8650f89 (sim 1.00)
+  012caaf2 ~ e8650f89 (sim 1.00)
+  05479363 ~ e8650f89 (sim 1.00)
+  a0450e4d ~ e8650f89 (sim 1.00)
+  b68f1f2e ~ 542f9718 (sim 1.00)
+  04dd9342 ~ e8650f89 (sim 1.00)
+  47036ffd ~ e8650f89 (sim 1.00)
+  a8965c3f ~ e8650f89 (sim 1.00)
+  c1529275 ~ e8650f89 (sim 1.00)
+  15dbae01 ~ e8650f89 (sim 1.00)
+  61850268 ~ e8650f89 (sim 1.00)
+  249b71c0 ~ 1f856154 (sim 0.97)
+  0474a3a5 ~ e8650f89 (sim 1.00)
+  62cd322f ~ e8650f89 (sim 1.00)
+  366ba29b ~ e8650f89 (sim 1.00)
+  78f42242 ~ e8650f89 (sim 1.00)
+  281945a0 ~ 542f9718 (sim 1.00)
+  55d681c9 ~ e8650f89 (sim 1.00)
+  d0299ed4 ~ e8650f89 (sim 1.00)
+  10e15d3d ~ e8650f89 (sim 1.00)
+  6f30ad54 ~ e8650f89 (sim 1.00)
+  7f4e394b ~ e8650f89 (sim 1.00)
+  096f4040 ~ e8650f89 (sim 1.00)
+  36effb30 ~ e8650f89 (sim 1.00)
+  8c53d4ce ~ e8650f89 (sim 1.00)
+  c14c08c4 ~ 936d3efb (sim 1.00)
+  6800da28 ~ e8650f89 (sim 1.00)
+  511c82c4 ~ e8650f89 (sim 1.00)
+  54680abe ~ e8650f89 (sim 1.00)
+  a4dc3895 ~ e8650f89 (sim 1.00)
+  d5bf24d5 ~ 698a524b (sim 0.97)
+  138f7d33 ~ 936d3efb (sim 0.98)
+  e4f45cae ~ e8650f89 (sim 1.00)
+  52eb706d ~ e8650f89 (sim 1.00)
+  d4320982 ~ 17501ab2 (sim 0.96)
+  65b7d645 ~ 558ae9fa (sim 1.00)
+  1c621e30 ~ e8650f89 (sim 1.00)
+  e9539f32 ~ e8650f89 (sim 1.00)
+  f7d19191 ~ e8650f89 (sim 1.00)
+  e2ee1f74 ~ e8650f89 (sim 1.00)
+  601583ee ~ e8650f89 (sim 1.00)
+  a2622109 ~ e8650f89 (sim 1.00)
+  30000997 ~ 6169a86f (sim 0.95)
+  4435d0e1 ~ e8650f89 (sim 1.00)
+  43fff6f2 ~ e8650f89 (sim 1.00)
+  05773d29 ~ e8650f89 (sim 1.00)
+  857a7bed ~ e8650f89 (sim 1.00)
+  c3ce4f48 ~ e8650f89 (sim 1.00)
+  e6e9f788 ~ e8650f89 (sim 1.00)
+  f8ece1db ~ e8650f89 (sim 1.00)
+  b5d2e3f6 ~ e8650f89 (sim 1.00)
+  5656d1ee ~ e8650f89 (sim 1.00)
+  d8e181d1 ~ e8650f89 (sim 1.00)
+  482eb6e8 ~ e8650f89 (sim 1.00)
+  2575d3a9 ~ e8650f89 (sim 1.00)
+  d11771c2 ~ e8650f89 (sim 1.00)
+  32a85a0c ~ e8650f89 (sim 1.00)
+  052a2f85 ~ e8650f89 (sim 1.00)
+  1f184b1c ~ e8650f89 (sim 1.00)
+  f3dd04d0 ~ e8650f89 (sim 1.00)
+  1c433bfd ~ b3d56d09 (sim 0.95)
+  bd926efa ~ 5f8fe40b (sim 0.95)
+  ab741588 ~ 0d26d710 (sim 0.95)
+stage2: exp_10, 210 candidates, n_trials=1407, market=resid, strict=False
+  value-dedup: 59e86c9f ~ 1f856154 (|corr|>=0.995)
+  value-dedup: 542f9718 ~ 2f127234 (|corr|>=0.995)
+  value-dedup: 936d3efb ~ a96978c8 (|corr|>=0.995)
+  value-dedup: 17501ab2 ~ 3a7d4675 (|corr|>=0.995)
+  value-dedup: dc567127 ~ 8b3040a8 (|corr|>=0.995)
+  value-dedup: 2fca38ff ~ 8b3040a8 (|corr|>=0.995)
+  value-dedup: 2f140da2 ~ e85a8e7e (|corr|>=0.995)
+  value-dedup: d7fa9763 ~ 0d054e13 (|corr|>=0.995)
+  value-dedup: 80e4b578 ~ 626a79b4 (|corr|>=0.995)
+  value-dedup: b93e80a5 ~ 71ad6b2d (|corr|>=0.995)
+  value-dedup: 9978efdc ~ 71ad6b2d (|corr|>=0.995)
+  value-dedup: 278e74a1 ~ ea3a2083 (|corr|>=0.995)
+  value-dedup: 925891fc ~ 15161d60 (|corr|>=0.995)
+  value-dedup: 49da26b5 ~ 15161d60 (|corr|>=0.995)
+  value-dedup: ddd25051 ~ fd57df1a (|corr|>=0.995)
+  value-dedup: edf52532 ~ 58bd9e5a (|corr|>=0.995)
+  value-dedup: c39f5bbd ~ b98c1c6b (|corr|>=0.995)
+  value-dedup: bad3ebbd ~ b3d56d09 (|corr|>=0.995)
+  value-dedup: 120f736c ~ 10ba5b65 (|corr|>=0.995)
+  value-dedup: d937fc59 ~ 6217dfd6 (|corr|>=0.995)
+  value-dedup: bd017916 ~ ec58ab9d (|corr|>=0.995)
+multiplicity: 189 candidates -> 81 corr-clusters (DSR n=81); participation ratio 7.8; book=long_short
+no candidate clears the hard gates and --allow-fallback is not set: admitting nothing (pre-registered discipline).
+# Stage 2 report: exp_10
+
+- **GATE REGIME: RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates** (t>=2.0 + FDR q<=0.1 [relaxed], DSR>=0.5, IC-stability, autocorr>=0.7, fit-calmar>0.0 [deviation #10], stab9y>=0.6 [strict-only gate]; ADF diagnostic-only)
+- book: long_short; selection span: V1 2020-01-03..2022-12-30 (V2 2023 reserved for the combiner race)
+- candidates: 189; archive trials: 1407; corr-clusters (DSR n): 81; participation ratio: 7.8; criterion: calmar
+- pool PBO (CSCV, 81 cluster medoids): 0.260 (pass < 0.5); full-matrix: 0.254
+- mode: soft; admitted: 0
+
+| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | calmar(v1) | admissible |
+|----|------|----------|---------|------|--------|---------|----------|-------|------------|------------|
+| 4bc01b70 | LEAK | +4.48 | +0.73 | ok | 1.00 | 0.27 | 0.973 | - | +2.405 | no |
+| 8f8ce829 | ok | +4.28 | +0.40 | ok | 1.00 | 0.23 | 0.994 | momentum | +2.467 | no |
+| e43bcce5 | ok | +4.02 | +0.35 | ok | 0.78 | 0.09 | 0.989 | - | +1.117 | no |
+| db57211f | ok | +3.81 | +0.16 | ok | 0.78 | 0.03 | 0.996 | - | +1.212 | no |
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_10/stage2_report.json and .md; admitted 0 factors

@@ -1,0 +1,113 @@
+[postrun] waiting for evolution PID 593524 ...
+[postrun] evolution exited at Thu Jul  2 02:45:30 PM MSK 2026; final archive
+# Experiment exp_4
+
+- programs stored: 162
+- valid factors: 41  (seeds 10, evolved 31)
+- best fitness: 0.035  (f6603c53, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | f6603c53 | evolved | f6603c53 | +0.035 | +355.2% | +1.132 | +1.826 | 0.158 | +1.55 | +0.0349 | 5.43 | 40.0 | 0.977 | 6 | 0.74 |
+| 2 | e5172b08 | seed | seed_3_mom_12_7_echo | +0.033 | +383.8% | +1.202 | +1.943 | 0.155 | +1.67 | +0.0332 | 5.13 | 40.0 | 0.981 | 3 | 0.74 |
+| 3 | 8c90d850 | evolved | 8c90d850 | +0.032 | +323.4% | +1.030 | +1.348 | 0.202 | +1.41 | +0.0323 | 4.94 | 40.0 | 0.960 | 6 | 0.74 |
+| 4 | 271d09da | evolved | 271d09da | +0.032 | +397.7% | +1.154 | +1.493 | 0.206 | +1.49 | +0.0320 | 5.02 | 40.0 | 0.992 | 5 | 0.85 |
+| 5 | f49e704c | evolved | f49e704c | +0.029 | +335.8% | +1.106 | +1.835 | 0.152 | +1.52 | +0.0287 | 4.53 | 40.0 | 0.983 | 6 | 0.73 |
+| 6 | f5a960b6 | evolved | f5a960b6 | +0.028 | +347.1% | +1.116 | +1.510 | 0.188 | +1.54 | +0.0285 | 4.21 | 40.0 | 0.980 | 7 | 0.74 |
+| 7 | 98bec5a7 | seed | seed_54_shallow_mdd | +0.026 | +297.3% | +1.004 | +1.528 | 0.169 | +1.36 | +0.0264 | 3.99 | 40.0 | 0.999 | 3 | 0.74 |
+| 8 | c7384f00 | seed | seed_26_fip_mom | +0.026 | +349.2% | +1.124 | +1.557 | 0.183 | +1.53 | +0.0264 | 3.90 | 40.0 | 0.979 | 6 | 0.74 |
+| 9 | 7f8ccb52 | evolved | 7f8ccb52 | +0.026 | +258.5% | +0.912 | +1.491 | 0.159 | +1.22 | +0.0260 | 3.90 | 40.0 | 0.827 | 9 | 0.69 |
+| 10 | 3cb4f83a | evolved | 3cb4f83a | +0.026 | +318.7% | +1.094 | +1.737 | 0.155 | +1.45 | +0.0258 | 3.83 | 40.0 | 0.954 | 4 | 0.65 |
+| 11 | aa109cf4 | evolved | aa109cf4 | +0.025 | +461.0% | +1.385 | +2.151 | 0.155 | +1.83 | +0.0254 | 4.22 | 40.0 | 0.982 | 5 | 0.80 |
+| 12 | 47b7aeac | evolved | 47b7aeac | +0.025 | +302.7% | +1.030 | +1.648 | 0.159 | +1.34 | +0.0254 | 3.76 | 40.0 | 0.953 | 6 | 0.65 |
+| 13 | f940de5c | evolved | f940de5c | +0.024 | +493.9% | +1.357 | +2.176 | 0.159 | +1.96 | +0.0241 | 3.59 | 40.0 | 0.995 | 6 | 0.73 |
+| 14 | 649d82f0 | evolved | 649d82f0 | +0.023 | +384.8% | +1.188 | +2.166 | 0.139 | +1.68 | +0.0228 | 3.73 | 40.0 | 0.919 | 6 | 0.74 |
+| 15 | 4c24c595 | evolved | 4c24c595 | +0.022 | +365.6% | +1.155 | +1.917 | 0.153 | +1.56 | +0.0216 | 3.34 | 40.0 | 0.661 | 7 | 0.74 |
+
+wrote experiments/exp_4
+[postrun] stage2 (relaxed gates)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+<factor>:19: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+<factor>:18: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+AST dedup: dropped 2 structural clone(s) at threshold 0.95:
+  ada50115 ~ 4c24c595 (sim 1.00)
+  dfa1f2e6 ~ 4c24c595 (sim 0.95)
+stage2: exp_4, 39 candidates, n_trials=162, market=resid, strict=False
+# Stage 2 report: exp_4
+
+- candidates: 39; n_trials (DSR): 162; criterion: calmar
+- pool PBO (CSCV, val): 0.278 (pass < 0.5)
+- mode: soft; admitted: 5
+
+| id | leak | t_NW(val) | ICIR(val) | ADF | DSR(tv) | autocorr | style | calmar(val) | admissible |
+|----|------|-----------|-----------|-----|---------|----------|-------|-------------|------------|
+| 23dfba22 | ok | +7.27 | +0.238 | ok | 0.92 | 0.975 | - | +0.787 | YES |
+| aa0369db | ok | +5.94 | +0.188 | ok | 0.85 | 0.854 | reversal | +0.539 | YES |
+| 463d45d6 | ok | +5.77 | +0.188 | ok | 0.81 | 0.943 | - | +0.426 | YES |
+| 271d09da | ok | +5.15 | +0.183 | no | 0.99 | 0.989 | momentum | +0.546 | no |
+| d715ca14 | ok | +4.75 | +0.156 | ok | 0.95 | 0.996 | - | +0.479 | YES |
+| 98bec5a7 | ok | +4.49 | +0.148 | no | 0.99 | 0.998 | beta | +0.362 | no |
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_4/stage2_report.json and .md; admitted 5 factors
+[postrun] waiting for evolution PID 622621 ...

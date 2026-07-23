@@ -1,0 +1,32 @@
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+loaded 74 archived factors from exp_13; n_trials=1149; criterion=calmar; combiner=ic_blend_rolling
+stage2 admitted 15 candidates (mode=soft)
+factor_library (10 cluster reps of 15 candidates, corr_cut=0.7, book=long_short): ['7ecbabdd', '572c04a5', '62585b03', '7ba213fe', 'fb2b34c9', 'bdce013d', '45d201ff', '39bca9c3', '0f41ba13', '41568204']
+
+=== COMBINER COMPARISON (selection window 2022-01-01 .. 2023-12-31, book=long_short, ladder fit on TRAIN) ===
+  book[ic_blend        ] calmar=+1.42 sharpe=+0.98 pnl=+48.8% mdd=15.4%
+  LS[ic_blend      ]         calmar=+1.03 sharpe=+1.38 vs_cash=+1.38 pnl=+28.4% beta=-0.06
+  book[ic_blend_rolling] calmar=+1.16 sharpe=+0.83 pnl=+42.2% mdd=16.5%
+  LS[ic_blend_rolling]       calmar=+0.98 sharpe=+1.33 vs_cash=+1.33 pnl=+27.2% beta=-0.05
+  book[ridge_a1.0      ] calmar=+0.62 sharpe=+0.29 pnl=+24.2% mdd=18.3%
+  LS[ridge_a1.0    ]         calmar=+0.51 sharpe=+0.77 vs_cash=+0.77 pnl=+13.1% beta=+0.04
+  book[lgbm_7l         ] calmar=+3.76 sharpe=+2.24 pnl=+89.8% mdd=10.0%
+  LS[lgbm_7l       ]         calmar=+1.86 sharpe=+1.97 vs_cash=+1.97 pnl=+36.9% beta=-0.04
+
+=== RESEARCH (walk-forward 2014-01-01 .. 2023-12-31, combiner=ic_blend_rolling) ===
+research[close]              calmar=+0.41 sharpe=+0.42 pnl=+200.2% mdd=28.6% cash=100% k~13
+research[vwap]               calmar=+0.40 sharpe=+0.39 pnl=+186.9% mdd=28.1% cash=100% k~13
+research[0.10% fee]          calmar=+0.26 sharpe=+0.12 pnl=+108.2% mdd=29.5% cash=100% k~13
+research[0.30% fee]          calmar=-0.06 sharpe=-0.73 pnl=-27.0% mdd=53.6% cash=100% k~13
+LS-diag research             calmar=+0.13 sharpe=+0.54 vs_cash=+0.54 pnl=+54.8% beta=-0.06
+
+=== DEFERRED SAMPLE (2024-01-01 .. data end, locked) ===
+holdout[close]               calmar=+3.35 sharpe=+1.64 pnl=+102.5% mdd=10.0% cash=99% k~19
+holdout[vwap]                calmar=+2.97 sharpe=+1.40 pnl=+92.7% mdd=10.4% cash=100% k~19
+holdout[0.10% fee]           calmar=+2.94 sharpe=+1.33 pnl=+89.9% mdd=10.3% cash=99% k~19
+holdout[0.30% fee]           calmar=+1.90 sharpe=+0.43 pnl=+58.0% mdd=10.9% cash=100% k~19
+LS-diag holdout              calmar=+1.21 sharpe=+1.52 vs_cash=+1.52 pnl=+25.3% beta=-0.10
+best 7ecbabdd                calmar=+3.88 sharpe=+0.82 pnl=+68.8% mdd=6.2% cash=100% k~18
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_13/champion/test_metrics.json (+ daily_*.csv)

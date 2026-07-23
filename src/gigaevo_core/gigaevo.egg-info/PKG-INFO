@@ -1,0 +1,81 @@
+Metadata-Version: 2.4
+Name: gigaevo
+Version: 1.28.0
+Summary: Advanced evolutionary computation framework with MAP-Elites and DAG-based program execution
+Author-email: GigaEvo Team <team@gigaevo.ai>
+License: MIT
+Project-URL: Repository, https://github.com/gigaevo/gigaevo
+Project-URL: Documentation, https://gigaevo.readthedocs.io
+Project-URL: Issues, https://github.com/gigaevo/gigaevo/issues
+Project-URL: Changelog, https://github.com/gigaevo/gigaevo/blob/main/CHANGELOG.md
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Requires-Dist: redis>=4.5.0
+Requires-Dist: loguru>=0.7.0
+Requires-Dist: hydra-core>=1.3.0
+Requires-Dist: omegaconf>=2.3.0
+Requires-Dist: numpy>=2.0.0
+Requires-Dist: pydantic>=2.0.0
+Requires-Dist: psutil>=5.9.0
+Requires-Dist: fakeredis[lua]>=2.19.0
+Requires-Dist: orjson
+Requires-Dist: diffpatch
+Requires-Dist: openai>=1.0.0
+Requires-Dist: httpx>=0.27.0
+Requires-Dist: PyYAML>=6.0
+Requires-Dist: chromadb>=0.4.22
+Requires-Dist: sentence-transformers>=2.2.2
+Requires-Dist: rank-bm25>=0.2.2
+Requires-Dist: nltk>=3.8.1
+Requires-Dist: transformers>=4.36.2
+Requires-Dist: litellm>=1.16.11
+Requires-Dist: scikit-learn>=1.3.2
+Requires-Dist: tqdm>=4.65.0
+Requires-Dist: networkx
+Requires-Dist: scipy
+Requires-Dist: pandas
+Requires-Dist: wandb
+Requires-Dist: cloudpickle
+Requires-Dist: matplotlib
+Requires-Dist: pandas==2.2.2
+Requires-Dist: seaborn
+Requires-Dist: statsmodels
+Requires-Dist: tensorboardX
+Requires-Dist: python-dotenv
+Requires-Dist: click
+Requires-Dist: jinja2
+Requires-Dist: langgraph>=0.2.0
+Requires-Dist: langchain-core>=0.3.0
+Requires-Dist: langchain-openai>=0.2.0
+Requires-Dist: langchain>=0.3.0
+Requires-Dist: langfuse>=2.0.0
+Requires-Dist: scikit-learn
+Requires-Dist: optuna
+Requires-Dist: cma
+Requires-Dist: bm25s>=0.3.0
+Requires-Dist: PyStemmer>=3.0.0
+Provides-Extra: dev
+Requires-Dist: pre-commit; extra == "dev"
+Requires-Dist: python-semantic-release; extra == "dev"
+Provides-Extra: typing
+Requires-Dist: mypy>=1.10; extra == "typing"
+Requires-Dist: types-PyYAML; extra == "typing"
+Requires-Dist: types-redis; extra == "typing"
+Requires-Dist: types-psutil; extra == "typing"
+Provides-Extra: opt
+Requires-Dist: jax; extra == "opt"
+Requires-Dist: optax; extra == "opt"
+Provides-Extra: prompt
+Requires-Dist: nltk; extra == "prompt"
+Requires-Dist: emoji; extra == "prompt"
+Requires-Dist: syllapy; extra == "prompt"
+Requires-Dist: langdetect; extra == "prompt"
+Requires-Dist: immutabledict; extra == "prompt"
+Provides-Extra: test
+Requires-Dist: pytest>=8.0; extra == "test"
+Requires-Dist: pytest-asyncio>=0.23; extra == "test"
+Requires-Dist: pytest-cov>=5.0; extra == "test"
+Requires-Dist: pytest-timeout>=2.4; extra == "test"
+Requires-Dist: fakeredis[lua]>=2.19.0; extra == "test"
+Dynamic: license-file

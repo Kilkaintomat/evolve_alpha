@@ -1,0 +1,66 @@
+[postrun11] waiting for evolution PID 90619 ...
+[postrun11] waiting for evolution PID 134291 ...
+[postrun11] evolution exited at Fri Jul 10 04:22:46 AM MSK 2026; building archive
+# Experiment exp_11
+
+- programs stored: 1238
+- valid factors: 44  (seeds 8, evolved 36)
+- best fitness: 4.531  (9db27742, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | 9db27742 | evolved | 9db27742 | +4.531 | +88.4% | +0.031 | +0.224 | 0.368 | +0.03 | +0.0338 | 6.96 | 40.0 | 0.996 | 19 | 0.77 |
+| 2 | 2d684042 | evolved | 2d684042 | +4.445 | +115.7% | +0.206 | +0.508 | 0.199 | +0.26 | +0.0309 | 6.53 | 40.0 | 0.996 | 20 | 0.77 |
+| 3 | 8d0e812d | evolved | 8d0e812d | +4.355 | +111.3% | +0.160 | +0.466 | 0.210 | +0.17 | +0.0326 | 6.61 | 40.0 | 0.997 | 17 | 0.77 |
+| 4 | 6d894033 | evolved | 6d894033 | +4.311 | +170.2% | +0.428 | +0.533 | 0.248 | +0.49 | +0.0336 | 6.73 | 40.0 | 0.997 | 16 | 0.78 |
+| 5 | f5b0c5c6 | evolved | f5b0c5c6 | +3.854 | +35.3% | -0.300 | +0.094 | 0.410 | -0.32 | +0.0289 | 5.78 | 40.0 | 0.998 | 20 | 0.81 |
+| 6 | 43d13476 | evolved | 43d13476 | +3.786 | +116.7% | +0.182 | +0.356 | 0.285 | +0.23 | +0.0306 | 5.90 | 40.0 | 0.998 | 17 | 0.91 |
+| 7 | 5bede1e5 | evolved | 5bede1e5 | +3.745 | +142.4% | +0.370 | +0.802 | 0.146 | +0.48 | +0.0308 | 6.05 | 40.0 | 0.999 | 18 | 0.76 |
+| 8 | f0871966 | evolved | f0871966 | +3.693 | +114.9% | +0.193 | +0.483 | 0.208 | +0.24 | +0.0292 | 5.83 | 40.0 | 0.998 | 18 | 0.76 |
+| 9 | fab5aa03 | evolved | fab5aa03 | +3.636 | +25.6% | -0.454 | +0.077 | 0.377 | -0.50 | +0.0233 | 4.85 | 40.0 | 0.996 | 17 | 0.77 |
+| 10 | 64813574 | evolved | 64813574 | +3.483 | +139.9% | +0.330 | +0.880 | 0.131 | +0.44 | +0.0275 | 5.37 | 40.0 | 0.998 | 17 | 0.76 |
+| 11 | ee92bbb7 | evolved | ee92bbb7 | +3.210 | +159.9% | +0.375 | +0.407 | 0.312 | +0.43 | +0.0267 | 5.01 | 40.0 | 0.996 | 10 | 0.83 |
+| 12 | 6dc02586 | evolved | 6dc02586 | +2.649 | +46.8% | -0.178 | +0.115 | 0.429 | -0.19 | +0.0247 | 4.78 | 40.0 | 1.000 | 6 | 0.90 |
+| 13 | cb71dbff | evolved | cb71dbff | +2.450 | +66.0% | -0.120 | +0.171 | 0.382 | -0.14 | +0.0163 | 3.22 | 32.2 | 0.997 | 19 | 0.82 |
+| 14 | e0244257 | evolved | e0244257 | +2.342 | +91.1% | +0.049 | +0.446 | 0.189 | +0.06 | +0.0236 | 4.65 | 19.5 | 0.997 | 11 | 0.85 |
+| 15 | b1e0ac31 | evolved | b1e0ac31 | +2.245 | -3.7% | -0.736 | -0.012 | 0.381 | -0.81 | +0.0069 | 1.50 | 8.9 | 0.997 | 18 | 0.91 |
+
+wrote experiments/exp_11
+[postrun11] stage2 (ensemble gates, window 2022-01-01..2023-12-31)
+AST dedup: dropped 2 structural clone(s) at threshold 0.95:
+  a998d5f7 ~ 64813574 (sim 0.98)
+  284e1c4a ~ 14f9dc13 (sim 0.96)
+stage2: exp_11, 42 candidates, n_trials=1238, market=resid, strict=False
+multiplicity: 42 candidates -> 30 corr-clusters (DSR n=30); participation ratio 9.4; book=long_short
+# Stage 2 report: exp_11
+
+- **GATE REGIME: RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates** (t>=1.0 + FDR q<=0.25 [relaxed], DSR>=0.1, IC-stability, autocorr>=0.7, fit-calmar>0.0 [deviation #10], stab9y>=0.6 [strict-only gate]; ADF diagnostic-only)
+- book: long_short; selection span: V1 2022-01-03..2023-12-29 (V2 2023 reserved for the combiner race)
+- candidates: 42; archive trials: 1238; corr-clusters (DSR n): 30; participation ratio: 9.4; criterion: rank_icir
+- pool PBO (CSCV, 30 cluster medoids): 0.185 (pass < 0.5); full-matrix: 0.212
+- mode: soft; admitted: 6
+
+| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | rank_icir(v1) | admissible |
+|----|------|----------|---------|------|--------|---------|----------|-------|------------|------------|
+| 8d0e812d | LEAK | +4.22 | +0.47 | ok | 1.00 | 0.21 | 0.997 | - | +0.206 | no |
+| f343ffbc | ok | +4.18 | -0.21 FAIL | ok | 0.62 | 0.08 | 0.994 | volatility | +0.196 | no |
+| fab5aa03 | LEAK | +4.08 | +0.08 | ok | 0.75 | 0.03 | 0.997 | - | +0.192 | no |
+| 5bede1e5 | LEAK | +3.62 | +0.80 | ok | 1.00 | 0.18 | 0.999 | momentum | +0.181 | no |
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_11/stage2_report.json and .md; admitted 6 factors
+[postrun11] stage3 (research card only, holdout stays locked)
+loaded 44 archived factors from exp_11; n_trials=1238; criterion=rank_icir; combiner=ic_blend_rolling
+stage2 admitted 6 candidates (mode=soft)
+factor_library (6 cluster reps of 6 candidates, corr_cut=0.7, book=long_short): ['febdf85b', 'e5b61ebc', 'd3ff10d8', 'ee92bbb7', '2fe60304', '6dc02586']
+
+=== RESEARCH (walk-forward 2014-01-01 .. 2023-12-31, combiner=ic_blend_rolling) ===
+research[close]              calmar=+0.27 sharpe=+0.05 pnl=+132.2% mdd=32.5% cash=100% k~13
+research[vwap]               calmar=+0.29 sharpe=+0.10 pnl=+146.7% mdd=32.2% cash=100% k~13
+research[0.10% fee]          calmar=+0.13 sharpe=-0.24 pnl=+65.9% mdd=39.3% cash=100% k~13
+research[0.30% fee]          calmar=-0.07 sharpe=-1.06 pnl=-36.2% mdd=65.7% cash=100% k~13
+LS-diag research             calmar=+0.08 sharpe=+0.39 vs_cash=-0.10 pnl=+34.9% beta=-0.05
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_11/champion/research_metrics.json (+ daily_*.csv)
+[postrun11] DONE at Fri Jul 10 04:24:25 AM MSK 2026

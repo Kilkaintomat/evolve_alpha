@@ -1,0 +1,102 @@
+[postrun14] waiting for evolution PID 364526 ...
+[postrun14] evolution exited at Tue Jul 14 02:20:13 AM MSK 2026; building archive
+# Experiment exp_14
+
+- programs stored: 1201
+- valid factors: 97  (seeds 33, evolved 64)
+- best fitness: 9.293  (3f934501, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | 3f934501 | evolved | 3f934501 | +9.293 | +407.4% | +1.089 | +1.848 | 0.122 | +1.76 | +0.0154 | 2.96 | 40.0 | 0.996 | 12 | 0.94 |
+| 2 | 76dda560 | evolved | 76dda560 | +9.287 | +485.8% | +1.253 | +1.931 | 0.128 | +2.08 | +0.0173 | 3.31 | 40.0 | 0.997 | 10 | 0.93 |
+| 3 | f5173533 | evolved | f5173533 | +9.284 | +479.9% | +1.242 | +1.842 | 0.133 | +2.07 | +0.0173 | 3.31 | 40.0 | 0.997 | 5 | 0.93 |
+| 4 | 7b8dcb47 | seed | seed_5_trend_ownret | +9.255 | +943.9% | +1.852 | +2.954 | 0.115 | +3.06 | +0.0285 | 5.17 | 40.0 | 0.991 | 3 | 0.88 |
+| 5 | 48098fed | evolved | 48098fed | +9.021 | +1168.5% | +1.741 | +2.879 | 0.130 | +2.80 | -0.0015 | -0.31 | 1.0 | 0.996 | 10 | 0.92 |
+| 6 | e5288c08 | evolved | e5288c08 | +8.659 | +653.4% | +1.377 | +3.417 | 0.084 | +2.54 | +0.0009 | 0.15 | 2.7 | 0.999 | 9 | 0.89 |
+| 7 | 2c538d58 | evolved | 2c538d58 | +8.610 | +312.0% | +1.069 | +2.118 | 0.091 | +1.74 | +0.0077 | 1.66 | 40.0 | 0.995 | 6 | 0.96 |
+| 8 | d6293066 | evolved | d6293066 | +8.604 | +1114.1% | +1.709 | +2.814 | 0.130 | +2.77 | -0.0010 | -0.22 | 1.0 | 0.996 | 9 | 0.92 |
+| 9 | 370b7d62 | evolved | 370b7d62 | +8.460 | +1004.0% | +1.528 | +3.349 | 0.105 | +2.86 | +0.0055 | 0.93 | 16.1 | 0.997 | 7 | 0.89 |
+| 10 | 8bdce467 | seed | seed_54_shallow_mdd | +8.135 | +235.7% | +0.897 | +1.533 | 0.107 | +1.28 | +0.0246 | 4.42 | 40.0 | 0.999 | 3 | 0.79 |
+| 11 | bfe5853c | evolved | bfe5853c | +8.108 | +502.2% | +1.474 | +3.182 | 0.079 | +2.58 | +0.0024 | 0.52 | 6.7 | 0.968 | 9 | 0.88 |
+| 12 | 5b0d76e9 | evolved | 5b0d76e9 | +7.893 | +219.0% | +0.691 | +1.208 | 0.129 | +1.07 | +0.0114 | 2.42 | 9.9 | 0.995 | 9 | 0.94 |
+| 13 | d3bbe38d | evolved | d3bbe38d | +7.887 | +733.8% | +1.500 | +2.658 | 0.114 | +2.39 | +0.0144 | 2.71 | 17.0 | 0.990 | 5 | 0.93 |
+| 14 | b70f7e7a | evolved | b70f7e7a | +7.675 | +492.8% | +1.128 | +1.881 | 0.133 | +1.77 | +0.0047 | 0.99 | 9.9 | 0.977 | 11 | 0.87 |
+| 15 | 91528bd4 | evolved | 91528bd4 | +7.571 | +775.9% | +1.349 | +2.537 | 0.123 | +2.19 | -0.0004 | -0.09 | 1.0 | 0.919 | 9 | 0.92 |
+
+wrote experiments/exp_14
+[postrun14] stage2 (ensemble gates, window 2022-01-01..2023-12-31)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+<factor>:21: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:21: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:34: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+AST dedup: dropped 2 structural clone(s) at threshold 0.95:
+  e47fce9d ~ 1f96fab2 (sim 0.96)
+  c33844cf ~ de88e313 (sim 1.00)
+stage2: exp_14, 95 candidates, n_trials=1201, market=resid, target=ruonia_excess, strict=False
+  value-dedup: d6293066 ~ 48098fed (|corr|>=0.995)
+multiplicity: 94 candidates -> 77 corr-clusters (DSR n=77); participation ratio 13.7; book=long
+# Stage 2 report: exp_14
+
+- **GATE REGIME: RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates** (t>=1.0 + FDR q<=0.25 [relaxed], DSR>=0.1, IC-stability, autocorr>=0.7, fit-calmar>0.0 [deviation #10], stab9y>=0.6 [strict-only gate]; ADF diagnostic-only)
+- book: long; selection span: V1 2022-01-03..2023-12-29 (V2 2023 reserved for the combiner race)
+- candidates: 94; archive trials: 1201; corr-clusters (DSR n): 77; participation ratio: 13.7; criterion: calmar
+- pool PBO (CSCV, 77 cluster medoids): 0.529 (FAIL < 0.5); full-matrix: 0.560
+- mode: soft; admitted: 36
+
+| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | calmar(v1) | admissible |
+|----|------|----------|---------|------|--------|---------|----------|-------|------------|------------|
+| 0968255e | ok | +4.93 | +0.17 | ok | 0.38! | 0.74 | 0.858 | reversal | +1.186 | YES |
+| cd31bb57 | ok | +4.71 | +1.38 | ok | 0.75 | 0.19 | 0.990 | - | +0.517 | YES |
+| de88e313 | ok | +4.56 | +1.37 | ok | 0.62 | 0.70 | 0.915 | - | +1.437 | YES |
+| e3dc9d1d | ok | +4.43 | +0.85 | ok | 0.25! | 0.24 | 0.867 | - | +0.981 | YES |
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_14/stage2_report.json and .md; admitted 36 factors
+[postrun14] stage3 (research card only, holdout stays locked)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:21: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+<factor>:21: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+loaded 97 archived factors from exp_14; n_trials=1201; criterion=calmar; combiner=ic_blend_rolling
+stage2 admitted 36 candidates (mode=soft)
+factor_library (31 cluster reps of 36 candidates, corr_cut=0.7, book=long): ['529de675', 'f0aa74d3', 'e90d3357', '8bdce467', '65586d78', '98dcd244', 'de88e313', '70fc2111', '0968255e', '85944c56', 'e5c7be70', '70d6a35b', '5450b64b', '9945a703', 'e3dc9d1d', 'f5173533', '185cabb4', '2d20868c', '9b5d1cbf', '4523dd63', 'b52547db', 'cd31bb57', 'e2ee49b8', '2e730bfb', '49b4178f', 'e92b8642', 'a853e733', '7b8dcb47', '91528bd4', 'c31eb15f', '1f96fab2']
+
+=== COMBINER COMPARISON (selection window 2022-01-01 .. 2023-12-31, book=long, ladder fit on TRAIN) ===
+  book[ic_blend        ] calmar=+1.33 sharpe=+0.56 pnl=+42.4% mdd=14.4%
+  LS[ic_blend      ]         calmar=+1.77 sharpe=+1.88 vs_cash=+1.34 pnl=+41.1% beta=-0.05
+  book[ic_blend_rolling] calmar=+1.87 sharpe=+1.06 pnl=+64.4% mdd=15.0%
+  LS[ic_blend_rolling]       calmar=+1.45 sharpe=+1.71 vs_cash=+1.18 pnl=+37.0% beta=-0.06
+  book[ridge_a1.0      ] calmar=-0.16 sharpe=-0.58 pnl=-7.6% mdd=24.4%
+  LS[ridge_a1.0    ]         calmar=-0.05 sharpe=-0.04 vs_cash=-0.76 pnl=-1.0% beta=+0.02
+  book[lgbm_7l         ] calmar=+0.00 sharpe=-0.37 pnl=+0.1% mdd=25.7%
+  LS[lgbm_7l       ]         calmar=+0.41 sharpe=+0.46 vs_cash=-0.21 pnl=+6.5% beta=+0.03
+
+=== RESEARCH (walk-forward 2014-01-01 .. 2023-12-31, combiner=ic_blend_rolling) ===
+research[close]              calmar=+0.84 sharpe=+0.80 pnl=+462.0% mdd=22.4% cash=60% k~2
+research[vwap]               calmar=+0.83 sharpe=+0.78 pnl=+450.5% mdd=22.5% cash=60% k~2
+research[0.10% fee]          calmar=+0.63 sharpe=+0.52 pnl=+305.1% mdd=23.6% cash=60% k~2
+research[0.30% fee]          calmar=+0.17 sharpe=-0.28 pnl=+59.0% mdd=27.2% cash=60% k~2
+LS-diag research             calmar=+0.10 sharpe=+0.47 vs_cash=+0.01 pnl=+48.3% beta=-0.07
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_14/champion/research_metrics.json (+ daily_*.csv)
+[postrun14] DONE at Tue Jul 14 02:23:13 AM MSK 2026

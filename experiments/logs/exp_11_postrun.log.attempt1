@@ -1,0 +1,47 @@
+[postrun11] waiting for evolution PID 81064 ...
+[postrun11] evolution exited at Thu Jul  9 10:24:59 PM MSK 2026; building archive
+# Experiment exp_11
+
+- programs stored: 0
+- valid factors: 0  (seeds 0, evolved 0)
+
+## Top 0 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+
+wrote experiments/exp_11
+[postrun11] stage2 (ensemble gates, window 2022-01-01..2023-12-31)
+Traceback (most recent call last):
+  File "/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/scripts/run_stage2.py", line 537, in <module>
+    main()
+  File "/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/scripts/run_stage2.py", line 212, in main
+    factors, meta = _load_archive(args.exp)
+                    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/scripts/run_stage2.py", line 70, in _load_archive
+    for d in sorted((base / "all_elites").iterdir()):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jovyan/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/pathlib.py", line 1056, in iterdir
+    for name in os.listdir(self):
+                ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_11/all_elites'
+[postrun11] stage3 (research card only, holdout stays locked)
+Traceback (most recent call last):
+  File "/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/scripts/run_stage3.py", line 506, in <module>
+    main()
+  File "/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/scripts/run_stage3.py", line 241, in main
+    facs, meta, stage2 = _load_factors(args.exp)
+                         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/scripts/run_stage3.py", line 65, in _load_factors
+    for d in sorted((base / "all_elites").iterdir()):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jovyan/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/pathlib.py", line 1056, in iterdir
+    for name in os.listdir(self):
+                ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_11/all_elites'
+[postrun11] DONE at Thu Jul  9 10:25:01 PM MSK 2026
+[postrun11] waiting for evolution PID 82010 ...
+[postrun11] waiting for evolution PID 83874 ...
+[postrun11] waiting for evolution PID 84441 ...
+[postrun11] waiting for evolution PID 84772 ...
+[postrun11] waiting for evolution PID 86279 ...

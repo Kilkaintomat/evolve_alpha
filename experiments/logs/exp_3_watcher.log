@@ -1,0 +1,585 @@
+=== [watcher] cycle 1 at Thu Jul  2 01:11:33 PM MSK 2026
+# Experiment exp_3
+
+- programs stored: 386
+- valid factors: 66  (seeds 21, evolved 45)
+- best fitness: 2.665  (2188ff1f, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | 2188ff1f | evolved | 2188ff1f | +2.665 | +576.6% | +1.465 | +2.665 | 0.141 | +2.05 | +0.0401 | 6.07 | 5.0 | 0.865 | 14 | 0.75 |
+| 2 | 834d518d | evolved | 834d518d | +2.498 | +514.8% | +1.431 | +2.498 | 0.142 | +2.03 | +0.0365 | 5.63 | 4.5 | 0.863 | 13 | 0.74 |
+| 3 | f3c62a01 | evolved | f3c62a01 | +2.447 | +429.1% | +1.274 | +2.447 | 0.131 | +1.77 | +0.0321 | 4.97 | 40.0 | 0.955 | 18 | 0.75 |
+| 4 | 9b039703 | evolved | 9b039703 | +2.445 | +453.3% | +1.334 | +2.445 | 0.135 | +1.85 | +0.0356 | 5.34 | 40.0 | 0.876 | 12 | 0.74 |
+| 5 | d0d9248c | evolved | d0d9248c | +2.396 | +463.8% | +1.356 | +2.396 | 0.140 | +1.86 | +0.0363 | 5.50 | 4.5 | 0.850 | 9 | 0.74 |
+| 6 | 052ab579 | evolved | 052ab579 | +2.394 | +429.1% | +1.269 | +2.394 | 0.134 | +1.77 | +0.0311 | 4.80 | 40.0 | 0.954 | 15 | 0.75 |
+| 7 | aa019d74 | evolved | aa019d74 | +2.393 | +442.5% | +1.271 | +2.393 | 0.136 | +1.73 | +0.0380 | 5.93 | 10.8 | 0.880 | 16 | 0.75 |
+| 8 | d958e5f2 | evolved | d958e5f2 | +2.390 | +415.8% | +1.237 | +2.390 | 0.132 | +1.71 | +0.0313 | 4.86 | 40.0 | 0.955 | 17 | 0.75 |
+| 9 | 1e914346 | evolved | 1e914346 | +2.327 | +591.1% | +1.559 | +2.327 | 0.164 | +2.23 | +0.0382 | 5.83 | 4.5 | 0.874 | 13 | 0.74 |
+| 10 | ed7a1b61 | evolved | ed7a1b61 | +2.298 | +462.7% | +1.341 | +2.298 | 0.145 | +1.86 | +0.0355 | 5.38 | 4.7 | 0.873 | 12 | 0.74 |
+| 11 | 41976070 | evolved | 41976070 | +2.262 | +453.5% | +1.325 | +2.262 | 0.146 | +1.82 | +0.0357 | 5.41 | 4.8 | 0.877 | 11 | 0.74 |
+| 12 | 65e024fb | evolved | 65e024fb | +2.256 | +465.9% | +1.308 | +2.256 | 0.149 | +1.83 | +0.0324 | 4.87 | 4.8 | 0.876 | 10 | 0.74 |
+| 13 | 1f0bd454 | evolved | 1f0bd454 | +2.234 | +389.6% | +1.196 | +2.234 | 0.136 | +1.64 | +0.0340 | 5.11 | 40.0 | 0.923 | 8 | 0.75 |
+| 14 | dcfb49f5 | evolved | dcfb49f5 | +2.207 | +401.7% | +1.211 | +2.207 | 0.140 | +1.65 | +0.0329 | 4.95 | 4.8 | 0.903 | 12 | 0.74 |
+| 15 | 7792c907 | evolved | 7792c907 | +2.201 | +418.3% | +1.240 | +2.201 | 0.144 | +1.67 | +0.0350 | 5.26 | 40.0 | 0.914 | 8 | 0.74 |
+
+wrote experiments/exp_3
+=== [watcher] cycle 2 at Thu Jul  2 01:31:53 PM MSK 2026
+# Experiment exp_3
+
+- programs stored: 737
+- valid factors: 93  (seeds 21, evolved 72)
+- best fitness: 2.966  (8cf12d76, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | 8cf12d76 | evolved | 8cf12d76 | +2.966 | +681.0% | +1.570 | +2.966 | 0.138 | +2.15 | +0.0433 | 6.60 | 9.4 | 0.807 | 20 | 0.75 |
+| 2 | 62b8fc17 | evolved | 62b8fc17 | +2.958 | +690.5% | +1.582 | +2.958 | 0.139 | +2.17 | +0.0424 | 6.47 | 9.4 | 0.810 | 19 | 0.75 |
+| 3 | ef37b4c6 | evolved | ef37b4c6 | +2.943 | +679.0% | +1.571 | +2.943 | 0.139 | +2.15 | +0.0418 | 6.36 | 10.4 | 0.808 | 19 | 0.75 |
+| 4 | 14d5e354 | evolved | 14d5e354 | +2.905 | +662.0% | +1.552 | +2.905 | 0.139 | +2.12 | +0.0412 | 6.26 | 11.5 | 0.809 | 17 | 0.75 |
+| 5 | de71e637 | evolved | de71e637 | +2.856 | +649.9% | +1.541 | +2.856 | 0.140 | +2.15 | +0.0410 | 6.25 | 6.9 | 0.870 | 21 | 0.75 |
+| 6 | 6a2bad73 | evolved | 6a2bad73 | +2.847 | +639.2% | +1.546 | +2.847 | 0.139 | +2.19 | +0.0393 | 5.98 | 7.5 | 0.866 | 16 | 0.75 |
+| 7 | 763e26aa | evolved | 763e26aa | +2.746 | +618.1% | +1.529 | +2.746 | 0.142 | +2.13 | +0.0397 | 6.04 | 4.9 | 0.866 | 15 | 0.75 |
+| 8 | cd73b72f | evolved | cd73b72f | +2.744 | +600.7% | +1.480 | +2.744 | 0.140 | +2.05 | +0.0402 | 6.11 | 40.0 | 0.871 | 21 | 0.75 |
+| 9 | 0fc000b5 | evolved | 0fc000b5 | +2.681 | +600.5% | +1.503 | +2.681 | 0.143 | +2.17 | +0.0400 | 6.02 | 16.4 | 0.840 | 17 | 0.75 |
+| 10 | 2188ff1f | evolved | 2188ff1f | +2.665 | +576.6% | +1.465 | +2.665 | 0.141 | +2.05 | +0.0401 | 6.07 | 5.0 | 0.865 | 14 | 0.75 |
+| 11 | b201dcfe | evolved | b201dcfe | +2.637 | +571.0% | +1.450 | +2.637 | 0.142 | +2.04 | +0.0365 | 5.48 | 40.0 | 0.895 | 15 | 0.75 |
+| 12 | a08cd2b3 | evolved | a08cd2b3 | +2.541 | +551.1% | +1.465 | +2.541 | 0.144 | +1.99 | +0.0377 | 5.71 | 9.9 | 0.868 | 14 | 0.75 |
+| 13 | c16f0e20 | evolved | c16f0e20 | +2.520 | +550.7% | +1.464 | +2.520 | 0.146 | +1.99 | +0.0377 | 5.71 | 9.3 | 0.868 | 14 | 0.75 |
+| 14 | e8e610a4 | evolved | e8e610a4 | +2.511 | +525.7% | +1.418 | +2.511 | 0.143 | +1.88 | +0.0371 | 5.67 | 40.0 | 0.899 | 16 | 0.74 |
+| 15 | 834d518d | evolved | 834d518d | +2.498 | +514.8% | +1.431 | +2.498 | 0.142 | +2.03 | +0.0365 | 5.63 | 4.5 | 0.863 | 13 | 0.74 |
+
+wrote experiments/exp_3
+=== [watcher] cycle 3 at Thu Jul  2 01:52:25 PM MSK 2026
+# Experiment exp_3
+
+- programs stored: 1097
+- valid factors: 104  (seeds 21, evolved 83)
+- best fitness: 3.068  (db403687, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | db403687 | evolved | db403687 | +3.068 | +728.7% | +1.639 | +3.068 | 0.138 | +2.29 | +0.0425 | 6.48 | 9.7 | 0.809 | 20 | 0.75 |
+| 2 | 8cf12d76 | evolved | 8cf12d76 | +2.966 | +681.0% | +1.570 | +2.966 | 0.138 | +2.15 | +0.0433 | 6.60 | 9.4 | 0.807 | 20 | 0.75 |
+| 3 | 62b8fc17 | evolved | 62b8fc17 | +2.958 | +690.5% | +1.582 | +2.958 | 0.139 | +2.17 | +0.0424 | 6.47 | 9.4 | 0.810 | 19 | 0.75 |
+| 4 | ef37b4c6 | evolved | ef37b4c6 | +2.943 | +679.0% | +1.571 | +2.943 | 0.139 | +2.15 | +0.0418 | 6.36 | 10.4 | 0.808 | 19 | 0.75 |
+| 5 | 14d5e354 | evolved | 14d5e354 | +2.905 | +662.0% | +1.552 | +2.905 | 0.139 | +2.12 | +0.0412 | 6.26 | 11.5 | 0.809 | 17 | 0.75 |
+| 6 | de71e637 | evolved | de71e637 | +2.856 | +649.9% | +1.541 | +2.856 | 0.140 | +2.15 | +0.0410 | 6.25 | 6.9 | 0.870 | 21 | 0.75 |
+| 7 | 6a2bad73 | evolved | 6a2bad73 | +2.847 | +639.2% | +1.546 | +2.847 | 0.139 | +2.19 | +0.0393 | 5.98 | 7.5 | 0.866 | 16 | 0.75 |
+| 8 | cd73b72f | evolved | cd73b72f | +2.744 | +600.7% | +1.480 | +2.744 | 0.140 | +2.05 | +0.0402 | 6.11 | 40.0 | 0.871 | 21 | 0.75 |
+| 9 | b7b59d54 | evolved | b7b59d54 | +2.736 | +561.3% | +1.456 | +2.736 | 0.135 | +2.10 | +0.0373 | 5.73 | 6.0 | 0.859 | 15 | 0.75 |
+| 10 | 0623a363 | evolved | 0623a363 | +2.684 | +611.5% | +1.513 | +2.684 | 0.144 | +2.16 | +0.0400 | 6.06 | 18.9 | 0.835 | 17 | 0.75 |
+| 11 | 0fc000b5 | evolved | 0fc000b5 | +2.681 | +600.5% | +1.503 | +2.681 | 0.143 | +2.17 | +0.0400 | 6.02 | 16.4 | 0.840 | 17 | 0.75 |
+| 12 | 2188ff1f | evolved | 2188ff1f | +2.665 | +576.6% | +1.465 | +2.665 | 0.141 | +2.05 | +0.0401 | 6.07 | 5.0 | 0.865 | 14 | 0.75 |
+| 13 | adde6f3d | evolved | adde6f3d | +2.630 | +587.5% | +1.526 | +2.630 | 0.144 | +2.06 | +0.0373 | 5.64 | 40.0 | 0.875 | 15 | 0.75 |
+| 14 | e6a32c9d | evolved | e6a32c9d | +2.537 | +505.3% | +1.373 | +2.537 | 0.138 | +1.88 | +0.0359 | 5.52 | 40.0 | 0.870 | 16 | 0.75 |
+| 15 | 6df0882d | evolved | 6df0882d | +2.531 | +512.2% | +1.403 | +2.531 | 0.140 | +1.89 | +0.0368 | 5.61 | 40.0 | 0.875 | 15 | 0.75 |
+
+wrote experiments/exp_3
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:23: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:47: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:25: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:40: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:50: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:50: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:50: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:22: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:50: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:49: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:49: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:49: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:21: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:49: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:22: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:21: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:26: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:22: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:25: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:24: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+AST dedup: dropped 11 structural clone(s) at threshold 0.95:
+  ef37b4c6 ~ 62b8fc17 (sim 0.98)
+  adde6f3d ~ b7b59d54 (sim 0.97)
+  e6a32c9d ~ b7b59d54 (sim 0.97)
+  6df0882d ~ b7b59d54 (sim 0.96)
+  1e914346 ~ 834d518d (sim 0.97)
+  e8b316ff ~ 6268292f (sim 0.98)
+  3dfdc5f0 ~ d0d9248c (sim 0.98)
+  99d2d62a ~ 935dc8b8 (sim 0.97)
+  41976070 ~ bc1c5251 (sim 0.97)
+  7792c907 ~ 1f0bd454 (sim 0.98)
+  e2268b03 ~ 1f0bd454 (sim 0.95)
+stage2: exp_3, 93 candidates, n_trials=1097, market=resid, strict=False
+# Stage 2 report: exp_3
+
+- candidates: 93; n_trials (DSR): 1097; criterion: calmar
+- pool PBO (CSCV, val): 0.054 (pass < 0.5)
+- mode: soft; admitted: 27
+
+| id | leak | t_NW(val) | ICIR(val) | ADF | DSR(tv) | autocorr | style | calmar(val) | admissible |
+|----|------|-----------|-----------|-----|---------|----------|-------|-------------|------------|
+| 6cda1f42 | ok | +5.94 | +0.188 | ok | 0.63 | 0.854 | reversal | +0.539 | YES |
+| 867a174a | ok | +5.18 | +0.159 | ok | 0.92 | 0.991 | - | +0.179 | YES |
+| a3ba4544 | ok | +4.49 | +0.148 | no | 0.95 | 0.998 | beta | +0.362 | no |
+| bbe88f4d | ok | +4.32 | +0.149 | no | 1.00 | 0.991 | momentum | +0.582 | no |
+| 0623a363 | ok | +4.16 | +0.144 | no | 1.00 | 0.841 | momentum | +0.232 | no |
+| 05a8965b | ok | +4.16 | +0.146 | ok | 0.81 | 0.412 | - | +1.056 | no |
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_3/stage2_report.json and .md; admitted 27 factors
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRanker was fitted with feature names
+  warnings.warn(
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+loaded 104 archived factors from exp_3; n_trials=1097; criterion=calmar; combiner=auto
+stage2 admitted 27 candidates (mode=soft)
+factor_library (14 of 27, corr_gate=0.9, cap=100): ['d1cd5a2f', 'c0179cfa', '6cda1f42', 'dc4ec863', '17cc1da5', 'c684713b', '2d0fc2c1', '0fc000b5', '348b5689', '935dc8b8', '867a174a', 'dcfb49f5', '2021d023', '6268292f']
+  combiner[ic_blend        ] val calmar=+0.647
+  combiner[ic_blend_rolling] val calmar=+0.536
+  combiner[ridge           ] val calmar=+0.155
+  combiner[elasticnet      ] val calmar=+0.293
+  combiner[lightgbm        ] val calmar=+0.105
+  combiner[lambdarank      ] val calmar=+0.364
+combiner chosen on VAL: ic_blend (calmar=+0.647)
+
+=== RESEARCH (walk-forward 2014-01-01 .. 2023-12-31, combiner=ic_blend) ===
+research[close]              calmar=+0.57 sharpe=+0.73 pnl=+815.2% mdd=43.8% cash=1% k~15
+research[vwap]               calmar=+0.58 sharpe=+0.79 pnl=+926.0% mdd=45.2% cash=1% k~15
+research[0.10% fee]          calmar=+0.42 sharpe=+0.51 pnl=+457.5% mdd=44.9% cash=0% k~16
+research[0.30% fee]          calmar=+0.11 sharpe=-0.04 pnl=+66.7% mdd=49.4% cash=1% k~18
+LS-diag research             calmar=+0.15 sharpe=+0.59 pnl=+56.6% mdd=31.1% beta=-0.01
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_3/champion/test_metrics.json (+ daily_*.csv)
+=== [watcher] cycle 4 at Thu Jul  2 02:21:27 PM MSK 2026
+# Experiment exp_3
+
+- programs stored: 1661
+- valid factors: 120  (seeds 21, evolved 99)
+- best fitness: 3.068  (db403687, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | db403687 | evolved | db403687 | +3.068 | +728.7% | +1.639 | +3.068 | 0.138 | +2.29 | +0.0425 | 6.48 | 9.7 | 0.809 | 20 | 0.75 |
+| 2 | 9c9f43bf | evolved | 9c9f43bf | +2.970 | +624.0% | +1.574 | +2.970 | 0.132 | +2.25 | +0.0407 | 6.18 | 4.5 | 0.857 | 15 | 0.74 |
+| 3 | 8cf12d76 | evolved | 8cf12d76 | +2.966 | +681.0% | +1.570 | +2.966 | 0.138 | +2.15 | +0.0433 | 6.60 | 9.4 | 0.807 | 20 | 0.75 |
+| 4 | 62b8fc17 | evolved | 62b8fc17 | +2.958 | +690.5% | +1.582 | +2.958 | 0.139 | +2.17 | +0.0424 | 6.47 | 9.4 | 0.810 | 19 | 0.75 |
+| 5 | ef37b4c6 | evolved | ef37b4c6 | +2.943 | +679.0% | +1.571 | +2.943 | 0.139 | +2.15 | +0.0418 | 6.36 | 10.4 | 0.808 | 19 | 0.75 |
+| 6 | 14d5e354 | evolved | 14d5e354 | +2.905 | +662.0% | +1.552 | +2.905 | 0.139 | +2.12 | +0.0412 | 6.26 | 11.5 | 0.809 | 17 | 0.75 |
+| 7 | de71e637 | evolved | de71e637 | +2.856 | +649.9% | +1.541 | +2.856 | 0.140 | +2.15 | +0.0410 | 6.25 | 6.9 | 0.870 | 21 | 0.75 |
+| 8 | 6a2bad73 | evolved | 6a2bad73 | +2.847 | +639.2% | +1.546 | +2.847 | 0.139 | +2.19 | +0.0393 | 5.98 | 7.5 | 0.866 | 16 | 0.75 |
+| 9 | 53262f41 | evolved | 53262f41 | +2.839 | +642.2% | +1.533 | +2.839 | 0.140 | +2.14 | +0.0401 | 6.08 | 40.0 | 0.875 | 21 | 0.75 |
+| 10 | 2fcdae5c | evolved | 2fcdae5c | +2.802 | +539.8% | +1.436 | +2.802 | 0.130 | +2.03 | +0.0293 | 4.59 | 10.0 | 0.892 | 19 | 0.75 |
+| 11 | 1e76dda0 | evolved | 1e76dda0 | +2.800 | +625.1% | +1.519 | +2.800 | 0.140 | +2.14 | +0.0388 | 5.89 | 40.0 | 0.877 | 21 | 0.75 |
+| 12 | f4bcbb73 | evolved | f4bcbb73 | +2.795 | +650.9% | +1.546 | +2.795 | 0.143 | +2.16 | +0.0399 | 6.06 | 40.0 | 0.876 | 21 | 0.75 |
+| 13 | eb8e0ad8 | evolved | eb8e0ad8 | +2.795 | +529.6% | +1.433 | +2.795 | 0.129 | +1.99 | +0.0301 | 4.67 | 40.0 | 0.926 | 18 | 0.75 |
+| 14 | 45033fae | evolved | 45033fae | +2.762 | +535.6% | +1.424 | +2.762 | 0.131 | +2.01 | +0.0300 | 4.70 | 10.8 | 0.898 | 18 | 0.75 |
+| 15 | cd73b72f | evolved | cd73b72f | +2.744 | +600.7% | +1.480 | +2.744 | 0.140 | +2.05 | +0.0402 | 6.11 | 40.0 | 0.871 | 21 | 0.75 |
+
+wrote experiments/exp_3
+=== [watcher] cycle 5 at Thu Jul  2 02:42:54 PM MSK 2026
+# Experiment exp_3
+
+- programs stored: 2141
+- valid factors: 133  (seeds 21, evolved 112)
+- best fitness: 3.068  (db403687, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | db403687 | evolved | db403687 | +3.068 | +728.7% | +1.639 | +3.068 | 0.138 | +2.29 | +0.0425 | 6.48 | 9.7 | 0.809 | 20 | 0.75 |
+| 2 | 8d80a93a | evolved | 8d80a93a | +3.020 | +654.1% | +1.574 | +3.020 | 0.133 | +2.23 | +0.0366 | 5.64 | 18.8 | 0.841 | 16 | 0.75 |
+| 3 | 8cf12d76 | evolved | 8cf12d76 | +2.966 | +681.0% | +1.570 | +2.966 | 0.138 | +2.15 | +0.0433 | 6.60 | 9.4 | 0.807 | 20 | 0.75 |
+| 4 | 62b8fc17 | evolved | 62b8fc17 | +2.958 | +690.5% | +1.582 | +2.958 | 0.139 | +2.17 | +0.0424 | 6.47 | 9.4 | 0.810 | 19 | 0.75 |
+| 5 | ef37b4c6 | evolved | ef37b4c6 | +2.943 | +679.0% | +1.571 | +2.943 | 0.139 | +2.15 | +0.0418 | 6.36 | 10.4 | 0.808 | 19 | 0.75 |
+| 6 | 14d5e354 | evolved | 14d5e354 | +2.905 | +662.0% | +1.552 | +2.905 | 0.139 | +2.12 | +0.0412 | 6.26 | 11.5 | 0.809 | 17 | 0.75 |
+| 7 | 697fc053 | evolved | 697fc053 | +2.900 | +530.8% | +1.432 | +2.900 | 0.124 | +2.00 | +0.0289 | 4.53 | 17.1 | 0.909 | 20 | 0.75 |
+| 8 | de71e637 | evolved | de71e637 | +2.856 | +649.9% | +1.541 | +2.856 | 0.140 | +2.15 | +0.0410 | 6.25 | 6.9 | 0.870 | 21 | 0.75 |
+| 9 | 6a2bad73 | evolved | 6a2bad73 | +2.847 | +639.2% | +1.546 | +2.847 | 0.139 | +2.19 | +0.0393 | 5.98 | 7.5 | 0.866 | 16 | 0.75 |
+| 10 | 53262f41 | evolved | 53262f41 | +2.839 | +642.2% | +1.533 | +2.839 | 0.140 | +2.14 | +0.0401 | 6.08 | 40.0 | 0.875 | 21 | 0.75 |
+| 11 | 2fcdae5c | evolved | 2fcdae5c | +2.802 | +539.8% | +1.436 | +2.802 | 0.130 | +2.03 | +0.0293 | 4.59 | 10.0 | 0.892 | 19 | 0.75 |
+| 12 | 1e76dda0 | evolved | 1e76dda0 | +2.800 | +625.1% | +1.519 | +2.800 | 0.140 | +2.14 | +0.0388 | 5.89 | 40.0 | 0.877 | 21 | 0.75 |
+| 13 | 2b82bf81 | evolved | 2b82bf81 | +2.796 | +609.3% | +1.507 | +2.796 | 0.138 | +2.14 | +0.0379 | 5.87 | 4.7 | 0.850 | 19 | 0.75 |
+| 14 | f4bcbb73 | evolved | f4bcbb73 | +2.795 | +650.9% | +1.546 | +2.795 | 0.143 | +2.16 | +0.0399 | 6.06 | 40.0 | 0.876 | 21 | 0.75 |
+| 15 | eb8e0ad8 | evolved | eb8e0ad8 | +2.795 | +529.6% | +1.433 | +2.795 | 0.129 | +1.99 | +0.0301 | 4.67 | 40.0 | 0.926 | 18 | 0.75 |
+
+wrote experiments/exp_3
+=== [watcher] cycle 6 at Thu Jul  2 03:05:08 PM MSK 2026
+# Experiment exp_3
+
+- programs stored: 2415
+- valid factors: 141  (seeds 21, evolved 120)
+- best fitness: 3.310  (b3206c8b, evolved)
+
+## Top 15 by fitness
+
+| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |
+|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|
+| 1 | b3206c8b | evolved | b3206c8b | +3.310 | +698.9% | +1.634 | +3.310 | 0.125 | +2.34 | +0.0430 | 6.71 | 6.9 | 0.814 | 18 | 0.75 |
+| 2 | af1be686 | evolved | af1be686 | +3.289 | +743.2% | +1.695 | +3.289 | 0.130 | +2.51 | +0.0414 | 6.40 | 40.0 | 0.840 | 18 | 0.75 |
+| 3 | 035a66b1 | evolved | 035a66b1 | +3.211 | +756.3% | +1.726 | +3.211 | 0.134 | +2.51 | +0.0419 | 6.60 | 40.0 | 0.826 | 16 | 0.75 |
+| 4 | 88cb6e24 | evolved | 88cb6e24 | +3.173 | +738.3% | +1.700 | +3.173 | 0.134 | +2.51 | +0.0422 | 6.59 | 9.7 | 0.827 | 17 | 0.75 |
+| 5 | db403687 | evolved | db403687 | +3.068 | +728.7% | +1.639 | +3.068 | 0.138 | +2.29 | +0.0425 | 6.48 | 9.7 | 0.809 | 20 | 0.75 |
+| 6 | 8d80a93a | evolved | 8d80a93a | +3.020 | +654.1% | +1.574 | +3.020 | 0.133 | +2.23 | +0.0366 | 5.64 | 18.8 | 0.841 | 16 | 0.75 |
+| 7 | e891a8b5 | evolved | e891a8b5 | +3.016 | +590.5% | +1.524 | +3.016 | 0.126 | +2.13 | +0.0305 | 4.75 | 18.5 | 0.912 | 21 | 0.75 |
+| 8 | e434b9ae | evolved | e434b9ae | +3.007 | +589.9% | +1.523 | +3.007 | 0.126 | +2.13 | +0.0307 | 4.77 | 19.3 | 0.912 | 20 | 0.75 |
+| 9 | 9c9f43bf | evolved | 9c9f43bf | +2.970 | +624.0% | +1.574 | +2.970 | 0.132 | +2.25 | +0.0407 | 6.18 | 4.5 | 0.857 | 15 | 0.74 |
+| 10 | 8cf12d76 | evolved | 8cf12d76 | +2.966 | +681.0% | +1.570 | +2.966 | 0.138 | +2.15 | +0.0433 | 6.60 | 9.4 | 0.807 | 20 | 0.75 |
+| 11 | 62b8fc17 | evolved | 62b8fc17 | +2.958 | +690.5% | +1.582 | +2.958 | 0.139 | +2.17 | +0.0424 | 6.47 | 9.4 | 0.810 | 19 | 0.75 |
+| 12 | ef37b4c6 | evolved | ef37b4c6 | +2.943 | +679.0% | +1.571 | +2.943 | 0.139 | +2.15 | +0.0418 | 6.36 | 10.4 | 0.808 | 19 | 0.75 |
+| 13 | 14d5e354 | evolved | 14d5e354 | +2.905 | +662.0% | +1.552 | +2.905 | 0.139 | +2.12 | +0.0412 | 6.26 | 11.5 | 0.809 | 17 | 0.75 |
+| 14 | de71e637 | evolved | de71e637 | +2.856 | +649.9% | +1.541 | +2.856 | 0.140 | +2.15 | +0.0410 | 6.25 | 6.9 | 0.870 | 21 | 0.75 |
+| 15 | 20c93113 | evolved | 20c93113 | +2.852 | +772.5% | +1.698 | +2.852 | 0.153 | +2.40 | +0.0380 | 5.83 | 14.2 | 0.869 | 10 | 0.75 |
+
+wrote experiments/exp_3
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+<factor>:75: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:87: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:101: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:75: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:87: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:101: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:75: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:87: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:101: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:75: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:87: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:101: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:129: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:23: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:25: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:40: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:139: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:139: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:139: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:139: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:163: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:50: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:50: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:50: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:22: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:50: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:49: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:49: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:49: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:21: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:36: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:49: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:22: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:26: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:44: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:22: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:25: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:24: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:41: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:48: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/pandas/core/window/rolling.py:611: RuntimeWarning: All-NaN slice encountered
+  return func(x, start, end, min_periods, *numba_args)
+AST dedup: dropped 20 structural clone(s) at threshold 0.95:
+  e434b9ae ~ e891a8b5 (sim 0.96)
+  9c9f43bf ~ 8d80a93a (sim 0.96)
+  ef37b4c6 ~ 62b8fc17 (sim 0.98)
+  aff661c0 ~ 3b73b5d5 (sim 0.96)
+  45033fae ~ eb8e0ad8 (sim 1.00)
+  cd73b72f ~ 53262f41 (sim 0.96)
+  4f1b1b75 ~ 8d80a93a (sim 0.99)
+  bcfe655f ~ fdd3da95 (sim 0.95)
+  15c1f77b ~ eb8e0ad8 (sim 0.99)
+  e6a32c9d ~ adde6f3d (sim 0.98)
+  6df0882d ~ adde6f3d (sim 0.99)
+  3ea4d123 ~ adde6f3d (sim 0.95)
+  935dc8b8 ~ eb8e0ad8 (sim 0.95)
+  1e914346 ~ 834d518d (sim 0.97)
+  e8b316ff ~ 6268292f (sim 0.98)
+  3dfdc5f0 ~ d0d9248c (sim 0.98)
+  99d2d62a ~ eb8e0ad8 (sim 0.95)
+  41976070 ~ bc1c5251 (sim 0.97)
+  7792c907 ~ 1f0bd454 (sim 0.98)
+  e2268b03 ~ 1f0bd454 (sim 0.95)
+stage2: exp_3, 121 candidates, n_trials=2415, market=resid, strict=False
+# Stage 2 report: exp_3
+
+- candidates: 121; n_trials (DSR): 2415; criterion: calmar
+- pool PBO (CSCV, val): 0.050 (pass < 0.5)
+- mode: soft; admitted: 37
+
+| id | leak | t_NW(val) | ICIR(val) | ADF | DSR(tv) | autocorr | style | calmar(val) | admissible |
+|----|------|-----------|-----------|-----|---------|----------|-------|-------------|------------|
+| 6cda1f42 | ok | +5.94 | +0.188 | ok | 0.55 | 0.854 | reversal | +0.539 | YES |
+| 867a174a | ok | +5.18 | +0.159 | ok | 0.88 | 0.991 | - | +0.179 | YES |
+| a3ba4544 | ok | +4.49 | +0.148 | no | 0.92 | 0.998 | beta | +0.362 | no |
+| bbe88f4d | ok | +4.32 | +0.149 | no | 0.99 | 0.991 | momentum | +0.582 | no |
+| 0623a363 | ok | +4.16 | +0.144 | no | 0.99 | 0.841 | momentum | +0.232 | no |
+| 05a8965b | ok | +4.16 | +0.146 | ok | 0.75 | 0.412 | - | +1.056 | no |
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_3/stage2_report.json and .md; admitted 37 factors
+<factor>:75: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:87: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:101: FutureWarning: DataFrame.fillna with 'method' is deprecated and will raise in a future version. Use obj.ffill() or obj.bfill() instead.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRegressor was fitted with feature names
+  warnings.warn(
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2827: UserWarning: X does not have valid feature names, but LGBMRanker was fitted with feature names
+  warnings.warn(
+<factor>:29: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:43: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:37: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+loaded 141 archived factors from exp_3; n_trials=2415; criterion=calmar; combiner=auto
+stage2 admitted 37 candidates (mode=soft)
+factor_library (15 of 37, corr_gate=0.9, cap=100): ['d1cd5a2f', 'c0179cfa', '6cda1f42', '2a22940b', 'dc4ec863', '17cc1da5', 'c684713b', '2d0fc2c1', '0fc000b5', '8a262192', '348b5689', '867a174a', 'dcfb49f5', 'c3c2bbb3', '6268292f']
+  combiner[ic_blend        ] val calmar=+0.601
+  combiner[ic_blend_rolling] val calmar=+0.471
+  combiner[ridge_a0.3      ] val calmar=+0.322
+  combiner[ridge_a1.0      ] val calmar=+0.322
+  combiner[ridge_a3.0      ] val calmar=+0.322
+  combiner[enet_a0.5       ] val calmar=+0.293
+  combiner[enet_a1.0       ] val calmar=+0.293
+  combiner[lgbm_15l        ] val calmar=+0.160
+  combiner[lgbm_7l         ] val calmar=+0.094
+  combiner[lgbm_7l_slow    ] val calmar=+0.048
+  combiner[lambdarank      ] val calmar=+0.372
+combiner chosen on VAL: ic_blend (calmar=+0.601)
+
+=== RESEARCH (walk-forward 2014-01-01 .. 2023-12-31, combiner=ic_blend) ===
+research[close]              calmar=+0.66 sharpe=+0.86 pnl=+1130.2% mdd=43.4% cash=1% k~15
+research[vwap]               calmar=+0.62 sharpe=+0.83 pnl=+1054.9% mdd=44.7% cash=1% k~15
+research[0.10% fee]          calmar=+0.52 sharpe=+0.67 pnl=+701.1% mdd=44.4% cash=0% k~15
+research[0.30% fee]          calmar=+0.18 sharpe=+0.11 pnl=+131.1% mdd=47.4% cash=1% k~18
+LS-diag research             calmar=+0.24 sharpe=+0.77 pnl=+79.7% mdd=25.1% beta=-0.00
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_3/champion/research_metrics.json (+ daily_*.csv)
+=== [watcher] evolution exited Thu Jul  2 03:24:04 PM MSK 2026

@@ -1,0 +1,99 @@
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+/mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:49: RuntimeWarning: invalid value encountered in reduce
+  return umr_sum(a, axis, dtype, out, keepdims, initial, where)
+<factor>:98: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:100: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:95: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:97: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:53: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:53: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:53: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:58: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:54: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:54: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:55: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:74: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:39: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+<factor>:14: FutureWarning: The default fill_method='pad' in DataFrame.pct_change is deprecated and will be removed in a future version. Either fill in any non-leading NA values prior to calling pct_change or specify 'fill_method=None' to not fill NA values.
+AST dedup: dropped 41 structural clone(s) at threshold 0.95:
+  5935fb1d ~ 9688916c (sim 0.95)
+  05b5723b ~ 9688916c (sim 0.95)
+  aacff0b8 ~ 9688916c (sim 0.95)
+  6f0d2af1 ~ b7435da9 (sim 0.97)
+  ef26115b ~ e3ae1e39 (sim 0.98)
+  b915ddf6 ~ e3ae1e39 (sim 0.99)
+  da0c5dcf ~ b7435da9 (sim 0.96)
+  09089851 ~ e3ae1e39 (sim 0.98)
+  56b31e64 ~ 8d0d4863 (sim 1.00)
+  118730d4 ~ 9688916c (sim 0.97)
+  58fbcab6 ~ e3ae1e39 (sim 0.99)
+  0f349dba ~ 9688916c (sim 0.95)
+  c88c789c ~ b7435da9 (sim 0.96)
+  609a45b6 ~ 8d0d4863 (sim 0.97)
+  0be17f2b ~ e7b753e4 (sim 0.97)
+  884c0e3c ~ 9688916c (sim 0.95)
+  a4b3c6c6 ~ d57c0ef8 (sim 0.98)
+  f4a9a8dc ~ e3ae1e39 (sim 0.99)
+  f440c4f5 ~ 8d0d4863 (sim 1.00)
+  4423a846 ~ b7435da9 (sim 0.96)
+  c4e39f97 ~ 66986a28 (sim 0.97)
+  4e9a0033 ~ 5e2fbd0f (sim 0.98)
+  19e08bbc ~ e3ae1e39 (sim 0.99)
+  44f4efb2 ~ b7435da9 (sim 0.96)
+  f461d878 ~ 629c4dbb (sim 0.98)
+  3a56196e ~ d57c0ef8 (sim 0.96)
+  821c8251 ~ 2180a0c4 (sim 0.97)
+  628a67d5 ~ 2477821d (sim 1.00)
+  1d35c9ee ~ e3ae1e39 (sim 0.97)
+  6a5434ae ~ d57c0ef8 (sim 0.95)
+  8d4bcc28 ~ 536d3811 (sim 0.96)
+  9835ff86 ~ c2dfbfe7 (sim 0.97)
+  35f3c139 ~ d57c0ef8 (sim 0.98)
+  44c5cbf2 ~ 3258064c (sim 0.96)
+  0e03e2dd ~ 2180a0c4 (sim 0.95)
+  8fcdbc61 ~ 629c4dbb (sim 0.97)
+  6e8a5db6 ~ 2debb112 (sim 0.96)
+  638d70c8 ~ da9d4c5d (sim 0.95)
+  2e08a38d ~ 413645e2 (sim 0.96)
+  529b83eb ~ a601f407 (sim 1.00)
+  11fbaf97 ~ 5b634a21 (sim 0.95)
+stage2: exp_7, 138 candidates, n_trials=1695, market=resid, strict=False
+  value-dedup: c78a6c79 ~ 9688916c (|corr|>=0.995)
+  value-dedup: e7b753e4 ~ 9688916c (|corr|>=0.995)
+  value-dedup: e53e64b6 ~ 2c478950 (|corr|>=0.995)
+  value-dedup: 7cc35d89 ~ a314680d (|corr|>=0.995)
+  value-dedup: 482f9a5a ~ 6b95f6f0 (|corr|>=0.995)
+  value-dedup: 5e8e8b14 ~ 6b95f6f0 (|corr|>=0.995)
+  value-dedup: a6072e80 ~ 8bcc747e (|corr|>=0.995)
+  value-dedup: af483e8b ~ 8978ef72 (|corr|>=0.995)
+  value-dedup: 9071c1c1 ~ a601f407 (|corr|>=0.995)
+  value-dedup: e5bf4253 ~ bfb98157 (|corr|>=0.995)
+  value-dedup: d8f537e5 ~ 3646c9b5 (|corr|>=0.995)
+  value-dedup: 5b204b4b ~ 7430d437 (|corr|>=0.995)
+  value-dedup: c2f69301 ~ 7bfad711 (|corr|>=0.995)
+multiplicity: 125 candidates -> 53 corr-clusters (DSR n=53); participation ratio 5.5; book=long_short
+# Stage 2 report: exp_7
+
+- **GATE REGIME: RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates** (t>=2.0 + FDR q<=0.1 [relaxed], DSR>=0.5, IC-stability, autocorr>=0.7, fit-calmar>0.0 [deviation #10], stab9y>=0.6 [strict-only gate]; ADF diagnostic-only)
+- book: long_short; selection span: V1 2020-01-03..2022-12-30 (V2 2023 reserved for the combiner race)
+- candidates: 125; archive trials: 1695; corr-clusters (DSR n): 53; participation ratio: 5.5; criterion: calmar
+- pool PBO (CSCV, 53 cluster medoids): 0.751 (FAIL < 0.5); full-matrix: 0.567
+- mode: soft; admitted: 1
+
+| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | calmar(v1) | admissible |
+|----|------|----------|---------|------|--------|---------|----------|-------|------------|------------|
+| 7d86fdc1 | ok | +3.81 | -0.02 FAIL | ok | 0.78 | 0.26 | 0.996 | - | +0.476 | no |
+| 43b4b5b9 | ok | +3.47 | +0.03 | ok | 0.78 | 0.21 | 0.968 | reversal | +0.457 | no |
+| a3ea190d | ok | +3.29 | +0.10 | ok | 0.78 | 0.21 | 0.979 | - | +0.494 | no |
+| 4e17974d | ok | +3.13 | +0.11 | ok | 0.89 | 0.38 | 0.925 | reversal | +0.809 | no |
+
+wrote /mnt/virtual_ai0001071-04017_SR004-nfs1/NFS1-SR008/users/iana_kulichenko/alpha_researcher/evolve_alpha/experiments/exp_7/stage2_report.json and .md; admitted 1 factors

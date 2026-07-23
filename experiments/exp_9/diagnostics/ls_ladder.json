@@ -1,0 +1,240 @@
+{
+  "protocol": "beta_window_bars=250|combiner=rolling_linear|exec_lag_bars=2|factor_window=rolling_no_fixation|horizon_bars=1|lag=decide_t_trade_t1_close|normalization=rolling_zscore|resample=1d|residual_beta=rolling_no_fixation",
+  "book_stored": "long_short",
+  "library": [
+    "170dbf01",
+    "9ac694c3",
+    "1da41778",
+    "f9baffb6"
+  ],
+  "spans": {
+    "research": {
+      "L0_resid_continuous": {
+        "sharpe": 1.293581799325828,
+        "calmar": 0.552712432268101,
+        "max_drawdown": 0.19909141942952113,
+        "net_pnl": 1.841629072945815,
+        "realized_beta": -0.003798983375567652,
+        "days": 2521,
+        "note": "reproduction of the stored idealized LS diagnostic",
+        "turnover_mean": 0.102613320920317
+      },
+      "L1_raw_continuous": {
+        "sharpe": 1.279443308333059,
+        "calmar": 0.5217831853859427,
+        "max_drawdown": 0.2118316497920315,
+        "net_pnl": 1.8541998705947975,
+        "realized_beta": -0.032417008586386895,
+        "days": 2521,
+        "note": "L0 -> raw returns: removes the residual (beta-stripped) attribution",
+        "turnover_mean": 0.102613320920317
+      },
+      "L2_raw_topk": {
+        "sharpe": 1.2673660953030355,
+        "calmar": 0.5706809146937012,
+        "max_drawdown": 0.24572494612196993,
+        "net_pnl": 2.7166600537072805,
+        "realized_beta": -0.0241619683992489,
+        "days": 2521,
+        "note": "L1 -> equal-weight top/bottom 20% book",
+        "turnover_mean": 0.12418053430548472
+      },
+      "L3_raw_topk_frictions": {
+        "sharpe": 1.1576367652042296,
+        "calmar": 0.49609945137730277,
+        "max_drawdown": 0.2555594165813406,
+        "net_pnl": 2.3007158449899743,
+        "realized_beta": -0.024133401562945394,
+        "days": 2521,
+        "note": "L2 + spread-only carry + 0.13*div short penalty: overlay-alpha view (benchmark 0)",
+        "turnover_mean": 0.12418053430548472,
+        "sharpe_vs_cash": 0.7636402385042318
+      },
+      "L3s_raw_continuous_frictions": {
+        "sharpe": 1.1384067665501771,
+        "calmar": 0.4373613723328393,
+        "max_drawdown": 0.2225656315945257,
+        "net_pnl": 1.5326697418884634,
+        "realized_beta": -0.032415430704963756,
+        "days": 2521,
+        "note": "HEADLINE: target book, honest frictions. sharpe = overlay alpha (benchmark 0); sharpe_vs_cash = full r+spread on short gross, the excess-over-RUONIA convention the \u0422\u0417 book is scored on",
+        "turnover_mean": 0.102613320920317,
+        "sharpe_vs_cash": 0.6353867013464196
+      },
+      "L4_tzsim_signal_fixed": {
+        "calmar": 0.9692047937360178,
+        "sharpe": 0.7453884218344043,
+        "sortino": 0.9967888824616953,
+        "max_drawdown": 0.16123366553956475,
+        "net_pnl": 3.2740240078200715,
+        "cagr": 0.1562684415525759,
+        "mean_cash_frac": 0.9922767011828434,
+        "mean_n_held": 32.460134867116224,
+        "fees_total": 198793205.0403791,
+        "days": 2521,
+        "note": "real execution engine, continuous signal weights, fixed params (integer cash, 1% step, T+1 fills)",
+        "gross_frac_mean": 0.9927744080454607,
+        "turnover_ann": 34.319556508072544
+      },
+      "L5_tzsim_topk10_fixed": {
+        "calmar": 0.4585972221762911,
+        "sharpe": 0.6564723634864424,
+        "sortino": 0.8800302702584073,
+        "max_drawdown": 0.4444641210303337,
+        "net_pnl": 5.396926534557892,
+        "cagr": 0.20383001126153788,
+        "mean_cash_frac": 0.9920434995440478,
+        "mean_n_held": 19.74335581118604,
+        "fees_total": 684839079.6207707,
+        "days": 2521,
+        "note": "real engine, discrete top-10 LS book, fixed params",
+        "gross_frac_mean": 1.9930959127248153,
+        "turnover_ann": 103.44029464652438
+      },
+      "L6_stored_walkforward": {
+        "calmar": 0.3703394345024813,
+        "sharpe": 0.5271774660633505,
+        "net_pnl": 3.961235984478656,
+        "max_drawdown": 0.4688415792013252,
+        "mean_cash_frac": 0.9879164730265576,
+        "days": 2521,
+        "note": "stored tuned walk-forward card (excess-over-RUONIA Sharpe), not recomputed"
+      },
+      "stored_idealized_ls": {
+        "sharpe": 1.293581799325828,
+        "calmar": 0.552712432268101,
+        "max_drawdown": 0.19909141942952113,
+        "net_pnl": 1.841629072945815,
+        "realized_beta": -0.003798983375567652,
+        "turnover_mean": 0.102613320920317
+      },
+      "sharpe_by_rung": {
+        "L0_resid_continuous": 1.293581799325828,
+        "L1_raw_continuous": 1.279443308333059,
+        "L2_raw_topk": 1.2673660953030355,
+        "L3_raw_topk_frictions": 1.1576367652042296,
+        "L3s_raw_continuous_frictions": 1.1384067665501771,
+        "L4_tzsim_signal_fixed": 0.7453884218344043,
+        "L5_tzsim_topk10_fixed": 0.6564723634864424,
+        "L6_stored_walkforward": 0.5271774660633505
+      }
+    },
+    "holdout": {
+      "L0_resid_continuous": {
+        "sharpe": 1.8645353980830266,
+        "calmar": 1.9327829336817266,
+        "max_drawdown": 0.0603992537490009,
+        "net_pnl": 0.30810931550643694,
+        "realized_beta": -0.0306170790112983,
+        "days": 613,
+        "note": "reproduction of the stored idealized LS diagnostic",
+        "turnover_mean": 0.09649633227069104
+      },
+      "L1_raw_continuous": {
+        "sharpe": 1.732606625192786,
+        "calmar": 1.5041084606195223,
+        "max_drawdown": 0.07468563544684259,
+        "net_pnl": 0.29559785255268567,
+        "realized_beta": -0.06754887629218337,
+        "days": 613,
+        "note": "L0 -> raw returns: removes the residual (beta-stripped) attribution",
+        "turnover_mean": 0.09649633227069104
+      },
+      "L2_raw_topk": {
+        "sharpe": 1.4104708124492138,
+        "calmar": 1.254395267258353,
+        "max_drawdown": 0.09887606370183932,
+        "net_pnl": 0.3289815428169278,
+        "realized_beta": -0.08284138832999091,
+        "days": 613,
+        "note": "L1 -> equal-weight top/bottom 20% book",
+        "turnover_mean": 0.12772710794733633
+      },
+      "L3_raw_topk_frictions": {
+        "sharpe": 1.2876424750098956,
+        "calmar": 1.1188694806055497,
+        "max_drawdown": 0.10033971833419264,
+        "net_pnl": 0.2954044942186329,
+        "realized_beta": -0.08278203502951524,
+        "days": 613,
+        "note": "L2 + spread-only carry + 0.13*div short penalty: overlay-alpha view (benchmark 0)",
+        "turnover_mean": 0.12772710794733633,
+        "sharpe_vs_cash": 0.2634739723545235
+      },
+      "L3s_raw_continuous_frictions": {
+        "sharpe": 1.5560487842619606,
+        "calmar": 1.3155695333806097,
+        "max_drawdown": 0.07606094222900173,
+        "net_pnl": 0.26110222724509313,
+        "realized_beta": -0.06750376134259604,
+        "days": 613,
+        "note": "HEADLINE: target book, honest frictions. sharpe = overlay alpha (benchmark 0); sharpe_vs_cash = full r+spread on short gross, the excess-over-RUONIA convention the \u0422\u0417 book is scored on",
+        "turnover_mean": 0.09649633227069104,
+        "sharpe_vs_cash": 0.15597980940592118
+      },
+      "L4_tzsim_signal_fixed": {
+        "calmar": 3.8337631317905156,
+        "sharpe": 0.1196942360653865,
+        "sortino": 0.17128454329693565,
+        "max_drawdown": 0.051596121497655134,
+        "net_pnl": 0.5512414018549672,
+        "cagr": 0.19780730834109428,
+        "mean_cash_frac": 0.9856485307341208,
+        "mean_n_held": 47.939641109298535,
+        "fees_total": 20300020.917515013,
+        "days": 613,
+        "note": "real execution engine, continuous signal weights, fixed params (integer cash, 1% step, T+1 fills)",
+        "gross_frac_mean": 0.9795620941996965,
+        "turnover_ann": 22.131760502945838
+      },
+      "L5_tzsim_topk10_fixed": {
+        "calmar": 1.2469926936433204,
+        "sharpe": 0.32063877547314984,
+        "sortino": 0.44424092193729914,
+        "max_drawdown": 0.191975194660853,
+        "net_pnl": 0.6855185953005991,
+        "cagr": 0.23939166510283783,
+        "mean_cash_frac": 0.991501219266634,
+        "mean_n_held": 19.9673735725938,
+        "fees_total": 121592140.75110318,
+        "days": 613,
+        "note": "real engine, discrete top-10 LS book, fixed params",
+        "gross_frac_mean": 1.9851871098024612,
+        "turnover_ann": 126.49772976106628
+      },
+      "L6_stored_walkforward": {
+        "calmar": 0.5473900548412246,
+        "sharpe": -0.3632217370268917,
+        "net_pnl": 0.3040895783122408,
+        "max_drawdown": 0.21068456202221153,
+        "mean_cash_frac": 0.987433365612103,
+        "days": 613,
+        "note": "stored tuned walk-forward card (excess-over-RUONIA Sharpe), not recomputed"
+      },
+      "stored_idealized_ls": {
+        "sharpe": 1.8645353980830266,
+        "calmar": 1.9327829336817266,
+        "max_drawdown": 0.0603992537490009,
+        "net_pnl": 0.30810931550643694,
+        "realized_beta": -0.0306170790112983,
+        "turnover_mean": 0.09649633227069104
+      },
+      "sharpe_by_rung": {
+        "L0_resid_continuous": 1.8645353980830266,
+        "L1_raw_continuous": 1.732606625192786,
+        "L2_raw_topk": 1.4104708124492138,
+        "L3_raw_topk_frictions": 1.2876424750098956,
+        "L3s_raw_continuous_frictions": 1.5560487842619606,
+        "L4_tzsim_signal_fixed": 0.1196942360653865,
+        "L5_tzsim_topk10_fixed": 0.32063877547314984,
+        "L6_stored_walkforward": -0.3632217370268917
+      }
+    }
+  },
+  "l0_reproduction": {
+    "stored": 1.8645353980830266,
+    "recomputed": 1.8645353980830266,
+    "abs_diff": 0.0,
+    "ok": true
+  }
+}

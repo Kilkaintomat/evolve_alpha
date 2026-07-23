@@ -1,0 +1,106 @@
+[
+  {
+    "short_id": "7ecbabdd",
+    "chain_length": 1,
+    "seed_ancestor": "seed_5_trend_ownret",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  },
+  {
+    "short_id": "572c04a5",
+    "chain_length": 2,
+    "seed_ancestor": "seed_16_turnover",
+    "generations": [
+      1,
+      2
+    ],
+    "archetypes": [
+      "Guided Innovation"
+    ]
+  },
+  {
+    "short_id": "62585b03",
+    "chain_length": 1,
+    "seed_ancestor": "seed_4_resid_mom",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  },
+  {
+    "short_id": "7ba213fe",
+    "chain_length": 1,
+    "seed_ancestor": "seed_29_obv_slope",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  },
+  {
+    "short_id": "fb2b34c9",
+    "chain_length": 2,
+    "seed_ancestor": "seed_29_obv_slope",
+    "generations": [
+      1,
+      2
+    ],
+    "archetypes": [
+      "Guided Innovation"
+    ]
+  },
+  {
+    "short_id": "bdce013d",
+    "chain_length": 1,
+    "seed_ancestor": "seed_6_high_52w",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  },
+  {
+    "short_id": "45d201ff",
+    "chain_length": 2,
+    "seed_ancestor": "seed_50_consistency",
+    "generations": [
+      1,
+      2
+    ],
+    "archetypes": [
+      "Approach Synthesis"
+    ]
+  },
+  {
+    "short_id": "39bca9c3",
+    "chain_length": 3,
+    "seed_ancestor": "seed_22_price_ma",
+    "generations": [
+      1,
+      4,
+      5
+    ],
+    "archetypes": [
+      "Guided Innovation",
+      "Guided Innovation"
+    ]
+  },
+  {
+    "short_id": "0f41ba13",
+    "chain_length": 1,
+    "seed_ancestor": "seed_22_price_ma",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  },
+  {
+    "short_id": "41568204",
+    "chain_length": 1,
+    "seed_ancestor": "seed_57_vwap_press_slow",
+    "generations": [
+      1
+    ],
+    "archetypes": []
+  }
+]

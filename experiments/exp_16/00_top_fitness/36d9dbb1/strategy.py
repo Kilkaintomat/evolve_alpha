@@ -1,0 +1,13 @@
+"""Alpha158 VSUMP5: total volume rise over the absolute total volume move across 5 bars. qlib Alpha158DL.get_feature_config() feature; volume RSI up ratio. Data: volume."""
+from __future__ import annotations
+
+import pandas as pd
+
+from helper import TS_SUM, SHIFT
+from seed_pools.ops import GREATER
+
+
+def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+    v = panel["volume"].unstack("secid")  # объёмы в штуках
+    dv = v - SHIFT(v, 1)                 # дневное приращение объёма
+    return TS_SUM(GREATER(dv, 0.0), 5) / (TS_SUM(dv.abs(), 5) + 1e-12)  # итоговый признак Alpha158 (wide begin x secid)
