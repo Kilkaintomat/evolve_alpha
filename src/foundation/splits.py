@@ -12,6 +12,11 @@ from typing import Literal
 
 import pandas as pd
 
+
+def _date(env: str, default: str) -> pd.Timestamp:
+    """Resolve a partition boundary from environment or default."""
+    return pd.Timestamp(os.environ.get(env, default))
+
 # Partition boundaries per ТЗ.txt (2026-07-02):
 #   п.2  данные после 2024-01-01 — отложенная выборка, не используем в исследовании
 #   п.3  данные до 2014-01-01 — только обучение (warmup/lookback), сам бэктест
@@ -29,9 +34,9 @@ import pandas as pd
 #   • Helper defaults to train_val for evolution and train_val_test for
 #     explicit external full-period evaluation
 TRAIN_START = pd.Timestamp("2013-03-01")
-TRAIN_END   = pd.Timestamp("2019-12-31")
-VAL_START   = pd.Timestamp("2020-01-01")
-VAL_END     = pd.Timestamp("2023-12-31")
+TRAIN_END   = _date("ALPHA_TRAIN_END",   "2019-12-31")
+VAL_START   = _date("ALPHA_VAL_START",   "2020-01-01")
+VAL_END     = _date("ALPHA_VAL_END",     "2023-12-31")
 TEST_START  = pd.Timestamp("2024-01-01")
 TEST_END    = pd.Timestamp("2026-12-31")
 
@@ -41,8 +46,8 @@ TEST_END    = pd.Timestamp("2026-12-31")
 # the 2022 crash regimes; the 2022 trading halt sits strictly inside) feeds the gates and
 # the library formation; V2 (2023) is touched once by the combiner race and the final
 # champion ordering. ТЗ.txt is silent on selection partitioning — this is report-_2 land.
-V2_START = pd.Timestamp("2023-01-01")
-V1_END = pd.Timestamp("2022-12-31")
+V1_END   = _date("ALPHA_V1_END",   "2022-12-31")
+V2_START = _date("ALPHA_V2_START",  "2023-01-01")
 
 # Registered deviation 2026-07-09 (exp_11 contour): the SELECTION (gate) window of
 # stage 2/3 is configurable, decoupled from the fixed parquet partition boundaries.
