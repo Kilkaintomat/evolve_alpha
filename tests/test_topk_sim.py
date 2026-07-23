@@ -75,16 +75,22 @@ class TestTopkDropoutToy:
         pos_c_d3 = pos_a_d2 * (1 - self.fee) / (1 + self.fee)
         assert r["equity"].iloc[3] - pos_c_d3 == pytest.approx(invest, rel=1e-12)
 
-    def test_dividend_credited_taxed(self):
-        # single asset, k=1: a 1.0 dividend on d2 (close 100) adds 0.87% of the
-        # position (bought on d1) to cash
+    def test_dividend_enters_via_total_return_not_cash(self):
+        # panel["ret"] is a TOTAL-return series (build_panel embeds 0.87*div), so a
+        # dividend enters through ret; the dividend COLUMN is inert. A prior version
+        # ALSO credited 0.87*div to cash, double-counting it (fixed 2026-07-23).
         dates = self.dates
         div = np.zeros((4, 1)); div[2, 0] = 1.0
-        panel = _panel(dates, ["A"], np.zeros((4, 1)), close=100.0, dividend=div)
+        ret = np.zeros((4, 1)); ret[2, 0] = 0.0087   # net dividend already in total return
+        panel = _panel(dates, ["A"], ret, close=100.0, dividend=div)
         factor = pd.DataFrame(1.0, index=dates, columns=["A"])
         r = simulate_topk_dropout(factor, panel, k=1, n_drop=1, fee=0.0)
-        # buy at d1 with full cash -> pos=1.0; d2: dividend 1/100*0.87 on pos
+        # bought on d1, holds through d2 -> one 0.87% gain, counted ONCE (not 2x)
         assert r["equity"].iloc[3] == pytest.approx(1.0 + 0.0087, rel=1e-9)
+        # the dividend column alone (with ret=0) must NOT move the book
+        panel0 = _panel(dates, ["A"], np.zeros((4, 1)), close=100.0, dividend=div)
+        r0 = simulate_topk_dropout(factor, panel0, k=1, n_drop=1, fee=0.0)
+        assert r0["equity"].iloc[3] == pytest.approx(1.0, rel=1e-12)
 
     def test_ulcer_and_martin_finite(self):
         rng = np.random.default_rng(7)
