@@ -162,6 +162,7 @@ def run_walkforward(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
                     grid: dict[str, tuple] | None = None,
                     price_basis: str = "close",
                     mini_train: int = MINI_TRAIN, val: int = VAL_LEN, minitest: int = MINITEST,
+                    step: int = STEP,
                     ) -> WalkForwardResult:
     """Full ТЗ protocol over [sim_start, sim_stop] for one score matrix."""
     data = build_tz_data(panel, price_basis=price_basis)
@@ -218,7 +219,7 @@ def run_walkforward(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
             "net_pnl": float(block_path[-1] - 1.0),
             "mdd": float((1.0 - block_path / block_peak).max()),
         })
-        i = min(i + STEP, t_end)
+        i = min(i + step, t_end)
 
     daily = pd.concat(pieces)
     daily["ret"] = daily["equity"].pct_change()   # recompute across segment seams
