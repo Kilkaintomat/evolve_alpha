@@ -48,3 +48,23 @@ def test_marks_are_per_experiment(sandbox):
     assert hl.is_unlocked(11) is True
     assert hl.is_unlocked(12) is False
     hl.assert_unlockable(12)  # a different exp is still unlockable
+
+
+def test_mark_unlocked_is_atomic_second_claim_refused(sandbox):
+    # closes the TOCTOU: even if two runs both pass assert_unlockable, only one
+    # mark_unlocked wins; the loser aborts before it can open the test panel.
+    hl.mark_unlocked(7)
+    with pytest.raises(SystemExit):
+        hl.mark_unlocked(7)
+
+
+def test_sanction_holdout_open_fails_closed(monkeypatch):
+    monkeypatch.delenv("ALPHA_HOLDOUT_OK", raising=False)
+    with pytest.raises(SystemExit):
+        hl.sanction_holdout_open("run_baselines")
+    for ok in ("1", "true", "YES"):
+        monkeypatch.setenv("ALPHA_HOLDOUT_OK", ok)
+        hl.sanction_holdout_open("run_baselines")   # sanctioned, no raise
+    monkeypatch.setenv("ALPHA_HOLDOUT_OK", "0")
+    with pytest.raises(SystemExit):
+        hl.sanction_holdout_open("run_baselines")

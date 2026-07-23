@@ -175,7 +175,12 @@ class TestLongShortBook:
         pan, px = _mk_panel(n_bars=20, n_names=4, ruonia=0.0)
         div_day = px.index[10]
         pan.loc[(div_day, "S3"), "dividend"] = 5.0    # S3 is the shorted (worst) name
-        f = _flat_factor(px, 2)
+        # _flat_factor(px, 2) ties all non-top names at 0.0; with that tie,
+        # target_weights_long_short's stable ascending sort ranks S2 (not S3) as the
+        # single worst name, so S3 never gets shorted. Use strictly monotonic scores
+        # so S3 is unambiguously the bottom-1 short leg.
+        f = pd.DataFrame({c: float(len(px.columns) - i) for i, c in enumerate(px.columns)},
+                          index=px.index)
         data = build_tz_data(pan)
         sim = TZPortfolioSim(data)
         scores = f.reindex(index=data.dates, columns=data.names).values

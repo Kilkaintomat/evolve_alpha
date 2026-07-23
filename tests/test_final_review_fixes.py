@@ -54,7 +54,8 @@ def _load_run_stage3():
 
 
 # ---------------------------------------------------------------------------
-# C2: criterion-alias gap (tk_pnl_ulcer / tk_martin -> calmar)
+# C2: criterion-alias gap. stage2 admission maps tk_pnl_ulcer/tk_martin -> calmar;
+# stage3 library ranking maps them -> stability (intentional divergence, point 6).
 # ---------------------------------------------------------------------------
 
 def test_stage2_crit_aliases_resolve_new_metrics():
@@ -74,8 +75,12 @@ def test_stage2_crit_aliases_resolve_new_metrics():
 def test_stage3_crit_aliases_resolve_new_metrics():
     mod = _load_run_stage3()
     aliases = mod._CRIT_ALIASES
-    assert aliases.get("tk_pnl_ulcer", "tk_pnl_ulcer") == "calmar"
-    assert aliases.get("tk_martin", "tk_martin") == "calmar"
+    # stage3 library ranking diverges from stage2 admission on purpose (user point 6,
+    # 2026-07-23): the tk fitnesses order the library by STABILITY (block positivity +
+    # cross-span sign consistency, tie-broken by net_pnl - lambda*Ulcer), not by calmar
+    # whose near-zero-MDD explosion would float quasi-cash books to the top.
+    assert aliases.get("tk_pnl_ulcer", "tk_pnl_ulcer") == "stability"
+    assert aliases.get("tk_martin", "tk_martin") == "stability"
     assert aliases.get("ricir", "ricir") == "rank_icir"      # pre-existing
     assert aliases.get("calmar", "calmar") == "calmar"       # old-contour passthrough
 

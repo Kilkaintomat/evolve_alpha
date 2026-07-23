@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))
 
 from foundation.panel_loader import load_panel
 from foundation.splits import TEST_START
+from foundation.holdout_lock import sanction_holdout_open
 from foundation.tz_walkforward import FULL_GRID, run_walkforward
 
 SEED_DIR = ROOT / "src" / "alpha_factors" / "initial_programs"
@@ -37,6 +38,7 @@ def _entrypoint(path: Path):
 
 
 def main() -> None:
+    sanction_holdout_open("run_baselines")          # fail-closed: needs ALPHA_HOLDOUT_OK=1
     os.environ["ALPHA_PARTITION"] = "test"          # deferred sample, sanctioned by the user
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     panel = load_panel("test", include_warmup=True)

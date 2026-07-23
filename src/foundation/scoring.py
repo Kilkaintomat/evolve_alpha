@@ -140,6 +140,10 @@ def cost_aware_lagged_ratio_path(
     return np.cumprod(factors)
 
 
+_MDD_FLOOR = 0.01    # sub-1% drawdown treated as cash-like: floor it so Calmar can't explode
+_CALMAR_CAP = 50.0   # generous cap; only bites pathological near-monotone (quasi-cash) paths
+
+
 def calmar_from_path(path: Iterable[float], *, annual_days: int = ANNUAL_DAYS) -> float:
     """Return Calmar ratio for a cumulative path, with stable sentinels."""
     arr = np.asarray(path, dtype=float)
@@ -153,7 +157,12 @@ def calmar_from_path(path: Iterable[float], *, annual_days: int = ANNUAL_DAYS) -
     peak = np.maximum.accumulate(arr)
     drawdown = (arr - peak) / peak
     max_drawdown = float(drawdown.min())
-    return float(cagr / abs(max_drawdown)) if abs(max_drawdown) > 1e-9 else 0.0
+    # A sub-1% max drawdown is a near-cash / quasi-monotone path; the old 1e-9 guard
+    # let its Calmar explode unbounded and dominate any ranking (the exp35/36 micro-DD
+    # degeneration). Floor the drawdown magnitude and clip the ratio so such a book
+    # cannot outrank a genuine factor by orders of magnitude (2026-07-23).
+    mdd_mag = max(abs(max_drawdown), _MDD_FLOOR)
+    return float(np.clip(cagr / mdd_mag, -_CALMAR_CAP, _CALMAR_CAP))
 
 
 def sharpe_from_returns(

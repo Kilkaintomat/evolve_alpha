@@ -42,7 +42,7 @@ from foundation.panel_loader import load_panel
 from foundation.holdout_lock import unlock_flag_path, assert_unlockable, mark_unlocked
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.eval_protocol import EVAL_PROTOCOL
-from foundation.splits import SIM_START, V1_END, V2_START, VAL_START, TEST_START, GATE_START, GATE_END
+from foundation.splits import SIM_START, TRAIN_END, V1_END, V2_START, VAL_START, TEST_START, GATE_START, GATE_END
 from foundation.tz_walkforward import (FULL_GRID, book_side, run_walkforward,
                                        selection_series, tz_metrics)
 from factor_research.ic_metrics import residualize_returns, ic_series, icir
@@ -166,7 +166,11 @@ def _composite_on_panel(mode: str, panel: pd.DataFrame, code_by_id: dict[str, st
 
 def _train_xy(code_by_id: dict[str, str]) -> tuple[pd.DataFrame, pd.Series]:
     """TRAIN design matrix (factor columns) and forward residual-return target, built once."""
-    train = load_panel("train")
+    # The physical train.parquet ends 2019-12-30; the 2020-2021 FIT years live in
+    # val.parquet (splits.TRAIN_END = 2021-12-31). Load train_val and cap the design
+    # matrix at TRAIN_END so the ladder trains on the full FIT span 2014-2021 without
+    # leaking 2022-2023 VAL into its features.
+    train = load_panel("train_val")
     ret_tr = train["ret"].unstack("secid")
     target_tr = ic_target(ret_tr, train,
                           beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
@@ -175,7 +179,8 @@ def _train_xy(code_by_id: dict[str, str]) -> tuple[pd.DataFrame, pd.Series]:
             for fid, code in code_by_id.items()}
     X = pd.DataFrame(cols)
     y = fwd.stack(future_stack=True).reindex(X.index)
-    keep = y.notna()
+    on_fit = X.index.get_level_values(0) <= TRAIN_END
+    keep = y.notna() & on_fit
     return X[keep], y[keep]
 
 
@@ -184,6 +189,22 @@ def _fit_ladder(mode: str, code_by_id: dict[str, str], params: dict | None = Non
     """Fit a ladder model on TRAIN with recency weights (ТЗ п.14); xy may be precomputed."""
     X, y = xy if xy is not None else _train_xy(code_by_id)
     return Combiner(mode=mode, params=params or {}).fit(X, y, recency_halflife=RECENCY_HALFLIFE)
+
+
+def _finite(x: object, default: float = 0.0) -> float:
+    """Coalesce None / NaN / +-inf to `default`.
+
+    A bare `float(x or default)` does NOT protect against NaN, because
+    float('nan') is truthy, so the NaN flows into the sum and then into the
+    library sort key -- and a NaN sort key silently corrupts the ordering
+    (Timsort leaves elements unsorted). cross_span_ic_stability fails closed
+    with ic_year_sign_frac_full = NaN, so this path is reachable in practice.
+    """
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return default
+    return v if np.isfinite(v) else default
 
 
 def _no_cluster_library(series: dict[str, "np.ndarray"], scores: dict[str, float],
@@ -229,18 +250,24 @@ def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
 # key ("ricir" is stage3's pre-existing case; tk_pnl_ulcer/tk_martin are the wf-contour's
 # net-pnl-minus-ulcer / Martin-ratio fitness names, final-review fix C2). Module level so
 # tests can import it directly without invoking main()/argparse.
-_CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "calmar", "tk_martin": "calmar"}
+# tk fitnesses rank the library by STABILITY (block positivity + cross-span sign
+# consistency), tie-broken by net_pnl - lambda*Ulcer -- NOT by calmar, whose
+# near-zero-MDD explosion (scoring.calmar_from_path) would drag quasi-cash books to
+# the top of the library (user decision 2026-07-23, point 6).
+_CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "stability", "tk_martin": "stability"}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--top", type=int, default=20, help="fallback candidate cap when stage2 is absent")
-    ap.add_argument("--criterion", choices=["calmar", "sharpe", "rank_icir"],
+    ap.add_argument("--criterion", choices=["calmar", "sharpe", "rank_icir", "stability"],
                     default=os.environ.get("ALPHA_FITNESS_METRIC", "calmar"),
-                    help="library-ordering criterion (ТЗ п.7 default calmar; rank_icir "
-                         "for the IC-fitness contour — the combiner race still scores "
-                         "the V2 BOOK by calmar)")
+                    help="library-ordering criterion. 'stability' (default for the tk "
+                         "contour): rank by block positivity + cross-span sign "
+                         "consistency, tie-broken by net_pnl - lambda*Ulcer. calmar/"
+                         "sharpe/rank_icir rank by that single V1 metric. The combiner "
+                         "race always scores the V2 BOOK separately.")
     ap.add_argument("--corr-gate", type=float, default=0.70,
                     help="clustering cut on book-aware V1 series: candidates with "
                          "|corr| >= cut share a cluster and send ONE representative "
@@ -325,6 +352,7 @@ def main() -> None:
     v1_dates = val_dates[val_dates <= V1_END]
     mkt_val = market_return(val_panel).reindex(v1_dates).fillna(0.0)
     series, scores, tstats, icir_val = {}, {}, {}, {}
+    stab, pnl_ulcer = {}, {}   # stability primary + net_pnl - lambda*Ulcer tie-break (V1)
     for fid in cand_ids:
         try:
             F_val = _factor_wide(facs[fid]["code"], val_panel)
@@ -334,9 +362,17 @@ def main() -> None:
             series[fid] = sel.values
             icir_val[fid] = float(rec.get("rank_icir_val",
                                           icir(F_val.reindex(val_dates), fwd_val, method="spearman")))
-            scores[fid] = float(rec.get(f"{crit}_val",
-                                        icir_val[fid] if crit == "rank_icir"
-                                        else wf.metrics[crit]))
+            # stability score: fraction of positive walk-forward blocks (V1) + cross-span
+            # IC sign consistency (fit+V1); tie-break net_pnl - lambda*Ulcer on V1.
+            stab[fid] = (_finite(wf.metrics.get("block_pos_frac"))
+                         + _finite(rec.get("ic_year_sign_frac_full")))
+            pnl_ulcer[fid] = _finite(wf.metrics.get("pnl_ulcer_fitness"), float("-inf"))
+            if crit == "stability":
+                scores[fid] = stab[fid]
+            elif crit == "rank_icir":
+                scores[fid] = icir_val[fid]
+            else:
+                scores[fid] = float(rec.get(f"{crit}_val", wf.metrics[crit]))
             tstats[fid] = float(rec.get("ic_tstat_nw", scores[fid]))
         except Exception as exc:  # noqa: BLE001 - archived code is untrusted; skip failures
             print(f"  skip {fid[:8]}: {exc!r:.80}")
@@ -352,7 +388,13 @@ def main() -> None:
         reps, cluster_assign = pool.cluster_library(series, tstats,
                                                     corr_cut=args.corr_gate,
                                                     max_clusters=args.max_lib)
-    library = sorted(reps, key=lambda f: scores.get(f, -1e18), reverse=True)
+    if crit == "stability":
+        # primary: stability (block positivity + cross-span sign); tie-break: the
+        # V1 net_pnl - lambda*Ulcer. Both computed above from the V1 walk-forward.
+        library = sorted(reps, key=lambda f: (stab.get(f, 0.0), pnl_ulcer.get(f, float("-inf"))),
+                         reverse=True)
+    else:
+        library = sorted(reps, key=lambda f: scores.get(f, -1e18), reverse=True)
     print(f"factor_library ({len(library)} cluster reps of {len(series)} candidates, "
           f"corr_cut={args.corr_gate}, book={book}): {[l[:8] for l in library]}")
     if not library:

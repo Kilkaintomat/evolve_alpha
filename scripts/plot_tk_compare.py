@@ -134,8 +134,10 @@ def main() -> None:
     a = ap.parse_args()
 
     from foundation.panel_loader import load_panel
+    from foundation.holdout_lock import sanction_holdout_open
     rank_panel = full_panel(load_panel)   # ранжирование всегда БЕЗ холдаута
     if a.include_holdout:
+        sanction_holdout_open("plot_tk_compare")   # fail-closed: needs ALPHA_HOLDOUT_OK=1
         panel = holdout_panel(load_panel)
         panel_end = panel.index.get_level_values("begin").max()
         build_spans(include_holdout=True, panel_end=panel_end)
