@@ -39,6 +39,7 @@ if _helper_dir:
     sys.path.insert(0, _helper_dir)
 
 from foundation.panel_loader import load_panel
+from foundation.holdout_lock import unlock_flag_path, assert_unlockable, mark_unlocked
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.splits import SIM_START, V1_END, V2_START, VAL_START, TEST_START, GATE_START, GATE_END
@@ -53,15 +54,9 @@ EXPERIMENTS = ROOT / "experiments"
 RECENCY_HALFLIFE = int(os.environ.get("ALPHA_RECENCY_HALFLIFE", "252"))
 
 
-def unlock_flag_path(exp) -> Path:
-    """Path to the one-time TEST-unlock marker for exp_<exp>.
-
-    Written only in the champion holdout branch (`if not args.skip_holdout`), the
-    sole place this script sets ALPHA_PARTITION=test. Serves as a paper trail that
-    the 2024+ deferred sample was opened for this experiment; never written when
-    `--skip-holdout` is passed.
-    """
-    return EXPERIMENTS / f"exp_{exp}" / "test" / "UNLOCKED_ONCE.flag"
+# unlock_flag_path / assert_unlockable / mark_unlocked live in foundation.holdout_lock
+# so the single-unlock discipline is one enforced gate shared with the diagnostics,
+# not an unread breadcrumb (fixed 2026-07-23).
 
 
 def _entrypoint(code: str):
@@ -572,11 +567,12 @@ def main() -> None:
 
     # 5) deferred sample 2024+ (п.2), once, both bases
     if not args.skip_holdout:
+        # single-use gate: refuse a second open BEFORE touching the deferred sample,
+        # so a re-run cannot re-peek at 2024+ or clobber test_metrics.json.
+        assert_unlockable(args.exp)
         print("\n=== DEFERRED SAMPLE (2024-01-01 .. data end, locked) ===")
         os.environ["ALPHA_PARTITION"] = "test"
-        flag_path = unlock_flag_path(args.exp)
-        flag_path.parent.mkdir(parents=True, exist_ok=True)
-        flag_path.write_text(f"exp_{args.exp} holdout (2024+) unlocked once\n")
+        mark_unlocked(args.exp)
         test_panel = load_panel("test", include_warmup=True)
         comp_te = _composite_on_panel(chosen_mode, test_panel, code_by_id, blend_w, cmb)
         for basis in ("close", "vwap"):

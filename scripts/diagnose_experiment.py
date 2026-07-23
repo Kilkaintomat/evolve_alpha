@@ -45,6 +45,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from scipy import stats as sps  # noqa: E402
 
 from foundation.panel_loader import load_panel  # noqa: E402
+from foundation.holdout_lock import require_unlocked  # noqa: E402
 from foundation.market_series import market_return, market_clean_enabled  # noqa: E402
 from foundation.eval_protocol import EVAL_PROTOCOL  # noqa: E402
 from foundation.splits import (SIM_START, V1_END, V2_START, VAL_START, VAL_END,  # noqa: E402
@@ -162,6 +163,7 @@ def ls_ladder(exp: int) -> dict | None:
                  "library": list(champ["code_by_id"]), "spans": {}}
 
     spans = [("research", "train_val", SIM_START, "ls_diagnostic_research", "research_close")]
+    require_unlocked(exp)  # post-hoc read: pipeline must have opened 2024+ first
     os.environ["ALPHA_PARTITION"] = "test"
     spans.append(("holdout", "test", TEST_START, "ls_diagnostic_holdout", "holdout_close"))
 
@@ -391,6 +393,7 @@ def transfer(exp: int, *, holdout_ic: bool = True) -> dict | None:
     if holdout_ic and champ is not None and admitted:
         ids_for_holdout = list(admitted)
         assert set(ids_for_holdout) <= set(admitted), "holdout exposure guard"
+        require_unlocked(exp)  # post-hoc read: pipeline must have opened 2024+ first
         os.environ["ALPHA_PARTITION"] = "test"
         test_panel = load_panel("test", include_warmup=True)
         ret_te = test_panel["ret"].unstack("secid")
@@ -439,6 +442,7 @@ def champion(exp: int) -> dict | None:
     if not ref_path.exists():
         print(f"exp_{exp}: no daily_holdout[close].csv — decomposition skipped")
         return None
+    require_unlocked(exp)  # post-hoc read: pipeline must have opened 2024+ first
     os.environ["ALPHA_PARTITION"] = "test"
     os.environ["ALPHA_BOOK"] = champ["book"]
     os.environ.pop("ALPHA_WEIGHTS", None)          # exp_9 champion ran the topk scheme
@@ -512,6 +516,7 @@ def sensitivity(exp: int) -> dict | None:
         "holdout reruns widen exposure for the ALREADY-BURNED composite only; results "
         "steer process repair — any repaired config must re-qualify on V1/V2 before a "
         "future holdout look")}
+    require_unlocked(exp)  # post-hoc read: pipeline must have opened 2024+ first
     os.environ["ALPHA_PARTITION"] = "test"
     for span, part, start in (("holdout", "test", TEST_START),
                               ("research", "train_val", SIM_START)):

@@ -39,6 +39,13 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))
 
 from foundation.panel_loader import load_panel                      # noqa: E402
+from foundation.holdout_lock import require_unlocked                # noqa: E402
+
+# this figure reads the 2024+ sample: refuse unless the stage-3 pipeline already
+# opened the holdout once for each experiment plotted (turns the RUNBOOK comment
+# above into an enforced precondition instead of a hopeful note).
+for _exp in (11, 12, 13):
+    require_unlocked(_exp)
 from foundation.market_series import market_return, market_clean_enabled  # noqa: E402
 from foundation.eval_protocol import EVAL_PROTOCOL                  # noqa: E402
 from factor_research.ic_metrics import residualize_returns, ic_series  # noqa: E402
