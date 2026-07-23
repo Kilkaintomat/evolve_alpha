@@ -25,9 +25,11 @@ import pandas as pd
 from foundation.scoring import calmar_from_path, sharpe_from_returns
 from factor_portfolio.tz_sim import TZData, TZParams, TZPortfolioSim, build_tz_data
 
-MINI_TRAIN = 70
-VAL = 30
-MINITEST = 30
+_LOOKBACK = int(os.environ.get("ALPHA_WF_LOOKBACK", "100"))
+VAL_LEN   = 30
+MINI_TRAIN = _LOOKBACK - VAL_LEN
+MINITEST  = int(os.environ.get("ALPHA_WF_TEST", "30"))
+STEP      = int(os.environ.get("ALPHA_WF_STEP", str(MINITEST)))
 
 # Book mode (п.10): "long" = стратегия 'лонги' (default), "long_short" = стратегия 'шорты'
 # (top-K long + bottom-K short, dollar-neutral). Set ALPHA_BOOK=long_short at launch.
@@ -147,7 +149,7 @@ def run_walkforward(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
                     sim_start: pd.Timestamp, sim_stop: pd.Timestamp | None = None,
                     grid: dict[str, tuple] | None = None,
                     price_basis: str = "close",
-                    mini_train: int = MINI_TRAIN, val: int = VAL, minitest: int = MINITEST,
+                    mini_train: int = MINI_TRAIN, val: int = VAL_LEN, minitest: int = MINITEST,
                     ) -> WalkForwardResult:
     """Full ТЗ protocol over [sim_start, sim_stop] for one score matrix."""
     data = build_tz_data(panel, price_basis=price_basis)
@@ -193,7 +195,7 @@ def run_walkforward(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
         pieces.append(seg)
         sched.append({"minitest_start": data.dates[i], "top_k": best.top_k,
                       "threshold": best.threshold})
-        i = stop
+        i = min(i + STEP, t_end)
 
     daily = pd.concat(pieces)
     daily["ret"] = daily["equity"].pct_change()   # recompute across segment seams
