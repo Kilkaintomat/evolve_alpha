@@ -228,6 +228,15 @@ def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
             "participation_vs_p10_adv": part, "flagged": bool(part > flag_frac)}
 
 
+# argparse does NOT validate defaults/choices against fitness-metric env names either
+# (see run_stage2.py's _CRIT_ALIASES, same rationale): map ALPHA_FITNESS_METRIC values
+# that are not a stage3 criterion onto one that is, so `crit` never becomes an unknown
+# key ("ricir" is stage3's pre-existing case; tk_pnl_ulcer/tk_martin are the wf-contour's
+# net-pnl-minus-ulcer / Martin-ratio fitness names, final-review fix C2). Module level so
+# tests can import it directly without invoking main()/argparse.
+_CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "calmar", "tk_martin": "calmar"}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp", type=int, required=True)
@@ -267,7 +276,7 @@ def main() -> None:
     # The book mode seams through the env: tz_walkforward reads it per TZParams build.
     os.environ["ALPHA_BOOK"] = "long_short" if args.book == "long_short" else "long"
 
-    crit = {"ricir": "rank_icir"}.get(args.criterion, args.criterion)
+    crit = _CRIT_ALIASES.get(args.criterion, args.criterion)
     # walk-forward book metrics carry no rank_icir key: the combiner race and the
     # metric-card fallbacks always read a book metric
     race_crit = crit if crit in ("calmar", "sharpe") else "calmar"
@@ -305,7 +314,12 @@ def main() -> None:
     ret_val = val_panel["ret"].unstack("secid")
     target_val = ic_target(ret_val, val_panel,
                            beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
-    val_dates = ret_val.index[ret_val.index >= GATE_START]
+    # final-review fix C3: VAL_START/V1_END (not GATE_START/GATE_END) bound the
+    # library-selection window, so the library is clustered/scored on held-out VAL, not
+    # on whatever span GATE_START/GATE_END happen to cover (the new wf-contour repoints
+    # those at the FIT window, 2014-2021). Old contour: VAL_START == GATE_START
+    # (2020-01-01) and V1_END == GATE_END (2022-12-31), byte-identical.
+    val_dates = ret_val.index[ret_val.index >= VAL_START]
     fwd_val = target_val.loc[val_dates].shift(
         -(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
 
@@ -313,14 +327,14 @@ def main() -> None:
     # long-only books are compared net of realized beta (1-cash_frac)*mkt; a long-short
     # book is already ~dollar-neutral and is compared on raw net returns.
     book = book_side()
-    v1_dates = val_dates[val_dates <= GATE_END]
+    v1_dates = val_dates[val_dates <= V1_END]
     mkt_val = market_return(val_panel).reindex(v1_dates).fillna(0.0)
     series, scores, tstats, icir_val = {}, {}, {}, {}
     for fid in cand_ids:
         try:
             F_val = _factor_wide(facs[fid]["code"], val_panel)
             rec = s2f.get(fid, {})
-            wf = run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)
+            wf = run_walkforward(val_panel, F_val, sim_start=VAL_START, sim_stop=V1_END)
             sel = selection_series(wf.daily, mkt_val, book).reindex(v1_dates).fillna(0.0)
             series[fid] = sel.values
             icir_val[fid] = float(rec.get("rank_icir_val",

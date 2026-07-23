@@ -152,15 +152,37 @@ def require_block_metric_book(gates: str, book: str) -> None:
             "not produce them. Use the default tz book.")
 
 
+def gate_panel_name(gate_start: pd.Timestamp) -> str:
+    """Physical panel to load for the stage-2 gate window (GATE_START..GATE_END).
+
+    train.parquet and val.parquet are frozen physical files: train covers data-start
+    through 2019-12-30, val covers 2020-01-03 through 2023-12-29 (confirmed on disk),
+    independent of the env-driven GATE_START/VAL_START constants layered on top of them.
+    When GATE_START predates the val file's own physical start (2020-01-01, hardcoded
+    here on purpose: this is the frozen file boundary, not the configurable VAL_START,
+    which the new wf-contour moves to 2022-01-01), load_panel("val") cannot supply the
+    earlier years the gate window asks for at all; its warmup only reaches about 300
+    trading days back from 2020-01-01, not to 2014. load_panel("train_val") (TRAIN+VAL
+    concatenated, still excluding TEST) has every year the gate window could ever
+    request while keeping the TEST holdout closed. Old-contour default
+    (GATE_START=2020-01-01) hits the else branch, unchanged (final-review fix C1).
+    """
+    return "train_val" if gate_start < pd.Timestamp("2020-01-01") else "val"
+
+
+# argparse does NOT validate defaults against choices: map fitness-metric names to
+# their selection criteria so running under the evolution env (e.g.
+# ALPHA_FITNESS_METRIC=ricir, or the wf-contour's tk_pnl_ulcer/tk_martin) cannot
+# inject an unknown --criterion default. Module level so tests can import it directly
+# without invoking main()/argparse (final-review fix C2).
+_CRIT_ALIASES = {"ricir": "rank_icir", "rank_ic": "rank_icir", "net_pnl": "calmar",
+                 "martin": "calmar", "tk_pnl_ulcer": "calmar", "tk_martin": "calmar"}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Stage-2 statistical filters (report Table 4).")
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--top", type=int, default=0, help="cap candidates by archive fitness; 0 = all")
-    # argparse does NOT validate defaults against choices: map fitness-metric names
-    # to their selection criteria so running under the evolution env (e.g.
-    # ALPHA_FITNESS_METRIC=ricir) cannot inject an unknown criterion.
-    _CRIT_ALIASES = {"ricir": "rank_icir", "rank_ic": "rank_icir", "net_pnl": "calmar",
-                     "martin": "calmar"}
     _crit_env = os.environ.get("ALPHA_FITNESS_METRIC", "calmar").strip().lower()
     ap.add_argument("--criterion", choices=["calmar", "sharpe", "rank_icir"],
                     default=_CRIT_ALIASES.get(_crit_env, _crit_env),
@@ -307,7 +329,11 @@ def main() -> None:
     # V1 panel rows only (anti-reuse split, registered deviation): every stage-2
     # statistic and every series stage-3 consumes for library formation lives on
     # V1 = 2020..2022; V2 (2023) is reserved for the combiner race / champion ordering.
-    val_panel = load_panel("val", include_warmup=True)
+    # gate_panel_name (final-review fix C1): the new wf-contour's GATE_START=2014-01-01
+    # predates the physical val.parquet boundary, so the gate/walk-forward/block metrics
+    # need train_val (2013-2023, still excludes TEST), not the frozen val partition alone;
+    # old contour (GATE_START=2020-01-01) resolves back to "val", byte-identical.
+    val_panel = load_panel(gate_panel_name(GATE_START), include_warmup=True)
     ret_val = val_panel["ret"].unstack("secid")
     target_val = ic_target(ret_val, val_panel,
                            beta_window_bars=EVAL_PROTOCOL.beta_window_bars,
