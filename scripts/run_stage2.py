@@ -483,6 +483,10 @@ def main() -> None:
             # (observed: 269a3a21, V1 t_NW 4.27 over fit PnL -56%).
             rep["fit_consistency_pass"] = pool.fit_consistency_gate(
                 am, min_calmar=args.fit_calmar_min)
+            # Hard 20% full-path drawdown ceiling on the FIT-span fitness book
+            # (user decision 2026-07-23); unconditional across gate regimes.
+            rep["mdd_fit"] = float(am.get("mdd", float("nan")))
+            rep["mdd_gate_pass"] = pool.mdd_gate(am, max_mdd=pool.ALPHA_MAX_MDD)
             # Regime-conditional hard gates: paper_strict/wf_relaxed harden stab9y;
             # wf_relaxed additionally requires the Task 5 block-consistency gate
             # (already folded into rep by factor_gate_report when the walk-forward's

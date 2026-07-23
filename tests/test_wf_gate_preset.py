@@ -34,6 +34,7 @@ from factor_research.pool import (
     factor_gate_report,
     fit_consistency_gate,
     gate_regime_admit,
+    mdd_gate,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -67,6 +68,7 @@ def _rep(*, stab9y_pass: bool, block_pos_frac: float, worst_block_mdd: float) ->
         "admissible": True,
         "leak_ok": True,
         "fit_consistency_pass": fit_consistency_gate({"calmar": 0.20}),
+        "mdd_gate_pass": mdd_gate({"mdd": 0.10}),  # 10% FIT DD, under the 20% ceiling
         "stability_full_pass": stab9y_pass,
         "block_pos_frac": block_pos_frac,
         "worst_block_mdd": worst_block_mdd,
@@ -143,6 +145,33 @@ class TestBlockConsistencyGate:
 
     def test_fails_closed_on_non_numeric(self):
         assert block_consistency_gate({"block_pos_frac": "n/a", "worst_block_mdd": 0.1}) is False
+
+
+class TestMddGate:
+    def test_env_default_is_20pct(self):
+        from factor_research.pool import ALPHA_MAX_MDD
+        assert ALPHA_MAX_MDD == pytest.approx(0.20)
+
+    def test_passes_under_ceiling(self):
+        assert mdd_gate({"mdd": 0.15}) is True
+
+    def test_boundary_passes(self):
+        assert mdd_gate({"mdd": 0.20}) is True
+
+    def test_rejects_above_ceiling(self):
+        assert mdd_gate({"mdd": 0.26}) is False
+
+    def test_fails_closed_on_missing_or_non_numeric(self):
+        assert mdd_gate({}) is False
+        assert mdd_gate({"mdd": "n/a"}) is False
+        assert mdd_gate({"mdd": float("nan")}) is False
+
+    def test_admit_is_unconditional_across_regimes(self):
+        # even the most lenient regime rejects a candidate breaching the 20% ceiling
+        rep = _rep(stab9y_pass=True, block_pos_frac=0.7, worst_block_mdd=0.2)
+        rep["mdd_gate_pass"] = mdd_gate({"mdd": 0.30})
+        for regime in ("research_relaxed", "ensemble", "paper_strict", "wf_relaxed"):
+            assert gate_regime_admit(rep, gates=regime) is False, regime
 
 
 def _mini_gate_inputs(n_bars: int = 250, n_stocks: int = 5, seed: int = 7):

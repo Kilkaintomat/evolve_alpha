@@ -25,6 +25,12 @@ HLZ_TSTAT = 3.0     # multiple-testing level (Harvey, Liu, Zhu), anti-overfit
 # codebase (e.g. foundation/tz_walkforward.py's _LOOKBACK/MINITEST/STEP).
 ALPHA_BLOCK_POS_MIN = float(os.environ.get("ALPHA_BLOCK_POS_MIN", "0.55"))
 ALPHA_WORST_BLOCK_MDD = float(os.environ.get("ALPHA_WORST_BLOCK_MDD", "0.35"))
+# Hard full-path drawdown ceiling on the FIT-span fitness book (user decision
+# 2026-07-23): admit only candidates whose fitness-span max drawdown is <= 20%. This
+# is a stage-2 admission guarantee, NOT a fitness penalty -- the drawdown pressure in
+# the fitness itself is the soft Ulcer term of net_pnl - lambda*Ulcer, so the fitness
+# landscape stays smooth while the library carries a hard 20% floor.
+ALPHA_MAX_MDD = float(os.environ.get("ALPHA_MAX_MDD", "0.20"))
 
 _EULER_GAMMA = 0.5772156649015329   # Euler-Mascheroni constant
 
@@ -637,6 +643,22 @@ def fit_consistency_gate(fit_metrics: dict, *, min_calmar: float = 0.0) -> bool:
     return bool(np.isfinite(c) and c > min_calmar)
 
 
+def mdd_gate(fit_metrics: dict, *, max_mdd: float = ALPHA_MAX_MDD) -> bool:
+    """Hard full-path drawdown ceiling on the FIT-span fitness book (user decision
+    2026-07-23): admit only when the fitness-span max drawdown is <= max_mdd (0.20).
+
+    `mdd` is a positive drawdown magnitude in [0, 1] (see scoring/tz_metrics
+    max_drawdown = (1 - path/peak).max()). Missing or non-numeric cards, and a NaN
+    drawdown, fail closed. This is a stage-2 admission guarantee, not a fitness
+    penalty (the fitness carries drawdown softly via its Ulcer term).
+    """
+    try:
+        d = float(fit_metrics.get("mdd"))
+    except (TypeError, ValueError):
+        return False
+    return bool(np.isfinite(d) and d <= max_mdd)
+
+
 def block_consistency_gate(metrics: dict, *,
                            min_block_pos_frac: float = ALPHA_BLOCK_POS_MIN,
                            max_worst_block_mdd: float = ALPHA_WORST_BLOCK_MDD) -> bool:
@@ -899,8 +921,10 @@ def gate_regime_admit(rep: dict, *, gates: str) -> bool:
     DSR, autocorr, tripwires, within-V1 IC stability -- already folded into
     rep["admissible"]) with the gates that are regime-conditional:
 
-      * leak_ok and fit_consistency_pass: unconditional across every regime
-        (the leak check and deviation #10 level 1, the fit-span calmar floor).
+      * leak_ok, fit_consistency_pass and mdd_gate_pass: unconditional across
+        every regime (the leak check, deviation #10 level 1's fit-span calmar
+        floor, and the hard 20% FIT-span drawdown ceiling, user decision
+        2026-07-23).
       * stability_full_pass (cross_span_ic_stability, "stab9y" -- deviation
         #10 level 2): diagnostic-only under research_relaxed/ensemble, HARD
         under paper_strict and wf_relaxed.
@@ -919,7 +943,8 @@ def gate_regime_admit(rep: dict, *, gates: str) -> bool:
     """
     admissible = (bool(rep.get("admissible", False))
                  and bool(rep.get("leak_ok", False))
-                 and bool(rep.get("fit_consistency_pass", False)))
+                 and bool(rep.get("fit_consistency_pass", False))
+                 and bool(rep.get("mdd_gate_pass", False)))  # hard 20% FIT-span DD ceiling
     if gates in ("paper_strict", "wf_relaxed"):
         admissible = admissible and bool(rep.get("stability_full_pass", False))
     if gates == "wf_relaxed":
