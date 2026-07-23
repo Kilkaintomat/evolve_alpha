@@ -34,7 +34,8 @@ def _panel(n_bars: int = 320, n_names: int = 8, seed: int = 7) -> pd.DataFrame:
     """Synthetic (begin, secid) panel with every column the pool seeds read.
 
     Mirrors tests/test_leakcheck.py:_panel, extended to full OHLCV + vwap + value + imoex
-    so that any seed of any pool can execute on it.
+    + sector + cap so that any seed of any pool (incl. the Alpha101 industry/cap factors)
+    can execute on it.
     """
     rng = np.random.default_rng(seed)
     dates = pd.date_range("2015-01-05", periods=n_bars, freq="B")
@@ -63,6 +64,10 @@ def _panel(n_bars: int = 320, n_names: int = 8, seed: int = 7) -> pd.DataFrame:
     })
     out["imoex"] = imoex.reindex(out.index.get_level_values("begin")).to_numpy()
     out["ret"] = out["close"].groupby(level="secid").pct_change()
+    out["cap"] = out["close"] * 1e6  # positive market-cap proxy (close x synthetic shares)
+    _sectors = ["financials", "oil_gas", "metals_mining", "it"]  # a few real groups for INDNEUTRALIZE
+    _sec_map = {c: _sectors[i % len(_sectors)] for i, c in enumerate(cols)}
+    out["sector"] = out.index.get_level_values("secid").map(_sec_map).astype(str)
     return out.sort_index()
 
 
