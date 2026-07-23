@@ -69,6 +69,7 @@ class WalkForwardResult:
     daily: pd.DataFrame            # minitest-day rows of the continuous book (п.5)
     metrics: dict                  # п.7: calmar (main), sharpe, mdd, pnl
     schedule: pd.DataFrame         # chosen params per window
+    blocks: list[dict]             # per-minitest {start,end,net_pnl,mdd} on that segment's OWN equity path
 
 
 def _combos(grid: dict[str, tuple]) -> list[TZParams]:
@@ -180,6 +181,7 @@ def run_walkforward(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
     main = TZPortfolioSim(data)
     pieces: list[pd.DataFrame] = []
     sched: list[dict] = []
+    blocks: list[dict] = []
     ruonia = pd.Series(data.ruonia_daily, index=data.dates)
 
     i = t0
@@ -206,10 +208,23 @@ def run_walkforward(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
         pieces.append(seg)
         sched.append({"minitest_start": data.dates[i], "top_k": best.top_k,
                       "threshold": best.threshold})
+        # per-block consistency (this minitest segment's OWN equity path, not the
+        # stitched curve): net_pnl = block end/start - 1, mdd = max drawdown within it
+        block_path = (seg["equity"] / seg["equity"].iloc[0]).values
+        block_peak = np.maximum.accumulate(block_path)
+        blocks.append({
+            "start": seg.index[0],
+            "end": seg.index[-1],
+            "net_pnl": float(block_path[-1] - 1.0),
+            "mdd": float((1.0 - block_path / block_peak).max()),
+        })
         i = min(i + STEP, t_end)
 
     daily = pd.concat(pieces)
     daily["ret"] = daily["equity"].pct_change()   # recompute across segment seams
-    return WalkForwardResult(daily=daily,
-                             metrics=tz_metrics(daily, ruonia_daily=ruonia),
-                             schedule=pd.DataFrame(sched))
+    metrics = tz_metrics(daily, ruonia_daily=ruonia)
+    metrics["block_pos_frac"] = (float(np.mean([b["net_pnl"] > 0 for b in blocks]))
+                                 if blocks else 0.0)
+    metrics["worst_block_mdd"] = float(max(b["mdd"] for b in blocks)) if blocks else 0.0
+    return WalkForwardResult(daily=daily, metrics=metrics,
+                             schedule=pd.DataFrame(sched), blocks=blocks)
