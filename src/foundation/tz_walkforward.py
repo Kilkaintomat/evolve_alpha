@@ -30,6 +30,7 @@ VAL_LEN   = 30
 MINI_TRAIN = _LOOKBACK - VAL_LEN
 MINITEST  = int(os.environ.get("ALPHA_WF_TEST", "30"))
 STEP      = int(os.environ.get("ALPHA_WF_STEP", str(MINITEST)))
+ULCER_LAMBDA = float(os.environ.get("ALPHA_ULCER_LAMBDA", "12.4"))
 
 # Book mode (п.10): "long" = стратегия 'лонги' (default), "long_short" = стратегия 'шорты'
 # (top-K long + bottom-K short, dollar-neutral). Set ALPHA_BOOK=long_short at launch.
@@ -120,6 +121,16 @@ def selection_series(daily: pd.DataFrame, mkt: pd.Series, side: str) -> pd.Serie
     return ret - invested * mkt.reindex(ret.index).fillna(0.0)
 
 
+def tz_metrics_from_path(path):
+    import numpy as np
+    peak = np.maximum.accumulate(path)
+    dd = path/peak - 1.0
+    ulcer = float(np.sqrt(np.mean(dd**2)))
+    net_pnl = float(path[-1] - 1.0)
+    return {"ulcer": ulcer, "net_pnl": net_pnl,
+            "pnl_ulcer_fitness": net_pnl - ULCER_LAMBDA*ulcer}
+
+
 def tz_metrics(daily: pd.DataFrame, *, ruonia_daily: pd.Series | None = None) -> dict:
     """п.7 metric card over the concatenated minitest days."""
     eq = daily["equity"]
@@ -142,6 +153,7 @@ def tz_metrics(daily: pd.DataFrame, *, ruonia_daily: pd.Series | None = None) ->
         "mean_n_held": float(daily["n_held"].mean()),
         "fees_total": float(daily["fee"].sum()),
         "days": int(len(daily)),
+        **tz_metrics_from_path(path),                                # ulcer / net_pnl / pnl_ulcer_fitness
     }
 
 
