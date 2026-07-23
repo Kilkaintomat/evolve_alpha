@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 from typing import Iterable
 
 import numpy as np
@@ -18,6 +19,12 @@ import pandas as pd
 CORR_GATE = 0.70    # our orthogonality threshold (stricter than QuantaAlpha near-dup 0.99)
 TSTAT_GATE = 2.0    # Stage-2 admission hard gate
 HLZ_TSTAT = 3.0     # multiple-testing level (Harvey, Liu, Zhu), anti-overfit
+
+# Task 5 (wf_relaxed preset): walk-forward block-consistency floors. Read once at
+# import time, matching the ALPHA_* module-constant convention elsewhere in the
+# codebase (e.g. foundation/tz_walkforward.py's _LOOKBACK/MINITEST/STEP).
+ALPHA_BLOCK_POS_MIN = float(os.environ.get("ALPHA_BLOCK_POS_MIN", "0.55"))
+ALPHA_WORST_BLOCK_MDD = float(os.environ.get("ALPHA_WORST_BLOCK_MDD", "0.35"))
 
 _EULER_GAMMA = 0.5772156649015329   # Euler-Mascheroni constant
 
@@ -630,6 +637,41 @@ def fit_consistency_gate(fit_metrics: dict, *, min_calmar: float = 0.0) -> bool:
     return bool(np.isfinite(c) and c > min_calmar)
 
 
+def block_consistency_gate(metrics: dict, *,
+                           min_block_pos_frac: float = ALPHA_BLOCK_POS_MIN,
+                           max_worst_block_mdd: float = ALPHA_WORST_BLOCK_MDD) -> bool:
+    """Walk-forward block-consistency gate (Task 5, wf_relaxed preset).
+
+    Every other gate judges the candidate's V1 selection series as one
+    continuous stitched curve; this one requires the walk-forward's own
+    per-minitest blocks (WalkForwardResult.blocks/metrics, Task 4) to be
+    consistent rather than a strong stitched curve carried by one or two lucky
+    windows: most minitest blocks must end up net positive (block_pos_frac at
+    or above the floor) and no single block may draw down past a ceiling
+    (worst_block_mdd at or below it).
+
+    Args:
+        metrics: a dict carrying "block_pos_frac" and "worst_block_mdd" (e.g.
+            WalkForwardResult.metrics, or a stage-2 gate-report row that
+            copied them from it). Values may be strings (gigaevo FetchMetrics
+            stringifies metrics), matching fit_consistency_gate's convention.
+        min_block_pos_frac: floor on the share of blocks with net_pnl > 0.
+        max_worst_block_mdd: ceiling on the worst single-block max drawdown.
+
+    Returns:
+        True when both the floor and the ceiling are cleared; missing or
+        non-numeric values fail closed (same discipline as fit_consistency_gate).
+    """
+    try:
+        pos_frac = float(metrics.get("block_pos_frac"))
+        worst_mdd = float(metrics.get("worst_block_mdd"))
+    except (TypeError, ValueError):
+        return False
+    if not (np.isfinite(pos_frac) and np.isfinite(worst_mdd)):
+        return False
+    return bool(pos_frac >= min_block_pos_frac and worst_mdd <= max_worst_block_mdd)
+
+
 def cross_span_ic_stability(ics_fit: pd.Series, ics_val: pd.Series, *,
                             min_year_frac: float = 0.6,
                             roll_pos_frac: float = 0.55) -> dict:
@@ -711,6 +753,10 @@ def factor_gate_report(
     stability_roll_frac: float = 0.55,
     sr_var_trials: float | None = None,
     style_flag: float = 0.6,
+    block_pos_frac: float | None = None,
+    worst_block_mdd: float | None = None,
+    block_pos_min: float = ALPHA_BLOCK_POS_MIN,
+    worst_block_mdd_max: float = ALPHA_WORST_BLOCK_MDD,
 ) -> dict:
     """Assemble every statistic + boolean gate of report Table 4 into one dict.
 
@@ -752,6 +798,13 @@ def factor_gate_report(
         n_trials: number of candidates evaluated in the run (for DSR).
         style_signals: optional {style: flattened signal} for overlap flags.
         sr_var_trials: cross-trial variance of per-bar Sharpes (for DSR).
+        block_pos_frac: Task 5 walk-forward block-consistency input (optional;
+            e.g. WalkForwardResult.metrics["block_pos_frac"]). When both this
+            and worst_block_mdd are given, the report gains block_pos_frac,
+            worst_block_mdd and block_consistency_pass so a caller's gate
+            regime (wf_relaxed) can fold the extra hard gate into admissible;
+            absent by default so every other caller/preset is unaffected.
+        worst_block_mdd: paired with block_pos_frac, see above.
 
     Returns:
         Flat dict of statistics and gate booleans.
@@ -823,4 +876,52 @@ def factor_gate_report(
         for style_name, flagged in overlap.items():
             report[f"style_overlap_{style_name}"] = flagged
 
+    # Task 5: surface the walk-forward's block-consistency metrics on the gate
+    # report, if the caller passed them, so a gate regime (wf_relaxed) can fold
+    # block_consistency_pass into its admission conjunction. NOT part of the
+    # preset-independent `admissible` above -- exactly like stability_full_pass
+    # (cross_span_ic_stability) and fit_consistency_pass, whether this counts
+    # toward admission is a per-regime decision made by gate_regime_admit.
+    if block_pos_frac is not None and worst_block_mdd is not None:
+        report["block_pos_frac"] = float(block_pos_frac)
+        report["worst_block_mdd"] = float(worst_block_mdd)
+        report["block_consistency_pass"] = block_consistency_gate(
+            {"block_pos_frac": block_pos_frac, "worst_block_mdd": worst_block_mdd},
+            min_block_pos_frac=block_pos_min, max_worst_block_mdd=worst_block_mdd_max)
+
     return report
+
+
+def gate_regime_admit(rep: dict, *, gates: str) -> bool:
+    """Final admission bool for one candidate under a stage-2 gate regime.
+
+    Combines factor_gate_report's preset-independent base battery (t-stat,
+    DSR, autocorr, tripwires, within-V1 IC stability -- already folded into
+    rep["admissible"]) with the gates that are regime-conditional:
+
+      * leak_ok and fit_consistency_pass: unconditional across every regime
+        (the leak check and deviation #10 level 1, the fit-span calmar floor).
+      * stability_full_pass (cross_span_ic_stability, "stab9y" -- deviation
+        #10 level 2): diagnostic-only under research_relaxed/ensemble, HARD
+        under paper_strict and wf_relaxed.
+      * block_consistency_pass (Task 5, block_consistency_gate on the
+        walk-forward's per-minitest blocks): HARD under wf_relaxed only.
+
+    `rep` is the dict factor_gate_report returns, updated in place by the
+    caller with cross_span_ic_stability's output and fit_consistency_pass
+    exactly as run_stage2.py's per-candidate loop already does (and with
+    block_pos_frac/worst_block_mdd/block_consistency_pass already present when
+    the walk-forward's block metrics were passed into factor_gate_report).
+    This function performs only the final regime-conditional AND, so
+    run_stage2.py and any test share one admission decision instead of two
+    independently maintained copies of the conjunction. Missing fields fail
+    closed (default False), same discipline as the individual gates.
+    """
+    admissible = (bool(rep.get("admissible", False))
+                 and bool(rep.get("leak_ok", False))
+                 and bool(rep.get("fit_consistency_pass", False)))
+    if gates in ("paper_strict", "wf_relaxed"):
+        admissible = admissible and bool(rep.get("stability_full_pass", False))
+    if gates == "wf_relaxed":
+        admissible = admissible and bool(rep.get("block_consistency_pass", False))
+    return admissible

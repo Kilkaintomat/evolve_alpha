@@ -1,0 +1,181 @@
+"""Task 5: wf_relaxed gate preset + block-consistency gate.
+
+wf_relaxed loosens the admission multiplicity to the research_relaxed levels
+(t>=2.0, DSR>=0.5, autocorr>=0.7, FDR q<=0.10) but promotes two checks that
+research_relaxed only reports as diagnostics into HARD gates:
+
+  * stability_full_pass (cross_span_ic_stability, "stab9y"): fit+V1 IC-sign
+    consistency over the concatenated span, hard under paper_strict AND
+    wf_relaxed, soft (diagnostic-only) under research_relaxed/ensemble;
+  * a new block-consistency gate on the walk-forward's per-minitest blocks
+    (Task 4, WalkForwardResult.metrics): block_pos_frac >= ALPHA_BLOCK_POS_MIN
+    (0.55) and worst_block_mdd <= ALPHA_WORST_BLOCK_MDD (0.35), wf_relaxed only.
+
+pool.gate_regime_admit(rep, gates=...) is the single function that folds these
+regime-conditional hard gates on top of factor_gate_report's preset-independent
+base battery (t-stat/DSR/autocorr/tripwire/within-V1-stability, already in
+rep["admissible"]). run_stage2.py's per-candidate loop calls this same
+function, so production and this test share one admission decision instead of
+two independently maintained copies of the conjunction.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from factor_research.pool import (
+    ALPHA_BLOCK_POS_MIN,
+    ALPHA_WORST_BLOCK_MDD,
+    block_consistency_gate,
+    factor_gate_report,
+    fit_consistency_gate,
+    gate_regime_admit,
+)
+
+
+def _rep(*, stab9y_pass: bool, block_pos_frac: float, worst_block_mdd: float) -> dict:
+    """A gate-report row shaped exactly like what run_stage2.py's per-candidate
+    loop hands to gate_regime_admit: factor_gate_report's output (admissible,
+    leak_ok, block_pos_frac/worst_block_mdd/block_consistency_pass when the
+    walk-forward's block metrics were passed in) plus cross_span_ic_stability's
+    stability_full_pass and fit_consistency_gate's fit_consistency_pass, both
+    merged in by the caller before the admission decision.
+
+    admissible=True / leak_ok=True stand in for the preset-independent base
+    battery (t-stat, DSR, autocorr, tripwires, within-V1 IC stability) -- out
+    of this task's scope, and identical for every candidate below by
+    construction, matching the brief's "passes t/dsr" premise for candidate A.
+
+    fit_consistency_pass and block_consistency_pass are REAL calls into the
+    real gate functions (fit_cal=0.20 > 0; the given block metrics against the
+    real env-floor defaults) -- not mocked. stability_full_pass is supplied
+    directly: reproducing cross_span_ic_stability's own 9-yr sign-stability
+    arithmetic would need multi-year synthetic IC series that exercise a prior
+    task's gate, not this one. What Task 5 changes is whether wf_relaxed
+    treats an already-computed stability_full_pass as a hard requirement, and
+    that is exercised for real via gate_regime_admit.
+    """
+    return {
+        "admissible": True,
+        "leak_ok": True,
+        "fit_consistency_pass": fit_consistency_gate({"calmar": 0.20}),
+        "stability_full_pass": stab9y_pass,
+        "block_pos_frac": block_pos_frac,
+        "worst_block_mdd": worst_block_mdd,
+        "block_consistency_pass": block_consistency_gate(
+            {"block_pos_frac": block_pos_frac, "worst_block_mdd": worst_block_mdd}),
+    }
+
+
+class TestWfRelaxedGatePreset:
+    def test_strong_consistent_candidate_admitted_under_wf_relaxed(self):
+        rep_a = _rep(stab9y_pass=True, block_pos_frac=0.7, worst_block_mdd=0.2)
+        assert rep_a["fit_consistency_pass"] is True
+        assert rep_a["block_consistency_pass"] is True
+        assert gate_regime_admit(rep_a, gates="wf_relaxed") is True
+
+    def test_weak_stability_candidate_rejected_under_wf_relaxed(self):
+        """Candidate B: identical to A except stab9y=0.5 (below the 0.6 floor) --
+        must be rejected because wf_relaxed makes stab9y a hard gate."""
+        rep_b = _rep(stab9y_pass=False, block_pos_frac=0.7, worst_block_mdd=0.2)
+        assert gate_regime_admit(rep_b, gates="wf_relaxed") is False
+
+    def test_same_weak_stability_candidate_admitted_under_research_relaxed(self):
+        """Same candidate B, only the gate regime changes -- research_relaxed
+        keeps stab9y diagnostic-only, so it is admitted. Proves the preset
+        difference the brief asks for, not merely that wf_relaxed rejects
+        everything."""
+        rep_b = _rep(stab9y_pass=False, block_pos_frac=0.7, worst_block_mdd=0.2)
+        assert gate_regime_admit(rep_b, gates="research_relaxed") is True
+
+    def test_weak_stability_candidate_also_rejected_under_paper_strict(self):
+        """Regression: paper_strict already hard-gated stab9y before Task 5;
+        the refactor that introduced gate_regime_admit must not change that."""
+        rep_b = _rep(stab9y_pass=False, block_pos_frac=0.7, worst_block_mdd=0.2)
+        assert gate_regime_admit(rep_b, gates="paper_strict") is False
+
+    def test_weak_stability_candidate_admitted_under_ensemble(self):
+        """Regression: ensemble never looked at stab9y either."""
+        rep_b = _rep(stab9y_pass=False, block_pos_frac=0.7, worst_block_mdd=0.2)
+        assert gate_regime_admit(rep_b, gates="ensemble") is True
+
+    def test_inconsistent_blocks_rejected_under_wf_relaxed_even_with_strong_stability(self):
+        """Same as A (stab9y=0.7 passes) but the walk-forward's own blocks are
+        inconsistent: worst_block_mdd breaches the 0.35 ceiling. wf_relaxed's
+        new block-consistency gate, not stab9y, must reject it; research_relaxed
+        and paper_strict never look at block-consistency at all."""
+        rep_c = _rep(stab9y_pass=True, block_pos_frac=0.7, worst_block_mdd=0.50)
+        assert rep_c["block_consistency_pass"] is False
+        assert gate_regime_admit(rep_c, gates="wf_relaxed") is False
+        assert gate_regime_admit(rep_c, gates="research_relaxed") is True
+        assert gate_regime_admit(rep_c, gates="paper_strict") is True
+
+
+class TestBlockConsistencyGate:
+    def test_env_floor_defaults(self):
+        assert ALPHA_BLOCK_POS_MIN == pytest.approx(0.55)
+        assert ALPHA_WORST_BLOCK_MDD == pytest.approx(0.35)
+
+    def test_passes_at_defaults(self):
+        assert block_consistency_gate({"block_pos_frac": 0.7, "worst_block_mdd": 0.2}) is True
+
+    def test_rejects_below_pos_frac_floor(self):
+        assert block_consistency_gate({"block_pos_frac": 0.50, "worst_block_mdd": 0.10}) is False
+
+    def test_rejects_above_mdd_ceiling(self):
+        assert block_consistency_gate({"block_pos_frac": 0.90, "worst_block_mdd": 0.40}) is False
+
+    def test_boundary_values_pass(self):
+        """>= and <=, not strict, matching fit_consistency_gate's own convention
+        of a plain floor/ceiling comparison."""
+        assert block_consistency_gate({"block_pos_frac": 0.55, "worst_block_mdd": 0.35}) is True
+
+    def test_fails_closed_on_missing_metrics(self):
+        assert block_consistency_gate({}) is False
+
+    def test_fails_closed_on_non_numeric(self):
+        assert block_consistency_gate({"block_pos_frac": "n/a", "worst_block_mdd": 0.1}) is False
+
+
+def _mini_gate_inputs(n_bars: int = 250, n_stocks: int = 5, seed: int = 7):
+    """Minimal synthetic (F_wide, resid_wide, ls_returns) for factor_gate_report.
+
+    Not engineered to pass any particular statistical gate -- these tests only
+    check the Task 5 block-metric pass-through, which is independent of
+    whatever ic_tstat_pass/dsr_pass/etc. land on for this random panel.
+    """
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range("2020-01-01", periods=n_bars, freq="B")
+    cols = [f"s{i}" for i in range(n_stocks)]
+    F = pd.DataFrame(rng.normal(0, 1, (n_bars, n_stocks)), index=dates, columns=cols)
+    resid = pd.DataFrame(rng.normal(0, 0.01, (n_bars, n_stocks)), index=dates, columns=cols)
+    ls_returns = rng.normal(0, 0.01, n_bars)
+    return F, resid, ls_returns
+
+
+class TestFactorGateReportBlockSurfacing:
+    """Task 5: factor_gate_report exposes block_pos_frac/worst_block_mdd (and the
+    derived block_consistency_pass) on its report dict ONLY when both are passed
+    in -- every existing caller that omits them keeps pre-Task-5 output exactly."""
+
+    def test_block_fields_absent_when_not_passed(self):
+        F, resid, ls = _mini_gate_inputs()
+        report = factor_gate_report(F, resid, ls_returns=ls, n_trials=2)
+        assert "block_pos_frac" not in report
+        assert "worst_block_mdd" not in report
+        assert "block_consistency_pass" not in report
+
+    def test_block_fields_surfaced_when_passed(self):
+        F, resid, ls = _mini_gate_inputs()
+        report = factor_gate_report(F, resid, ls_returns=ls, n_trials=2,
+                                    block_pos_frac=0.7, worst_block_mdd=0.2)
+        assert report["block_pos_frac"] == pytest.approx(0.7)
+        assert report["worst_block_mdd"] == pytest.approx(0.2)
+        assert report["block_consistency_pass"] is True
+
+    def test_block_fields_reflect_failing_metrics(self):
+        F, resid, ls = _mini_gate_inputs()
+        report = factor_gate_report(F, resid, ls_returns=ls, n_trials=2,
+                                    block_pos_frac=0.40, worst_block_mdd=0.50)
+        assert report["block_consistency_pass"] is False

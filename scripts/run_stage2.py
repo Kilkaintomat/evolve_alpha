@@ -157,7 +157,16 @@ def main() -> None:
     #                               but uncorrelated factor adds value through the
     #                               combiner (IR ~ IC*sqrt(B)); exp_9 admitted 7/162
     #                               under research_relaxed and starved the library.
-    ap.add_argument("--gates", choices=["research_relaxed", "paper_strict", "ensemble"],
+    #   wf_relaxed (Task 5):        research_relaxed's loose multiplicity (t>=2.0,
+    #                               DSR>=0.5, autocorr>=0.7, FDR q=0.10) but promotes
+    #                               stab9y (cross_span_ic_stability, diagnostic under
+    #                               research_relaxed) to a HARD gate, same as
+    #                               paper_strict, and ADDS a walk-forward
+    #                               block-consistency hard gate (block_pos_frac >=
+    #                               ALPHA_BLOCK_POS_MIN, worst_block_mdd <=
+    #                               ALPHA_WORST_BLOCK_MDD) on top.
+    ap.add_argument("--gates", choices=["research_relaxed", "paper_strict", "ensemble",
+                                       "wf_relaxed"],
                     default="research_relaxed",
                     help="threshold preset; the chosen regime is stamped into the report")
     ap.add_argument("--tstat-gate", type=float, default=None,
@@ -206,7 +215,10 @@ def main() -> None:
                                  "fdr_q": 0.10},
                 "ensemble": {"tstat_gate": 1.0, "dsr_gate": 0.1,
                              "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
-                             "fdr_q": 0.25}}
+                             "fdr_q": 0.25},
+                "wf_relaxed": {"tstat_gate": 2.0, "dsr_gate": 0.5,
+                              "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
+                              "fdr_q": 0.10}}
     for key, val in _PRESETS[args.gates].items():
         if getattr(args, key) is None:
             setattr(args, key, val)
@@ -382,6 +394,10 @@ def main() -> None:
                 adf_alpha=args.adf_alpha, adf_pass_frac=args.adf_pass_frac,
                 dsr_gate=args.dsr_gate, autocorr_gate=args.autocorr_gate,
                 sr_var_trials=sr_var_trials, style_flag=args.style_flag,
+                # Task 5: surfaced on the report so wf_relaxed can hard-gate them
+                # (pool.gate_regime_admit); every other preset ignores them.
+                block_pos_frac=wf_val.metrics.get("block_pos_frac"),
+                worst_block_mdd=wf_val.metrics.get("worst_block_mdd"),
             )
             rep["leak_ok"] = bool(leak["ok"])
             rep["leak_static_findings"] = leak["static_findings"]
@@ -406,8 +422,6 @@ def main() -> None:
                 rep["ic_stability_full_error"] = f"{type(fit_exc).__name__}: {fit_exc}"
             rep.update(pool.cross_span_ic_stability(
                 ics_fit_s, ics_val_s, min_year_frac=args.full_span_year_frac))
-            if args.gates == "paper_strict":
-                rep["admissible"] = bool(rep["admissible"] and rep["stability_full_pass"])
             # fitness-span diagnostics come from the archive metrics (the extra TRAIN
             # walk-forward per candidate bought nothing: DSR now lives on V1)
             am = f.get("metrics", {})
@@ -418,8 +432,12 @@ def main() -> None:
             # (observed: 269a3a21, V1 t_NW 4.27 over fit PnL -56%).
             rep["fit_consistency_pass"] = pool.fit_consistency_gate(
                 am, min_calmar=args.fit_calmar_min)
-            rep["admissible"] = bool(rep["admissible"] and rep["leak_ok"]
-                                     and rep["fit_consistency_pass"])
+            # Regime-conditional hard gates: paper_strict/wf_relaxed harden stab9y;
+            # wf_relaxed additionally requires the Task 5 block-consistency gate
+            # (already folded into rep by factor_gate_report when the walk-forward's
+            # block metrics were passed in above). One shared function so this
+            # decision and its tests can never drift apart (see pool.gate_regime_admit).
+            rep["admissible"] = pool.gate_regime_admit(rep, gates=args.gates)
             rows[fid] = rep
         except Exception as exc:  # noqa: BLE001
             rows[fid] = {"error": f"{type(exc).__name__}: {exc}", "admissible": False,
@@ -430,7 +448,7 @@ def main() -> None:
     # one-sided NW p-values (a fixed t>=2 across ~100+ candidates admits ~3 false
     # positives under the null). paper_strict keeps the HLZ 3.0 constant instead;
     # ensemble mode runs the same FDR at its looser preset q.
-    if args.gates in ("research_relaxed", "ensemble"):
+    if args.gates in ("research_relaxed", "ensemble", "wf_relaxed"):
         pvals = {fid: r["ic_pval_nw"] for fid, r in rows.items()
                  if not r.get("error") and "ic_pval_nw" in r}
         fdr_keep = pool.bh_fdr(pvals, q=args.fdr_q)
@@ -511,7 +529,11 @@ def main() -> None:
         "thresholds": {"tstat": args.tstat_gate, "dsr": args.dsr_gate,
                        "adf_pass_frac": args.adf_pass_frac, "autocorr": args.autocorr_gate,
                        "fit_calmar_min": args.fit_calmar_min,
-                       "full_span_year_frac": args.full_span_year_frac},
+                       "full_span_year_frac": args.full_span_year_frac,
+                       # Task 5: always stamped for traceability; only wf_relaxed folds
+                       # these into admissible (pool.gate_regime_admit).
+                       "block_pos_min": pool.ALPHA_BLOCK_POS_MIN,
+                       "worst_block_mdd_max": pool.ALPHA_WORST_BLOCK_MDD},
         "structural_duplicates": dup_records,
         "factors": rows,
     }
@@ -519,14 +541,22 @@ def main() -> None:
         report["params"]["stage2_book"] = book_layer
     (out_dir / "stage2_report.json").write_text(json.dumps(report, indent=2, default=float))
 
-    banner = ("PAPER_STRICT (Table-4 verbatim)" if args.gates == "paper_strict"
-              else "RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates")
+    if args.gates == "paper_strict":
+        banner = "PAPER_STRICT (Table-4 verbatim)"
+    elif args.gates == "wf_relaxed":
+        banner = "WF_RELAXED (loose multiplicity, hard stab9y + block-consistency)"
+    else:
+        banner = "RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates"
     lines = [f"# Stage 2 report: exp_{args.exp}", "",
              f"- **GATE REGIME: {banner}** "
              f"(t>={args.tstat_gate} + FDR q<={args.fdr_q} [relaxed], DSR>={args.dsr_gate}, "
              f"IC-stability, autocorr>={args.autocorr_gate}, "
              f"fit-calmar>{args.fit_calmar_min} [deviation #10], "
-             f"stab9y>={args.full_span_year_frac} [strict-only gate]; ADF diagnostic-only)",
+             f"stab9y>={args.full_span_year_frac} [hard: paper_strict/wf_relaxed]; "
+             f"ADF diagnostic-only)",
+             f"- block-consistency (Task 5, wf_relaxed only): "
+             f"block_pos_frac>={pool.ALPHA_BLOCK_POS_MIN} AND "
+             f"worst_block_mdd<={pool.ALPHA_WORST_BLOCK_MDD}",
              f"- book: {book}; selection span: V1 {val_dates[0].date()}..{val_dates[-1].date()} "
              f"(V2 2023 reserved for the combiner race)",
              f"- candidates: {len(rows)}; archive trials: {n_trials}; "
@@ -536,7 +566,9 @@ def main() -> None:
              f"({'pass' if pbo_pass else 'FAIL'} < 0.5); full-matrix: {pool_pbo_full:.3f}",
              f"- mode: {mode}; admitted: {len(admitted)}", "",]
     if book_layer != "tz":
-        lines.insert(4, f"- stage2 V1 book layer: {book_layer} (top-k/drop-1 one-pass "
+        # index 5, not 4: Task 5 inserted a fixed block-consistency bullet ahead of
+        # "book: ..." (now at index 4), shifting every later fixed line down by one.
+        lines.insert(5, f"- stage2 V1 book layer: {book_layer} (top-k/drop-1 one-pass "
                         f"simulator; audit 2026-07-17 item 1)")
     lines += [
              f"| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | {crit}(v1) | admissible |",
