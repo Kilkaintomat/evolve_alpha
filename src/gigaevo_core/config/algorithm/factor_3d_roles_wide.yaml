@@ -1,0 +1,43 @@
+# @package _global_
+# MAP-Elites for the 448-seed alpha_448 pool (exp17/18/19), tuned to AVOID the archive
+# reindex thrash that stalled the earlier runs.
+#
+# Root cause of the stall: island.add() calls behavior_space.check_and_expand(); whenever a
+# program's behavior metric falls OUTSIDE the current bounds, the DynamicBehaviorSpace
+# expands and reindex_archive() re-bins the WHOLE archive (O(n) per program -> O(n^2) over
+# 448 seeds), saturating the single-threaded ingestion loop so evaluation drains to run=0.
+# Both prior grids triggered it: factor_3d's factor_autocorr [0.85,1.0] (61% of seeds are
+# below 0.85) and the first wide grid's ic_decay [1,12] (seeds reach 40) both sat inside the
+# data range, so nearly every ingest expanded and reindexed.
+#
+# Fix: keep dynamic:true (island.add calls check_and_expand unconditionally, so a plain
+# BehaviorSpace would AttributeError), but set bounds that COVER the full metric range so
+# check_and_expand never actually expands -> no reindex -> fast ingestion. factor_autocorr
+# is a rank autocorrelation in [-1,1]; ic_decay_horizon is capped near 40; style_max_corr is
+# a |correlation| in [0,1]. Grid 6 x 10 x 5 = 300 cells.
+defaults:
+  - factor_3d_roles
+  - _self_
+
+island_max_size: 300
+
+behavior_space:
+  _target_: gigaevo.config.helpers.build_behavior_space
+  keys:
+    - ic_decay_horizon
+    - factor_autocorr
+    - style_max_corr
+  bounds:
+    - [1.0, 41.0]
+    - [-1.0, 1.0]
+    - [0.0, 1.0]
+  resolutions:
+    - 6
+    - 10
+    - 5
+  binning_types:
+    - ${binning_type}
+    - ${binning_type}
+    - ${binning_type}
+  dynamic: true
+  expansion_buffer_ratio: 0.1

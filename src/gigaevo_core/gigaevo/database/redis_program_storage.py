@@ -36,6 +36,32 @@ MGET_CHUNK_SIZE = 1024
 SCAN_BATCH_SIZE = 1000
 STREAM_MAX_LEN = 10_000
 
+# Oversized stage outputs are dropped before a program is persisted. The AddContext
+# stage caches the full market panel (~13 MB) into every program's stage_results; that
+# output is only consumed at DAG runtime (in-memory data-flow edge to the factor call)
+# and is never read back from Redis — hot paths deserialize with EXCLUDE_STAGE_RESULTS,
+# and no reader needs a persisted stage output. Nulling outputs above this threshold
+# shrinks a program from ~13 MB to ~1 MB, so bulk mget of a large seed pool (e.g. 448
+# seeds) stays well under the socket timeout instead of transferring gigabytes per chunk.
+_MAX_PERSIST_OUTPUT_BYTES = 2 * 1024 * 1024
+
+
+def _trim_stage_outputs(data: dict[str, Any]) -> dict[str, Any]:
+    """Null any stage-result ``output`` larger than ``_MAX_PERSIST_OUTPUT_BYTES`` in a
+    ``Program.to_dict()`` payload, in place, before it is serialized for Redis. Only the
+    persisted copy is affected; the in-memory Program (which the running DAG reads) keeps
+    its outputs. Returns the same dict for convenient inlining at the write sites."""
+    sr = data.get("stage_results")
+    if isinstance(sr, dict):
+        for res in sr.values():
+            if isinstance(res, dict) and res.get("output") is not None:
+                try:
+                    if len(_dumps(res["output"])) > _MAX_PERSIST_OUTPUT_BYTES:
+                        res["output"] = None
+                except Exception:  # noqa: BLE001 - trimming must never break a write
+                    pass
+    return data
+
 
 class RedisProgramStorage(ProgramStorage):
     """Redis-backed program storage with distributed locking and metrics."""
@@ -149,7 +175,7 @@ class RedisProgramStorage(ProgramStorage):
                     old_status = existing.state.value
 
             counter = await r.incr(self._keys.timestamp())
-            data = program.to_dict()
+            data = _trim_stage_outputs(program.to_dict())
             data["atomic_counter"] = int(counter)
 
             pipe = r.pipeline(transaction=False)
@@ -195,7 +221,7 @@ class RedisProgramStorage(ProgramStorage):
                         )
                         counter = await r.incr(self._keys.timestamp())
                         merged = self._merge(existing, program)
-                        data = merged.to_dict()
+                        data = _trim_stage_outputs(merged.to_dict())
                         data["atomic_counter"] = int(counter)
                         pipe.multi()
                         pipe.set(key, _dumps(data))
@@ -221,7 +247,7 @@ class RedisProgramStorage(ProgramStorage):
         async def _write(r: aioredis.Redis) -> None:
             key = self._keys.program(program.id)
             counter = await r.incr(self._keys.timestamp())
-            data = program.to_dict()
+            data = _trim_stage_outputs(program.to_dict())
             data["atomic_counter"] = int(counter)
             await r.set(key, _dumps(data))
 
@@ -452,7 +478,7 @@ class RedisProgramStorage(ProgramStorage):
                         counter = await r.incr(self._keys.timestamp())
 
                         base = self._merge(existing, program) if existing else program
-                        data = base.to_dict()
+                        data = _trim_stage_outputs(base.to_dict())
                         data["atomic_counter"] = int(counter)
 
                         # Use the MERGED state for status set operations, not
@@ -520,7 +546,7 @@ class RedisProgramStorage(ProgramStorage):
         async def _fast(r: aioredis.Redis) -> None:
             key = self._keys.program(program.id)
             counter = await r.incr(self._keys.timestamp())
-            data = program.to_dict()
+            data = _trim_stage_outputs(program.to_dict())
             data["atomic_counter"] = int(counter)
 
             pipe = r.pipeline(transaction=False)
@@ -578,7 +604,7 @@ class RedisProgramStorage(ProgramStorage):
                 chunk_ids = []
                 for i, prog in enumerate(chunk):
                     prog.state = ProgramState(new_state)
-                    data = prog.to_dict()
+                    data = _trim_stage_outputs(prog.to_dict())
                     data["atomic_counter"] = int(start_counter + i)
 
                     pipe.set(self._keys.program(prog.id), _dumps(data))

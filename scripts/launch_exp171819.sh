@@ -1,80 +1,68 @@
 #!/usr/bin/env bash
-# exp_17/18/19: A/B/C по ЦЕЛИ эволюции на пуле src/seed_pools/alpha_448 (448 сидов
-# Alpha101/158/191), 100 эпох, gemini-3.1-flash-lite, algorithm=factor_3d_roles.
-# Различие только в фитнесе (и согласованном с ним ранжировании библиотеки в stage3):
-#   exp17  fitness=tk_pnl_ulcer (walk-forward OOS book net_pnl - 12.4*Ulcer)  db13
-#   exp18  fitness=ricir        (RankIC information ratio)                    db14
-#   exp19  fitness=rank_ic      (mean RankIC vs T+2 residual return)          db15
-# Каждый читает свой src/alpha_factors_exp{N}/task_description.txt (контракт симлинками
-# на alpha_factors, initial_programs -> seed_pools/alpha_448). Локальный redis :6393.
+# exp_17/18/19: A/B/C по цели эволюции на пуле src/seed_pools/alpha_448, 50 эпох,
+# gemini-3.1-flash-lite, MAP-Elites factor_3d_roles (проверен на exp15/16, 50/50).
+# ПРИМ.: factor_3d_roles_wide (320 клеток) вызывал CPU-bound стопор раскладки архива,
+# откатано на проверенный 60-клеточный грид 2026-07-23.
+# Различие только в фитнесе (+ согласованное ранжирование библиотеки в stage3):
+#   exp17 fitness=tk_pnl_ulcer   redis :6393   (metrics.yaml = tk)
+#   exp18 fitness=ricir          redis :6394
+#   exp19 fitness=rank_ic        redis :6395
+# КАЖДЫЙ на СВОЁМ чистом redis (изоляция: единый redis захлёбывался под 3 экспами),
+# старт STAGGERED с паузой, max_in_flight=70, max_concurrent_dags=12 (~64% из 56 ядер).
 #
-# Запуск (в tmux, см. CLAUDE.md):
+# Запуск (в tmux):
 #   tmux new-session -d -s exp171819 'bash scripts/launch_exp171819.sh 2>&1 | tee experiments/logs/exp171819_launch.log'
-# Резюм: RESUME_DB=1 bash scripts/launch_exp171819.sh
 set -u
 B=/home/kulichenko/trading/evolve_alpha
 RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"
-PORT=6393
-RUNTIME="$B/.redis_runtime_exp17"
 cd "$B"
 log() { echo "[launch $(date '+%H:%M:%S')] $*"; }
-
-[ -x "$RS" ] || { log "FATAL: redis-server не найден: $RS"; exit 1; }
-[ -f .env ] || { log "FATAL: .env отсутствует (нужен OPENAI_API_KEY)"; exit 1; }
-
-for N in 17 18 19; do
-  PID=$(cat experiments/logs/exp_${N}_run.pid 2>/dev/null || true)
-  if [ -n "${PID:-}" ] && kill -0 "$PID" 2>/dev/null; then
-    log "exp_$N уже жив (PID $PID), выходим"; exit 1
-  fi
-done
-
-# redis :6393
-if .venv/bin/python -c "import redis; redis.Redis(host='127.0.0.1', port=$PORT, socket_connect_timeout=3).ping()" 2>/dev/null; then
-  log "redis :$PORT уже отвечает"
-else
-  log "стартуем redis :$PORT"; rm -f "$RUNTIME/redis.pid"
-  nohup "$RS" "$RUNTIME/redis.conf" >> "$RUNTIME/redis_stdout.log" 2>&1 &
-  ok=0
-  for i in $(seq 1 24); do
-    sleep 5
-    if .venv/bin/python -c "import redis; redis.Redis(host='127.0.0.1', port=$PORT, socket_connect_timeout=3).ping()" 2>/dev/null; then ok=1; break; fi
-  done
-  [ "$ok" -eq 1 ] || { log "FATAL: redis :$PORT не поднялся"; tail -5 "$RUNTIME/redis.log" 2>/dev/null; exit 1; }
-  log "redis :$PORT готов"
-fi
-
-# свежий старт: целевые db должны быть пусты (иначе не затираем)
-if [ -z "${RESUME_DB:-}" ]; then
-  .venv/bin/python - "$PORT" 13 14 15 <<'EOF' || { echo "[launch] FATAL: db13/14/15 не пусты (RESUME_DB=1 для резюма)"; exit 1; }
-import sys, redis
-port=int(sys.argv[1])
-for db in map(int, sys.argv[2:]):
-    n = redis.Redis(host="127.0.0.1", port=port, db=db).dbsize()
-    print(f"db{db}: dbsize={n}")
-    if n != 0: sys.exit(1)
-EOF
-fi
-
+[ -x "$RS" ] || { log "FATAL: redis-server нет: $RS"; exit 1; }
+[ -f .env ] || { log "FATAL: .env нет (OPENAI_API_KEY)"; exit 1; }
 mkdir -p experiments/logs
-launch() { # $1=N $2=DB $3=PDIR $4=EXTRA_ENV $5=FIT
-  local N=$1 DB=$2 PDIR=$3 EXTRA=$4 FIT=$5
+
+start_redis() { # $1=port $2=runtime_dir
+  local P=$1 D=$2
+  if .venv/bin/python -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3).ping()" 2>/dev/null; then
+    log "redis :$P уже отвечает"; return 0
+  fi
+  rm -f "$D/redis.pid"
+  nohup "$RS" "$D/redis.conf" >> "$D/redis_stdout.log" 2>&1 &
+  for i in $(seq 1 24); do
+    sleep 3
+    .venv/bin/python -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3).ping()" 2>/dev/null && { log "redis :$P готов"; return 0; }
+  done
+  log "FATAL: redis :$P не поднялся"; return 1
+}
+
+launch() { # $1=N $2=port $3=problem_dir $4=extra_env $5=fitness
+  local N=$1 P=$2 PDIR=$3 EXTRA=$4 FIT=$5
+  # свежий старт: db0 на своём порту должна быть пуста
+  if [ -z "${RESUME_DB:-}" ]; then
+    n=$(.venv/bin/python -c "import redis;print(redis.Redis(port=$P,db=0).dbsize())" 2>/dev/null)
+    [ "${n:-1}" = "0" ] || { log "FATAL exp_$N: redis :$P db0 не пуста (dbsize=$n)"; return 1; }
+  fi
   env ALPHA_FITNESS_METRIC=$FIT $EXTRA ALPHA_TARGET_MODE=ruonia_excess ALPHA_BOOK=long \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONPATH=src \
     nohup .venv/bin/python src/gigaevo_core/run.py \
       problem.name=alpha_factors problem.dir="$B/src/$PDIR" experiment=alpha_factors \
-      algorithm=factor_3d_roles llm=gemini31_flash_lite \
-      max_generations=100 redis.host=127.0.0.1 redis.port=$PORT redis.db="$DB" redis.resume="${RESUME_DB:+true}" \
+      algorithm=factor_3d_roles_wide llm=gemini31_flash_lite \
+      max_generations=50 redis.host=127.0.0.1 redis.port=$P redis.db=0 redis.resume="${RESUME_DB:+true}" \
+      redis_connection_pool_timeout=60 \
       experiment_name="alpha_factors_exp${N}" \
-      max_concurrent_dags=30 engine_config.max_in_flight=30 max_mutations_per_generation=30 \
+      max_concurrent_dags=12 engine_config.max_in_flight=70 max_mutations_per_generation=40 \
       >> "experiments/logs/exp_${N}_run.log" 2>&1 &
   echo $! > "experiments/logs/exp_${N}_run.pid"
-  log "exp_$N запущен (db$DB, $PDIR, fitness=$FIT), PID $(cat experiments/logs/exp_${N}_run.pid)"
+  log "exp_$N запущен (redis :$P, $PDIR, fitness=$FIT, max_in_flight=70), PID $(cat experiments/logs/exp_${N}_run.pid)"
 }
 
-launch 17 13 alpha_factors_exp17 "ALPHA_ULCER_LAMBDA=12.4" tk_pnl_ulcer
-sleep 3
-launch 18 14 alpha_factors_exp18 "" ricir
-sleep 3
-launch 19 15 alpha_factors_exp19 "" rank_ic
-log "все три запущены; логи experiments/logs/exp_{17,18,19}_run.log"
+start_redis 6393 "$B/.redis_runtime_exp17" || exit 1
+start_redis 6394 "$B/.redis_runtime_exp18" || exit 1
+start_redis 6395 "$B/.redis_runtime_exp19" || exit 1
+
+launch 17 6393 alpha_factors_exp17 "ALPHA_ULCER_LAMBDA=12.4" tk_pnl_ulcer || exit 1
+log "пауза 75с перед exp_18 (даём exp_17 отсидировать)"; sleep 75
+launch 18 6394 alpha_factors_exp18 "" ricir || exit 1
+log "пауза 75с перед exp_19"; sleep 75
+launch 19 6395 alpha_factors_exp19 "" rank_ic || exit 1
+log "все три запущены staggered; логи experiments/logs/exp_{17,18,19}_run.log"
