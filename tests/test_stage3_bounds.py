@@ -4,9 +4,9 @@ Two checks, both pollution-free (no ALPHA_* env mutation, no module reload):
 
 1. `unlock_flag_path` is a pure helper -> `experiments/exp_<N>/test/UNLOCKED_ONCE.flag`.
 2. stage3's VAL_START/V1_END/V2_START are the SAME objects `foundation.splits` exposes
-   (identity, not equality) -- proof there is no local hardcoded shadow. This does NOT
+   (identity, not equality), proof there is no local hardcoded shadow. This does NOT
    set any ALPHA_VAL_START/ALPHA_V1_END/ALPHA_V2_START env var and does NOT reload
-   either module, unlike tests/test_splits_env.py -- deliberately, to avoid the
+   either module, unlike tests/test_splits_env.py, deliberately avoiding the
    module-state pollution earlier splits/walk-forward tasks hit.
 """
 from __future__ import annotations

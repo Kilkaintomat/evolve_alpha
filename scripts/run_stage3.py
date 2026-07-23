@@ -57,8 +57,9 @@ def unlock_flag_path(exp) -> Path:
     """Path to the one-time TEST-unlock marker for exp_<exp>.
 
     Written only in the champion holdout branch (`if not args.skip_holdout`), the
-    sole place this script sets ALPHA_PARTITION=test -- a paper trail that the
-    2024+ deferred sample was opened for this experiment, never on --skip-holdout.
+    sole place this script sets ALPHA_PARTITION=test. Serves as a paper trail that
+    the 2024+ deferred sample was opened for this experiment; never written when
+    `--skip-holdout` is passed.
     """
     return EXPERIMENTS / f"exp_{exp}" / "test" / "UNLOCKED_ONCE.flag"
 
