@@ -75,12 +75,11 @@ def test_stage2_crit_aliases_resolve_new_metrics():
 def test_stage3_crit_aliases_resolve_new_metrics():
     mod = _load_run_stage3()
     aliases = mod._CRIT_ALIASES
-    # stage3 library ranking diverges from stage2 admission on purpose (user point 6,
-    # 2026-07-23): the tk fitnesses order the library by STABILITY (block positivity +
-    # cross-span sign consistency, tie-broken by net_pnl - lambda*Ulcer), not by calmar
-    # whose near-zero-MDD explosion would float quasi-cash books to the top.
-    assert aliases.get("tk_pnl_ulcer", "tk_pnl_ulcer") == "stability"
-    assert aliases.get("tk_martin", "tk_martin") == "stability"
+    # stage3 library ranking is coherent with the evolution fitness (2026-07-23 A/B/C):
+    # tk fitnesses -> wf_fitness (walk-forward OOS book net_pnl - lambda*Ulcer), ricir ->
+    # rank_icir. Not calmar, whose near-zero-MDD explosion would float quasi-cash books up.
+    assert aliases.get("tk_pnl_ulcer", "tk_pnl_ulcer") == "wf_fitness"
+    assert aliases.get("tk_martin", "tk_martin") == "wf_fitness"
     assert aliases.get("ricir", "ricir") == "rank_icir"      # pre-existing
     assert aliases.get("calmar", "calmar") == "calmar"       # old-contour passthrough
 

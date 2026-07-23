@@ -45,7 +45,7 @@ from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.splits import SIM_START, TRAIN_END, V1_END, V2_START, VAL_START, TEST_START, GATE_START, GATE_END
 from foundation.tz_walkforward import (FULL_GRID, book_side, run_walkforward,
                                        selection_series, tz_metrics)
-from factor_research.ic_metrics import residualize_returns, ic_series, icir
+from factor_research.ic_metrics import residualize_returns, ic_series, icir, rank_ic
 from factor_research import pool
 from factor_portfolio.combiner import Combiner, _xs_zscore
 from factor_portfolio.tz_sim import build_tz_data
@@ -250,24 +250,32 @@ def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
 # key ("ricir" is stage3's pre-existing case; tk_pnl_ulcer/tk_martin are the wf-contour's
 # net-pnl-minus-ulcer / Martin-ratio fitness names, final-review fix C2). Module level so
 # tests can import it directly without invoking main()/argparse.
-# tk fitnesses rank the library by STABILITY (block positivity + cross-span sign
-# consistency), tie-broken by net_pnl - lambda*Ulcer -- NOT by calmar, whose
-# near-zero-MDD explosion (scoring.calmar_from_path) would drag quasi-cash books to
-# the top of the library (user decision 2026-07-23, point 6).
-_CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "stability", "tk_martin": "stability"}
+# The stage3 LIBRARY is ranked COHERENTLY with each experiment's evolution fitness
+# (2026-07-23 A/B/C design):
+#   * tk_pnl_ulcer / tk_martin -> wf_fitness: the walk-forward OOS book fitness
+#     (net_pnl - lambda*Ulcer of the stitched minitest test windows) -- the book contour.
+#   * ricir -> rank_icir: annualized RankIC information ratio (mean IC / std IC).
+#   * rank_ic -> rank_ic: mean Spearman RankIC vs the T+2 forward residual return
+#     (decide t, fill t+1, earn t+1->t+2; shift by ic_skip_bars + horizon_bars = 2 bars).
+# All three are computed on the V1 window from the same walk-forward, so the library order
+# matches the objective the factor was evolved against.
+_CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "wf_fitness", "tk_martin": "wf_fitness"}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--top", type=int, default=20, help="fallback candidate cap when stage2 is absent")
-    ap.add_argument("--criterion", choices=["calmar", "sharpe", "rank_icir", "stability"],
+    ap.add_argument("--criterion",
+                    choices=["calmar", "sharpe", "rank_icir", "rank_ic", "wf_fitness", "stability"],
                     default=os.environ.get("ALPHA_FITNESS_METRIC", "calmar"),
-                    help="library-ordering criterion. 'stability' (default for the tk "
-                         "contour): rank by block positivity + cross-span sign "
-                         "consistency, tie-broken by net_pnl - lambda*Ulcer. calmar/"
-                         "sharpe/rank_icir rank by that single V1 metric. The combiner "
-                         "race always scores the V2 BOOK separately.")
+                    help="library-ordering criterion, coherent with the evolution fitness. "
+                         "'wf_fitness': walk-forward OOS book net_pnl - lambda*Ulcer (tk "
+                         "contour). 'rank_ic': mean Spearman RankIC vs the T+2 forward "
+                         "residual return on V1. 'rank_icir': RankIC information ratio. "
+                         "'stability': block positivity + cross-span sign, tie-broken by "
+                         "net_pnl - lambda*Ulcer. calmar/sharpe rank by that single V1 "
+                         "metric. The combiner race always scores the V2 BOOK separately.")
     ap.add_argument("--corr-gate", type=float, default=0.70,
                     help="clustering cut on book-aware V1 series: candidates with "
                          "|corr| >= cut share a cluster and send ONE representative "
@@ -351,7 +359,10 @@ def main() -> None:
     book = book_side()
     v1_dates = val_dates[val_dates <= V1_END]
     mkt_val = market_return(val_panel).reindex(v1_dates).fillna(0.0)
-    series, scores, tstats, icir_val = {}, {}, {}, {}
+    # T+2 forward residual return on the V1 window: decide t, fill t+1, earn t+1->t+2
+    # (the shift by ic_skip_bars + horizon_bars = 2 is already in fwd_val).
+    fwd_v1 = fwd_val.reindex(v1_dates)
+    series, scores, tstats, icir_val, rankic_val = {}, {}, {}, {}, {}
     stab, pnl_ulcer = {}, {}   # stability primary + net_pnl - lambda*Ulcer tie-break (V1)
     for fid in cand_ids:
         try:
@@ -362,12 +373,20 @@ def main() -> None:
             series[fid] = sel.values
             icir_val[fid] = float(rec.get("rank_icir_val",
                                           icir(F_val.reindex(val_dates), fwd_val, method="spearman")))
-            # stability score: fraction of positive walk-forward blocks (V1) + cross-span
-            # IC sign consistency (fit+V1); tie-break net_pnl - lambda*Ulcer on V1.
+            # RankIC: mean Spearman IC of the factor vs the T+2 forward residual return
+            # on V1 -- the library-ranking criterion (rank_ic). Computed directly so it
+            # honours the exact eval protocol, not a possibly-stale stage2 field.
+            rankic_val[fid] = _finite(rank_ic(F_val.reindex(v1_dates), fwd_v1), float("-inf"))
+            # stability score (kept for the 'stability' criterion): positive-block frac +
+            # cross-span IC sign consistency; tie-break net_pnl - lambda*Ulcer on V1.
             stab[fid] = (_finite(wf.metrics.get("block_pos_frac"))
                          + _finite(rec.get("ic_year_sign_frac_full")))
             pnl_ulcer[fid] = _finite(wf.metrics.get("pnl_ulcer_fitness"), float("-inf"))
-            if crit == "stability":
+            if crit == "wf_fitness":
+                scores[fid] = pnl_ulcer[fid]        # walk-forward OOS book net_pnl - lambda*Ulcer
+            elif crit == "rank_ic":
+                scores[fid] = rankic_val[fid]
+            elif crit == "stability":
                 scores[fid] = stab[fid]
             elif crit == "rank_icir":
                 scores[fid] = icir_val[fid]
