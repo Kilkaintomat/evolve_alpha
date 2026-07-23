@@ -147,7 +147,6 @@ def tz_metrics(daily: pd.DataFrame, *, ruonia_daily: pd.Series | None = None) ->
         "sharpe": float(sharpe_from_returns(excess.values)),        # sharp по избытку над RUONIA
         "sortino": sortino,
         "max_drawdown": mdd,
-        "net_pnl": float(path[-1] - 1.0),
         "cagr": float(path[-1] ** (252.0 / max(len(path), 1)) - 1.0),
         "mean_cash_frac": float(daily["cash_frac"].mean()),
         "mean_n_held": float(daily["n_held"].mean()),
