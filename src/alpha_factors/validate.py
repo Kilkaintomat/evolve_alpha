@@ -23,6 +23,7 @@ from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.splits import SIM_START
 from foundation.tz_walkforward import run_walkforward
+from factor_portfolio.topk_sim import simulate_topk_dropout
 from factor_research.ic_metrics import residualize_returns, ic_report, ic_series, _xs_corr
 
 COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
@@ -39,11 +40,32 @@ COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
 # dispersion penalty and the turnover penalty. Pre-flight on the exp_9 archive
 # (diagnostics/martin_fitness_preflight.json): fitness through 2021 -> next-2y returns
 # rho +0.46 / next-2y Martin +0.44 (plain book Calmar was -0.06 on the same test).
-FITNESS_METRIC = os.environ.get("ALPHA_FITNESS_METRIC", "calmar").strip().lower()
+FITNESS_METRIC = os.environ.get("ALPHA_FITNESS_METRIC", "calmar").strip().lower() or "calmar"
 _FITNESS_ALIASES = {"pnl": "net_pnl", "rankic": "rank_ic", "ic": "rank_ic",
                     "rank_icir_recency": "ricir", "icir_recency": "ricir",
                     "martin_recency": "martin", "upi": "martin"}
 FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)
+# tk contour (ported from alpha_factors_tk_ulcer, 2026-07-23): the one-pass long-only
+# top-k/drop-n book of topk_sim (qlib TopkDropoutStrategy mechanics, no cash yield).
+#   tk_martin    : Martin ratio (excess CAGR / Ulcer) of that book;
+#   tk_pnl_ulcer : net_pnl - lambda * Ulcer of that book.
+# net_pnl is a CUMULATIVE total return over the whole sim (hundreds of %), Ulcer is a
+# level (~0.1-0.3), so lambda must be large to give drawdown real weight: 12.4 puts the
+# Ulcer term at ~20-30% of a typical net_pnl (exp_16 setting), 1.0 would leave it inert.
+TK_MODE = FITNESS_METRIC in ("tk_martin", "tk_pnl_ulcer")
+TK_ULCER_LAMBDA = float(os.environ.get("ALPHA_ULCER_LAMBDA", "12.4"))
+TK_TOPK = int(os.environ.get("ALPHA_TK_TOPK", "10"))
+TK_NDROP = int(os.environ.get("ALPHA_TK_NDROP", "1"))
+TK_FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0
+# Fail loud at import if the fitness key is unknown: the old out.get(METRIC, calmar)
+# fallback silently optimized calmar when METRIC was missing (e.g. tk_pnl_ulcer on a
+# contour without the branch), and 'mdd' would have maximized drawdown (wrong sign).
+_VALID_FITNESS = {"calmar", "sharpe", "net_pnl", "sortino", "rank_ic",
+                  "ricir", "martin", "tk_martin", "tk_pnl_ulcer"}
+if FITNESS_METRIC not in _VALID_FITNESS:
+    raise ValueError(
+        f"ALPHA_FITNESS_METRIC={FITNESS_METRIC!r} is not a recognized fitness metric; "
+        f"valid: {sorted(_VALID_FITNESS)}")
 # Recency half-life (trading days) for the "ricir" fitness: a bar HL days old weighs 0.5.
 FITNESS_HALFLIFE = float(os.environ.get("ALPHA_FITNESS_HALFLIFE", "252"))
 # Pre-backtest clone gate (2026-07-09, exp_11; QuantaAlpha-style reject-and-rewrite):
@@ -371,11 +393,21 @@ def validate(context, result=_MISSING) -> dict[str, float]:
 
         # ТЗ protocol: long-only top-K book with RUONIA cash, 70/30/30 walk-forward with
         # per-window val tuning, minitests reported from SIM_START (2014-01-01).
-        wf = run_walkforward(panel, factor, sim_start=SIM_START)
-        m = wf.metrics
-        sharpe = float(m["sharpe"])
-        calmar = float(m["calmar"])
-        net = wf.daily["ret"].fillna(0.0)
+        if TK_MODE:
+            # Phase-5 contour: one-pass long-only top-k/drop-n book (qlib
+            # TopkDropoutStrategy mechanics, 3bp both sides, no cash yield). No
+            # walk-forward: the book has no tunable strategy layer.
+            m = simulate_topk_dropout(factor, panel, k=TK_TOPK, n_drop=TK_NDROP,
+                                      fee=TK_FEE, sim_start=SIM_START)
+            sharpe = float(m["sharpe"])
+            calmar = float(m["calmar"])
+            net = m["net"].fillna(0.0)
+        else:
+            wf = run_walkforward(panel, factor, sim_start=SIM_START)
+            m = wf.metrics
+            sharpe = float(m["sharpe"])
+            calmar = float(m["calmar"])
+            net = wf.daily["ret"].fillna(0.0)
         # ТЗ п.7 metric card, computed inside the evolution loop for every candidate:
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))
@@ -402,6 +434,13 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             "signal_turnover_ann": signal_turnover_ann,
             "style_max_corr": _style_max_corr(factor, panel, ret_wide),
         }
+        if TK_MODE:
+            out["tk_martin"] = float(m["martin"])
+            out["tk_ulcer"] = float(m["ulcer"])
+            out["tk_cagr"] = float(m["cagr"])
+            out["tk_ruonia_cagr"] = float(m["ruonia_cagr"])
+            out["tk_turnover_ann"] = float(m["turnover_ann"])
+            out["tk_swaps"] = float(m["swaps"])
         # fitness = the metric named by ALPHA_FITNESS_METRIC (calmar default; sharpe,
         # rank_ic and net_pnl selectable for A/B evolution-direction experiments).
         # rank_ic is scaled x100 (units: RankIC percentage points): raw daily RankICs live
@@ -411,10 +450,16 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # on that flat landscape (8750 orphaned mutations by generation 5) before scaling.
         # "ricir": annualized recency RankICIR minus the turnover penalty (exp_11 contour).
         # "martin": recency-Martin of the overlay minus the turnover penalty (exp_12).
-        if FITNESS_METRIC in ("ricir", "martin"):
+        if FITNESS_METRIC == "tk_martin":
+            out["fitness"] = float(m["martin"])
+        elif FITNESS_METRIC == "tk_pnl_ulcer":
+            out["fitness"] = float(m["net_pnl"] - TK_ULCER_LAMBDA * m["ulcer"])
+        elif FITNESS_METRIC in ("ricir", "martin"):
             out["fitness"] = float(fitness_pre)
         else:
-            out["fitness"] = float(out.get(FITNESS_METRIC, calmar))
+            # FITNESS_METRIC was validated against _VALID_FITNESS at import, so it is
+            # always present here; no silent calmar fallback.
+            out["fitness"] = float(out[FITNESS_METRIC])
             if FITNESS_METRIC == "rank_ic":
                 out["fitness"] *= 100.0
 
