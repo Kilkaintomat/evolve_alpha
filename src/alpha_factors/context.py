@@ -1,10 +1,10 @@
 """Context builder: load the panel once and hand it to entrypoint and validate.
 
 Its presence flips the problem to contextual, so gigaevo runs build_context() once per candidate
-and passes the returned panel to both entrypoint(panel) and validate(panel, result). Per report
-Table 5 the evolution fitness runs on TRAIN only; VAL is reserved for the Stage-2 statistical
-selection and TEST stays locked behind ALPHA_PARTITION. Set ALPHA_FITNESS_PARTITION=train_val to
-reproduce pre-2026-07 runs (exp_1) that scored fitness on train+val.
+and passes the returned panel to both entrypoint(panel) and validate(panel, result). Under the
+2026-07-23 scheme the FIT span is 2014-2021: the fitness loads train_val (train+val parquet, TEST
+still locked) and cuts it at 2021-12-31, leaving VAL 2022-2023 unseen for the stage-2 gates and
+the combiner race. Set ALPHA_FITNESS_END="" to score on the whole train+val (pre-2026-07 behavior).
 """
 from __future__ import annotations
 
@@ -12,13 +12,15 @@ import os
 
 import pandas as pd
 
-FITNESS_PARTITION = os.environ.get("ALPHA_FITNESS_PARTITION", "train")
-# Registered deviation 2026-07-09 (exp_11): cut the fitness panel at this date so the
-# fitness span can end mid-partition (e.g. train_val sliced to <= 2021-12-31, leaving
-# 2022-2023 unseen for the stage-2 gates). Empty string = no cut (legacy behavior).
-# Evidence: experiments/exp_9/diagnostics/recency_span_preflight.json — recency-RankICIR
-# through 2021 predicts 2022-2023 factor quality at rho +0.585 vs +0.14 through 2019.
-FITNESS_END = os.environ.get("ALPHA_FITNESS_END", "").strip()
+# FIT span default (2026-07-23): train+val parquet, cut at 2021-12-31 -> 2014-2021. train_val is
+# required (not "train") because the 2020-2021 FIT years physically live in the val parquet, which
+# still splits at 2020-01-01 on disk. TEST stays locked (train_val excludes it).
+FITNESS_PARTITION = os.environ.get("ALPHA_FITNESS_PARTITION", "train_val")
+# Cut the fitness panel here so the FIT span ends mid-parquet (train_val sliced to <= 2021-12-31,
+# leaving 2022-2023 for the gates). Empty string = no cut (score on the whole train+val).
+# Evidence: experiments/exp_9/diagnostics/recency_span_preflight.json — recency-RankICIR through
+# 2021 predicts 2022-2023 factor quality at rho +0.585 vs +0.14 through 2019.
+FITNESS_END = os.environ.get("ALPHA_FITNESS_END", "2021-12-31").strip()
 
 
 def build_context() -> pd.DataFrame:
