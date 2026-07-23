@@ -53,6 +53,16 @@ EXPERIMENTS = ROOT / "experiments"
 RECENCY_HALFLIFE = int(os.environ.get("ALPHA_RECENCY_HALFLIFE", "252"))
 
 
+def unlock_flag_path(exp) -> Path:
+    """Path to the one-time TEST-unlock marker for exp_<exp>.
+
+    Written only in the champion holdout branch (`if not args.skip_holdout`), the
+    sole place this script sets ALPHA_PARTITION=test -- a paper trail that the
+    2024+ deferred sample was opened for this experiment, never on --skip-holdout.
+    """
+    return EXPERIMENTS / f"exp_{exp}" / "test" / "UNLOCKED_ONCE.flag"
+
+
 def _entrypoint(code: str):
     ns: dict = {}
     exec(compile(code, "<factor>", "exec"), ns)
@@ -549,6 +559,9 @@ def main() -> None:
     if not args.skip_holdout:
         print("\n=== DEFERRED SAMPLE (2024-01-01 .. data end, locked) ===")
         os.environ["ALPHA_PARTITION"] = "test"
+        flag_path = unlock_flag_path(args.exp)
+        flag_path.parent.mkdir(parents=True, exist_ok=True)
+        flag_path.write_text(f"exp_{args.exp} holdout (2024+) unlocked once\n")
         test_panel = load_panel("test", include_warmup=True)
         comp_te = _composite_on_panel(chosen_mode, test_panel, code_by_id, blend_w, cmb)
         for basis in ("close", "vwap"):
