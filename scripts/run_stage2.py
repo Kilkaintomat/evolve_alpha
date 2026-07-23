@@ -131,6 +131,27 @@ def _style_signals(panel_val: pd.DataFrame, val_dates: pd.DatetimeIndex) -> dict
             for name, w in styles.items()}
 
 
+def require_block_metric_book(gates: str, book: str) -> None:
+    """Startup guard, review fix to Task 5: fail loudly instead of silently.
+
+    wf_relaxed's block-consistency gate (pool.block_consistency_gate, folded
+    into pool.gate_regime_admit) reads block_pos_frac/worst_block_mdd from
+    each candidate's walk-forward metrics. Those two fields are produced only
+    by the tz (walk-forward) book; the top-k book layer (ALPHA_STAGE2_BOOK=
+    topk, factor_portfolio.stage2_book.topk_v1_book) carries no block metrics
+    at all, so under that combination every candidate's block_consistency_pass
+    comes back False and wf_relaxed silently admits nothing (Task 5 report,
+    Concern 2). `book` is the resolved stage2 book LAYER ("tz"/"topk", the
+    return value of factor_portfolio.stage2_book.stage2_book()), not the
+    long/long_short selection book (book_side()) used elsewhere in main().
+    """
+    if gates == "wf_relaxed" and book == "topk":
+        raise SystemExit(
+            "--gates wf_relaxed requires the walk-forward book (it needs "
+            "block_pos_frac/worst_block_mdd); ALPHA_STAGE2_BOOK=topk does "
+            "not produce them. Use the default tz book.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Stage-2 statistical filters (report Table 4).")
     ap.add_argument("--exp", type=int, required=True)
@@ -237,6 +258,10 @@ def main() -> None:
     if book_layer == "topk" and book == "long_short":
         raise SystemExit("ALPHA_STAGE2_BOOK=topk is a long-only book; "
                          "it cannot be combined with --book long_short")
+    # Review fix (Task 5 follow-up): wf_relaxed's block-consistency gate reads
+    # block_pos_frac/worst_block_mdd from the tz book only; under topk it
+    # would otherwise silently admit nothing (Task 5 report, Concern 2).
+    require_block_metric_book(args.gates, book_layer)
     if book_layer != "tz":
         print(f"stage2 V1 book layer: {book_layer} "
               f"(simulate_topk_dropout; audit 2026-07-17 action item 1)")

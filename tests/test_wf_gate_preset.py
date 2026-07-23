@@ -20,6 +20,9 @@ two independently maintained copies of the conjunction.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -32,6 +35,10 @@ from factor_research.pool import (
     fit_consistency_gate,
     gate_regime_admit,
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import run_stage2  # noqa: E402
 
 
 def _rep(*, stab9y_pass: bool, block_pos_frac: float, worst_block_mdd: float) -> dict:
@@ -179,3 +186,33 @@ class TestFactorGateReportBlockSurfacing:
         report = factor_gate_report(F, resid, ls_returns=ls, n_trials=2,
                                     block_pos_frac=0.40, worst_block_mdd=0.50)
         assert report["block_consistency_pass"] is False
+
+
+class TestRequireBlockMetricBookGuard:
+    """Review fix: wf_relaxed's block-consistency gate needs block_pos_frac and
+    worst_block_mdd, which only the tz (walk-forward) book produces. Under
+    ALPHA_STAGE2_BOOK=topk, factor_portfolio.stage2_book's top-k book result
+    carries neither field, so gate_regime_admit's block_consistency_pass
+    silently comes back False for every candidate and wf_relaxed admits
+    nothing with no message (Task 5 report, Concern 2).
+    run_stage2.require_block_metric_book is the startup guard that fails
+    loudly for this one combination instead, before any per-candidate work
+    runs. `book` here is the resolved stage2 book LAYER ("tz"/"topk"), the
+    return value of stage2_book(), not the long/long_short selection book."""
+
+    def test_wf_relaxed_with_topk_book_raises(self):
+        with pytest.raises(SystemExit, match="topk"):
+            run_stage2.require_block_metric_book("wf_relaxed", "topk")
+
+    def test_wf_relaxed_with_tz_book_does_not_raise(self):
+        run_stage2.require_block_metric_book("wf_relaxed", "tz")
+
+    def test_research_relaxed_with_topk_book_does_not_raise(self):
+        """Constraint: the guard must fire ONLY for wf_relaxed + topk."""
+        run_stage2.require_block_metric_book("research_relaxed", "topk")
+
+    def test_paper_strict_with_topk_book_does_not_raise(self):
+        run_stage2.require_block_metric_book("paper_strict", "topk")
+
+    def test_ensemble_with_topk_book_does_not_raise(self):
+        run_stage2.require_block_metric_book("ensemble", "topk")
