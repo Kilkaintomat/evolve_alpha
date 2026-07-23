@@ -17,7 +17,10 @@ mechanics mirror qlib.contrib.strategy.signal_strategy.TopkDropoutStrategy
   user decision: "под комиссии оставь чтобы хватало на 3bp");
 - fee charged on BOTH sides of every trade (default 3 bp, user decision);
 - idle cash earns nothing: no RUONIA parking (user decision);
-- dividends are credited to cash at ``div_tax`` (0.87, tz_sim convention);
+- dividends enter once through the total-return ``panel["ret"]`` series
+  (build_panel: (P* + 0.87*div)/P*_prev - 1), reinvested in-name; there is NO
+  separate cash credit -- a prior version added 0.87*div to cash on top of the
+  total-return move, double-counting the dividend (fixed 2026-07-23);
 - T+1 close fills, tz_sim convention: the score of bar tau trades at the close
   of bar tau+1, so the first return earned by the new position is tau+1 -> tau+2.
 
@@ -52,7 +55,6 @@ def simulate_topk_dropout(
     k: int = 10,
     n_drop: int = 1,
     fee: float = 3e-4,
-    div_tax: float = 0.87,
     sim_start: str | pd.Timestamp | None = None,
 ) -> dict[str, object]:
     """Run the long-only top-k/drop-n book of ``factor`` over ``panel``.
@@ -62,13 +64,8 @@ def simulate_topk_dropout(
     card (net_pnl fraction, cagr, ulcer, martin over RUONIA, sharpe/sortino on
     RUONIA-excess returns, mdd, turnover, swaps, fees).
     """
-    ret_wide = panel["ret"].unstack("secid")
+    ret_wide = panel["ret"].unstack("secid")  # total return: dividends already embedded
     factor = factor.reindex(index=ret_wide.index, columns=ret_wide.columns)
-
-    # dividend cash relative to the previous close (position-value yield), taxed
-    div_wide = panel["dividend"].unstack("secid").reindex_like(ret_wide)
-    close_prev = panel["close"].unstack("secid").reindex_like(ret_wide).shift(1)
-    div_yield = (div_wide / close_prev).fillna(0.0).clip(lower=0.0) * div_tax
 
     ruonia = ruonia_daily_rate(panel).reindex(ret_wide.index).fillna(0.0)
 
@@ -78,14 +75,13 @@ def simulate_topk_dropout(
     if sim_start is not None:
         keep = ret_wide.index >= pd.Timestamp(sim_start)
         ret_wide, score_wide = ret_wide.loc[keep], score_wide.loc[keep]
-        div_yield, ruonia = div_yield.loc[keep], ruonia.loc[keep]
+        ruonia = ruonia.loc[keep]
 
     dates = ret_wide.index
     cols = list(ret_wide.columns)
     ret_a = np.nan_to_num(ret_wide.to_numpy(dtype=float), nan=0.0)
     listed = ret_wide.notna().to_numpy()
     score_a = score_wide.to_numpy(dtype=float)
-    div_a = np.nan_to_num(div_yield.to_numpy(dtype=float), nan=0.0)
 
     n_assets = len(cols)
     pos = np.zeros(n_assets)  # position values in units of initial capital
@@ -99,10 +95,9 @@ def simulate_topk_dropout(
     traded_notional = 0.0
 
     for t in range(len(dates)):
-        # 1) price move + dividends of the bar accrue to the standing book
-        pos_prev = pos.copy()
+        # 1) total-return price move (dividends already embedded in ret) accrues
+        #    to the standing book
         pos = pos * (1.0 + ret_a[t])
-        cash += float((pos_prev * div_a[t]).sum())
 
         # 2) trade at the close, qlib TopkDropoutStrategy selection
         s = score_a[t]
