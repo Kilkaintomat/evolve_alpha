@@ -7,7 +7,8 @@ with shallow drawdowns across 2014-2021. Copying or re-weighting a pool member s
 nothing (clone gates collapse the family). Improve the MECHANISM.
 
 OBJECTIVE
-Write the body of `entrypoint(panel)` that returns one continuous cross-sectional alpha
+Return a COMPLETE python module that defines a top-level function `def entrypoint(panel):`
+(exactly that name, callable, with the imports it needs at the top). That function returns one continuous cross-sectional alpha
 factor: a real number per security per bar, ranking stocks by expected relative
 performance. Only the cross-sectional ordering pays: the harness longs your top-10 and
 scores that book. You return the factor matrix, not a discrete signal; the factor body
@@ -116,6 +117,14 @@ CONSTRAINTS
   negative DELTA, pct_change(-k), diff(-k), center=True windows, or forward indexing; a
   prefix-replay check recomputes the factor on a truncated panel and rejects any candidate
   whose past values change. Never normalize with full-history statistics.
+- Point-in-time universe. The panel is point-in-time: a name not trading on a bar is ABSENT
+  and unstacks to NaN. NEVER fill those cross-sectional NaNs — no `.fillna(0)`,
+  `.fillna(value)`, `ffill`/`bfill`, or `fill_value=` after `unstack('secid')`. Filling a
+  not-yet-listed (or delisted) name with a number drops a FUTURE stock into today's ranking:
+  the rank of the live names then depends on which names will list later, a look-ahead leak
+  that is rejected. Leave the NaN — RANK / ZSCORE / SCALE and the book already skip NaN, so a
+  name you cannot value is simply not traded that bar. Fill only ALONG one name's own past
+  (a trailing window's internal handling), never ACROSS names.
 - The factor body stays deterministic. No learnable model, file, network, or os access; no
   sklearn or statsmodels. The combiner lives downstream, never here.
 - Keep it simple and legible. Favor one clear cross-sectional transform.

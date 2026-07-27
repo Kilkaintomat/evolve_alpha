@@ -14,7 +14,7 @@ from helper import RANK
 
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
-    div = panel["dividend"].unstack("secid").fillna(0.0)   # дивиденды на акцию по экс-датам
+    div = panel["dividend"].unstack("secid")               # дивиденды на акцию по экс-датам (0 в торговые дни без выплаты; NaN у неторгуемых имён — point-in-time)
     close = panel["close"].unstack("secid")                # сырые цены (одноденьные единицы с дивидендом)
     dy = div / close                                       # дневная дивдоходность в момент выплаты
     parts = []

@@ -27,6 +27,20 @@ from factor_portfolio.topk_sim import simulate_topk_dropout
 from factor_research.ic_metrics import residualize_returns, ic_report, ic_series, _xs_corr
 
 COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
+# Point-in-time universe (2026-07-24 leak fix). A causal factor ABSTAINS (NaN) on a name
+# it is not trading on a bar; the panel is point-in-time, so a not-yet-listed or delisted
+# name has no row and unstacks to NaN. A factor that fills those structural NaNs (the
+# unstack(...).fillna(0) idiom) injects a future-listed name into PAST cross-sections, so
+# the rank of the live names depends on which names will list in the FUTURE — a look-ahead
+# leak. We defend in three precise layers, NOT with a fitness-time hard gate on "did the
+# factor touch a non-live cell": that proxy has a 98% false-positive rate (52 of 53 seeds
+# it flags are prefix-replay-clean at max_abs_diff 0.0 — Alpha101 IndNeutralize / Alpha158
+# COUNT fills that never move a live rank), so gating on it would discard valid mechanisms.
+# The layers: (1) mask the factor to the live universe here, so the fitness itself is
+# point-in-time (phantom cells are NaN before any metric); (2) a static scan rejects the
+# dominant unstack(...).fillna(const) idiom at evolution time (constants.DANGEROUS_PATTERNS,
+# absent from all 448 seeds); (3) the stage-2 prefix-replay is the authoritative hard gate.
+# pit_fill_frac (share of non-live cells the raw factor painted) is reported, not gated.
 # Evolution direction (the launch flag). The report's base modes are Calmar/Sharpe of the
 # ТЗ walk-forward book; rank_ic (the original Fig-4 mode: pure ranking skill on residual
 # forward returns) and net_pnl (raw walk-forward PnL) are selectable for A/B experiments.
@@ -103,8 +117,15 @@ def _sentinels() -> dict[str, float]:
         "mdd": 1.0, "net_pnl": -1.0, "ic_tstat": 0.0, "pos_ic_bars": 0.0,
         "quantile_spread": 0.0, "coverage": 0.0, "ic_decay_horizon": 1.0,
         "factor_autocorr": 0.0, "is_valid": 0.0, "signal_turnover_ann": 0.0,
-        "style_max_corr": 1.0, "clone_rejected": 0.0,
+        "style_max_corr": 1.0, "clone_rejected": 0.0, "pit_fill_frac": 0.0,
     })
+    # TK contour requires the tk_* metric card (metrics.yaml of alpha_factors_tk_ulcer);
+    # an early sentinel return must still carry those keys or EnsureMetricsStage raises
+    # "Missing required metric keys" and the candidate dies on an exception path instead
+    # of being cleanly recorded as invalid (is_valid=0, filtered by the acceptor).
+    if TK_MODE:
+        out.update({"tk_martin": SENTINEL, "tk_ulcer": 1.0, "tk_cagr": SENTINEL,
+                    "tk_ruonia_cagr": 0.0, "tk_turnover_ann": 0.0, "tk_swaps": 0.0})
     return out
 
 
@@ -114,6 +135,20 @@ def _to_wide(result) -> pd.DataFrame:
     if isinstance(result, pd.Series) and isinstance(result.index, pd.MultiIndex):
         return result.unstack("secid")
     raise ValueError("factor must return a wide (begin x secid) frame or a (begin, secid) Series")
+
+
+def pit_fill_fraction(factor: pd.DataFrame, listed: pd.DataFrame) -> float:
+    """Share of non-listed (structurally absent) cells the factor assigns a finite value.
+
+    A point-in-time-clean factor abstains (NaN) on a name it is not trading, so this is 0.0.
+    The unstack(...).fillna(0) look-ahead idiom paints every pre-listing / post-delisting
+    cell with a number, so this approaches 1.0. `listed` is ret.notna() aligned to `factor`.
+    """
+    nonlive = ~listed
+    n = float(nonlive.to_numpy().sum())
+    if n <= 0.0:
+        return 0.0
+    return float((factor.notna() & nonlive).to_numpy().sum()) / n
 
 
 def _signal_weights_wide(factor: pd.DataFrame, listed: pd.DataFrame,
@@ -310,6 +345,24 @@ def _sortino(net: np.ndarray, annual_days: int = 252) -> float:
     return float(r.mean() / ds * np.sqrt(annual_days)) if ds > 1e-12 else SENTINEL
 
 
+def _tk_card_from_wf(wf, panel: pd.DataFrame) -> dict:
+    """tk_* metric card from the ТЗ walk-forward result (stitched FORWARD minitest segments),
+    replacing the one-pass simulate_topk_dropout card (2026-07-24): CAGR/Ulcer of the forward
+    book, Martin = (CAGR - RUONIA CAGR)/Ulcer, and annualized turnover from the traded fees."""
+    from foundation.market_series import ruonia_daily_rate
+    m, daily = wf.metrics, wf.daily
+    ulcer, cagr = float(m["ulcer"]), float(m["cagr"])
+    ru = ruonia_daily_rate(panel).reindex(daily.index).fillna(0.0)
+    ru_cagr = float((1.0 + ru).prod() ** (252.0 / max(len(ru), 1)) - 1.0)
+    martin = float(np.clip((cagr - ru_cagr) / ulcer, -50.0, 50.0)) if ulcer > 1e-9 else 0.0
+    years = max(len(daily) / 252.0, 1e-6)
+    mean_eq = float(daily["equity"].mean()) if len(daily) else 1.0
+    fees = float(m.get("fees_total", 0.0))
+    turnover_ann = float(min(fees / (0.0003 * mean_eq * years), 100.0)) if mean_eq > 0 else 0.0
+    return {"tk_martin": martin, "tk_ulcer": ulcer, "tk_cagr": cagr,
+            "tk_ruonia_cagr": ru_cagr, "tk_turnover_ann": turnover_ann, "tk_swaps": 0.0}
+
+
 def validate(context, result=_MISSING) -> dict[str, float]:
     """Score one candidate factor. Accepts validate(panel, F) or validate(F) (loads the panel)."""
     try:
@@ -333,6 +386,14 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                            beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
 
         listed = ret_wide.notna()
+        # Point-in-time mask: a not-yet-listed / delisted name (ret is NaN) can never enter a
+        # cross-section. Masking here makes the whole fitness point-in-time — the walk-forward
+        # book, the IC series and the turnover book all see NaN where a name is not trading,
+        # exactly as a live desk would. pit_fill_frac records how much of the RAW factor sat
+        # on non-live cells (diagnostic only; the module note explains why it is not a gate).
+        pit_fill_frac = pit_fill_fraction(factor, listed)
+        factor = factor.where(listed)
+
         cov = (factor.notna() & listed).sum(axis=1) / listed.sum(axis=1).replace(0, np.nan)
         coverage = float(cov.dropna().mean()) if cov.notna().any() else 0.0
 
@@ -393,21 +454,18 @@ def validate(context, result=_MISSING) -> dict[str, float]:
 
         # ТЗ protocol: long-only top-K book with RUONIA cash, 70/30/30 walk-forward with
         # per-window val tuning, minitests reported from SIM_START (2014-01-01).
-        if TK_MODE:
-            # Phase-5 contour: one-pass long-only top-k/drop-n book (qlib
-            # TopkDropoutStrategy mechanics, 3bp both sides, no cash yield). No
-            # walk-forward: the book has no tunable strategy layer.
-            m = simulate_topk_dropout(factor, panel, k=TK_TOPK, n_drop=TK_NDROP,
-                                      fee=TK_FEE, sim_start=SIM_START)
-            sharpe = float(m["sharpe"])
-            calmar = float(m["calmar"])
-            net = m["net"].fillna(0.0)
-        else:
-            wf = run_walkforward(panel, factor, sim_start=SIM_START)
-            m = wf.metrics
-            sharpe = float(m["sharpe"])
-            calmar = float(m["calmar"])
-            net = wf.daily["ret"].fillna(0.0)
+        # EVERY book-based fitness — including tk_pnl_ulcer — is scored on the ТЗ walk-forward:
+        # [70 mini-train | 30 val | 30 minitest], step 30 (run_walkforward). The strategy layer
+        # is tuned on the trailing look-back+val, then the book runs FORWARD through the minitest
+        # month; metrics come from those stitched FORWARD segments, so the factor is judged
+        # out-of-sample on the train span (rolling), not on one continuous in-window pass.
+        # 2026-07-24 fix: tk_pnl_ulcer used a single simulate_topk_dropout pass with no
+        # walk-forward — the window-based out-of-sample selection was lost; restored here.
+        wf = run_walkforward(panel, factor, sim_start=SIM_START)
+        m = wf.metrics
+        sharpe = float(m["sharpe"])
+        calmar = float(m["calmar"])
+        net = wf.daily["ret"].fillna(0.0)
         # ТЗ п.7 metric card, computed inside the evolution loop for every candidate:
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))
@@ -433,14 +491,10 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             "martin_recency": float(martin_recency),
             "signal_turnover_ann": signal_turnover_ann,
             "style_max_corr": _style_max_corr(factor, panel, ret_wide),
+            "pit_fill_frac": float(pit_fill_frac),
         }
         if TK_MODE:
-            out["tk_martin"] = float(m["martin"])
-            out["tk_ulcer"] = float(m["ulcer"])
-            out["tk_cagr"] = float(m["cagr"])
-            out["tk_ruonia_cagr"] = float(m["ruonia_cagr"])
-            out["tk_turnover_ann"] = float(m["turnover_ann"])
-            out["tk_swaps"] = float(m["swaps"])
+            out.update(_tk_card_from_wf(wf, panel))
         # fitness = the metric named by ALPHA_FITNESS_METRIC (calmar default; sharpe,
         # rank_ic and net_pnl selectable for A/B evolution-direction experiments).
         # rank_ic is scaled x100 (units: RankIC percentage points): raw daily RankICs live
@@ -451,9 +505,11 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # "ricir": annualized recency RankICIR minus the turnover penalty (exp_11 contour).
         # "martin": recency-Martin of the overlay minus the turnover penalty (exp_12).
         if FITNESS_METRIC == "tk_martin":
-            out["fitness"] = float(m["martin"])
+            out["fitness"] = float(out["tk_martin"])
         elif FITNESS_METRIC == "tk_pnl_ulcer":
-            out["fitness"] = float(m["net_pnl"] - TK_ULCER_LAMBDA * m["ulcer"])
+            # net_pnl - lambda*Ulcer of the walk-forward FORWARD segments (tz_walkforward.py
+            # computes it as pnl_ulcer_fitness); this is the out-of-sample-on-train objective.
+            out["fitness"] = float(m["pnl_ulcer_fitness"])
         elif FITNESS_METRIC in ("ricir", "martin"):
             out["fitness"] = float(fitness_pre)
         else:

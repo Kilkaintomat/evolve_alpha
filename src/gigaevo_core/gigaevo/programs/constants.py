@@ -36,6 +36,15 @@ DANGEROUS_PATTERNS = [
     # (cross-sectional rank(ascending=False) is fine; index reversal is not)
     r"\[\s*::\s*-1\s*\]",
     r"sort_index\s*\([^)]*ascending\s*=\s*False",
+    # point-in-time universe guard (2026-07-24 leak audit): filling a structural
+    # cross-sectional NaN with a numeric constant (the `unstack('secid').fillna(0)` idiom)
+    # drops a not-yet-listed name into past cross-sections, so the rank of the live names
+    # depends on which names will list in the FUTURE. This idiom is absent from every seed
+    # yet the LLM's reflexive `.fillna(0)` made ~90% of a prior archive fail the stage-2
+    # prefix-replay. Only a NUMERIC-literal fill is caught (a leak); `.fillna(method=...)`,
+    # `.ffill()`/`.bfill()` and `.fillna(series)` do not match. Fill along ONE name's own
+    # past instead (a trailing window), never a constant across names.
+    r"\.fillna\s*\(\s*[-+]?\.?\d",
     # partition-escape guards (2026-07-09 leak audit, C1): candidate code must consume
     # ONLY the panel handed to entrypoint — self-loading data files or project loaders
     # would expose gate/holdout partitions the fitness never saw

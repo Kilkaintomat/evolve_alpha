@@ -32,6 +32,12 @@ LOOKAHEAD_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"center\s*=\s*True", "centered rolling windows average future bars"),
     (r"\[\s*::\s*-1\s*\]", "time-axis reversal turns trailing windows into leading ones"),
     (r"sort_index\s*\([^)]*ascending\s*=\s*False", "descending time index reverses causality"),
+    # point-in-time universe guard (2026-07-24): a numeric-constant fill of a structural
+    # cross-sectional NaN (unstack('secid').fillna(0)) injects a not-yet-listed name into
+    # past cross-sections. Numeric literal only; .fillna(method=)/.ffill()/.bfill()/
+    # .fillna(series) do not match. The behavioral prefix-replay below is the ground truth;
+    # this points at the offending line.
+    (r"\.fillna\s*\(\s*[-+]?\.?\d", "constant cross-sectional fillna injects a not-yet-listed name (point-in-time leak)"),
     # partition-escape guards (2026-07-09 leak audit, C1): self-loaded data bypasses the
     # fitness-span slice and is INVISIBLE to the prefix replay (identical in full and
     # truncated runs) — a hard static gate is the only defense at this layer

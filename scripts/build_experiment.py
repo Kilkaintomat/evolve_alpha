@@ -55,12 +55,71 @@ def load_done_ids(redis_db: int, prefix: str, *, host: str = os.environ.get("ALP
     return ids
 
 
+def _insights_md(p: dict) -> str:
+    """How the LLM arrived at this factor, from redis metadata.mutation_output +
+    parent_roles + lineage: the mutation archetype, its justification, the insight
+    tags it drew on, and each concrete change with its explanation. Seeds get a note."""
+    sid = _short(p["id"])
+    meta = p.get("metadata", {}) or {}
+    if isinstance(meta, str):
+        try:
+            meta = json.loads(meta)
+        except (ValueError, TypeError):
+            meta = {}
+    out = [f"# Factor `{sid}` — how the LLM arrived at it", ""]
+    if meta.get("source") == "initial_program":
+        nm = meta.get("strategy_name") or sid
+        out += [f"**Seed factor** (`{nm}`) from the published-alpha pool that bootstraps the "
+                "archive. Hand-written, not LLM-evolved.", ""]
+        return "\n".join(out) + "\n"
+    mo = meta.get("mutation_output")
+    if isinstance(mo, str):
+        try:
+            mo = json.loads(mo)
+        except (ValueError, TypeError):
+            mo = None
+    if not isinstance(mo, dict):
+        return "\n".join(out + ["_No mutation record stored for this factor._", ""]) + "\n"
+    if mo.get("archetype"):
+        out += [f"**Mutation archetype:** {mo['archetype']}", ""]
+    roles = meta.get("parent_roles") or {}
+    if roles:
+        s = lambda x: _short(x) if isinstance(x, str) else x
+        parts = []
+        if roles.get("exploit"):
+            parts.append(f"exploit=`{s(roles['exploit'])}`")
+        if roles.get("explore"):
+            parts.append(f"explore=`{s(roles['explore'])}`")
+        insp = roles.get("inspirations") or []
+        if insp:
+            parts.append("inspirations=" + ", ".join(f"`{s(i)}`" for i in insp))
+        if parts:
+            out += ["**Parents:** " + "; ".join(parts), ""]
+    if mo.get("justification"):
+        out += ["## Why this mutation", str(mo["justification"]).strip(), ""]
+    iu = mo.get("insights_used") or []
+    if iu:
+        out += ["## Insights used", *[f"- {x}" for x in iu], ""]
+    changes = mo.get("changes") or []
+    if changes:
+        out += ["## Concrete changes from the parent"]
+        for i, ch in enumerate(changes, 1):
+            if isinstance(ch, dict):
+                desc, exp = ch.get("description", ""), ch.get("explanation", "")
+                out.append(f"{i}. **{desc}**" + (f" — {exp}" if exp else ""))
+            else:
+                out.append(f"{i}. {ch}")
+        out.append("")
+    return "\n".join(out) + "\n"
+
+
 def _write_folder(base: Path, p: dict) -> None:
     d = base / _short(p["id"])
     d.mkdir(parents=True, exist_ok=True)
     (d / "strategy.py").write_text(p.get("code", "") or "")
     (d / "metrics.json").write_text(json.dumps(p.get("metrics", {}), indent=2, sort_keys=True))
     (d / "metadata.json").write_text(json.dumps(p.get("metadata", {}), indent=2, default=str))
+    (d / "insights.md").write_text(_insights_md(p))
     lineage = p.get("lineage")
     if lineage:
         (d / "lineage.json").write_text(json.dumps(lineage, indent=2, default=str))

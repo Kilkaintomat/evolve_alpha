@@ -28,5 +28,15 @@ def build_context() -> pd.DataFrame:
     from foundation.panel_loader import load_panel
     panel = load_panel(FITNESS_PARTITION, include_warmup=True)  # type: ignore[arg-type]
     if FITNESS_END:
-        panel = panel[panel.index.get_level_values("begin") <= pd.Timestamp(FITNESS_END)]
+        cut = pd.Timestamp(FITNESS_END)
+        panel = panel[panel.index.get_level_values("begin") <= cut]
+        # Strict fit/unseen window separation (2026-07-24): the evolution loop and the LLM
+        # must NEVER see a bar past the fit window — the selection (VAL 2022-2023) and the
+        # holdout (TEST 2024+) are evaluated only by the separate offline stage scripts. A
+        # misconfigured partition or a future FITNESS_END would silently feed those unseen
+        # bars into the fitness; fail loud instead of leaking them.
+        max_begin = panel.index.get_level_values("begin").max()
+        if pd.notna(max_begin) and max_begin > cut:
+            raise AssertionError(
+                f"fit panel leaks past the fit window: max begin {max_begin} > {cut}")
     return panel

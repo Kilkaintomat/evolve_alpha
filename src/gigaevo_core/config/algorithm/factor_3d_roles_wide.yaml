@@ -14,12 +14,13 @@
 # BehaviorSpace would AttributeError), but set bounds that COVER the full metric range so
 # check_and_expand never actually expands -> no reindex -> fast ingestion. factor_autocorr
 # is a rank autocorrelation in [-1,1]; ic_decay_horizon is capped near 40; style_max_corr is
-# a |correlation| in [0,1]. Grid 6 x 10 x 5 = 300 cells.
+# a |correlation| in [0,1]. Grid 8 x 10 x 6 = 480 cells (>300, 2026-07-24: expanded the
+# ic_decay_horizon axis 6->8 and style_max_corr 5->6 for finer niche separation).
 defaults:
   - factor_3d_roles
   - _self_
 
-island_max_size: 300
+island_max_size: 480
 
 behavior_space:
   _target_: gigaevo.config.helpers.build_behavior_space
@@ -32,9 +33,9 @@ behavior_space:
     - [-1.0, 1.0]
     - [0.0, 1.0]
   resolutions:
-    - 6
+    - 8
     - 10
-    - 5
+    - 6
   binning_types:
     - ${binning_type}
     - ${binning_type}

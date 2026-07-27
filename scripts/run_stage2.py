@@ -604,6 +604,8 @@ def main() -> None:
         banner = "PAPER_STRICT (Table-4 verbatim)"
     elif args.gates == "wf_relaxed":
         banner = "WF_RELAXED (loose multiplicity, hard stab9y + block-consistency)"
+    elif args.gates == "ensemble":
+        banner = "ENSEMBLE (thresholds for library/ensemble members, NOT standalone deployables)"
     else:
         banner = "RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates"
     lines = [f"# Stage 2 report: exp_{args.exp}", "",

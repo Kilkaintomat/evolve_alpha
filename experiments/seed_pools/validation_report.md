@@ -1,6 +1,6 @@
 # Seed-pool transfer validation report (Alpha158 / Alpha101 / Alpha191)
 
-Generated: 2026-07-23T07:07:15Z | panel: train+warmup (46417 rows, 1707 dates, 32 names) | coverage_min=0.5 nan_frac_max=0.5
+Generated: 2026-07-23T11:47:35Z | panel: train+warmup (46417 rows, 1707 dates, 32 names) | coverage_min=0.5 nan_frac_max=0.5
 
 Both static gates run on the source of every generated file: gate 1 = leakcheck.scan_source (case-sensitive) inside check_factor_code with prefix-replay; gate 2 = gigaevo DANGEROUS_PATTERNS compiled with re.IGNORECASE.
 

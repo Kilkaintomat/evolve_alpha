@@ -15,6 +15,6 @@ from helper import RANK, SIGN, DELTA, TS_MEAN
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     px = panel["adj_close"].unstack("secid")             # скорректированные цены
     vol = panel["volume"].unstack("secid")               # объёмы в штуках
-    obv = (SIGN(DELTA(px, 1)) * vol.fillna(0.0)).cumsum()  # OBV: объём со знаком дневного хода, накопительно
+    obv = (SIGN(DELTA(px, 1)) * vol).cumsum()            # OBV: объём со знаком дневного хода, накопительно (NaN у неторгуемых имён — point-in-time)
     slope = DELTA(obv, 21) / (21.0 * TS_MEAN(vol, 63))   # месячный наклон OBV, нормированный средним объёмом
     return RANK(slope)                                   # ранг: устойчивый приток объёма в рост — наверху

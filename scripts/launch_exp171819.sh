@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # exp_17/18/19: A/B/C по цели эволюции на пуле src/seed_pools/alpha_448, 50 эпох,
-# gemini-3.1-flash-lite, MAP-Elites factor_3d_roles (проверен на exp15/16, 50/50).
-# ПРИМ.: factor_3d_roles_wide (320 клеток) вызывал CPU-bound стопор раскладки архива,
-# откатано на проверенный 60-клеточный грид 2026-07-23.
+# gemini-3.1-flash-lite, MAP-Elites factor_3d_roles_wide (РАСШИРЕННАЯ сетка ниш 6x10x5=300).
+# ПРИМ. (2026-07-24): roles_wide уже пофикшен от стопора раскладки архива — его границы
+# ПОКРЫВАЮТ весь диапазон метрик (factor_autocorr [-1,1], ic_decay [1,41]), поэтому
+# check_and_expand никогда не расширяет и reindex_archive не гоняет O(n^2). Узкий 60-клеточный
+# factor_3d_roles (factor_autocorr [0.85,1]) схлопывал разнообразие в 3-12 ниш — вернули wide.
 # Различие только в фитнесе (+ согласованное ранжирование библиотеки в stage3):
 #   exp17 fitness=tk_pnl_ulcer   redis :6393   (metrics.yaml = tk)
 #   exp18 fitness=ricir          redis :6394
@@ -48,7 +50,7 @@ launch() { # $1=N $2=port $3=problem_dir $4=extra_env $5=fitness
       problem.name=alpha_factors problem.dir="$B/src/$PDIR" experiment=alpha_factors \
       algorithm=factor_3d_roles_wide llm=gemini31_flash_lite \
       max_generations=50 redis.host=127.0.0.1 redis.port=$P redis.db=0 redis.resume="${RESUME_DB:+true}" \
-      redis_connection_pool_timeout=60 \
+      redis_connection_pool_timeout=60 dag_timeout=600 \
       experiment_name="alpha_factors_exp${N}" \
       max_concurrent_dags=12 engine_config.max_in_flight=70 max_mutations_per_generation=40 \
       >> "experiments/logs/exp_${N}_run.log" 2>&1 &

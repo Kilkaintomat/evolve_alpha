@@ -72,6 +72,10 @@ def setup_house_style() -> None:
         "axes.labelcolor": INK, "xtick.color": "#444", "ytick.color": "#444",
         "xtick.labelsize": 10.5, "ytick.labelsize": 10.5,
         "text.color": INK, "axes.grid": False,
+        # Embed real TrueType glyphs (Type 42), NOT matplotlib's default Type 3: Type-3
+        # Cyrillic renders as empty boxes in Preview / Chrome / many Linux PDF viewers.
+        # Applies to every plot that uses the house style (growth, A/B/C comparison, ...).
+        "pdf.fonttype": 42, "ps.fonttype": 42,
     })
     if family:
         mpl.rcParams["font.family"] = family
