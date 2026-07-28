@@ -55,7 +55,7 @@ patterns-established:
 requirements-completed: [QUICK-260728-j5d]
 
 # Metrics
-duration: ~25min
+duration: ~30min
 completed: 2026-07-28
 ---
 
@@ -65,7 +65,7 @@ completed: 2026-07-28
 
 ## Performance
 
-- 3 tasks, 3 commits, 6 files (5 created, 1 modified), about 25 minutes.
+- 3 tasks, 5 commits (3 per task, 1 follow-up fix, 1 metadata), 6 files (5 created, 1 modified), about 30 minutes.
 - Test suite: 514 passed / 2 skipped before, 547 passed / 2 skipped after (+33), 33.1 s.
 
 ## What Was Built
@@ -299,6 +299,18 @@ listening, and no `gigaevo_core/run.py` process exists.
 - Fix: a `logt()` helper that tees only outside dry-run mode.
 - Files: `scripts/postrun_alpha.sh`.
 - Commit: 090ddcc.
+
+**6. [Rule 1 - Bug] A non-numeric `--dags` was silently coerced to 1**
+
+- Found during: Task 3 verification.
+- Issue: the floor was written as `[ "$DAGS" -ge 1 ] 2>/dev/null || DAGS=1`, so
+  `--dags abc` failed the integer comparison and fell through to `DAGS=1` instead of
+  aborting. The plan requires every numeric flag to be a positive integer.
+- Fix: a user-supplied `--dags` is validated and rejected on failure; the `nproc / 4`
+  floor applies only to the computed default. `--dags abc` and `--dags 0` now print
+  `FATAL: --dags 'abc': нужно целое >= 1` and exit 1, the default still resolves to 14.
+- Files: `scripts/run_alpha.sh`.
+- Commit: 3de77cb.
 
 ### Plan steps that could not be run as written
 
