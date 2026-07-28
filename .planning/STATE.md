@@ -4,8 +4,8 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: "05-06 complete: отбор без кластеризации exp_15 (16) / exp_16 (25), stage-2 на topk-книге; фигуры 05-07 может генерировать оркестратор"
-last_updated: "2026-07-17T06:13:17.353Z"
-last_activity: "2026-07-17 -- 05-06 complete: отбор exp_15 (16 факторов, PBO 0.182) и exp_16 (25 факторов, PBO 0.424) без кластеризации на topk-книге; strict 4/6; холдаут закрыт"
+last_updated: "2026-07-28T11:20:00.000Z"
+last_activity: "2026-07-28 -- quick 260728-j5d: единый лаунчер run_alpha.sh + контракт прогона из общего пула семян (3 коммита, 547 passed / 2 skipped)"
 progress:
   total_phases: 5
   completed_phases: 1
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-07-17)
 Phase: 5 (Эксперименты Martin/Ulcer) — EXECUTING (exp_15/16 завершены 50/50, отбор без кластеризации выполнен); Phase 4 — 4/5 (04-05 executing); Phase 1 — Complete 2026-07-17 (01-03/01-04 отменены пользователем)
 Plan: 05-06 complete (RUN-01 + POST-02 закрыты: --no-cluster, ALPHA_STAGE2_BOOK, отбор 16/25 факторов); остаётся 05-07 (фигуры/отчёт)
 Status: Executing Phase 5
-Last activity: 2026-07-17 -- 05-06 complete: отбор exp_15 (16 факторов, PBO 0.182) и exp_16 (25 факторов, PBO 0.424) без кластеризации на topk-книге; strict 4/6; холдаут закрыт
+Last activity: 2026-07-28 -- quick 260728-j5d: единый лаунчер run_alpha.sh + контракт прогона из общего пула семян (3 коммита, 547 passed / 2 skipped); позиция фазы 5 не менялась
 
 Progress: [██████░░░░] 63%
 
@@ -91,6 +91,7 @@ None yet.
 | Quick ID | Task | Completed | Commits |
 |----------|------|-----------|---------|
 | 260728-ij3 | Обрезанные результаты стадий больше не засчитываются как попадание в кэш DAG: `AddContext` перевыполняется при эпох-рефреше, sentinel-метрики не затирают метрики принятых элит | 2026-07-28 | 75af20c, f846827, ab5920d |
+| 260728-j5d | Контракт прогона собирается на запуске из `src/alpha_factors` и пула семян (`scripts/build_run_contract.py`, helper с ре-экспортом 18 пуловых операторов), один вход `scripts/run_alpha.sh` (контракт, redis, эволюция в tmux, постран), холдаут закрыт по умолчанию | 2026-07-28 | 6629388, 090ddcc, 0643f6f |
 
 ## Deferred Items
 
@@ -104,6 +105,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-17T06:13:17.332Z
-Stopped at: 05-06 complete: отбор без кластеризации exp_15 (16) / exp_16 (25), stage-2 на topk-книге; остаётся генерация фигур 05-07
+Last session: 2026-07-28
+Stopped at: quick 260728-j5d complete: build_run_contract.py + postrun_alpha.sh + run_alpha.sh, 547 passed / 2 skipped; ни один прогон не запускался
 Resume file: None
