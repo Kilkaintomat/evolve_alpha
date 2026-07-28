@@ -10,7 +10,7 @@
 #
 # Что делает внутри сессии:
 #   1. build_run_contract.py собирает src/alpha_factors_run/<name> из src/alpha_factors и
-#      пула семян (контракт на прогон: ре-экспорт пуловых операторов в helper.py, sha256
+#      пула альфа-факторов (контракт на прогон: ре-экспорт пуловых операторов в helper.py, sha256
 #      проверка копий validate.py/context.py);
 #   2. поднимает отдельный redis на свободном порту 6400..6499 в .redis_runtime_<name>;
 #   3. запускает src/gigaevo_core/run.py и ждёт его PID (без опроса pgrep);
@@ -46,7 +46,7 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --candidates N    max_mutations_per_generation
   --parallel N      engine_config.max_in_flight
   --fitness metric  фитнес прогона (набор берётся из src/alpha_factors/validate.py)
-  --seeds pool      пул семян под src/seed_pools (по умолчанию alpha_448)
+  --seeds pool      пул альфа-факторов под src/seed_pools (по умолчанию alpha_448)
   --dags N          max_concurrent_dags (по умолчанию nproc/4)
   --open-holdout    вскрыть выборку 2024+ (один раз на номер эксперимента)
   --resume          продолжить прогон: тот же redis и тот же номер эксперимента
@@ -91,7 +91,7 @@ is_exp_name(){ # exp20 или 20
 
 [ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
 
-pools_list(){ # имена пулов семян через пробел
+pools_list(){ # имена пулов альфа-факторов через пробел
   local d out=""
   for d in src/seed_pools/*/; do
     d="${d%/}"; d="${d##*/}"
@@ -117,7 +117,7 @@ in_fitset(){ case " $FITSET " in *" ${1:-} "*) return 0 ;; *) return 1 ;; esac; 
 # --- недостающие параметры: диалог -------------------------------------------------
 # Диалог и ключи командной строки дают один и тот же набор значений, дальше по скрипту
 # разницы нет. Диалог включается, если скрипт запущен в терминале и хотя бы один из шести
-# обязательных параметров не задан ключом; пул семян спрашивается в том же диалоге,
+# обязательных параметров не задан ключом; пул альфа-факторов спрашивается в том же диалоге,
 # заданное ключом значение подставляется как значение по умолчанию.
 next_exp_id(){ # следующий номер после максимального занятого
   local d n best=0
@@ -177,9 +177,9 @@ if [ "$NEED_ASK" = 1 ] && [ -t 0 ] && [ -c /dev/tty ]; then
     FIT=$(ask "Фитнес" ricir)
     in_fitset "$FIT" || echo "неизвестный фитнес '$FIT'"
   done
-  echo "Пулы семян: $(pools_list)"
+  echo "Пулы альфа-факторов: $(pools_list)"
   while :; do
-    ans=$(ask "Пул семян" "$SEEDS")
+    ans=$(ask "Пул альфа-факторов" "$SEEDS")
     [ -d "src/seed_pools/$ans" ] && { SEEDS="$ans"; break; }
     echo "нет пула src/seed_pools/$ans"
   done

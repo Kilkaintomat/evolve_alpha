@@ -106,7 +106,7 @@ if [ -n "$WF_TEST" ]; then
 fi
 
 # Общее окружение стадий. PYTHONPATH=src:$CONTRACT резолвит и `from helper import *`,
-# и `from seed_pools.ops import ...` семян пула; ALPHA_HELPER_DIR направляет офлайн-стадии
+# и `from seed_pools.ops import ...` альфа-факторов пула; ALPHA_HELPER_DIR направляет офлайн-стадии
 # (run_stage2, run_stage3, plot_growth_selected) на helper ЭТОГО прогона, а не на
 # src/alpha_factors, где ре-экспорта пуловых операторов нет.
 # ALPHA_MAX_MDD=0.40 (2026-07-24): потолок просадки на fit-спане поднят с голодного 0.20 до

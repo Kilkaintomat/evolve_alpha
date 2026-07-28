@@ -6,7 +6,7 @@ evolve_alpha. Конвенция рисования (зафиксирована 
   - группировка по-кандидатно по НАСТОЯЩЕЙ эпохе: эпоха кандидата берётся из
     metadata.iteration — движок штампует её при создании мутации
     (gigaevo/evolution/engine/mutation.py:80, значение = metrics.total_generations,
-    steady_state.py:277); у сидов iteration = 0;
+    steady_state.py:277); у исходных факторов iteration = 0;
   - fitness_by_epoch.png: две линии — лучший кандидат эпохи и средний фитнес по
     валидным кандидатам эпохи; без подписей значений у точек;
   - metrics_by_epoch.png: 3x3 панелей, в каждой лучший и средний по эпохе;

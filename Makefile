@@ -35,7 +35,7 @@ lint: ## синтаксис python-модулей и shell-скриптов
 	@for f in scripts/*.sh; do bash -n "$$f" || exit 1; done
 	@echo "синтаксис в порядке"
 
-smoke: ## прогон семян через фитнес без обращений к LLM
+smoke: ## прогон исходных альфа-факторов через фитнес без обращений к LLM
 	PYTHONPATH=src $(PY) scripts/smoke_eval.py
 
 run: ## запустить прогон (диалог спросит параметры): make run

@@ -50,8 +50,8 @@
 
 Что делает конвейер:
 
-1. Загружает пул семян (готовые факторы из Alpha101, Alpha158, Alpha191) в архив
-   MAP-Elites.
+1. Загружает пул альфа-факторов (известные формулы из Alpha101, Alpha158, Alpha191) в
+   архив MAP-Elites как стартовое поколение.
 2. Отбирает родителей из архива, просит LLM переписать их код, считает фитнес каждого
    кандидата одним проходом книги top-10 / drop-1 и кладёт в нишу поведения.
 3. По окончании эволюции применяет к архиву статистические фильтры на выборке, которая в
@@ -160,8 +160,8 @@ $ scripts/run_alpha.sh
 Мутаций одновременно в работе [70]:
 Фитнес, допустимые значения: calmar martin net_pnl rank_ic ricir sharpe sortino tk_martin tk_pnl_ulcer
 Фитнес [ricir]:
-Пулы семян: alpha101 alpha158 alpha191 alpha_150 alpha_448
-Пул семян [alpha_448]:
+Пулы альфа-факторов: alpha101 alpha158 alpha191 alpha_150 alpha_448
+Пул альфа-факторов [alpha_448]:
 
 Команда прогона: scripts/run_alpha.sh --name exp100 --model google/gemini-3.1-flash-lite --epochs 50 --candidates 40 --parallel 70 --fitness ricir --seeds alpha_448 --dags 14
 Запускать [y]:
@@ -186,7 +186,7 @@ $ scripts/run_alpha.sh
 | `--candidates N` | сколько кандидатов LLM порождает за поколение (`max_mutations_per_generation`) | спрашивается, 40 |
 | `--parallel N` | сколько мутаций одновременно в работе (`engine_config.max_in_flight`) | спрашивается, 70 |
 | `--fitness` | цель эволюции, список в разделе [Фитнес-функция](#фитнес-функция) | спрашивается, `ricir` |
-| `--seeds` | пул семян из `src/seed_pools/` | спрашивается, `alpha_448` |
+| `--seeds` | пул альфа-факторов из `src/seed_pools/` | спрашивается, `alpha_448` |
 | `--dags N` | сколько DAG считаются параллельно (`max_concurrent_dags`), упирается в число ядер | четверть ядер |
 | `--open-holdout` | вскрыть отложенную выборку 2024+ (один раз на номер прогона) | закрыта |
 | `--resume` | продолжить прерванный прогон: тот же Redis, тот же номер | новый прогон |
@@ -196,7 +196,7 @@ $ scripts/run_alpha.sh
 всем семи: значения, заданные ключами, подставляются в вопросы как значения по умолчанию.
 Остальные ключи в диалоге не участвуют и задаются только из командной строки.
 
-Пулы семян: `alpha101` (101 фактор), `alpha158` (158), `alpha191` (191), `alpha_150`
+Пулы альфа-факторов: `alpha101` (101 фактор), `alpha158` (158), `alpha191` (191), `alpha_150`
 (150), `alpha_448` (448, объединение проверенных). Набор значений `--fitness` читается
 из `src/alpha_factors/validate.py`, поэтому новая метрика становится доступной при
 запуске сразу после добавления туда.
@@ -237,7 +237,7 @@ scripts/run_alpha.sh --name exp20 --resume --model google/gemini-3.1-flash-lite 
 `--resume` берёт порт из существующего `.redis_runtime_exp20/redis.conf`, поднимает Redis
 (он читает снимок с диска) и передаёт движку `redis.resume=true`. Движок возвращает
 зависшие `RUNNING` в очередь, восстанавливает счётчик поколений и состояние MAP-Elites, а
-семена заново не грузит:
+исходные альфа-факторы заново не грузит:
 
 ```
 продолжение: контракт совпадает с прошлым (fitness=rank_ic, seeds=alpha_448, lambda=12.4)
@@ -287,7 +287,7 @@ bash scripts/postrun_alpha.sh --exp 20 --fitness rank_ic --redis-port 6400 \
 |---|---|---|---|
 | Движок | `src/gigaevo_core/` | LLM и MAP-Elites, исполнение кандидатов в DAG, хранилище в Redis. Заморожен как `core-v1`, переносится без правок | нет |
 | Слой данных | `src/foundation/` | доступ к панели, партиции, walk-forward, протокол оценки. Импорт этих модулей из кода кандидата запрещён и проверяется статически | нет |
-| Домен | `src/alpha_factors/`, `src/factor_research/`, `src/factor_portfolio/` | фитнес и оси MAP-Elites, семена, статистический отбор, симулятор и сводные модели | частично: семена и `task_description.txt` |
+| Домен | `src/alpha_factors/`, `src/factor_research/`, `src/factor_portfolio/` | фитнес и оси MAP-Elites, исходные альфа-факторы, статистический отбор, симулятор и сводные модели | частично: исходные альфа-факторы и `task_description.txt` |
 
 Новую логику домена добавляют в `src/alpha_factors/` и в Hydra-конфиги, а не в
 `src/gigaevo_core/`.
@@ -312,8 +312,8 @@ build_panel.py  ->  эволюция (run.py)  ->  build_experiment.py  ->  run_
 ### Контракт задачи
 
 `scripts/build_run_contract.py` собирает каталог `src/alpha_factors_run/<name>` перед
-каждым запуском. Семена не копируются: `initial_programs` это символьная ссылка на пул,
-выбранный ключом `--seeds`, то есть пул общий для всех прогонов. `context.py` и
+каждым запуском. Файлы факторов не копируются: `initial_programs` это символьная ссылка на
+пул, выбранный ключом `--seeds`, то есть пул общий для всех прогонов. `context.py` и
 `validate.py` берутся из `src/alpha_factors` с проверкой sha256, `helper.py` дополняется
 ре-экспортом пуловых операторов (`SIGNEDPOWER`, `SLOPE_T`, `RSQUARE_T` и ещё 15), а
 `task_description.txt` и `metrics.yaml` генерируются под выбранный фитнес. Снимки
@@ -486,7 +486,7 @@ make env         # интерпретатор, зависимости, ключ,
 make lint        # синтаксис python-модулей и shell-скриптов
 make test        # весь набор, 584 теста, около 35 секунд
 make test-file FILE=tests/test_tz_sim.py
-make smoke       # прогон семян через фитнес без обращений к LLM
+make smoke       # прогон исходных альфа-факторов через фитнес без обращений к LLM
 make audit-fitness  # замеры по книге и окнам walk-forward на архиве exp_20
 ```
 
@@ -508,11 +508,11 @@ PEP 604 и 585 (`list[str]`, `X | None`), поля pydantic-моделей с `F
 |---|---|
 | `src/gigaevo_core/` | движок LLM и MAP-Elites (заморожен `core-v1`), точка входа `run.py` |
 | `src/foundation/` | слой данных: `panel_loader.py`, `splits.py`, `eval_protocol.py`, `tz_walkforward.py`, `market_series.py`, `scoring.py` |
-| `src/alpha_factors/` | задача для LLM: `validate.py` (фитнес), `metrics.yaml`, `task_description.txt`, `helper.py`, `initial_programs/` (60 семян) |
+| `src/alpha_factors/` | задача для LLM: `validate.py` (фитнес), `metrics.yaml`, `task_description.txt`, `helper.py`, `initial_programs/` (60 исходных альфа-факторов) |
 | `src/alpha_factors_exp{13,14,17,18,19}/`, `src/alpha_factors_tk_*/` | замороженные снимки задачи под прошлые эксперименты |
 | `src/factor_research/` | статистический отбор: `dedup.py` (сравнение AST), `leakcheck.py`, `pool.py` (гейты, DSR, PBO), `ic_metrics.py` |
 | `src/factor_portfolio/` | `tz_sim.py` (симулятор ТЗ), `combiner.py` (сводные модели), `ls_frictions.py`, `backtest.py`, `report.py` |
-| `src/seed_pools/` | пулы семян: `alpha101`, `alpha158`, `alpha191`, `alpha_150`, `alpha_448` |
+| `src/seed_pools/` | пулы альфа-факторов: `alpha101`, `alpha158`, `alpha191`, `alpha_150`, `alpha_448` |
 | `scripts/` | запуск и остановка (`run_alpha.sh`, `postrun_alpha.sh`, `stop_alpha.sh`), подготовка данных (`build_panel.py`, `fetch_*.py`), стадии (`build_experiment.py`, `run_stage2.py`, `run_stage3.py`), диагностика и графики |
 | `configs/` | вспомогательные конфиги (`wf_contour.env`); `experiment_factor.yaml` помечен DEPRECATED |
 | `data/` | `panel/*.parquet` и `README.md` с sha256 исходника |

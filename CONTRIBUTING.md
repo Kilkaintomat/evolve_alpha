@@ -92,7 +92,7 @@ fix(fitness): score candidates on the delivered top-10/drop-1 book
 `src/alpha_factors/validate.py`, регистрация ключа в `src/alpha_factors/metrics.yaml`, тест,
 затем `make test`. Лончер подхватит имя сам: список читается из `validate.py`.
 
-**Добавить пул семян.** Каталог в `src/seed_pools/<имя>` с файлами `seed_*.py` и
+**Добавить пул альфа-факторов.** Каталог в `src/seed_pools/<имя>` с файлами `seed_*.py` и
 `manifest.py`, проверка `PYTHONPATH=src .venv/bin/python scripts/validate_seed_pools.py`,
 запуск с ключом `--seeds <имя>`.
 

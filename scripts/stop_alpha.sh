@@ -15,7 +15,7 @@
 #   scripts/run_alpha.sh --name <name> --resume ... (те же --model/--fitness/--epochs)
 # run_alpha.sh при --resume берёт порт из существующего .redis_runtime_<name>/redis.conf,
 # поднимает redis (он читает снимок), и run.py идёт веткой resume: подбирает зависшие
-# RUNNING-программы, восстанавливает счётчик поколений и состояние стратегии, а 448 семян
+# RUNNING-программы, восстанавливает счётчик поколений и состояние стратегии, а 448 альфа-факторов
 # ЗАНОВО НЕ ГРУЗИТ (src/gigaevo_core/run.py:56-70).
 set -u
 B=/home/kulichenko/trading/evolve_alpha
