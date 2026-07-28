@@ -1,0 +1,342 @@
+#!/usr/bin/env bash
+# Единственная команда прогона эволюции альфа-факторов: контракт -> redis -> эволюция ->
+# постран. Заменяет пару «руками отредактированный launch_expNNN.sh + postrun_auto_NNN.sh».
+#
+# Скрипт САМ создаёт detached tmux-сессию и перезапускается внутри неё (см.
+# /home/kulichenko/trading/CLAUDE.md). Пользователь запускает одну команду в любом shell;
+# эволюция и постран живут в сессии `alpha_<name>` и переживают разрыв SSH. Форграундного
+# режима для эволюции нет; --dry-run и --help работают без tmux.
+#
+# Что делает внутри сессии:
+#   1. build_run_contract.py собирает src/alpha_factors_run/<name> из src/alpha_factors и
+#      пула семян (контракт per-run: ре-экспорт пуловых операторов в helper.py, sha256
+#      проверка копий validate.py/context.py);
+#   2. поднимает СВОЙ redis на свободном порту 6400..6499 в .redis_runtime_<name>;
+#   3. запускает src/gigaevo_core/run.py и ждёт его PID (без pgrep-опроса);
+#   4. вызывает scripts/postrun_alpha.sh: архив, гейты, комбайнер, отбор, графики.
+#
+# Пример:
+#   scripts/run_alpha.sh --name exp20 --model google/gemini-3.1-flash-lite \
+#     --epochs 50 --candidates 40 --parallel 70 --fitness rank_ic
+set -u
+B=/home/kulichenko/trading/evolve_alpha
+cd "$B"
+PYBIN=.venv/bin/python
+RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"
+log(){ echo "[run_alpha $(date '+%m-%d %H:%M:%S')] $*"; }
+die(){ echo "FATAL: $*" >&2; exit 1; }
+
+usage(){
+  cat <<'EOF'
+scripts/run_alpha.sh --name <expN|N> --model <vendor/model> --epochs <N>
+                     --candidates <N> --parallel <N> --fitness <metric>
+                     [--seeds <pool>] [--dags <N>]
+                     [--walkforward [--wf-lookback <N>] [--wf-test <N>]]
+                     [--open-holdout] [--resume] [--dry-run] [--help]
+
+  --name expN|N     номер прогона; стадии постран-цепочки принимают --exp <int>, поэтому
+                    имя обязано быть числом (папка experiments/exp_<N>)
+  --model id        любой OpenRouter model id; уходит в ALPHA_LLM_MODEL (llm=openrouter)
+  --epochs N        max_generations
+  --candidates N    max_mutations_per_generation
+  --parallel N      engine_config.max_in_flight
+  --fitness metric  фитнес прогона (набор берётся из src/alpha_factors/validate.py)
+  --seeds pool      пул семян под src/seed_pools (по умолчанию alpha_448)
+  --dags N          max_concurrent_dags (по умолчанию nproc/4)
+  --walkforward     переопределить геометрию walk-forward (иначе дефолты 100/30/30)
+  --wf-lookback N   окно обучения+валидации, строго больше 30 (VAL_LEN=30)
+  --wf-test N       длина форвард-блока; шаг STEP берётся равным ему
+  --open-holdout    вскрыть выборку 2024+ (ОДИН раз на номер эксперимента)
+  --resume          продолжить прогон: тот же redis и тот же номер эксперимента
+  --dry-run         напечатать план и выйти, ничего не запуская
+EOF
+}
+
+ORIG_ARGS=("$@")
+NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""
+SEEDS="alpha_448"; WF=0; WF_LOOKBACK=""; WF_TEST=""
+OPEN_HOLDOUT=0; RESUME=0; DRY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --name)         NAME="${2:-}"; shift 2 ;;
+    --model)        MODEL="${2:-}"; shift 2 ;;
+    --epochs)       EPOCHS="${2:-}"; shift 2 ;;
+    --candidates)   CANDIDATES="${2:-}"; shift 2 ;;
+    --parallel)     PARALLEL="${2:-}"; shift 2 ;;
+    --dags)         DAGS="${2:-}"; shift 2 ;;
+    --fitness)      FIT="${2:-}"; shift 2 ;;
+    --seeds)        SEEDS="${2:-}"; shift 2 ;;
+    --walkforward)  WF=1; shift ;;
+    --wf-lookback)  WF_LOOKBACK="${2:-}"; shift 2 ;;
+    --wf-test)      WF_TEST="${2:-}"; shift 2 ;;
+    --open-holdout) OPEN_HOLDOUT=1; shift ;;
+    --resume)       RESUME=1; shift ;;
+    --dry-run)      DRY=1; shift ;;
+    -h|--help)      usage; exit 0 ;;
+    *) echo "неизвестный ключ: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+is_pos_int(){ case "${1:-}" in ''|*[!0-9]*) return 1 ;; *) [ "$1" -ge 1 ] ;; esac; }
+
+# --- проверка аргументов -----------------------------------------------------------
+[ -n "$NAME" ]  || { echo "нужен --name <expN|N>" >&2; usage >&2; exit 2; }
+case "$NAME" in
+  exp[0-9]*) EXP_ID="${NAME#exp}" ;;
+  *)         EXP_ID="$NAME" ;;
+esac
+case "$EXP_ID" in ''|*[!0-9]*)
+  die "--name '$NAME': имя должно быть вида exp20 или 20 — стадии (build_experiment/run_stage2/run_stage3/plot_growth_selected) принимают --exp <int>" ;;
+esac
+EXP_ID=$((10#$EXP_ID))
+NAME="exp$EXP_ID"
+
+[ -n "$MODEL" ] || { echo "нужен --model <vendor/model>" >&2; usage >&2; exit 2; }
+[ -n "$FIT" ]   || { echo "нужен --fitness <metric>" >&2; usage >&2; exit 2; }
+for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL"; do
+  key="${pair%%:*}"; val="${pair#*:}"
+  [ -n "$val" ] || { echo "нужен --$key <N>" >&2; usage >&2; exit 2; }
+  is_pos_int "$val" || die "--$key '$val': нужно целое >= 1"
+done
+# 56 ядер на этой машине -> 14; exp_17/18/19 крутились на 12.
+[ -n "$DAGS" ] || DAGS=$(( $(nproc) / 4 ))
+[ "$DAGS" -ge 1 ] 2>/dev/null || DAGS=1
+is_pos_int "$DAGS" || die "--dags '$DAGS': нужно целое >= 1"
+
+[ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
+pools_list(){ # имена пулов семян через пробел
+  local d out=""
+  for d in src/seed_pools/*/; do
+    d="${d%/}"; d="${d##*/}"
+    case "$d" in __*|.*) continue ;; esac
+    out="$out$d "
+  done
+  printf '%s' "$out"
+}
+[ -d "src/seed_pools/$SEEDS" ] || die "--seeds '$SEEDS': нет пула src/seed_pools/$SEEDS (есть: $(pools_list))"
+
+# Набор фитнесов читается из validate.py, чтобы лаунчер и билдер контракта не могли
+# разойтись: единственный источник правды один и тот же.
+FITSET=$("$PYBIN" - src/alpha_factors/validate.py <<'PY'
+import ast, pathlib, re, sys
+src = pathlib.Path(sys.argv[1]).read_text()
+m = re.search(r"(?ms)^_VALID_FITNESS\s*=\s*(\{.*?\})", src)
+if not m:
+    sys.exit("validate.py: _VALID_FITNESS anchor missing")
+print(" ".join(sorted(ast.literal_eval(m.group(1)))))
+PY
+) || die "не смог прочитать _VALID_FITNESS из src/alpha_factors/validate.py"
+case " $FITSET " in
+  *" $FIT "*) : ;;
+  *) die "--fitness '$FIT': неизвестный фитнес; допустимы: $FITSET" ;;
+esac
+
+# Геометрия walk-forward. ALPHA_WF_* читаются на ИМПОРТЕ модуля
+# src/foundation/tz_walkforward.py (строки 28-32), поэтому экспортируются здесь, до
+# старта интерпретатора эволюции, и через окружение доходят до стадий постран-цепочки.
+# Тот же набор переменных будет читать отдельная задача про гейт устойчивости на отборе.
+if [ "$WF" = 1 ]; then
+  [ -n "$WF_LOOKBACK" ] || WF_LOOKBACK=100
+  [ -n "$WF_TEST" ] || WF_TEST=30
+  is_pos_int "$WF_LOOKBACK" || die "--wf-lookback '$WF_LOOKBACK': нужно целое >= 1"
+  is_pos_int "$WF_TEST" || die "--wf-test '$WF_TEST': нужно целое >= 1"
+  [ "$WF_LOOKBACK" -gt 30 ] || die "ALPHA_WF_LOOKBACK=$WF_LOOKBACK: lookback должен быть строго больше 30 (VAL_LEN=30 в src/foundation/tz_walkforward.py:29, MINI_TRAIN = lookback - 30)"
+  export ALPHA_WF_LOOKBACK="$WF_LOOKBACK"
+  export ALPHA_WF_TEST="$WF_TEST"
+  export ALPHA_WF_STEP="$WF_TEST"
+else
+  [ -z "$WF_LOOKBACK" ] && [ -z "$WF_TEST" ] || die "ключи --wf-* требуют --walkforward"
+fi
+
+LAMBDA="${ALPHA_ULCER_LAMBDA:-12.4}"
+CONTRACT="$B/src/alpha_factors_run/$NAME"
+RUNTIME="$B/.redis_runtime_$NAME"
+RUN_LOG="experiments/logs/${NAME}_run.log"
+EXP_DIR="experiments/exp_$EXP_ID"
+
+preflight(){
+  [ -f .env ] || die ".env нет (OPENAI_API_KEY для OpenRouter)"
+  [ -x "$RS" ] || die "redis-server нет: $RS"
+  [ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
+  if [ "$RESUME" != 1 ] && [ -e "$EXP_DIR" ]; then
+    die "$EXP_DIR уже существует: номер эксперимента переиспользовать нельзя (замок холдаута experiments/exp_$EXP_ID/test/UNLOCKED_ONCE.flag и архив привязаны к номеру). Возьмите свободный --name или добавьте --resume"
+  fi
+  mkdir -p experiments/logs
+}
+
+# --- сухой прогон ------------------------------------------------------------------
+if [ "$DRY" = 1 ]; then
+  echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT seeds=$SEEDS model=$MODEL"
+  echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
+  if [ "$WF" = 1 ]; then
+    echo "[dry-run] walk-forward: ALPHA_WF_LOOKBACK=$ALPHA_WF_LOOKBACK ALPHA_WF_TEST=$ALPHA_WF_TEST ALPHA_WF_STEP=$ALPHA_WF_STEP"
+  else
+    echo "[dry-run] walk-forward: дефолты tz_walkforward (lookback 100, test 30, step 30)"
+  fi
+  [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
+  [ -f .env ] || echo "[dry-run] ВНИМАНИЕ: .env нет (OPENAI_API_KEY)"
+  [ -x "$RS" ] || echo "[dry-run] ВНИМАНИЕ: redis-server нет: $RS"
+fi
+
+# --- контракт ----------------------------------------------------------------------
+BUILD_CMD=("$PYBIN" scripts/build_run_contract.py --fitness "$FIT" --seeds "$SEEDS"
+           --out "$CONTRACT" --ulcer-lambda "$LAMBDA")
+
+# --- свободный порт redis ----------------------------------------------------------
+pick_port(){ # печатает первый свободный порт 6400..6499
+  "$PYBIN" - "$B" "$RUNTIME" <<'PY'
+import pathlib, re, socket, sys
+base, mine = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]).name
+taken = set()
+for conf in base.glob(".redis_runtime_*/redis.conf"):
+    if conf.parent.name == mine:
+        continue
+    m = re.search(r"(?m)^port\s+(\d+)", conf.read_text())
+    if m:
+        taken.add(int(m.group(1)))
+for p in range(6400, 6500):
+    if p in taken:
+        continue
+    with socket.socket() as s:
+        if s.connect_ex(("127.0.0.1", p)) != 0:
+            print(p)
+            sys.exit(0)
+sys.exit("нет свободного порта в диапазоне 6400..6499")
+PY
+}
+
+if [ "$RESUME" = 1 ] && [ -f "$RUNTIME/redis.conf" ]; then
+  PORT=$(awk '$1=="port"{print $2; exit}' "$RUNTIME/redis.conf")
+  [ -n "$PORT" ] || die "$RUNTIME/redis.conf: не нашёл директиву port"
+elif [ "$RESUME" = 1 ]; then
+  die "--resume: нет $RUNTIME/redis.conf, продолжать нечего"
+else
+  PORT=$(pick_port) || die "не смог выбрать порт redis"
+fi
+
+# --- argv эволюции -----------------------------------------------------------------
+[ "$RESUME" = 1 ] && RESUME_FLAG=true || RESUME_FLAG=false
+# --model уходит ТОЛЬКО переменной окружения: id со слэшем не становится токеном команды.
+RUN_ENV=(
+  "ALPHA_FITNESS_METRIC=$FIT"
+  ALPHA_TARGET_MODE=ruonia_excess
+  ALPHA_BOOK=long
+  "ALPHA_ULCER_LAMBDA=$LAMBDA"
+  "ALPHA_LLM_MODEL=$MODEL"
+  OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+  PYTHONPATH=src
+)
+RUN_ARGV=(
+  "$PYBIN" src/gigaevo_core/run.py
+  problem.name=alpha_factors "problem.dir=$CONTRACT" experiment=alpha_factors
+  algorithm=factor_3d_roles_wide llm=openrouter
+  "max_generations=$EPOCHS" redis.host=127.0.0.1 "redis.port=$PORT" redis.db=0
+  "redis.resume=$RESUME_FLAG" redis_connection_pool_timeout=60 dag_timeout=600
+  "experiment_name=alpha_factors_$NAME"
+  "max_concurrent_dags=$DAGS" "engine_config.max_in_flight=$PARALLEL"
+  "max_mutations_per_generation=$CANDIDATES"
+)
+POSTRUN_ARGV=(
+  bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT"
+  --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
+)
+[ "$OPEN_HOLDOUT" = 1 ] && POSTRUN_ARGV+=(--open-holdout)
+
+if [ "$DRY" = 1 ]; then
+  printf '[dry-run] contract:'; printf ' %q' "${BUILD_CMD[@]}"; printf '\n'
+  echo "[dry-run] redis: порт $PORT, runtime $RUNTIME, dbfilename $NAME.rdb"
+  printf '[dry-run] evolution:'; printf ' %q' env "${RUN_ENV[@]}" "${RUN_ARGV[@]}"
+  printf ' >> %q 2>&1 &\n' "$RUN_LOG"
+  printf '[dry-run] postrun:'; printf ' %q' "${POSTRUN_ARGV[@]}"; printf '\n'
+  exit 0
+fi
+
+# --- перезапуск внутри detached tmux-сессии ----------------------------------------
+# Проверка аргументов уже прошла выше, поэтому кривой ключ падает в терминале
+# пользователя, а не молча внутри сессии.
+if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
+  preflight
+  TMUX_BIN="$(command -v tmux 2>/dev/null || true)"
+  if [ -z "$TMUX_BIN" ] && [ -x "$HOME/miniforge3/bin/tmux" ]; then
+    TMUX_BIN="$HOME/miniforge3/bin/tmux"
+  fi
+  LAUNCH_LOG="experiments/logs/${NAME}_launch.log"
+  INNER="cd $(printf '%q' "$B") && ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
+  INNER="$INNER $(printf '%q ' "${ORIG_ARGS[@]}")2>&1 | tee $(printf '%q' "$LAUNCH_LOG")"
+  if [ -z "$TMUX_BIN" ]; then
+    die "tmux не найден ни в PATH, ни в $HOME/miniforge3/bin/tmux. Поставьте tmux и запустите: tmux new-session -d -s alpha_$NAME '$INNER'"
+  fi
+  "$TMUX_BIN" new-session -d -s "alpha_$NAME" "$INNER" || die "tmux new-session не удался"
+  log "сессия alpha_$NAME запущена"
+  log "лог:      $LAUNCH_LOG"
+  log "смотреть: tail -f $LAUNCH_LOG"
+  log "войти:    tmux attach -t alpha_$NAME"
+  exit 0
+fi
+
+# --- тело прогона (внутри сессии) --------------------------------------------------
+preflight
+log "===== $NAME: fitness=$FIT, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
+
+log "контракт: $CONTRACT"
+"${BUILD_CMD[@]}" || die "сборка контракта не удалась"
+
+start_redis(){ # $1=port $2=runtime_dir
+  local P=$1 D=$2
+  if "$PYBIN" -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3).ping()" 2>/dev/null; then
+    log "redis :$P уже отвечает"; return 0
+  fi
+  rm -f "$D/redis.pid"
+  nohup "$RS" "$D/redis.conf" >> "$D/redis_stdout.log" 2>&1 &
+  local i
+  for i in $(seq 1 24); do
+    sleep 3
+    "$PYBIN" -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3).ping()" 2>/dev/null \
+      && { log "redis :$P готов"; return 0; }
+  done
+  log "FATAL: redis :$P не поднялся"; return 1
+}
+
+mkdir -p "$RUNTIME"
+if [ "$RESUME" != 1 ]; then
+  cat > "$RUNTIME/redis.conf" <<EOF
+port $PORT
+bind 127.0.0.1
+dir $RUNTIME
+dbfilename $NAME.rdb
+save ""
+appendonly no
+maxmemory-policy noeviction
+daemonize no
+timeout 0
+tcp-keepalive 60
+pidfile $RUNTIME/redis.pid
+logfile $RUNTIME/redis.log
+EOF
+fi
+start_redis "$PORT" "$RUNTIME" || die "redis :$PORT не поднялся"
+
+if [ "$RESUME" != 1 ]; then
+  n=$("$PYBIN" -c "import redis;print(redis.Redis(port=$PORT,db=0).dbsize())" 2>/dev/null)
+  [ "${n:-1}" = "0" ] || die "redis :$PORT db0 не пуста (dbsize=$n): возьмите другой --name или добавьте --resume"
+fi
+
+log "эволюция: лог $RUN_LOG"
+env "${RUN_ENV[@]}" "${RUN_ARGV[@]}" >> "$RUN_LOG" 2>&1 &
+PID=$!
+echo "$PID" > "experiments/logs/${NAME}_run.pid"
+log "PID $PID (redis :$PORT), жду завершения"
+# Скрипт владеет процессом, поэтому ждём его PID, без опроса pgrep.
+wait "$PID"; RUN_RC=$?
+if [ "$RUN_RC" = 0 ]; then
+  log "эволюция завершена штатно"
+else
+  log "эволюция завершилась с кодом $RUN_RC — постран всё равно запускаю (архив уже есть)"
+fi
+
+log "постран: ${POSTRUN_ARGV[*]}"
+"${POSTRUN_ARGV[@]}"; POST_RC=$?
+
+log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, redis :$PORT, контракт $CONTRACT"
+[ "$RUN_RC" = 0 ] || exit "$RUN_RC"
+exit "$POST_RC"

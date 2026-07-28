@@ -126,6 +126,11 @@ docs/report_src2/*.fdb_latexmk
 docs/report_src2/*.xdv
 docs/report_src2/main.log
 
+# Контракт прогона: scripts/run_alpha.sh пересобирает его на каждом запуске из
+# src/alpha_factors и src/seed_pools (scripts/build_run_contract.py), поэтому в git он
+# не нужен. Источник и пулы семян лежат в git как были.
+src/alpha_factors_run/
+
 # runtime redis + latex build logs
 .redis_runtime*/
 texput.log
