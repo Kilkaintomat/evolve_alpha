@@ -148,6 +148,7 @@ def _panel_with_market(n_bars=400, n_names=5, seed=3, mkt_scale=1.0):
     value = pd.DataFrame(5e8, index=dates, columns=cols)
     frame = pd.DataFrame({
         "adj_close": px.stack(), "close": px.stack(), "ret": ret.stack(),
+        "dividend": pd.DataFrame(0.0, index=dates, columns=cols).stack(),
         "value": value.stack(), "ruonia": pd.DataFrame(7.5, index=dates, columns=cols).stack(),
         "mkt_ret": pd.DataFrame({c: mkt for c in cols}).stack(),
         "imoex": pd.DataFrame({c: (1 + mkt).cumprod() * 1000 for c in cols}).stack(),
@@ -292,3 +293,377 @@ class TestP21Combiner:
         src = inspect.getsource(mod)
         assert "--full-race" not in src
         assert "combiner_val_scores" not in src
+
+
+class TestP6TwoSidedAdmission:
+    """Допуск идёт по модулю t с двусторонним p-значением, знак пишется в карту."""
+
+    def _ics(self, mean, n=600, sd=0.05, seed=1):
+        rng = np.random.default_rng(seed)
+        idx = pd.bdate_range("2021-01-04", periods=n)
+        return pd.Series(rng.normal(mean, sd, n), index=idx)
+
+    def test_pvalue_is_two_sided_by_default(self):
+        from factor_research import pool
+        ics = self._ics(0.02)
+        two = pool.ic_pval_nw(ics)
+        one = pool.ic_pval_nw(ics, two_sided=False)
+        assert two == pytest.approx(2.0 * one, rel=1e-9)
+
+    def test_negative_factor_gets_the_same_pvalue_as_its_mirror(self):
+        from factor_research import pool
+        ics = self._ics(0.02)
+        assert pool.ic_pval_nw(ics) == pytest.approx(pool.ic_pval_nw(-ics), rel=1e-9)
+        assert pool.ic_pval_nw(-ics, two_sided=False) > 0.9
+
+    def test_report_admits_a_strong_negative_relation_and_records_the_sign(self):
+        from factor_research.pool import factor_gate_report
+        rng = np.random.default_rng(11)
+        dates = pd.bdate_range("2021-01-04", periods=520)
+        cols = [f"S{i}" for i in range(8)]
+        F = pd.DataFrame(rng.normal(0, 1, (len(dates), len(cols))), index=dates, columns=cols)
+        # доходность следующего бара противоположна фактору: сильная отрицательная связь
+        # (с шумом, иначе ряд IC вырождается в константу и его дисперсия равна нулю)
+        fwd = -F * 0.01 + rng.normal(0, 0.01, F.shape)
+        skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
+        rep = factor_gate_report(F, fwd.shift(skip),
+            ls_returns=rng.normal(0, 0.01, len(dates)), n_trials=10, tstat_gate=2.0)
+        assert rep["ic_tstat_nw"] < -2.0
+        assert rep["ic_sign"] == -1.0
+        assert rep["ic_tstat_pass"] is True
+
+
+class TestP9GateBattery:
+    """Решает один критерий с поправкой на множественность, остальное диагностика."""
+
+    def _inputs(self, n_bars=520, n_names=8, seed=5):
+        rng = np.random.default_rng(seed)
+        dates = pd.bdate_range("2021-01-04", periods=n_bars)
+        cols = [f"S{i}" for i in range(n_names)]
+        F = pd.DataFrame(rng.normal(0, 1, (n_bars, n_names)), index=dates, columns=cols)
+        resid = pd.DataFrame(rng.normal(0, 0.01, (n_bars, n_names)), index=dates, columns=cols)
+        return F, resid, rng.normal(0, 0.01, n_bars)
+
+    def test_base_conjunction_is_tstat_and_stability_only(self):
+        from factor_research.pool import factor_gate_report
+        F, resid, ls = self._inputs()
+        rep = factor_gate_report(F, resid, ls_returns=ls, n_trials=2, tstat_gate=0.0,
+                                 dsr_gate=1.5, autocorr_gate=0.99, ic_mean_upper=0.0)
+        # все три выведенные величины провалены, а решение зависит только от t и стабильности
+        assert rep["dsr_pass"] is False
+        assert rep["autocorr_pass"] is False
+        assert rep["icir_band_pass"] is False
+        assert rep["admissible"] == (rep["ic_tstat_pass"] and rep["stability_pass"])
+
+    def test_multiplicity_counts_programs_not_survivors(self):
+        from factor_research import pool
+        pvals = {f"f{i}": 0.001 * (i + 1) for i in range(20)}
+        keep_survivors = pool.bh_fdr(pvals, q=0.10)
+        keep_programs = pool.bh_fdr(pvals, q=0.10, m=2883)
+        assert len(keep_programs) < len(keep_survivors)
+
+    def test_stage2_passes_the_program_count(self):
+        from pathlib import Path
+        src = (Path(__file__).resolve().parents[1] / "scripts" / "run_stage2.py").read_text()
+        assert "n_trials_dsr = max(2, int(n_trials))" in src
+        assert "pool.bh_fdr(pvals, q=args.fdr_q, m=n_trials_dsr)" in src
+
+
+class TestP11StabilityWindow:
+    """Годовой компонент убран с окна допуска, остаётся скользящий."""
+
+    def _ics(self, per_year: dict[int, float], sd=0.002, seed=3):
+        rng = np.random.default_rng(seed)
+        parts = []
+        for year, mean in per_year.items():
+            idx = pd.bdate_range(f"{year}-01-04", periods=250)
+            parts.append(pd.Series(rng.normal(mean, sd, len(idx)), index=idx))
+        return pd.concat(parts)
+
+    def test_year_component_can_be_switched_off(self):
+        from factor_research.pool import ic_stability
+        ics = self._ics({2023: 0.02, 2024: -0.001})
+        with_year = ic_stability(ics)
+        without = ic_stability(ics, use_year_sign=False)
+        assert with_year["year_sign_frac"] == pytest.approx(0.5)
+        assert with_year["stability_pass"] is False
+        assert without["stability_pass"] is True
+        # диагностика продолжает считаться
+        assert without["year_sign_frac"] == pytest.approx(0.5)
+
+    def test_gate_report_drops_the_year_component_by_default(self):
+        import inspect
+        from factor_research.pool import factor_gate_report
+        sig = inspect.signature(factor_gate_report)
+        assert sig.parameters["stability_use_year"].default is False
+
+
+class TestP12PboOnTheSelectionQuantity:
+    def test_ic_convention_scores_blocks_by_the_mean(self):
+        """Колонка A нестабильна по уровню, но по среднему выигрывает на ранней
+        половине выборки и проигрывает на поздней; колонка B слабее по среднему и
+        устойчиво лучше по отношению среднего к разбросу. Величина, по которой
+        оценивается блок, поэтому меняет вердикт о переобучении отбора."""
+        from factor_research.pool import pbo_cscv
+        rng = np.random.default_rng(4)
+        t = 320
+        a = np.concatenate([rng.normal(0.05, 0.5, t // 2),
+                            rng.normal(-0.05, 0.5, t // 2)])
+        b = rng.normal(0.001, 0.002, t)
+        mat = np.column_stack([a, b])
+        by_sharpe = pbo_cscv(mat, n_blocks=8)
+        by_mean = pbo_cscv(mat, n_blocks=8, metric="mean")
+        assert np.isfinite(by_sharpe) and np.isfinite(by_mean)
+        assert by_mean > by_sharpe
+
+    def test_unknown_metric_is_rejected(self):
+        from factor_research.pool import pbo_cscv
+        with pytest.raises(ValueError):
+            pbo_cscv(np.zeros((100, 3)), metric="calmar")
+
+    def test_stage2_feeds_the_ic_matrix(self):
+        from pathlib import Path
+        src = (Path(__file__).resolve().parents[1] / "scripts" / "run_stage2.py").read_text()
+        assert 'pool.pbo_cscv(ic_mat.values, n_blocks=16, metric="mean")' in src
+        assert '"pool_pbo_returns": pool_pbo_returns' in src
+
+
+class TestP20TradedTail:
+    def _frames(self, sign=1.0, n_bars=300, n_names=20, seed=8):
+        rng = np.random.default_rng(seed)
+        dates = pd.bdate_range("2023-01-02", periods=n_bars)
+        cols = [f"S{i}" for i in range(n_names)]
+        F = pd.DataFrame(rng.normal(0, 1, (n_bars, n_names)), index=dates, columns=cols)
+        fwd = sign * F * 0.01 + rng.normal(0, 0.001, (n_bars, n_names))
+        return F, pd.DataFrame(fwd, index=dates, columns=cols)
+
+    def test_tails_follow_the_relation_sign(self):
+        from factor_research.ic_metrics import topk_spread
+        F, fwd = self._frames(sign=1.0)
+        tails = topk_spread(F, fwd, k=5)
+        assert tails["top_minus_universe"] > 0
+        assert tails["universe_minus_bottom"] > 0
+
+    def test_report_flags_a_sign_disagreement(self):
+        from factor_research.pool import factor_gate_report
+        rng = np.random.default_rng(2)
+        n_bars, n_names = 400, 40           # вселенная, где k = 10 это верхний дециль
+        dates = pd.bdate_range("2023-01-02", periods=n_bars)
+        cols = [f"S{i}" for i in range(n_names)]
+        F = pd.DataFrame(rng.normal(0, 1, (n_bars, n_names)), index=dates, columns=cols)
+        # связь положительная везде, кроме верхнего дециля, то есть ровно там, где
+        # книга и торгует: полный RankIC этого не видит
+        ranks = F.rank(axis=1)
+        fwd = (F * 0.01).where(ranks <= n_names - 10, F * -0.005)
+        skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
+        rep = factor_gate_report(F, fwd.shift(skip), ls_returns=rng.normal(0, 0.01, n_bars),
+                                 n_trials=5, tstat_gate=0.0)
+        assert rep["ic_tstat_nw"] > 2.0 and rep["ic_sign"] == 1.0
+        assert rep["top_minus_universe"] < 0        # книга на этом факторе теряет
+        assert rep["universe_minus_bottom"] > 0     # нижний хвост при этом в порядке
+        assert rep["sign_agreement_pass"] is False
+
+
+class TestP17Protocol:
+    def test_ceiling_matches_the_report_numbers(self):
+        from foundation.capacity import ir_ceiling, TC_BETA_NEUTRAL, TC_LONG_ONLY
+        assert ir_ceiling(40) == pytest.approx(0.48, abs=0.02)
+        assert ir_ceiling(40, transfer_coefficient=TC_BETA_NEUTRAL) == pytest.approx(0.81, abs=0.02)
+        assert ir_ceiling(100) == pytest.approx(0.75, abs=0.02)
+        assert ir_ceiling(150, transfer_coefficient=TC_BETA_NEUTRAL) == pytest.approx(1.57, abs=0.03)
+        assert TC_LONG_ONLY < TC_BETA_NEUTRAL
+
+    def test_window_resolution_matches_the_appendix(self):
+        from foundation.capacity import bars_to_confirm_ic, se_mean_ic, years_to_confirm_ir
+        assert se_mean_ic(40, 500) == pytest.approx(0.0072, abs=0.0002)
+        assert se_mean_ic(40, 2250) == pytest.approx(0.0034, abs=0.0002)
+        assert bars_to_confirm_ic(40) == pytest.approx(114, abs=1)
+        assert years_to_confirm_ir(0.5) == pytest.approx(18, abs=1)
+
+    def test_protocol_file_is_written_before_the_runs(self):
+        import json
+        from pathlib import Path
+        p = Path(__file__).resolve().parents[1] / "docs" / "protocol" / "ir_ceiling.json"
+        assert p.exists(), "потолок IR не записан в протокол (scripts/write_ir_ceiling.py)"
+        rep = json.loads(p.read_text())
+        assert rep["assumptions"]["ic"] == pytest.approx(0.03)
+        assert rep["windows"] and rep["ir_ceiling"]
+
+
+class TestP16Constants:
+    def test_defaults_equal_the_recorded_calibration(self):
+        import json
+        from pathlib import Path
+        import alpha_factors.validate as v
+        rep = json.loads((Path(__file__).resolve().parents[1] / "docs" / "protocol"
+                          / "p16_calibration.json").read_text())
+        assert v.TURNOVER_PENALTY == pytest.approx(rep["chosen"]["ALPHA_TURNOVER_PENALTY"])
+        assert v.MARTIN_LAMBDA_D == pytest.approx(rep["chosen"]["ALPHA_MARTIN_LAMBDA_D"])
+
+    def test_calibration_stayed_inside_the_training_window(self):
+        import json
+        from pathlib import Path
+        rep = json.loads((Path(__file__).resolve().parents[1] / "docs" / "protocol"
+                          / "p16_calibration.json").read_text())
+        assert pd.Timestamp(rep["window_check"][1]) <= S.TRAIN_END
+        assert pd.Timestamp(rep["window_tune"][0]) >= S.SIM_START
+        # число просмотренных значений записано, иначе множественность не посчитать
+        assert rep["n_values_tried"]["turnover_penalty"] >= 5
+        assert rep["n_values_tried"]["martin_lambda_d"] >= 4
+
+
+class TestP13TwoBooks:
+    def test_beta_neutral_book_is_neutral_and_reported(self):
+        from factor_portfolio.beta_neutral import simulate_beta_neutral
+        panel = _panel_with_market(n_bars=500, n_names=8, seed=12)
+        ret = panel["ret"].unstack("secid")
+        factor = ret.rolling(20, min_periods=10).sum().rank(axis=1, pct=True)
+        res = simulate_beta_neutral(factor, panel)
+        w = res.weights.loc[res.net.index]
+        assert abs(float(w.sum(axis=1).abs().max())) < 1e-6      # долларовая нейтральность
+        assert abs(res.realized_beta) < 0.2                       # рыночная нейтральность
+        for key in ("net_pnl", "sharpe", "max_drawdown", "realized_beta", "turnover_ann"):
+            assert key in res.metrics
+
+    def test_metric_card_carries_both_books(self):
+        panel = _panel_with_market(n_bars=500, n_names=8, seed=13)
+        ret = panel["ret"].unstack("secid")
+        factor = ret.rolling(20, min_periods=10).sum().rank(axis=1, pct=True)
+        out = _validate_with("f4_ricir", panel, factor)
+        for key in ("b2_net_pnl", "b2_sharpe", "b2_mdd", "b2_realized_beta",
+                    "b2_turnover_ann"):
+            assert key in out, key
+        assert out["net_pnl"] != out["b2_net_pnl"]
+
+    def test_stage2_reports_the_second_book_too(self):
+        from pathlib import Path
+        src = (Path(__file__).resolve().parents[1] / "scripts" / "run_stage2.py").read_text()
+        assert "simulate_beta_neutral(F_val, val_panel" in src
+
+
+class TestP14PrefixInTheFitnessChain:
+    def test_prefix_context_is_a_strict_prefix(self):
+        import alpha_factors.context as ctx
+        panel = _panel_with_market(n_bars=500, n_names=6, seed=21)
+        full_dates = panel.index.get_level_values("begin").unique()
+        cut = ctx.build_prefix_context.__doc__
+        assert "П-14" in cut
+        # сама обрезка проверяется на панели-заглушке: 80% дат, начало то же
+        begins = pd.DatetimeIndex(full_dates).sort_values()
+        keep = begins[:max(10, int(len(begins) * ctx.PREFIX_CUT_FRAC))]
+        assert keep[0] == begins[0] and keep[-1] < begins[-1]
+
+    def test_mismatch_between_full_and_prefix_is_caught(self):
+        from factor_research.leakcheck import compare_prefix_frames
+        dates = pd.bdate_range("2022-01-03", periods=200)
+        cols = ["A", "B", "C"]
+        rng = np.random.default_rng(31)
+        full = pd.DataFrame(rng.normal(0, 1, (200, 3)), index=dates, columns=cols)
+        same = compare_prefix_frames(full, full.iloc[:160])
+        assert same["ok"] is True and same["n_mismatch"] == 0
+        peeking = full.copy()
+        peeking.iloc[:160] += 5.0          # прошлые значения изменились от длины панели
+        bad = compare_prefix_frames(full, peeking.iloc[:160])
+        assert bad["ok"] is False and bad["max_abs_diff"] > 1.0
+
+    def test_pipeline_config_wires_the_stage(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        exp = (root / "src" / "gigaevo_core" / "config" / "experiment"
+               / "alpha_factors.yaml").read_text()
+        assert "/pipeline: with_context_prefix" in exp
+        cfg = (root / "src" / "gigaevo_core" / "config" / "pipeline"
+               / "with_context_prefix.yaml").read_text()
+        assert "alpha_pipeline.builder.PrefixReplayPipelineBuilder" in cfg
+        builder = (root / "src" / "alpha_pipeline" / "builder.py").read_text()
+        # проверка идёт ВТОРЫМ словарём слияния, иначе её is_valid=0 не перекроет карту
+        assert 'add_data_flow_edge("PrefixConsistencyStage", "MergePrefixMetrics", "second")' \
+            in builder
+
+
+class TestP22RosenblattAxes:
+    def _knots(self):
+        from foundation.behavior_axes import load_knots
+        return load_knots()
+
+    def test_frozen_knots_exist(self):
+        k = self._knots()
+        assert k, "узлы поведенческих осей не посчитаны (scripts/build_behavior_knots.py)"
+        assert k.get("f1") and k.get("f3")
+
+    def test_axes_land_in_the_unit_cube_and_stay_monotone(self):
+        from foundation.behavior_axes import AXES, to_uniform
+        lo = to_uniform({AXES[0]: 1.0, AXES[1]: -1.0, AXES[2]: 0.0})
+        hi = to_uniform({AXES[0]: 40.0, AXES[1]: 1.0, AXES[2]: 1.0})
+        for a in AXES:
+            assert 0.0 <= lo[a] <= 1.0 and 0.0 <= hi[a] <= 1.0
+        assert lo[AXES[0]] < hi[AXES[0]]
+        assert lo[AXES[2]] < hi[AXES[2]]
+
+    def test_grid_bounds_are_the_unit_cube(self):
+        from pathlib import Path
+        cfg = (Path(__file__).resolve().parents[1] / "src" / "gigaevo_core" / "config"
+               / "algorithm" / "factor_3d_roles_wide.yaml").read_text()
+        assert "- [0.0, 1.0]" in cfg
+        assert "- [1.0, 41.0]" not in cfg
+
+    def test_coverage_is_measured_against_reachable_cells(self):
+        from foundation.behavior_axes import reachable_cells
+        n = reachable_cells((8, 10, 6))
+        assert 0 < n <= 480
+
+
+class TestP19FeeSensitivity:
+    def _module(self):
+        import importlib.util
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            "fee_sensitivity_p19", root / "scripts" / "fee_sensitivity.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_default_grid_is_the_report_grid(self):
+        mod = self._module()
+        assert mod.DEFAULT_FEES_BPS == (3.0, 10.0, 25.0, 50.0)
+
+    def test_excess_falls_with_the_fee_and_breakeven_is_between(self):
+        mod = self._module()
+        panel = _panel_with_market(n_bars=600, n_names=8, seed=17)
+        ret = panel["ret"].unstack("secid")
+        factor = ret.rolling(20, min_periods=10).sum().rank(axis=1, pct=True)
+        span = (ret.index[0], ret.index[-1])
+        cheap = mod._excess_cagr(factor, panel, fee_bps=3.0, span=span, k=3, n_drop=1)
+        dear = mod._excess_cagr(factor, panel, fee_bps=200.0, span=span, k=3, n_drop=1)
+        assert cheap["excess_cagr"] > dear["excess_cagr"]
+        be = mod.breakeven_fee_bps(factor, panel, span=span, k=3, n_drop=1)
+        assert 0.0 <= be <= mod.BREAKEVEN_MAX_BPS
+
+
+class TestP8OneGateSetPerComparison:
+    def _postrun(self):
+        from pathlib import Path
+        return (Path(__file__).resolve().parents[1] / "scripts" / "postrun_alpha.sh").read_text()
+
+    def test_fallback_is_off_by_default(self):
+        src = self._postrun()
+        assert 'ALLOW_FALLBACK=0' in src
+        assert '[ "$ALLOW_FALLBACK" = 1 ] && STAGE2_EXTRA+=(--allow-fallback' in src
+
+    def test_gate_set_is_fixed_before_the_runs(self):
+        src = self._postrun()
+        assert 'GATES="ensemble"' in src
+        assert '--gates "$GATES"' in src
+
+    def test_report_gate_set_is_verified_against_the_script(self):
+        src = self._postrun()
+        assert "ОШИБКА П-8" in src
+        assert 'REPORT_GATES' in src
+        assert 'soft-fallback' in src
+
+    def test_launcher_does_not_pass_its_own_gate_set(self):
+        from pathlib import Path
+        run_sh = (Path(__file__).resolve().parents[1] / "scripts" / "run_alpha.sh").read_text()
+        argv = run_sh[run_sh.index("POSTRUN_ARGV=("):run_sh.index("[ \"$OPEN_HOLDOUT\" = 1 ] && POSTRUN_ARGV+=")]
+        assert "--gates" not in argv

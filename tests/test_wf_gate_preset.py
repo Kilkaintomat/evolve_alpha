@@ -1,19 +1,23 @@
-"""Task 5: wf_relaxed gate preset + block-consistency gate.
+"""Конъюнкция допуска stage-2: наборы порогов и гейт по тест-окнам.
 
-wf_relaxed loosens the admission multiplicity to the research_relaxed levels
-(t>=2.0, DSR>=0.5, autocorr>=0.7, FDR q<=0.10) but promotes two checks that
-research_relaxed only reports as diagnostics into HARD gates:
+Состояние после правок П-6, П-9, П-10 отчёта об аудите (2026-07-28):
 
-  * stability_full_pass (cross_span_ic_stability, "stab9y"): fit+V1 IC-sign
-    consistency over the concatenated span, hard under paper_strict AND
-    wf_relaxed, soft (diagnostic-only) under research_relaxed/ensemble;
-  * a new block-consistency gate on the walk-forward's per-minitest blocks
-    (Task 4, WalkForwardResult.metrics): block_pos_frac >= ALPHA_BLOCK_POS_MIN
-    (0.55) and worst_block_mdd <= ALPHA_WORST_BLOCK_MDD (0.35), wf_relaxed only.
+  * stability_full_pass (cross_span_ic_stability, "stab9y") жёсткая при ЛЮБОМ
+    наборе порогов. Допуск идёт по модулю t (П-6), а модуль пропускает
+    кандидатов, меняющих знак между окнами; привязывает требуемый знак к
+    направлению на окне допуска именно cross_span_ic_stability, поэтому две
+    правки идут парой;
+  * block_consistency_gate требует только доли прибыльных тест-окон
+    (block_pos_frac >= ALPHA_BLOCK_POS_MIN). Абсолютный потолок просадки блока
+    убран в диагностику (П-10): на exp_20 объявленные 0.35 лежали ниже минимума
+    наблюдённого распределения (0.317) и обнуляли допуск целиком;
+  * deflated_sharpe, rank_autocorr, ICIR-tripwire, fit_consistency и mdd_gate
+    считаются и попадают в отчёт, но в конъюнкцию не входят (П-9: маржинальный
+    отсев ноль на всех разобранных архивах).
 
-pool.gate_regime_admit(rep, gates=...) is the single function that folds these
+pool.gate_regime_admit(rep, gates=...) is the single function that folds the
 regime-conditional hard gates on top of factor_gate_report's preset-independent
-base battery (t-stat/DSR/autocorr/tripwire/within-V1-stability, already in
+base battery (|t_NW| и внутриоконная IC-стабильность, already in
 rep["admissible"]). run_stage2.py's per-candidate loop calls this same
 function, so production and this test share one admission decision instead of
 two independently maintained copies of the conjunction.
@@ -90,13 +94,13 @@ class TestWfRelaxedGatePreset:
         rep_b = _rep(stab9y_pass=False, block_pos_frac=0.7, worst_block_mdd=0.2)
         assert gate_regime_admit(rep_b, gates="wf_relaxed") is False
 
-    def test_same_weak_stability_candidate_admitted_under_research_relaxed(self):
-        """Same candidate B, only the gate regime changes -- research_relaxed
-        keeps stab9y diagnostic-only, so it is admitted. Proves the preset
-        difference the brief asks for, not merely that wf_relaxed rejects
-        everything."""
+    def test_same_weak_stability_candidate_rejected_under_research_relaxed(self):
+        """П-6: stab9y стала жёсткой при любом наборе порогов, поэтому кандидат B
+        отсеивается и на research_relaxed. До правки набор порогов решал, смотрят
+        на неё или нет; теперь двусторонний допуск по модулю t обязан идти в паре
+        с привязкой знака к направлению на окне допуска."""
         rep_b = _rep(stab9y_pass=False, block_pos_frac=0.7, worst_block_mdd=0.2)
-        assert gate_regime_admit(rep_b, gates="research_relaxed") is True
+        assert gate_regime_admit(rep_b, gates="research_relaxed") is False
 
     def test_weak_stability_candidate_also_rejected_under_paper_strict(self):
         """Regression: paper_strict already hard-gated stab9y before Task 5;
@@ -104,17 +108,17 @@ class TestWfRelaxedGatePreset:
         rep_b = _rep(stab9y_pass=False, block_pos_frac=0.7, worst_block_mdd=0.2)
         assert gate_regime_admit(rep_b, gates="paper_strict") is False
 
-    def test_weak_stability_candidate_admitted_under_ensemble(self):
-        """Regression: ensemble never looked at stab9y either."""
+    def test_weak_stability_candidate_rejected_under_ensemble(self):
+        """Тот же кандидат B на самом мягком наборе порогов: stab9y безусловна."""
         rep_b = _rep(stab9y_pass=False, block_pos_frac=0.7, worst_block_mdd=0.2)
-        assert gate_regime_admit(rep_b, gates="ensemble") is True
+        assert gate_regime_admit(rep_b, gates="ensemble") is False
 
     def test_inconsistent_blocks_rejected_under_wf_relaxed_even_with_strong_stability(self):
-        """Same as A (stab9y=0.7 passes) but the walk-forward's own blocks are
-        inconsistent: worst_block_mdd breaches the 0.35 ceiling. wf_relaxed's
-        new block-consistency gate, not stab9y, must reject it; research_relaxed
+        """Same as A (stab9y passes) but the walk-forward's own blocks are
+        inconsistent: доля прибыльных тест-окон 0.40 ниже пола 0.55. wf_relaxed's
+        block-consistency gate, not stab9y, must reject it; research_relaxed
         and paper_strict never look at block-consistency at all."""
-        rep_c = _rep(stab9y_pass=True, block_pos_frac=0.7, worst_block_mdd=0.50)
+        rep_c = _rep(stab9y_pass=True, block_pos_frac=0.40, worst_block_mdd=0.20)
         assert rep_c["block_consistency_pass"] is False
         assert gate_regime_admit(rep_c, gates="wf_relaxed") is False
         assert gate_regime_admit(rep_c, gates="research_relaxed") is True
@@ -132,8 +136,21 @@ class TestBlockConsistencyGate:
     def test_rejects_below_pos_frac_floor(self):
         assert block_consistency_gate({"block_pos_frac": 0.50, "worst_block_mdd": 0.10}) is False
 
-    def test_rejects_above_mdd_ceiling(self):
-        assert block_consistency_gate({"block_pos_frac": 0.90, "worst_block_mdd": 0.40}) is False
+    def test_deep_block_drawdown_no_longer_rejects(self):
+        """П-10: абсолютный потолок просадки блока убран из условия."""
+        assert block_consistency_gate({"block_pos_frac": 0.90,
+                                       "worst_block_mdd": 0.40}) is True
+
+    def test_explicit_absolute_ceiling_still_available(self):
+        assert block_consistency_gate({"block_pos_frac": 0.90, "worst_block_mdd": 0.40},
+                                      max_worst_block_mdd=0.35) is False
+
+    def test_ceiling_relative_to_the_benchmark_book(self):
+        """Альтернатива из П-10: потолок задаётся просадкой равновзвешенной
+        вселенной на том же худшем блоке, а не абсолютным числом."""
+        m = {"block_pos_frac": 0.90, "worst_block_mdd": 0.40}
+        assert block_consistency_gate(m, benchmark_worst_block_mdd=0.45) is True
+        assert block_consistency_gate(m, benchmark_worst_block_mdd=0.35) is False
 
     def test_boundary_values_pass(self):
         """>= and <=, not strict, matching fit_consistency_gate's own convention
@@ -145,6 +162,10 @@ class TestBlockConsistencyGate:
 
     def test_fails_closed_on_non_numeric(self):
         assert block_consistency_gate({"block_pos_frac": "n/a", "worst_block_mdd": 0.1}) is False
+
+    def test_missing_worst_mdd_is_fine_without_a_ceiling(self):
+        """Диагностическая величина может отсутствовать: условие её не требует."""
+        assert block_consistency_gate({"block_pos_frac": 0.70}) is True
 
 
 class TestMddGate:
@@ -166,12 +187,24 @@ class TestMddGate:
         assert mdd_gate({"mdd": "n/a"}) is False
         assert mdd_gate({"mdd": float("nan")}) is False
 
-    def test_admit_is_unconditional_across_regimes(self):
-        # even the most lenient regime rejects a candidate breaching the 20% ceiling
+    def test_admission_no_longer_depends_on_it(self):
+        """П-9: потолок просадки окна обучения выведен в диагностику.
+
+        При 0.20 он отсекал почти всех (фактическая просадка от 0.193 до 0.418 при
+        медиане 0.316), при 0.40 почти никого; величина разделяла прогон и
+        не-прогон, а не кандидатов. Функция считается и пишется в отчёт, но допуск
+        от неё не зависит."""
         rep = _rep(stab9y_pass=True, block_pos_frac=0.7, worst_block_mdd=0.2)
         rep["mdd_gate_pass"] = mdd_gate({"mdd": 0.30})
+        assert rep["mdd_gate_pass"] is False
         for regime in ("research_relaxed", "ensemble", "paper_strict", "wf_relaxed"):
-            assert gate_regime_admit(rep, gates=regime) is False, regime
+            assert gate_regime_admit(rep, gates=regime) is True, regime
+
+    def test_fit_consistency_is_diagnostic_too(self):
+        rep = _rep(stab9y_pass=True, block_pos_frac=0.7, worst_block_mdd=0.2)
+        rep["fit_consistency_pass"] = fit_consistency_gate({"calmar": -0.20})
+        assert rep["fit_consistency_pass"] is False
+        assert gate_regime_admit(rep, gates="research_relaxed") is True
 
 
 def _mini_gate_inputs(n_bars: int = 250, n_stocks: int = 5, seed: int = 7):
@@ -276,23 +309,26 @@ class TestBlockConsistencyFlag:
         assert gate_regime_admit(rep, gates="research_relaxed",
                                  block_consistency=True) is False
 
-    def test_flag_rejects_a_deep_single_window_drawdown(self):
+    def test_flag_keeps_a_deep_single_window_drawdown(self):
+        """П-10: глубокая просадка одного тест-окна больше не отсеивает — она
+        определяется рынком окна, а не ранжированием, и остаётся диагностикой."""
         rep = _rep(stab9y_pass=True, block_pos_frac=0.90, worst_block_mdd=0.50)
         assert gate_regime_admit(rep, gates="research_relaxed",
-                                 block_consistency=True) is False
+                                 block_consistency=True) is True
 
     def test_flag_keeps_a_consistent_candidate(self):
         rep = _rep(stab9y_pass=True, block_pos_frac=0.70, worst_block_mdd=0.20)
         assert gate_regime_admit(rep, gates="research_relaxed",
                                  block_consistency=True) is True
 
-    def test_flag_does_not_import_wf_relaxed_stability_threshold(self):
-        # stab9y stays diagnostic under research_relaxed even with the flag on:
-        # the flag adds the block gate only.
-        rep = _rep(stab9y_pass=False, block_pos_frac=0.70, worst_block_mdd=0.20)
-        assert gate_regime_admit(rep, gates="research_relaxed",
+    def test_flag_adds_the_block_gate_only(self):
+        # Флаг добавляет ровно гейт по тест-окнам; stab9y и без него жёсткая (П-6).
+        rep_ok = _rep(stab9y_pass=True, block_pos_frac=0.70, worst_block_mdd=0.20)
+        rep_bad = _rep(stab9y_pass=False, block_pos_frac=0.70, worst_block_mdd=0.20)
+        assert gate_regime_admit(rep_ok, gates="research_relaxed",
                                  block_consistency=True) is True
-        assert gate_regime_admit(rep, gates="wf_relaxed") is False
+        assert gate_regime_admit(rep_bad, gates="research_relaxed") is False
+        assert gate_regime_admit(rep_bad, gates="wf_relaxed") is False
 
     def test_default_stays_off(self):
         rep = _rep(stab9y_pass=True, block_pos_frac=0.40, worst_block_mdd=0.20)

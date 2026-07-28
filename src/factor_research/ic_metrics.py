@@ -93,6 +93,37 @@ def quantile_spread(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *, q: 
     return float(spread.mean()) if len(spread) else 0.0
 
 
+def topk_spread(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *,
+                k: int = 10) -> dict[str, float]:
+    """Торгуемая часть распределения рядом с полным RankIC (П-20 отчёта об аудите).
+
+    Полный RankIC считается по всем парам имён, а книга держит верхние k из вселенной,
+    то есть торгует один хвост. Фактор может иметь сильный полный RankIC за счёт верного
+    упорядочивания середины и ошибаться ровно в верхней десятке. Здесь считаются две
+    величины на тех же данных:
+
+      top_minus_universe: средняя форвардная резидуальная доходность верхних k имён
+        минус среднее по вселенной — то, что зарабатывает книга B1;
+      universe_minus_bottom: среднее по вселенной минус средняя доходность нижних k —
+        то, что добавляет короткая нога B2.
+
+    Требование к вердикту: знак полного RankIC совпадает со знаком обеих величин.
+    """
+    f, r = factor.align(resid_fwd_return, join="inner")
+    ranks = f.rank(axis=1, ascending=False)          # 1 = лучшее имя бара
+    n_live = f.notna().sum(axis=1)
+    uni = r.where(f.notna()).mean(axis=1)
+    top = r.where(ranks <= k).mean(axis=1)
+    bot_ranks = f.rank(axis=1, ascending=True)
+    bot = r.where(bot_ranks <= k).mean(axis=1)
+    live = n_live >= max(2 * k, 4)
+    top_d = (top - uni)[live].dropna()
+    bot_d = (uni - bot)[live].dropna()
+    return {"top_minus_universe": float(top_d.mean()) if len(top_d) else 0.0,
+            "universe_minus_bottom": float(bot_d.mean()) if len(bot_d) else 0.0,
+            "bars": float(len(top_d))}
+
+
 def factor_autocorr(factor: pd.DataFrame) -> float:
     """Mean lag-1 cross-sectional rank autocorrelation of the factor (turnover proxy)."""
     ranks = factor.rank(axis=1)

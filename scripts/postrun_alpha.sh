@@ -42,6 +42,13 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
   --contract-dir path контракт прогона (PYTHONPATH и ALPHA_HELPER_DIR стадий)
   --run-log path      лог эволюции для plot_evo_children
                       (по умолчанию experiments/logs/exp_<N>_run.log)
+  --gates preset      набор порогов допуска stage-2 (по умолчанию ensemble). Выбран
+                      ДО прогонов и одинаков для всех сравниваемых вариантов (П-8);
+                      после прогона сверяется с полем gates в stage2_report.json
+  --allow-fallback    разрешить запасное правило (топ-15 leak-clean по модулю t),
+                      когда набор порогов допускает пусто. Сравнительные прогоны
+                      идут БЕЗ него: отчёт получает mode="soft-fallback" и такой
+                      вариант из сравнения исключается
   --block-consistency жёсткий гейт устойчивости по тест-окнам отбора: доля окон в
                       плюсе >= ALPHA_BLOCK_POS_MIN, худшая просадка внутри окна
                       <= ALPHA_WORST_BLOCK_MDD. С автозапуска снят 2026-07-28:
@@ -60,7 +67,7 @@ EOF
 }
 
 EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0
-BLOCK_CONSISTENCY=0; WF_LOOKBACK=""; WF_TEST=""
+BLOCK_CONSISTENCY=0; WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
@@ -68,6 +75,8 @@ while [ $# -gt 0 ]; do
     --redis-port)    PORT="${2:-}"; shift 2 ;;
     --contract-dir)  CONTRACT="${2:-}"; shift 2 ;;
     --run-log)       RUN_LOG="${2:-}"; shift 2 ;;
+    --gates)         GATES="${2:-}"; shift 2 ;;
+    --allow-fallback) ALLOW_FALLBACK=1; shift ;;
     --block-consistency) BLOCK_CONSISTENCY=1; shift ;;
     --wf-lookback)   WF_LOOKBACK="${2:-}"; shift 2 ;;
     --wf-test)       WF_TEST="${2:-}"; shift 2 ;;
@@ -104,11 +113,11 @@ fi
 # и `from seed_pools.ops import ...` альфа-факторов пула; ALPHA_HELPER_DIR направляет офлайн-стадии
 # (run_stage2, run_stage3, plot_growth_selected) на helper ЭТОГО прогона, а не на
 # src/alpha_factors, где ре-экспорта пуловых операторов нет.
-# ALPHA_MAX_MDD=0.40 (2026-07-24): потолок просадки на fit-спане поднят с голодного 0.20 до
-# 0.40. За 2014-2021 сам индекс MOEX падал примерно на 33% (COVID 2020), поэтому long-only
-# книга из 10 имён штатно уходит глубже 20%, и жёсткий 0.20 резал адекватные факторы
-# независимо от предсказательной силы. Качество даёт статистическая батарея (t>=2.0 на
-# невиданном VAL, FDR<=0.10, DSR>=0.5, PBO<0.5), просадка остаётся санитарным потолком.
+# ALPHA_MAX_MDD=0.40: порог просадки окна обучения. С 2026-07-28 это ДИАГНОСТИКА, а не
+# условие допуска (П-9): при 0.20 он отсекал почти всех (фактическая просадка от 0.193 до
+# 0.418 при медиане 0.316), при 0.40 почти никого, то есть величина разделяла прогон и
+# не-прогон, а не кандидатов. Число остаётся здесь, чтобы колонка отчёта считалась при том
+# же пороге, при котором она считалась раньше.
 # ALPHA_WF_LOOKBACK / ALPHA_WF_TEST / ALPHA_WF_STEP: `env VAR=val ...` дополняет окружение,
 # а не очищает его, поэтому экспортированные run_alpha.sh значения доходят до каждой стадии
 # сами. Ключи --wf-lookback / --wf-test делают геометрию ЯВНОЙ для самостоятельного вызова
@@ -168,25 +177,48 @@ postrun_one(){
     && log "exp_$EXP: эволюция -> experiments/exp_${EXP}/plots/{evo_children,metrics_children}.png" \
     || log "exp_$EXP: evolution graphs FAILED (см. $LOG)"
 
-  # research_relaxed = реальная планка значимости, чтобы проходили адекватные факторы, а не
-  # шум: NW t-stat >= 2.0, Deflated-Sharpe >= 0.5, Benjamini-Hochberg FDR q <= 0.10,
-  # rank-autocorr >= 0.7 — ПОВЕРХ безусловных жёстких гейтов (leak-check, согласованность на
-  # fit-спане, потолок просадки, устойчивость знака IC). Набор ensemble (t>=1.0/DSR>=0.1/
-  # FDR 0.25) оказался слишком мягким. Если строгие гейты допускают НОЛЬ (клоново-разреженный
-  # архив умеет голодать), включается фолбэк: топ-15 leak-clean, прибыльных на fit,
-  # низкооборотных факторов по NW t-stat — отфильтрованная по качеству библиотека, не мусор
-  # и никогда не пустая. Отчёт помечает фолбэк отдельно.
-  # --block-consistency добавляется при --walkforward: кандидат обязан выйти в плюс
-  # минимум на ALPHA_BLOCK_POS_MIN доле тест-окон отбора и не проседать глубже
-  # ALPHA_WORST_BLOCK_MDD ни в одном окне. Геометрия окна берётся из ALPHA_WF_TEST /
-  # ALPHA_WF_STEP, которые выставил run_alpha.sh.
+  # П-8: набор порогов выбран ДО прогонов и одинаков для всех вариантов приспособленности.
+  # Взят ensemble (t>=1.0, DSR>=0.1, FDR q=0.25): research_relaxed (t>=2.0, DSR>=0.5) на
+  # exp_20 допустил ноль, а набор порогов, выбираемый по тому, допустил он кого-нибудь или
+  # нет, превращает решение в подгонку. Набор ensemble написан ровно для членов ансамбля,
+  # а не для одиночного использования фактора, и в этом контуре библиотека собирается
+  # именно как ансамбль. Порог переопределяется ключом --gates, и тогда он обязан быть
+  # одним и тем же во всех сравниваемых прогонах.
+  #
+  # Запасное правило (--allow-fallback) с автозапуска снято: сравнительные прогоны идут
+  # без него. Оно сортирует по модулю t, а не по знаковой величине, и любой вариант с
+  # пометкой mode="soft-fallback" в отчёте из сравнения исключается. Ключ остаётся ручным.
+  #
+  # --block-consistency: кандидат обязан выйти в плюс минимум на ALPHA_BLOCK_POS_MIN доле
+  # тест-окон отбора. Потолок просадки внутри окна с 2026-07-28 диагностический (П-10).
+  # Геометрия окна берётся из ALPHA_WF_TEST / ALPHA_WF_STEP.
   STAGE2_EXTRA=()
   [ "$BLOCK_CONSISTENCY" = 1 ] && STAGE2_EXTRA+=(--block-consistency)
-  logt "exp_$EXP: run_stage2 — гейты на невиданном окне допуска 2023-2024 (leak HARD; research_relaxed t>=2.0/DSR>=0.5/FDR<=0.10; leak-clean фолбэк если пусто)${BLOCK_CONSISTENCY:+; block-consistency по тест-окнам}"
+  [ "$ALLOW_FALLBACK" = 1 ] && STAGE2_EXTRA+=(--allow-fallback --fallback-top 15)
+  STAGE2_NOTE=""
+  [ "$BLOCK_CONSISTENCY" = 1 ] && STAGE2_NOTE="$STAGE2_NOTE; block-consistency по тест-окнам"
+  [ "$ALLOW_FALLBACK" = 1 ] && STAGE2_NOTE="$STAGE2_NOTE; ВНИМАНИЕ: включено запасное правило, прогон не сравним с остальными вариантами"
+  logt "exp_$EXP: run_stage2 — гейты на невиданном окне допуска 2023-2024 (leak HARD; набор порогов $GATES, зафиксирован до прогонов; допуск по |t_NW| с поправкой на множественность по числу программ)$STAGE2_NOTE"
   run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" ALPHA_STAGE2_BOOK=topk \
-      "$PY" scripts/run_stage2.py --exp "$EXP" --gates research_relaxed --book long_only \
-      --allow-fallback --fallback-top 15 "${STAGE2_EXTRA[@]}" \
+      "$PY" scripts/run_stage2.py --exp "$EXP" --gates "$GATES" --book long_only \
+      "${STAGE2_EXTRA[@]}" \
     || log "exp_$EXP: stage2 WARN (продолжаю)"
+
+  # П-8, третье действие: набор порогов из скрипта сверяется с полем gates в отчёте. В
+  # прошлых прогонах скрипт передавал ensemble, а отчёты записывали research_relaxed, то
+  # есть сценарий в репозитории не воспроизводил артефакты.
+  if [ "$DRY" != 1 ] && [ -f "experiments/exp_${EXP}/stage2_report.json" ]; then
+    REPORT_GATES=$("$PY" -c "import json,sys;print(json.load(open(sys.argv[1])).get('gates',''))" \
+                   "experiments/exp_${EXP}/stage2_report.json" 2>/dev/null || echo "")
+    REPORT_MODE=$("$PY" -c "import json,sys;print(json.load(open(sys.argv[1])).get('mode',''))" \
+                  "experiments/exp_${EXP}/stage2_report.json" 2>/dev/null || echo "")
+    if [ "$REPORT_GATES" != "$GATES" ]; then
+      logt "exp_$EXP: ОШИБКА П-8: скрипт передал набор порогов '$GATES', отчёт записал '$REPORT_GATES'"
+      return 1
+    fi
+    [ "$REPORT_MODE" = "soft-fallback" ] && \
+      logt "exp_$EXP: отчёт помечен mode=soft-fallback — прогон исключается из сравнения вариантов (П-8)"
+  fi
 
   if [ "$OPEN_HOLDOUT" = 1 ]; then
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер + ОДНОКРАТНОЕ вскрытие TEST 2025+"
@@ -203,12 +235,12 @@ postrun_one(){
 
   logt "exp_$EXP: selection_no_cluster.json (допущенные факторы, иначе топ архива)"
   if [ "$DRY" = 1 ]; then
-    printf '[dry-run]'; printf ' %q' env "${COMMON_ENV[@]}" "$PY" - "$EXP" "$FIT"
+    printf '[dry-run]'; printf ' %q' env "${COMMON_ENV[@]}" "$PY" - "$EXP" "$FIT" "$GATES"
     printf ' <<selection_no_cluster.json>>\n'
   else
-    env "${COMMON_ENV[@]}" "$PY" - "$EXP" "$FIT" >>"$LOG" 2>&1 <<'PY'
+    env "${COMMON_ENV[@]}" "$PY" - "$EXP" "$FIT" "$GATES" >>"$LOG" 2>&1 <<'PY'
 import json, sys, pathlib
-n, fit = sys.argv[1], sys.argv[2]
+n, fit, gates = sys.argv[1], sys.argv[2], sys.argv[3]
 d = pathlib.Path(f"experiments/exp_{n}")
 elites = {p.name for p in (d / "all_elites").glob("*/")}
 ids = []
@@ -225,7 +257,7 @@ if s2p.exists():
 if ids:
     (d / "selection_no_cluster.json").write_text(json.dumps(
         {"exp": int(n), "fitness_metric": fit, "book": "long_only",
-         "target_mode": "market", "stage2_book": "topk", "stage2_gates": "research_relaxed",
+         "target_mode": "market", "stage2_book": "topk", "stage2_gates": gates,
          "no_cluster": True, "admitted": ids, "n_admitted": len(ids)}, indent=2))
     print(f"selection: {len(ids)} допущенных факторов")
 else:

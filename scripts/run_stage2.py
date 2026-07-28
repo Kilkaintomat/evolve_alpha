@@ -4,21 +4,26 @@ Sits between build_experiment.py (archive from Redis) and run_stage3.py (champio
 Every archived factor is re-executed and judged on the VAL partition, which the train-only
 evolution fitness never saw:
 
+Конъюнкция допуска после правок П-6, П-9, П-10, П-11 отчёта об аудите (2026-07-28):
+
   * behavioral look-ahead check: static source scan + prefix-replay consistency (hard gate);
-  * Newey-West t-stat of the daily IC series on forward market-residual returns
-    (Harvey-Liu-Zhu multiple-testing level 3.0 by default);
-  * IC-stability (sign consistency across years + rolling windows) — replaced the
-    per-stock ADF of factor levels in the admissible conjunction 2026-07-02 (ADF tests a
-    property ranking is invariant to and anti-selected persistent factors; kept as a
-    reported diagnostic);
-  * Deflated Sharpe of the V1 selection series with n_trials = EFFECTIVE trials
-    (participation ratio of the candidates' correlation spectrum — clones and family
-    members are discounted) and the cross-candidate val-Sharpe variance;
-  * rank autocorrelation >= 0.8 (turnover discipline);
-  * daily-ICIR upper bound as a too-good-to-be-true tripwire;
-  * style-overlap flags against canonical momentum / reversal / volatility / beta / size /
-    liquidity signals (flag-only, per the report);
-  * pool-level PBO via CSCV across the candidates' val return series.
+  * ДВУСТОРОННИЙ |t_NW| ряда дневных IC на форвардных резидуальных доходностях (П-6):
+    знак фактора выбирается по данным, поэтому односторонний тест переоценивал значимость;
+    знак записывается отдельным полем;
+  * поправка на множественность Бенджамини-Хохберга, где m это число ИСПРОБОВАННЫХ
+    программ прогона, а не число выживших элит (П-9, П-11б);
+  * IC-stability БЕЗ годового компонента на окне допуска (П-11а: на двухлетнем окне доля
+    лет принимает три значения и порог 0.75 означает не то, что записано) плюс
+    cross_span_ic_stability на девяти годах обучения и допуска, теперь жёсткая при любом
+    наборе порогов (П-6);
+  * block_pos_frac по тест-окнам, когда включён соответствующий режим (П-10).
+
+Диагностика, выведенная из конъюнкции (П-9, маржинальный отсев ноль на трёх архивах):
+Deflated Sharpe, rank autocorrelation, ICIR-tripwire, fit-consistency, потолок просадки
+окна обучения, worst_block_mdd (П-10), ADF, style-overlap.
+
+Pool-level PBO считается по рядам IC, то есть по величине, по которой идёт отбор (П-12);
+значение на доходностях книги остаётся полем отчёта.
 
 The report's literal thresholds are strict enough that a short run may admit nothing, so the
 default mode falls back to the leak-clean candidates ranked by NW t-stat (loud warning);
@@ -56,10 +61,12 @@ from foundation.splits import SIM_START, TRAIN_END, VAL_START, GATE_START, GATE_
 from foundation.universe import apply_universe
 import foundation.tz_walkforward as tzwf
 from foundation.tz_walkforward import book_side, run_walkforward, selection_series
-from factor_research.ic_metrics import residualize_returns, ic_series, icir
+from factor_research.ic_metrics import (residualize_returns, ic_series, icir,
+                                        quantile_spread)
 from factor_research import pool
 from factor_research.dedup import DEFAULT_THRESHOLD, dedup_codes
 from factor_research.leakcheck import check_factor_code
+from factor_portfolio.beta_neutral import simulate_beta_neutral
 from factor_portfolio.stage2_book import (BOOKS_WITH_BLOCK_METRICS,
                                           book_emits_block_metrics,
                                           stage2_book, topk_v1_book)
@@ -426,19 +433,22 @@ def main() -> None:
         n_eff = pool.effective_trials(np.column_stack(list(val_series.values())))
         if len(per_bar_sharpes) > 3:
             sr_var_trials = float(np.var(np.asarray(per_bar_sharpes), ddof=1))
-        # DSR multiplicity = number of correlation clusters at 0.70 (score-free count;
-        # representatives are re-picked by NW t after pass 2). The participation ratio
-        # collapses under the candidates' common variance (112 books -> 2.4 on exp_3)
-        # and is kept as a diagnostic, not as the trial count.
+        # Число корреляционных кластеров при отсечке 0.70 остаётся диагностикой
+        # (representatives are re-picked by NW t after pass 2).
         _reps0, _ = pool.cluster_library(val_series, {fid: 0.0 for fid in val_series},
                                          corr_cut=0.70, max_clusters=10 ** 6)
         n_clusters_dsr = len(_reps0)
     else:
         n_eff = float(max(1, len(val_series)))
         n_clusters_dsr = len(val_series)
-    n_trials_dsr = max(2, int(n_clusters_dsr))
-    print(f"multiplicity: {len(val_series)} candidates -> {n_clusters_dsr} corr-clusters "
-          f"(DSR n={n_trials_dsr}); participation ratio {n_eff:.1f}; book={book}")
+    # П-9: множественность считается по числу ИСПРОБОВАННЫХ программ, а не по числу
+    # корреляционных кластеров среди выживших. Кластеры (95-131) занижали испытания на
+    # порядок против фактических 679-2883 программ прогона; ожидаемый максимум Sharpe
+    # растёт как sqrt(2 ln N), поэтому сдвиг умеренный, а сторона консервативная.
+    n_trials_dsr = max(2, int(n_trials))
+    print(f"multiplicity: {len(val_series)} candidates, {n_clusters_dsr} corr-clusters "
+          f"(diagnostic); DSR/FDR n={n_trials_dsr} programs tried; "
+          f"participation ratio {n_eff:.1f}; book={book}")
 
     # PASS 2 — gate battery per candidate on the V1 selection series.
     fwd_val = resid_val.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
@@ -457,6 +467,7 @@ def main() -> None:
         ret_fit.index[(ret_fit.index >= SIM_START) & (ret_fit.index <= TRAIN_END)])
     resid_fit = target_fit.loc[fit_dates]
     fwd_fit = resid_fit.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
+    ic_paths: dict[str, pd.Series] = {}
     for f in factors:
         fid = f["id"]
         if fid not in pass1:
@@ -474,6 +485,9 @@ def main() -> None:
                 # (pool.gate_regime_admit); every other preset ignores them.
                 block_pos_frac=wf_val.metrics.get("block_pos_frac"),
                 worst_block_mdd=wf_val.metrics.get("worst_block_mdd"),
+                # П-20: квантильный разброс на окне допуска идёт в отчёт рядом с полным
+                # RankIC; вердикт требует совпадения знаков.
+                quantile_spread=quantile_spread(F_val, fwd_val),
             )
             rep["leak_ok"] = bool(leak["ok"])
             rep["leak_static_findings"] = leak["static_findings"]
@@ -483,8 +497,18 @@ def main() -> None:
             rep["mdd_val"] = float(wf_val.metrics["max_drawdown"])
             rep["pnl_val"] = float(wf_val.metrics["net_pnl"])
             rep["sortino_val"] = float(wf_val.metrics.get("sortino", float("nan")))
+            # П-13: карта метрик на ОБЕИХ книгах и на этом окне тоже. Приспособленность
+            # остаётся на B1, но фактор, выигравший на ней, мог выиграть бетой, и без
+            # рядом посчитанной бета-нейтральной книги это неразличимо.
+            try:
+                b2 = simulate_beta_neutral(F_val, val_panel, sim_start=GATE_START,
+                                           sim_stop=GATE_END)
+                rep.update({f"b2_{k}": float(v) for k, v in b2.metrics.items()})
+            except Exception as b2_exc:  # noqa: BLE001 - вторая книга не роняет кандидата
+                rep["b2_error"] = f"{type(b2_exc).__name__}: {b2_exc}"
             rep["rank_icir_val"] = float(icir(F_val, fwd_val, method="spearman"))
             ics_val_s = ic_series(F_val, fwd_val, method="spearman")
+            ic_paths[fid] = ics_val_s          # П-12: матрица для PBO по ряду IC
             rep["rank_ic_val"] = float(ics_val_s.mean())
             rep["criterion_val"] = rep[f"{crit}_val"]   # after every *_val is set
             # Deviation #10 level 2: IC sign consistency over fit+V1 anchored to the
@@ -530,14 +554,15 @@ def main() -> None:
                          "leak_ok": False}
             print(f"  skip {fid[:8]}: {exc!r:.90}")
 
-    # Relaxed-mode multiplicity: Benjamini-Hochberg FDR across the candidate battery on
-    # one-sided NW p-values (a fixed t>=2 across ~100+ candidates admits ~3 false
-    # positives under the null). paper_strict keeps the HLZ 3.0 constant instead;
-    # ensemble mode runs the same FDR at its looser preset q.
+    # Множественность решающего критерия допуска (П-6, П-9, П-11б): Бенджамини-Хохберг по
+    # ДВУСТОРОННИМ p-значениям NW, а m берётся по числу испробованных программ прогона, а
+    # не по числу выживших элит. До критериев допуска доживают те, кого эволюция уже
+    # отобрала, поэтому m по выжившим занижал поправку на порядок и BH оказывался мягче
+    # фиксированного порога t. paper_strict вместо этого держит константу HLZ 3.0.
     if args.gates in ("research_relaxed", "ensemble", "wf_relaxed"):
         pvals = {fid: r["ic_pval_nw"] for fid, r in rows.items()
                  if not r.get("error") and "ic_pval_nw" in r}
-        fdr_keep = pool.bh_fdr(pvals, q=args.fdr_q)
+        fdr_keep = pool.bh_fdr(pvals, q=args.fdr_q, m=n_trials_dsr)
         for fid, r in rows.items():
             r["fdr_pass"] = fid in fdr_keep
             if r.get("admissible") and fid not in fdr_keep:
@@ -548,11 +573,15 @@ def main() -> None:
     # matrix understates selection risk. One representative per correlation cluster
     # (cut 0.70, by NW t) is the honest column set; the full-matrix value is reported
     # alongside for continuity.
-    pool_pbo = pool_pbo_full = float("nan")
+    #
+    # П-12: в CSCV подаётся та величина, по которой идёт argmax отбора, то есть ряд IC
+    # (блок оценивается средним IC), а не доходность книги. Доходность книги на 96%
+    # состоит из рыночной компоненты, её колонки почти коллинеарны, и ранг лучшего
+    # держится механически, что смещает PBO вниз. Значение на доходностях книги остаётся
+    # отдельным полем отчёта.
+    pool_pbo = pool_pbo_full = pool_pbo_returns = float("nan")
     n_clusters = 0
     if len(val_series) >= 2:
-        mat_full = np.column_stack([val_series[k] for k in sorted(val_series)])
-        pool_pbo_full = float(pool.pbo_cscv(mat_full, n_blocks=16))
         t_scores = {fid: rows.get(fid, {}).get("ic_tstat_nw", -1e18) for fid in val_series}
         medoids, cluster_assign = pool.cluster_library(
             val_series, t_scores, corr_cut=0.70, max_clusters=10 ** 6)
@@ -560,11 +589,17 @@ def main() -> None:
         for fid, r in rows.items():
             if fid in cluster_assign:
                 r["corr_cluster"] = cluster_assign[fid]
-        if len(medoids) >= 2:
-            mat_med = np.column_stack([val_series[k] for k in medoids])
-            pool_pbo = float(pool.pbo_cscv(mat_med, n_blocks=16))
-        else:
-            pool_pbo = pool_pbo_full
+
+        ic_mat = pd.DataFrame({fid: s for fid, s in ic_paths.items()}).dropna(how="any")
+        if ic_mat.shape[1] >= 2 and len(ic_mat) >= 40:
+            pool_pbo_full = float(pool.pbo_cscv(ic_mat.values, n_blocks=16, metric="mean"))
+            med_cols = [m for m in medoids if m in ic_mat.columns]
+            pool_pbo = (float(pool.pbo_cscv(ic_mat[med_cols].values, n_blocks=16,
+                                            metric="mean"))
+                        if len(med_cols) >= 2 else pool_pbo_full)
+        # прежняя величина на доходностях книги: поле отчёта, не критерий
+        mat_full = np.column_stack([val_series[k] for k in sorted(val_series)])
+        pool_pbo_returns = float(pool.pbo_cscv(mat_full, n_blocks=16))
     pbo_pass = bool(pool_pbo < 0.5) if np.isfinite(pool_pbo) else False
 
     hard_admitted = [fid for fid, r in rows.items() if r.get("admissible")]
@@ -577,10 +612,11 @@ def main() -> None:
         mode = "strict-pbo-fail"
     elif not hard_admitted and not args.strict:
         if args.allow_fallback:
+            # П-8: запасное правило сортирует по МОДУЛЮ t (знак фактора выбирается по
+            # данным, П-6), а фильтр держит только безусловные условия: диагностические
+            # величины (autocorr, fit-consistency, ICIR-tripwire) в него не входят.
             clean_rows = [(fid, r) for fid, r in rows.items()
-                          if r.get("leak_ok") and not r.get("error")
-                          and r.get("icir_band_pass", True) and r.get("autocorr_pass", False)
-                          and r.get("fit_consistency_pass", False)]
+                          if r.get("leak_ok") and not r.get("error")]
             # --block-consistency survives the fallback. Without this the fallback took the
             # top-N by t-stat regardless of per-window stability, so a run launched with
             # run_alpha.sh --walkforward silently admitted candidates the gate had already
@@ -595,11 +631,11 @@ def main() -> None:
                 if dropped:
                     print(f"--block-consistency: fallback pool trimmed by {dropped} "
                           f"candidate(s) that fail the per-window stability gate.")
-            clean_rows.sort(key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True)
+            clean_rows.sort(key=lambda kv: abs(kv[1].get("ic_tstat_nw", 0.0)), reverse=True)
             admitted = [fid for fid, _ in clean_rows[:args.fallback_top]]
             mode = "soft-fallback"
             print(f"WARNING: no candidate clears the hard gates; --allow-fallback given — "
-                  f"taking top {len(admitted)} leak-clean by NW t-stat"
+                  f"taking top {len(admitted)} leak-clean by |NW t-stat|"
                   f"{' among per-window-stable candidates' if args.block_consistency else ''}.")
         else:
             print("no candidate clears the hard gates and --allow-fallback is not set: "
@@ -626,15 +662,25 @@ def main() -> None:
             "protocol": EVAL_PROTOCOL.fingerprint()},
         "value_duplicates": value_dups, "n_corr_clusters": n_clusters,
         "pool_pbo": pool_pbo, "pool_pbo_full": pool_pbo_full, "pool_pbo_pass": pbo_pass,
+        # П-12: pool_pbo/pool_pbo_full считаются по рядам IC (величина отбора);
+        # pool_pbo_returns это прежнее значение по доходностям книги, поле отчёта
+        "pool_pbo_series": "ic", "pool_pbo_returns": pool_pbo_returns,
         "mode": mode, "gates": args.gates, "admitted": admitted, "hard_admitted": hard_admitted,
         "thresholds": {"tstat": args.tstat_gate, "dsr": args.dsr_gate,
                        "adf_pass_frac": args.adf_pass_frac, "autocorr": args.autocorr_gate,
                        "fit_calmar_min": args.fit_calmar_min,
                        "full_span_year_frac": args.full_span_year_frac,
                        # Task 5: always stamped for traceability; only wf_relaxed folds
-                       # these into admissible (pool.gate_regime_admit).
+                       # block_pos_frac into admissible (pool.gate_regime_admit).
                        "block_pos_min": pool.ALPHA_BLOCK_POS_MIN,
-                       "worst_block_mdd_max": pool.ALPHA_WORST_BLOCK_MDD,
+                       # П-10: потолок просадки блока больше не применяется, величина
+                       # остаётся в отчёте как диагностика; число приводится для
+                       # сопоставимости со старыми отчётами
+                       "worst_block_mdd_max_diagnostic": pool.ALPHA_WORST_BLOCK_MDD,
+                       # П-9: выведено из конъюнкции в диагностику
+                       "diagnostic_only": ["deflated_sharpe", "rank_autocorr",
+                                           "icir_band", "fit_consistency", "mdd_gate",
+                                           "worst_block_mdd", "adf"],
                        # Window geometry the block metrics were split on, and whether
                        # they were a hard gate. Without these a report row cannot be
                        # reproduced: the same factor passes at 60-bar windows and fails
@@ -660,23 +706,25 @@ def main() -> None:
         banner = "RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates"
     lines = [f"# Stage 2 report: exp_{args.exp}", "",
              f"- **GATE REGIME: {banner}** "
-             f"(t>={args.tstat_gate} + FDR q<={args.fdr_q} [relaxed], DSR>={args.dsr_gate}, "
-             f"IC-stability, autocorr>={args.autocorr_gate}, "
-             f"fit-calmar>{args.fit_calmar_min} [deviation #10], "
-             f"stab9y>={args.full_span_year_frac} [hard: paper_strict/wf_relaxed]; "
-             f"ADF diagnostic-only)",
+             f"(допуск: |t_NW|>={args.tstat_gate} двусторонний [П-6] + BH FDR q<={args.fdr_q} "
+             f"по m={n_trials_dsr} программам [П-9/П-11] + IC-stability без годового "
+             f"компонента [П-11] + stab9y>={args.full_span_year_frac} жёстко [П-6])",
+             f"- диагностика, из конъюнкции выведено (П-9): DSR>={args.dsr_gate}, "
+             f"autocorr>={args.autocorr_gate}, ICIR-tripwire, "
+             f"fit-calmar>{args.fit_calmar_min}, mdd<={pool.ALPHA_MAX_MDD}, "
+             f"worst_block_mdd (П-10), ADF",
              f"- block-consistency (Task 5, hard under "
              f"{'wf_relaxed + --block-consistency' if args.block_consistency else 'wf_relaxed only'}): "
-             f"block_pos_frac>={pool.ALPHA_BLOCK_POS_MIN} AND "
-             f"worst_block_mdd<={pool.ALPHA_WORST_BLOCK_MDD}; test window "
-             f"{tzwf.MINITEST} bars, step {tzwf.STEP}",
+             f"block_pos_frac>={pool.ALPHA_BLOCK_POS_MIN}; worst_block_mdd диагностика "
+             f"(П-10); test window {tzwf.MINITEST} bars, step {tzwf.STEP}",
              f"- book: {book}; selection span: V1 {val_dates[0].date()}..{val_dates[-1].date()} "
              f"(V2 2023 reserved for the combiner race)",
-             f"- candidates: {len(rows)}; archive trials: {n_trials}; "
-             f"corr-clusters (DSR n): {n_trials_dsr}; participation ratio: {n_eff:.1f}; "
-             f"criterion: {crit}",
-             f"- pool PBO (CSCV, {n_clusters} cluster medoids): {pool_pbo:.3f} "
-             f"({'pass' if pbo_pass else 'FAIL'} < 0.5); full-matrix: {pool_pbo_full:.3f}",
+             f"- candidates: {len(rows)}; programs tried (m для DSR/FDR): {n_trials_dsr}; "
+             f"corr-clusters: {n_clusters_dsr} (диагностика); "
+             f"participation ratio: {n_eff:.1f}; criterion: {crit}",
+             f"- pool PBO по рядам IC (CSCV, {n_clusters} cluster medoids): {pool_pbo:.3f} "
+             f"({'pass' if pbo_pass else 'FAIL'} < 0.5); full-matrix: {pool_pbo_full:.3f}; "
+             f"по доходностям книги (поле отчёта, П-12): {pool_pbo_returns:.3f}",
              f"- mode: {mode}; admitted: {len(admitted)}", "",]
     if book_layer != "tz":
         # index 5, not 4: Task 5 inserted a fixed block-consistency bullet ahead of
@@ -684,11 +732,12 @@ def main() -> None:
         lines.insert(5, f"- stage2 V1 book layer: {book_layer} (top-k/drop-1 one-pass "
                         f"simulator; audit 2026-07-17 item 1)")
     lines += [
-             f"| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | wf_blocks | {crit}(v1) | admissible |",
-             "|----|------|----------|---------|------|--------|---------|----------|-------|-----------|------------|------------|"]
-    for fid, r in sorted(rows.items(), key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True):
+             f"| id | leak | t_NW(v1) | знак | top-uni | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | wf_blocks | {crit}(v1) | admissible |",
+             "|----|------|----------|------|---------|---------|------|--------|---------|----------|-------|-----------|------------|------------|"]
+    for fid, r in sorted(rows.items(),
+                         key=lambda kv: abs(kv[1].get("ic_tstat_nw", 0.0)), reverse=True):
         if r.get("error"):
-            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | | | | no |")
+            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | | | | | | no |")
             continue
         style_flags = [k.replace("style_overlap_", "") for k, v in r.items()
                        if k.startswith("style_overlap_") and v]
@@ -707,8 +756,17 @@ def main() -> None:
             blocks_cell = "n/a"
         if not r.get("block_consistency_pass"):
             blocks_cell += "!"
+        # П-20: знак фактора и торгуемый хвост рядом с t; восклицательный знак означает,
+        # что знак полного RankIC и знак квантильного разброса разошлись, то есть
+        # ранжирование работает вне торгуемой зоны.
+        sign_cell = "+" if r.get("ic_sign", 1.0) >= 0 else "-"
+        tail = r.get("top_minus_universe", float("nan"))
+        tail_cell = f"{tail:+.5f}" if np.isfinite(tail) else "n/a"
+        if not r.get("sign_agreement_pass", True):
+            tail_cell += "!"
         lines.append(
             f"| {fid[:8]} | {'ok' if r['leak_ok'] else 'LEAK'} | {r['ic_tstat_nw']:+.2f} | "
+            f"{sign_cell} | {tail_cell} | "
             f"{fit_cell} | "
             f"{'ok' if r.get('stability_pass') else 'no'} | {stab9} | {r['deflated_sharpe']:.2f} | "
             f"{r['rank_autocorr']:.3f} | {','.join(style_flags) or '-'} | {blocks_cell} | "

@@ -167,29 +167,46 @@ def ic_tstat_nw(ic_series: "array-like", lags: int | None = None) -> float:
     return float(s.mean() / math.sqrt(lrv / t))
 
 
-def ic_pval_nw(ic_series: "array-like", lags: int | None = None) -> float:
-    """One-sided (positive-mean) p-value of the NW t-stat."""
+def ic_pval_nw(ic_series: "array-like", lags: int | None = None,
+               two_sided: bool = True) -> float:
+    """p-value of the NW t-stat; двусторонний по умолчанию (П-6 отчёта об аудите).
+
+    Кандидат допускается по модулю t, потому что знак фактора всё равно выбирается по
+    данным: комбайнер и книга разворачивают отрицательный фактор. Односторонний тест при
+    таком правиле переоценивает значимость ровно на бит, потраченный на выбор знака,
+    поэтому p-значение считается двусторонним. Одностороннее остаётся доступным явным
+    two_sided=False (диагностика и сравнение со старыми отчётами).
+    """
     from scipy.stats import norm
-    return float(1.0 - norm.cdf(ic_tstat_nw(ic_series, lags=lags)))
+    t = ic_tstat_nw(ic_series, lags=lags)
+    if two_sided:
+        return float(2.0 * (1.0 - norm.cdf(abs(t))))
+    return float(1.0 - norm.cdf(t))
 
 
-def bh_fdr(pvals: dict[str, float], q: float = 0.10) -> set[str]:
+def bh_fdr(pvals: dict[str, float], q: float = 0.10, m: int | None = None) -> set[str]:
     """Benjamini-Hochberg step-up: ids admitted at FDR level q.
 
-    Relaxed-mode multiplicity control: a fixed t>=2 across ~100+ candidates admits
-    ~3 false positives under the null; BH adapts the cut to the battery size.
+    Множественность контролируется по числу ИСПРОБОВАННЫХ программ, а не по числу
+    выживших элит (П-11б): до критериев допуска доживают те, кого эволюция уже отобрала,
+    поэтому m по выжившим систематически занижен. Вызывающая сторона передаёт m равным
+    числу программ прогона; без него берётся размер поданной батареи (прежнее поведение).
     """
     items = sorted(pvals.items(), key=lambda kv: kv[1])
-    m = len(items)
+    n = len(items)
+    if n == 0:
+        return set()
+    m_eff = max(int(m) if m else n, n)
     keep_up_to = -1
     for i, (_, pv) in enumerate(items):
-        if pv <= q * (i + 1) / m:
+        if pv <= q * (i + 1) / m_eff:
             keep_up_to = i
     return {fid for fid, _ in items[:keep_up_to + 1]}
 
 
 def ic_stability(ics: pd.Series, *, min_year_frac: float = 0.75,
-                 roll_window: int = 63, roll_pos_frac: float = 0.55) -> dict:
+                 roll_window: int = 63, roll_pos_frac: float = 0.55,
+                 use_year_sign: bool = True) -> dict:
     """Stability of the predictive relation — the stationarity notion a ranking
     signal actually needs (replaces per-name ADF of factor LEVELS in the gates;
     the book consumes only cross-sectional ranks, which are invariant to the
@@ -197,6 +214,13 @@ def ic_stability(ics: pd.Series, *, min_year_frac: float = 0.75,
 
       * year_sign_frac: share of calendar years whose mean IC has the majority sign;
       * roll_pos_frac: share of rolling-63-bar IC means above zero.
+
+    use_year_sign=False убирает годовой компонент из решения (П-11а). На окне допуска
+    длиной два года доля лет с мажоритарным знаком принимает значения 0, 0.5 и 1.0, и
+    порог 0.75 означает не «допускается четверть лет с другим знаком», а «оба года»; на
+    окне в один год условие становится тождественно истинным. Содержательную проверку
+    знака по годам делает cross_span_ic_stability на девяти годах обучения и допуска.
+    Величина year_sign_frac продолжает считаться и попадать в отчёт как диагностика.
     """
     s = ics.dropna()
     if len(s) < 120 or not isinstance(s.index, pd.DatetimeIndex):
@@ -208,8 +232,9 @@ def ic_stability(ics: pd.Series, *, min_year_frac: float = 0.75,
     year_frac = float((np.sign(yearly.values) == majority).mean())
     roll = s.rolling(roll_window, min_periods=roll_window // 2).mean().dropna()
     pos = float((np.sign(roll.values) == majority).mean()) if len(roll) else 0.0
+    passed = pos >= roll_pos_frac and (year_frac >= min_year_frac if use_year_sign else True)
     return {"year_sign_frac": year_frac, "roll_pos_frac": pos,
-            "stability_pass": bool(year_frac >= min_year_frac and pos >= roll_pos_frac)}
+            "stability_pass": bool(passed)}
 
 
 def effective_trials(series_matrix: np.ndarray) -> float:
@@ -474,19 +499,29 @@ def pbo_cscv(
     returns_matrix: "pd.DataFrame | np.ndarray",
     *,
     n_blocks: int = 16,
+    metric: str = "sharpe",
 ) -> float:
     """Probability of Backtest Overfitting via CSCV.
 
     Args:
-        returns_matrix: T x K array of per-bar returns for K candidate configs.
-            DataFrame or ndarray.
+        returns_matrix: T x K array of per-bar series for K candidate configs.
+            DataFrame or ndarray. Ряд подаётся ТОТ, по которому идёт argmax отбора
+            (П-12): для допуска по t-статистике ряда IC это матрица дневных IC, а не
+            доходностей книги.
         n_blocks: number of contiguous blocks to split rows into. Reduced
             automatically so each block has >= 20 rows.
+        metric: чем оценивается блок. "sharpe" (по умолчанию) это среднее, делённое на
+            разброс, конвенция доходностей книги; "mean" это просто среднее по блоку,
+            конвенция ряда IC: отбор идёт по среднему IC со своей ошибкой, а не по
+            отношению.
 
     Returns:
         Fraction of IS/OOS splits where the IS-best config ranked below median
         OOS (logit lambda < 0). Returns nan if K < 2.
     """
+    if metric not in ("sharpe", "mean"):
+        raise ValueError(f"pbo_cscv: metric must be 'sharpe' or 'mean', got {metric!r}")
+    score = _col_sharpes if metric == "sharpe" else _col_means
     if isinstance(returns_matrix, pd.DataFrame):
         mat = returns_matrix.values.astype(float)
     else:
@@ -523,8 +558,8 @@ def pbo_cscv(
         is_mat = mat[is_rows, :]
         oos_mat = mat[oos_rows, :]
 
-        is_sharpes = _col_sharpes(is_mat)
-        oos_sharpes = _col_sharpes(oos_mat)
+        is_sharpes = score(is_mat)
+        oos_sharpes = score(oos_mat)
 
         best_k = int(np.argmax(is_sharpes))
         # OOS relative rank omega in (0, 1): fraction of configs strictly worse than best
@@ -545,6 +580,12 @@ def _col_sharpes(mat: np.ndarray) -> np.ndarray:
     stds = np.nanstd(mat, axis=0, ddof=1)
     stds = np.where(stds < 1e-14, np.nan, stds)
     return np.where(np.isfinite(stds), means / stds, -np.inf)
+
+
+def _col_means(mat: np.ndarray) -> np.ndarray:
+    """Per-column means: оценка блока для матрицы рядов IC (П-12)."""
+    means = np.nanmean(mat, axis=0)
+    return np.where(np.isfinite(means), means, -np.inf)
 
 
 def passes_pbo(returns_matrix: "pd.DataFrame | np.ndarray", gate: float = 0.5) -> bool:
@@ -661,37 +702,63 @@ def mdd_gate(fit_metrics: dict, *, max_mdd: float = ALPHA_MAX_MDD) -> bool:
 
 def block_consistency_gate(metrics: dict, *,
                            min_block_pos_frac: float = ALPHA_BLOCK_POS_MIN,
-                           max_worst_block_mdd: float = ALPHA_WORST_BLOCK_MDD) -> bool:
+                           max_worst_block_mdd: float | None = None,
+                           benchmark_worst_block_mdd: float | None = None,
+                           worst_block_mdd_ratio: float = 1.0) -> bool:
     """Walk-forward block-consistency gate (Task 5, wf_relaxed preset).
 
     Every other gate judges the candidate's V1 selection series as one
     continuous stitched curve; this one requires the walk-forward's own
     per-minitest blocks (WalkForwardResult.blocks/metrics, Task 4) to be
     consistent rather than a strong stitched curve carried by one or two lucky
-    windows: most minitest blocks must end up net positive (block_pos_frac at
-    or above the floor) and no single block may draw down past a ceiling
-    (worst_block_mdd at or below it).
+    windows: most minitest blocks must end up net positive.
+
+    П-10: абсолютный потолок просадки блока из условия убран. Наблюдённое на exp_20
+    распределение worst_block_mdd по 194 кандидатам лежало между 0.317 и 0.533 при
+    медиане 0.429, то есть объявленный потолок 0.35 стоял ниже минимума выборки и
+    обнулял допуск целиком, не различая кандидатов: просадка 60-барного блока книги без
+    коротких позиций из десяти имён определяется рынком окна, а не ранжированием.
+    Величина остаётся диагностической. Потолок доступен только относительный: просадка
+    книги-бенчмарка на том же худшем блоке, умноженная на worst_block_mdd_ratio;
+    абсолютное число max_worst_block_mdd принимается лишь при явной передаче.
 
     Args:
-        metrics: a dict carrying "block_pos_frac" and "worst_block_mdd" (e.g.
-            WalkForwardResult.metrics, or a stage-2 gate-report row that
-            copied them from it). Values may be strings (gigaevo FetchMetrics
-            stringifies metrics), matching fit_consistency_gate's convention.
+        metrics: a dict carrying "block_pos_frac" (и, для диагностики,
+            "worst_block_mdd"), e.g. WalkForwardResult.metrics или строка отчёта
+            stage-2. Values may be strings (gigaevo FetchMetrics stringifies
+            metrics), matching fit_consistency_gate's convention.
         min_block_pos_frac: floor on the share of blocks with net_pnl > 0.
-        max_worst_block_mdd: ceiling on the worst single-block max drawdown.
+        max_worst_block_mdd: абсолютный потолок; по умолчанию не применяется.
+        benchmark_worst_block_mdd: просадка равновзвешенной вселенной на том же худшем
+            блоке; при передаче кандидат обязан уложиться в неё с запасом
+            worst_block_mdd_ratio.
+        worst_block_mdd_ratio: множитель к бенчмарку (1.0 = не хуже бенчмарка).
 
     Returns:
-        True when both the floor and the ceiling are cleared; missing or
+        True when every applicable condition is cleared; missing or
         non-numeric values fail closed (same discipline as fit_consistency_gate).
     """
     try:
         pos_frac = float(metrics.get("block_pos_frac"))
+    except (TypeError, ValueError):
+        return False
+    if not np.isfinite(pos_frac) or pos_frac < min_block_pos_frac:
+        return False
+    if max_worst_block_mdd is None and benchmark_worst_block_mdd is None:
+        return True
+    try:
         worst_mdd = float(metrics.get("worst_block_mdd"))
     except (TypeError, ValueError):
         return False
-    if not (np.isfinite(pos_frac) and np.isfinite(worst_mdd)):
+    if not np.isfinite(worst_mdd):
         return False
-    return bool(pos_frac >= min_block_pos_frac and worst_mdd <= max_worst_block_mdd)
+    if max_worst_block_mdd is not None and worst_mdd > float(max_worst_block_mdd):
+        return False
+    if benchmark_worst_block_mdd is not None:
+        bench = float(benchmark_worst_block_mdd)
+        if not np.isfinite(bench) or worst_mdd > bench * float(worst_block_mdd_ratio):
+            return False
+    return True
 
 
 def cross_span_ic_stability(ics_fit: pd.Series, ics_val: pd.Series, *,
@@ -778,13 +845,27 @@ def factor_gate_report(
     block_pos_frac: float | None = None,
     worst_block_mdd: float | None = None,
     block_pos_min: float = ALPHA_BLOCK_POS_MIN,
-    worst_block_mdd_max: float = ALPHA_WORST_BLOCK_MDD,
+    worst_block_mdd_max: float | None = None,
+    stability_use_year: bool = False,
+    quantile_spread: float | None = None,
 ) -> dict:
     """Assemble every statistic + boolean gate of report Table 4 into one dict.
 
-    Gates (revised 2026-07-02, registered deviation from Table 4):
-      admissible = tstat_pass AND tripwire_pass AND stability_pass AND dsr_pass
-                   AND autocorr_pass
+    Gates (revised 2026-07-28 по П-6, П-9, П-10, П-11 отчёта об аудите):
+      admissible = ic_tstat_pass AND stability_pass
+    где ic_tstat_pass это ДВУСТОРОННИЙ |t_NW| >= tstat_gate (знак фактора всё равно
+    выбирается по данным, П-6), а stability_pass на окне допуска считается без годового
+    компонента (П-11а).
+
+    Пять величин выведены из конъюнкции в диагностику, потому что ни на одном из трёх
+    разобранных архивов они не отсеяли ни одного кандидата сверх остальных условий
+    (маржинальный отсев ноль, П-9): deflated_sharpe (при пороге 0.5 это квантильная
+    отсечка по Sharpe книги, а не проверка гипотезы; при своём документированном пороге
+    0.95 допускает 2 кандидата из 454), icir_band (верхняя отсечка на неправдоподобные
+    значения, поставленная для выявления утечек), rank_autocorr, а на стороне
+    вызывающего кода fit_consistency и mdd_gate. Они продолжают считаться и попадать в
+    отчёт; решение принимается по t с поправкой на множественность.
+
     ADF is computed and reported as a DIAGNOSTIC but no longer gates: per-name
     ADF of factor LEVELS tests level mean-reversion, which cross-sectional
     ranking is invariant to, contradicts the autocorr>=0.7 persistence gate,
@@ -843,17 +924,23 @@ def factor_gate_report(
     tstat = ic_tstat_of(ics)
     nw_l = nw_lags_for(ics)
     tstat_nw = ic_tstat_nw(ics, lags=nw_l)
-    pval_nw = ic_pval_nw(ics, lags=nw_l)
+    pval_nw = ic_pval_nw(ics, lags=nw_l)                       # двусторонний, П-6
+    pval_nw_one_sided = ic_pval_nw(ics, lags=nw_l, two_sided=False)
     icir_val = icir_of(ics)
     ic_mean = float(ics.mean()) if len(ics) else 0.0
     adf_f = adf_by_name(F_wide, alpha=adf_alpha)
     stab = ic_stability(ics, min_year_frac=stability_year_frac,
-                        roll_pos_frac=stability_roll_frac)
+                        roll_pos_frac=stability_roll_frac,
+                        use_year_sign=stability_use_year)
     dsr = deflated_sharpe(ret_arr, n_trials=n_trials, sr_var_trials=sr_var_trials)
     ac = rank_autocorr(F_wide)
 
-    ic_tstat_pass = tstat_nw >= tstat_gate
-    hlz_pass = tstat_nw >= HLZ_TSTAT
+    # П-6: допуск по модулю t. Знак кандидата записывается отдельным полем и уходит в
+    # таблицу метрик: книга и комбайнер разворачивают отрицательный фактор, поэтому
+    # решение о допуске от знака не зависит, а решение о применении зависит.
+    ic_tstat_pass = abs(tstat_nw) >= tstat_gate
+    ic_sign = 1.0 if tstat_nw >= 0 else -1.0
+    hlz_pass = abs(tstat_nw) >= HLZ_TSTAT
     tripwire_pass = (icir_val <= icir_upper and abs(ic_mean) <= ic_mean_upper
                      and (icir_lower is None or icir_val >= icir_lower))
     stability_pass = bool(stab["stability_pass"])
@@ -861,15 +948,16 @@ def factor_gate_report(
     dsr_pass = dsr >= dsr_gate
     autocorr_pass = ac >= autocorr_gate
 
-    admissible = (ic_tstat_pass and tripwire_pass and stability_pass
-                  and dsr_pass and autocorr_pass)
+    admissible = ic_tstat_pass and stability_pass
 
     report: dict = {
         "ic_mean": ic_mean,
         "ic_bars": float(len(ics)),
         "ic_tstat": tstat,
         "ic_tstat_nw": tstat_nw,
+        "ic_sign": ic_sign,
         "ic_pval_nw": pval_nw,
+        "ic_pval_nw_one_sided": pval_nw_one_sided,
         "nw_lags": float(nw_l),
         "icir": icir_val,
         "icir_annualized": icir_val * math.sqrt(252.0),
@@ -889,6 +977,22 @@ def factor_gate_report(
         "admissible": admissible,
     }
 
+    # П-20: торгуемая часть распределения рядом с полным RankIC. Книга держит верхние
+    # десять имён из сорока, поэтому вердикт, вынесенный по всей кросс-секции, и
+    # результат книги могут разойтись; при расхождении знаков объявляется расхождение,
+    # а не победитель.
+    from factor_research.ic_metrics import topk_spread as _topk_spread
+    tails = _topk_spread(F_wide, fwd)
+    sign = ic_sign
+    report["top_minus_universe"] = tails["top_minus_universe"]
+    report["universe_minus_bottom"] = tails["universe_minus_bottom"]
+    report["tail_bars"] = tails["bars"]
+    if quantile_spread is not None:
+        report["quantile_spread"] = float(quantile_spread)
+    report["sign_agreement_pass"] = bool(
+        np.sign(tails["top_minus_universe"]) == sign
+        and np.sign(tails["universe_minus_bottom"]) == sign)
+
     if style_signals is not None:
         # ranks, not raw values: styles are pct-ranked panels, and a monotone-nonlinear
         # factor (exp(momentum)) is rank-identical while raw-Pearson-dissimilar
@@ -904,9 +1008,13 @@ def factor_gate_report(
     # preset-independent `admissible` above -- exactly like stability_full_pass
     # (cross_span_ic_stability) and fit_consistency_pass, whether this counts
     # toward admission is a per-regime decision made by gate_regime_admit.
-    if block_pos_frac is not None and worst_block_mdd is not None:
+    # П-10: worst_block_mdd попадает в отчёт как диагностика, в условие входит только
+    # доля прибыльных тест-окон; абсолютный потолок применяется, лишь когда вызывающая
+    # сторона передала worst_block_mdd_max явно.
+    if block_pos_frac is not None:
         report["block_pos_frac"] = float(block_pos_frac)
-        report["worst_block_mdd"] = float(worst_block_mdd)
+        if worst_block_mdd is not None:
+            report["worst_block_mdd"] = float(worst_block_mdd)
         report["block_consistency_pass"] = block_consistency_gate(
             {"block_pos_frac": block_pos_frac, "worst_block_mdd": worst_block_mdd},
             min_block_pos_frac=block_pos_min, max_worst_block_mdd=worst_block_mdd_max)
@@ -921,13 +1029,19 @@ def gate_regime_admit(rep: dict, *, gates: str, block_consistency: bool = False)
     DSR, autocorr, tripwires, within-V1 IC stability -- already folded into
     rep["admissible"]) with the gates that are regime-conditional:
 
-      * leak_ok, fit_consistency_pass and mdd_gate_pass: unconditional across
-        every regime (the leak check, deviation #10 level 1's fit-span calmar
-        floor, and the hard 20% FIT-span drawdown ceiling, user decision
-        2026-07-23).
+      * leak_ok: unconditional across every regime.
       * stability_full_pass (cross_span_ic_stability, "stab9y" -- deviation
-        #10 level 2): diagnostic-only under research_relaxed/ensemble, HARD
-        under paper_strict and wf_relaxed.
+        #10 level 2): HARD под любым набором порогов с 2026-07-28. Правка П-6
+        (допуск по модулю t) обязана идти в паре с этой: сам по себе модуль
+        пропускает кандидатов, которые меняют знак между окнами, а привязывает
+        требуемый знак к направлению на окне допуска именно
+        cross_span_ic_stability.
+      * fit_consistency_pass и mdd_gate_pass: диагностика с 2026-07-28 (П-9).
+        Ни один из трёх разобранных архивов не дал им маржинального отсева:
+        карта метрик окна обучения для эволюционных кандидатов была целью
+        приспособленности, то есть критерий проверял то, по чему кандидатов уже
+        оптимизировали, а потолок просадки при 0.20 отсекал почти всех и при
+        0.40 почти никого, не различая кандидатов внутри выборки.
       * block_consistency_pass (Task 5, block_consistency_gate on the
         per-test-window blocks of whichever book layer ran): HARD under
         wf_relaxed, and under any preset when the caller passes
@@ -949,10 +1063,7 @@ def gate_regime_admit(rep: dict, *, gates: str, block_consistency: bool = False)
     """
     admissible = (bool(rep.get("admissible", False))
                  and bool(rep.get("leak_ok", False))
-                 and bool(rep.get("fit_consistency_pass", False))
-                 and bool(rep.get("mdd_gate_pass", False)))  # hard 20% FIT-span DD ceiling
-    if gates in ("paper_strict", "wf_relaxed"):
-        admissible = admissible and bool(rep.get("stability_full_pass", False))
+                 and bool(rep.get("stability_full_pass", False)))  # П-6, безусловно
     if gates == "wf_relaxed" or block_consistency:
         admissible = admissible and bool(rep.get("block_consistency_pass", False))
     return admissible

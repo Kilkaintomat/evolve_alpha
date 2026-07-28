@@ -1,0 +1,75 @@
+{
+  "assumptions": {
+    "ic": 0.03,
+    "rank_autocorr": 0.9,
+    "tc_long_only": 0.5,
+    "tc_beta_neutral": 0.85,
+    "sharpe_for_se": 1.5
+  },
+  "universe": {
+    "fit_bars": 2267,
+    "gate_bars": 510,
+    "fit_median_names": 28.0,
+    "gate_median_names": 40.0,
+    "fit_span": [
+      "2014-01-06",
+      "2022-12-30"
+    ],
+    "gate_span": [
+      "2023-01-03",
+      "2024-12-30"
+    ]
+  },
+  "ir_ceiling": {
+    "40": {
+      "breadth": 1007.9999999999998,
+      "b1_long_only": 0.47623523599162626,
+      "b2_beta_neutral": 0.8095999011857646,
+      "book_size_k": 10
+    },
+    "100": {
+      "breadth": 2519.9999999999995,
+      "b1_long_only": 0.7529940238806679,
+      "b2_beta_neutral": 1.2800898405971355,
+      "book_size_k": 10
+    },
+    "150": {
+      "breadth": 3779.999999999999,
+      "b1_long_only": 0.9222255689363638,
+      "b2_beta_neutral": 1.5677834671918183,
+      "book_size_k": 15
+    }
+  },
+  "windows": [
+    {
+      "name": "обучение",
+      "bars": 2267,
+      "se_mean_ic": 0.003363116691080373,
+      "ic_tstat": 8.92029708025467,
+      "se_sharpe": 0.48601981694309826
+    },
+    {
+      "name": "допуск",
+      "bars": 510,
+      "se_mean_ic": 0.00709059383019195,
+      "ic_tstat": 4.2309573384755375,
+      "se_sharpe": 1.02469507659596
+    },
+    {
+      "name": "отложенная выборка (номинально)",
+      "bars": 504,
+      "se_mean_ic": 0.007132674875181882,
+      "ic_tstat": 4.205995720397252,
+      "se_sharpe": 1.0307764064044151
+    }
+  ],
+  "confirmation": {
+    "bars_to_confirm_ic": 113.96011396011394,
+    "years_to_confirm_ir_b1": 19.63668430335097,
+    "years_to_confirm_ir_b2": 8.102658928495146
+  },
+  "holdout_span": [
+    "2025-01-01",
+    "2026-12-31"
+  ]
+}

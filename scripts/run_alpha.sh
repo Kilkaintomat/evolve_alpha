@@ -338,6 +338,10 @@ RUN_ARGV=(
   "max_concurrent_dags=$DAGS" "engine_config.max_in_flight=$PARALLEL"
   "max_mutations_per_generation=$CANDIDATES"
 )
+# Набор порогов допуска здесь НЕ передаётся намеренно (П-8): он зафиксирован по умолчанию
+# в scripts/postrun_alpha.sh (ensemble) и обязан быть одним и тем же во всех сравниваемых
+# прогонах. Другой набор берётся только ручным вызовом постобработки с ключом --gates, и
+# тогда его нужно повторить для каждого варианта приспособленности.
 POSTRUN_ARGV=(
   bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
