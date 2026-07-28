@@ -1,0 +1,59 @@
+# Частые команды проекта. Полный список: make help
+#
+# Все цели рассчитаны на окружение репозитория: интерпретатор .venv/bin/python и
+# PYTHONPATH=src. Длительные вещи (прогон эволюции) запускаются через scripts/run_alpha.sh,
+# который сам создаёт сессию tmux, поэтому make их не блокирует.
+
+PY := .venv/bin/python
+PYTEST := PYTHONPATH=src $(PY) -m pytest
+
+.DEFAULT_GOAL := help
+.PHONY: help env test test-fast test-file lint smoke run stop panel audit-fitness clean
+
+help: ## показать список целей
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+		| awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
+
+env: ## проверить окружение: интерпретатор, зависимости, ключ, панель
+	@$(PY) --version
+	@PYTHONPATH=src $(PY) -c "import gigaevo, pandas, redis; print('зависимости на месте')"
+	@grep -q OPENAI_API_KEY .env && echo ".env: ключ OpenRouter найден" || echo ".env: ключа нет"
+	@ls data/panel/*.parquet >/dev/null 2>&1 && echo "панель на месте" || echo "панели нет, см. make panel"
+
+test: ## весь набор тестов
+	$(PYTEST) tests/ -q
+
+test-fast: ## тесты до первого падения, начиная с упавших в прошлый раз
+	$(PYTEST) tests/ -q -x --last-failed --last-failed-no-failures all
+
+test-file: ## один файл: make test-file FILE=tests/test_tz_sim.py
+	$(PYTEST) $(FILE) -q
+
+lint: ## синтаксис python-модулей и shell-скриптов
+	$(PY) -m compileall -q src/alpha_factors src/foundation src/factor_research \
+		src/factor_portfolio scripts
+	@for f in scripts/*.sh; do bash -n "$$f" || exit 1; done
+	@echo "синтаксис в порядке"
+
+smoke: ## прогон семян через фитнес без обращений к LLM
+	PYTHONPATH=src $(PY) scripts/smoke_eval.py
+
+run: ## запустить прогон (диалог спросит параметры): make run
+	scripts/run_alpha.sh
+
+stop: ## остановить прогон: make stop NAME=exp21
+	scripts/stop_alpha.sh --name $(NAME)
+
+panel: ## собрать панель из исходных данных
+	PYTHONPATH=src $(PY) scripts/fetch_ohlcv.py
+	PYTHONPATH=src $(PY) scripts/fetch_market_indices.py
+	PYTHONPATH=src $(PY) scripts/build_panel.py
+
+audit-fitness: ## замеры по книге и окнам walk-forward на архиве exp_20
+	PYTHONPATH=src $(PY) scripts/audit_wf_vs_continuous.py 8
+	PYTHONPATH=src $(PY) scripts/audit_walkforward.py 12
+	PYTHONPATH=src $(PY) scripts/audit_wf_geometry.py 15
+
+clean: ## удалить кэши python и pytest
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+	rm -rf .pytest_cache

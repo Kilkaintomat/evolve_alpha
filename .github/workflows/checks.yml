@@ -1,0 +1,35 @@
+# Лёгкая проверка на каждый push и запрос на слияние.
+#
+# Полный набор тестов здесь не запускается сознательно: ему нужна панель data/panel/*.parquet,
+# которой нет в репозитории, и зависимости из requirements.lock.txt вместе с тяжёлым стеком
+# torch и transformers. Тесты запускает автор изменения командой `make test`, см. CONTRIBUTING.md.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Компиляция python-модулей
+        run: |
+          python -m compileall -q src/alpha_factors src/foundation src/factor_research \
+            src/factor_portfolio src/seed_pools scripts tests
+
+      - name: Разбор shell-скриптов
+        run: |
+          for f in scripts/*.sh; do bash -n "$f"; done
+
+      - name: Справка лончера читается без окружения
+        run: |
+          grep -q -- '--fitness metric' scripts/run_alpha.sh
+          grep -q -- '--block-consistency' scripts/postrun_alpha.sh
