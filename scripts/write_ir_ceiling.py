@@ -6,8 +6,9 @@ IR = TC * IC * sqrt(BR); длины окон берутся из фактиче�
 кладётся в docs/protocol/ir_ceiling.{json,md} и в отчёте о результатах цитируется как
 заранее объявленная граница: результат выше потолка разбирается как подозрение на дефект.
 
-Отложенная выборка 2025-2026 не открывается: её длина берётся номинальной, два года по
-252 бара, и это единственная строка таблицы, посчитанная не по данным.
+Отложенная выборка 2025-2026 не открывается: из её файла читается ТОЛЬКО столбец дат,
+чтобы записать фактическую длину окна. Ни одно значение доходности или фактора при этом
+не читается, замок партиции не трогается.
 
 Запуск:
     PYTHONPATH=src .venv/bin/python scripts/write_ir_ceiling.py
@@ -53,6 +54,27 @@ def measure_universe() -> dict:
             "gate_span": [str(gate.index[0].date()), str(gate.index[-1].date())] if len(gate) else []}
 
 
+def _holdout_length() -> tuple[int, str]:
+    """Длина отложенной выборки в барах: читается ТОЛЬКО колонка дат.
+
+    Замок партиции test закрывает доходности, а не календарь. Здесь берётся столбец
+    begin из файла панели, поэтому ни одно значение фактора или доходности не читается,
+    а протокол получает фактическую разрешающую способность окна вместо номинальной.
+    Без файла возвращается номинал: два года по 252 бара.
+    """
+    path = ROOT / "data" / "panel" / "test.parquet"
+    if not path.is_file():
+        return int(round(2 * BARS_PER_YEAR)), "номинально, файла отложенной выборки нет"
+    try:
+        import pyarrow.parquet as pq
+        begins = pd.to_datetime(pq.ParquetFile(path).read(columns=["begin"])
+                                .column("begin").to_pandas()).unique()
+    except Exception:  # noqa: BLE001 - протокол не должен падать из-за формата файла
+        return int(round(2 * BARS_PER_YEAR)), "номинально, столбец дат не прочитан"
+    b = pd.DatetimeIndex(begins).sort_values()
+    return len(b), f"по календарю панели, {b[0].date()}..{b[-1].date()}"
+
+
 def main() -> None:
     u = measure_universe()
     n_now = int(round(u["gate_median_names"]))
@@ -67,13 +89,13 @@ def main() -> None:
                  "book_size_k": book_size(n)}
         for n in widths}
 
-    holdout_bars = int(round(2 * BARS_PER_YEAR))
+    holdout_bars, holdout_note = _holdout_length()
     windows = [window_resolution("обучение", u["fit_bars"], n_now, ic=IC_ASSUMED,
                                  sharpe=SHARPE_FOR_SE),
                window_resolution("допуск", u["gate_bars"], n_now, ic=IC_ASSUMED,
                                  sharpe=SHARPE_FOR_SE),
-               window_resolution("отложенная выборка (номинально)", holdout_bars, n_now,
-                                 ic=IC_ASSUMED, sharpe=SHARPE_FOR_SE)]
+               window_resolution(f"отложенная выборка ({holdout_note})", holdout_bars,
+                                 n_now, ic=IC_ASSUMED, sharpe=SHARPE_FOR_SE)]
 
     report = {
         "assumptions": {"ic": IC_ASSUMED, "rank_autocorr": AUTOCORR_ASSUMED,
@@ -89,6 +111,7 @@ def main() -> None:
             "years_to_confirm_ir_b2": years_to_confirm_ir(
                 ceilings[str(n_now)]["b2_beta_neutral"])},
         "holdout_span": [str(TEST_START.date()), str(TEST_END.date())],
+        "holdout_bars": holdout_bars, "holdout_bars_source": holdout_note,
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(report, indent=2, ensure_ascii=False))
