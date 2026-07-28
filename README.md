@@ -18,7 +18,11 @@ MAP-Elites (движок `gigaevo`) хранит лучших по нишам п
 - [Конвейер](#конвейер)
 - [Быстрый старт](#быстрый-старт)
 - [Запуск эволюции](#запуск-эволюции)
-- [Постобработка: stage2 и stage3](#постобработка-stage2-и-stage3)
+  - [Параметры](#параметры)
+  - [Что означает `--walkforward`](#что-означает---walkforward)
+  - [Контракт задачи](#контракт-задачи)
+  - [Постобработка](#постобработка)
+- [Остановка и возобновление](#остановка-и-возобновление)
 - [Данные](#данные)
 - [Фитнес-функция: как менять](#фитнес-функция-как-менять)
 - [Переменные окружения](#переменные-окружения-alpha_)
@@ -62,7 +66,7 @@ cd /home/kulichenko/trading/evolve_alpha
 # ключ OpenRouter кладётся в .env как OPENAI_API_KEY (несмотря на OpenAI-имя)
 cat .env                            # OPENAI_API_KEY=...
 
-# тесты (509 штук: инварианты симулятора по пунктам ТЗ, walk-forward, гейты, leak-проверки)
+# тесты (578 штук: инварианты симулятора по пунктам ТЗ, walk-forward, гейты, leak-проверки)
 PYTHONPATH=src .venv/bin/python -m pytest tests/
 ```
 
@@ -71,70 +75,140 @@ PYTHONPATH=src .venv/bin/python -m pytest tests/
 
 ## Запуск эволюции
 
-Долгие прогоны запускаются только в отдельной сессии `tmux`, прогресс смотрится по логу
-(правило проекта, `CLAUDE.md`). Готовый лончер поднимает Redis, ставит потоковые лимиты
-BLAS и стартует прогон:
+Одна команда делает всё: собирает контракт задачи, поднимает свой Redis, гоняет эволюцию
+и сразу за ней постобработку с бэктестом и графиками.
 
 ```bash
-tmux new-session -d -s exp171819 \
-  'bash scripts/launch_exp171819.sh 2>&1 | tee experiments/logs/exp171819_launch.log'
-tmux ls | grep exp171819            # проверить, что сессия жива
+scripts/run_alpha.sh --name exp20 --model google/gemini-3.1-flash-lite \
+  --epochs 50 --candidates 40 --parallel 70 --fitness rank_ic
 ```
 
-Лончер `scripts/launch_exp171819.sh` это пример на три параллельных прогона A/B/C по цели
-эволюции (`tk_pnl_ulcer` / `ricir` / `rank_ic`) на пуле сидов `src/seed_pools/alpha_448`,
-каждый на своём Redis. Под свой эксперимент копируется и правится один этот файл.
+Скрипт сам создаёт detached-сессию `tmux` (правило проекта из `CLAUDE.md`), поэтому
+оборачивать его в `tmux new-session` не нужно. Перед боевым запуском полезно посмотреть
+план: `--dry-run` печатает все команды и выходит, ничего не запуская.
 
-Прямой вызов движка без лончера:
+### Параметры
+
+Каждый параметр задаётся один раз в командной строке. В коде их переопределять не нужно:
+`--fitness`, например, идёт одним значением и в сборку контракта, и в переменную
+`ALPHA_FITNESS_METRIC` эволюции, и в стадии постобработки.
+
+| Ключ | Что задаёт | По умолчанию |
+|---|---|---|
+| `--name expN` \| `N` | номер прогона: каталог `experiments/exp_N`, сессия `alpha_expN`, свой Redis. Обязан быть числом, потому что стадии постобработки принимают `--exp <int>` | обязателен |
+| `--model` | любой id модели OpenRouter, уходит в `ALPHA_LLM_MODEL` (конфиг `llm=openrouter`) | обязателен |
+| `--epochs N` | число поколений (`max_generations`) | обязателен |
+| `--candidates N` | сколько кандидатов LLM порождает за поколение (`max_mutations_per_generation`) | обязателен |
+| `--parallel N` | сколько кандидатов одновременно в работе (`engine_config.max_in_flight`) | обязателен |
+| `--fitness` | цель эволюции: `calmar`, `sharpe`, `sortino`, `net_pnl`, `rank_ic`, `ricir`, `martin`, `tk_martin`, `tk_pnl_ulcer` | обязателен |
+| `--seeds` | пул семян из `src/seed_pools/` | `alpha_448` |
+| `--dags N` | сколько DAG считаются параллельно (`max_concurrent_dags`), упирается в CPU | четверть ядер |
+| `--walkforward` | включить свою геометрию окон walk-forward и гейт устойчивости по ним | выключено |
+| `--wf-lookback N` | сколько дней смотрим назад; строго больше 30 | 100 |
+| `--wf-test N` | на скольких днях применяем как тест; шаг окна равен этой длине | 30 |
+| `--open-holdout` | вскрыть отложенную выборку 2024+ (однократно на номер прогона) | закрыта |
+| `--resume` | продолжить прерванный прогон: тот же Redis, тот же номер | новый прогон |
+| `--dry-run` | напечатать план и выйти | — |
+
+Набор значений `--fitness` читается из `src/alpha_factors/validate.py`, поэтому новая
+метрика становится доступной в лончере сразу после добавления туда
+(см. [Фитнес](#фитнес-функция-как-менять)).
+
+### Что означает `--walkforward`
+
+Факторы отбираются на окне длиной `--wf-lookback` дней и применяются на следующих
+`--wf-test` днях как тест. Окна идут подряд по всему периоду отбора, и кандидат обязан
+держаться на всех, а не на одном удачном.
 
 ```bash
-env PYTHONPATH=src \
-    ALPHA_FITNESS_METRIC=tk_pnl_ulcer ALPHA_ULCER_LAMBDA=12.4 \
-    ALPHA_BOOK=long ALPHA_TARGET_MODE=ruonia_excess \
-    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
-  .venv/bin/python src/gigaevo_core/run.py \
-    problem.name=alpha_factors problem.dir=$PWD/src/alpha_factors experiment=alpha_factors \
-    algorithm=factor_3d_roles_wide llm=gemini31_flash_lite \
-    max_generations=50 redis.host=127.0.0.1 redis.port=6393 redis.db=0 \
-    max_concurrent_dags=12 engine_config.max_in_flight=70 max_mutations_per_generation=40
+scripts/run_alpha.sh --name exp21 --model google/gemini-3.1-flash-lite \
+  --epochs 50 --candidates 40 --parallel 70 --fitness ricir \
+  --walkforward --wf-lookback 250 --wf-test 60
 ```
 
-Ключевые аргументы:
+Флаг работает в обе стороны. В фитнесе он задаёт геометрию walk-forward симуляции
+(`ALPHA_WF_LOOKBACK`, `ALPHA_WF_TEST`, `ALPHA_WF_STEP`). В отборе он включает
+`run_stage2.py --block-consistency`: кандидат допускается, только если доля прибыльных
+тест-окон не ниже `ALPHA_BLOCK_POS_MIN` (0.55) и просадка внутри худшего окна не выше
+`ALPHA_WORST_BLOCK_MDD` (0.35). На окне отбора 2022-01-03..2023-12-29 (506 торговых дней)
+дефолтные 30 дней дают 17 окон, `--wf-test 60` даёт девять. Геометрия и число окон
+печатаются в шапку `stage2_report.md` и в `stage2_report.json`.
 
-| Аргумент | Что задаёт |
+### Контракт задачи
+
+`scripts/build_run_contract.py` собирает `src/alpha_factors_run/<name>` перед каждым
+запуском. Семена не копируются: `initial_programs` это симлинк на
+`src/seed_pools/alpha_448`, то есть пул один на все прогоны. `context.py` и `validate.py`
+берутся из `src/alpha_factors` с проверкой sha256, `helper.py` дополняется ре-экспортом
+пуловых операторов (`SIGNEDPOWER`, `SLOPE_T`, `RSQUARE_T` и ещё 15), а
+`task_description.txt` и `metrics.yaml` генерируются под выбранный фитнес. Снапшоты
+`src/alpha_factors_exp*` остались от прошлых прогонов и больше не создаются.
+
+### Постобработка
+
+`scripts/postrun_alpha.sh` запускается автоматически после эволюции и делает всё
+подряд, результат складывается в `experiments/exp_N/`:
+
+| Шаг | Что даёт |
 |---|---|
-| `problem.dir` | каталог задачи для LLM (`validate.py`, `metrics.yaml`, `task_description.txt`, `initial_programs/`) |
-| `algorithm` | Hydra-конфиг MAP-Elites (`factor_3d_roles_wide` = сетка ниш 6x10x5) |
-| `llm` | бэкенд LLM из `src/gigaevo_core/config/llm/` |
-| `max_generations` | число поколений |
-| `redis.port` / `redis.db` | хранилище архива; у каждого параллельного прогона свой Redis |
-| `max_concurrent_dags` / `engine_config.max_in_flight` | параллелизм под число ядер CPU |
+| `build_experiment.py` | `all_elites/` с кодом, метриками и `insights.md` на каждый фактор, `SUMMARY.md`, `exp_meta.json` |
+| `plot_evo_children.py` | `plots/evo_children.png`, `plots/metrics_children.png` |
+| `run_stage2.py` | статистические гейты на невиданном VAL 2022-2023, `stage2_report.{json,md}` |
+| `run_stage3.py` | библиотека, гонка сводных моделей, бэктест чемпиона, `champion/` |
+| `selection_no_cluster.json` | список допущенных факторов |
+| `plot_growth_selected.py` | `plots/fig_growth_compare_{full,val}.pdf`, с `--open-holdout` ещё и `_test` |
 
-Переключение цели эволюции и режима книги идёт через переменные окружения `ALPHA_*`
-(см. [Фитнес](#фитнес-функция-как-менять) и [Переменные окружения](#переменные-окружения-alpha_)).
-
-## Постобработка: stage2 и stage3
-
-После остановки петли (достигнут `max_generations` или снят вручную):
+Отдельно постобработку можно перезапустить руками, если, например, нужен другой набор
+гейтов:
 
 ```bash
-# 1) выгрузить финальный архив из Redis
-env PYTHONPATH=src .venv/bin/python scripts/build_experiment.py --exp 17 --redis-db 0
-
-# 2) статистические гейты на VAL (дедуп -> leak-проверка -> t-stat/DSR/ICIR/PBO)
-env PYTHONPATH=src .venv/bin/python scripts/run_stage2.py --exp 17 --gates paper_strict --book long_only
-
-# 3) библиотека + сводная модель + бэктест чемпиона (без отложенной выборки)
-env PYTHONPATH=src .venv/bin/python scripts/run_stage3.py --exp 17 --combiner auto --book long_only --skip-holdout
+bash scripts/postrun_alpha.sh --exp 20 --fitness rank_ic --redis-port 6400 \
+  --contract-dir "$PWD/src/alpha_factors_run/exp20" --wf-test 60 --block-consistency
 ```
 
-- `run_stage2.py --gates`: `research_relaxed` (t>=2 + FDR, разведка) или `paper_strict`
-  (t>=3 по HLZ, DSR>=0.95, PBO-гейт, зачётный режим). Режим печатается в шапку
-  `stage2_report.md`.
-- `run_stage3.py --skip-holdout` не вскрывает 2024+. Убрать флаг только для зачётного
-  однократного прогона (см. [Отложенная выборка](#отложенная-выборка)).
-- Артефакты пишутся в `experiments/exp_N/`: `all_elites/`, `stage2_report.{json,md}`,
-  `champion/`, `SUMMARY.md`.
+## Остановка и возобновление
+
+Останавливать прогон через `tmux kill-session` нельзя: он шлёт SIGHUP, движок его не
+обрабатывает и умирает на полуслове. Правильный способ:
+
+```bash
+scripts/stop_alpha.sh --name exp20              # SIGTERM + снимок архива на диск
+scripts/stop_alpha.sh --name exp20 --shutdown   # то же + погасить Redis и снять сессию
+```
+
+Скрипт шлёт SIGTERM процессу эволюции (движок ловит его в `serve_until_signal` и доводит
+до конца `engine.stop()` и `dag.stop()`), ждёт штатного выхода, затем снимает синхронный
+снимок Redis. Ключ `--force` добивает процесс SIGKILL, если он не вышел за `--timeout`
+(по умолчанию 120 с); архив при этом уцелеет, потому что снимок делается уже после
+остановки.
+
+Возобновление после остановки или падения:
+
+```bash
+scripts/run_alpha.sh --name exp20 --resume --model google/gemini-3.1-flash-lite \
+  --epochs 100 --candidates 40 --parallel 70 --fitness rank_ic
+```
+
+`--resume` берёт порт из существующего `.redis_runtime_exp20/redis.conf`, поднимает
+Redis (он читает снимок с диска) и передаёт движку `redis.resume=true`. Движок возвращает
+зависшие `RUNNING` в очередь, восстанавливает счётчик поколений и состояние MAP-Elites,
+а семена заново не грузит:
+
+```
+резюм: контракт совпадает с прошлым (fitness=rank_ic, seeds=alpha_448, lambda=12.4)
+[EvolutionEngine] Restored total_generations=3
+[MapElitesMultiIsland] Restored generation=4, last_migration=0
+Resumed with 706 existing programs
+```
+
+Контракт при резюме сверяется с `BUILD_INFO.json` прошлой сборки: попытка продолжить
+прогон с другим `--fitness`, `--seeds` или λ отклоняется до того, как что-либо запустится.
+Менять число эпох, модель и параллелизм при этом можно свободно.
+
+Архив переживает жёсткое падение. Redis пишет периодические снимки (`save 300 100` и
+`save 60 10000` в генерируемом конфиге), плюс `run_alpha.sh` делает синхронный снимок
+сразу после эволюции. Проверено: `kill -9` процессу Redis, перезапуск из того же
+конфига, 961 ключ на месте.
 
 ## Данные
 
@@ -255,7 +329,7 @@ scripts/build_panel.py          # склейка с 1_day_ticker_data.zip -> dat
 | `configs/` | вспомогательные конфиги (`wf_contour.env`); `experiment_factor.yaml` помечен DEPRECATED |
 | `data/` | `panel/*.parquet` и `README.md` с sha256 исходника |
 | `experiments/` | артефакты прогонов: `exp_N/SUMMARY.md`, `stage2_report.md`, `champion/`, `all_elites/` |
-| `tests/` | 509 тестов (`PYTHONPATH=src .venv/bin/python -m pytest tests/`) |
+| `tests/` | 578 тестов (`PYTHONPATH=src .venv/bin/python -m pytest tests/`) |
 | `docs/` | архитектура, PDF-отчёты, `history/` (журнал прогонов), `papers/` |
 | `.planning/` | артефакты GSD-планирования (PROJECT, ROADMAP, phases) |
 

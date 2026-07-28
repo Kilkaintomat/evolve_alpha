@@ -318,6 +318,22 @@ def test_launcher_wires_walkforward_to_the_gate():
     assert '"${STAGE2_EXTRA[@]}"' in postrun_sh
 
 
+def test_fallback_respects_block_consistency():
+    """--allow-fallback must not resurrect candidates the stability gate failed.
+
+    Observed on the exp_20 smoke run: the hard gates admitted nobody, the fallback took
+    the top 15 by NW t-stat, and factors marked failed in the wf_blocks column (fd727880
+    at 0.89/0.40 against a 0.35 ceiling) came out admitted anyway. The fallback still
+    guarantees a non-empty library, it just draws from per-window-stable candidates."""
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "run_stage2.py").read_text()
+    fallback = src[src.index("if args.allow_fallback:"):src.index('mode = "soft-fallback"')]
+    assert "args.block_consistency" in fallback
+    assert 'block_consistency_pass' in fallback
+    # the filter must run BEFORE the top-N cut, otherwise it only trims an already
+    # truncated list and the library silently shrinks below --fallback-top
+    assert fallback.index("block_consistency_pass") < fallback.index("clean_rows.sort")
+
+
 def test_launcher_passes_window_geometry_explicitly():
     """The geometry must travel as arguments, not only as inherited exports.
 

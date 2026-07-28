@@ -576,11 +576,26 @@ def main() -> None:
                           if r.get("leak_ok") and not r.get("error")
                           and r.get("icir_band_pass", True) and r.get("autocorr_pass", False)
                           and r.get("fit_consistency_pass", False)]
+            # --block-consistency survives the fallback. Without this the fallback took the
+            # top-N by t-stat regardless of per-window stability, so a run launched with
+            # run_alpha.sh --walkforward silently admitted candidates the gate had already
+            # marked failed (observed on exp_20: fd727880 at 0.89/0.40 was admitted with the
+            # ceiling at 0.35). The fallback still guarantees a non-empty library; it just
+            # draws from candidates that hold up across the test windows.
+            if args.block_consistency:
+                stable_rows = [kv for kv in clean_rows
+                               if kv[1].get("block_consistency_pass", False)]
+                dropped = len(clean_rows) - len(stable_rows)
+                clean_rows = stable_rows
+                if dropped:
+                    print(f"--block-consistency: fallback pool trimmed by {dropped} "
+                          f"candidate(s) that fail the per-window stability gate.")
             clean_rows.sort(key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True)
             admitted = [fid for fid, _ in clean_rows[:args.fallback_top]]
             mode = "soft-fallback"
             print(f"WARNING: no candidate clears the hard gates; --allow-fallback given — "
-                  f"taking top {len(admitted)} leak-clean by NW t-stat.")
+                  f"taking top {len(admitted)} leak-clean by NW t-stat"
+                  f"{' among per-window-stable candidates' if args.block_consistency else ''}.")
         else:
             print("no candidate clears the hard gates and --allow-fallback is not set: "
                   "admitting nothing (pre-registered discipline).")

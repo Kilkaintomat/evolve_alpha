@@ -242,6 +242,10 @@ RUN_ARGV=(
 POSTRUN_ARGV=(
   bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
+  # λ передаётся явно: раньше он дефолтился к 12.4 независимо в обоих скриптах, и прогон
+  # с нестандартным ALPHA_ULCER_LAMBDA мог считать фитнес по одному значению, а стадии
+  # постобработки по другому.
+  --ulcer-lambda "$LAMBDA"
 )
 # --walkforward задаёт геометрию окон, поэтому включает и гейт устойчивости по этим
 # окнам на отборе: иначе окна влияли бы только на фитнес, а stage-2 судил бы кандидата
@@ -287,6 +291,26 @@ fi
 preflight
 log "===== $NAME: fitness=$FIT, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
 
+# Резюм пересобирает контракт, поэтому сверяем его с тем, под которым считался архив.
+# Иначе --resume с другим --fitness или --seeds молча подменил бы задачу под уже
+# посчитанными метриками, и половина архива оказалась бы оценена по одной цели, половина
+# по другой.
+if [ "$RESUME" = 1 ] && [ -f "$CONTRACT/BUILD_INFO.json" ]; then
+  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$LAMBDA" <<'PY' || die "контракт резюма не совпадает с прошлым"
+import json, sys
+info = json.load(open(sys.argv[1]))
+want = {"fitness": sys.argv[2], "pool": sys.argv[3]}
+bad = [(k, info.get(k), v) for k, v in want.items() if str(info.get(k)) != v]
+if abs(float(info.get("ulcer_lambda", 0)) - float(sys.argv[4])) > 1e-9:
+    bad.append(("ulcer_lambda", info.get("ulcer_lambda"), sys.argv[4]))
+for key, was, now in bad:
+    print(f"FATAL: --resume меняет {key}: архив считался при {was!r}, запрошено {now!r}",
+          file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+  log "резюм: контракт совпадает с прошлым (fitness=$FIT, seeds=$SEEDS, lambda=$LAMBDA)"
+fi
+
 log "контракт: $CONTRACT"
 "${BUILD_CMD[@]}" || die "сборка контракта не удалась"
 
@@ -313,7 +337,18 @@ port $PORT
 bind 127.0.0.1
 dir $RUNTIME
 dbfilename $NAME.rdb
-save ""
+# Периодические снимки. С save "" архив жил только в памяти: падение узла или kill -9
+# уносило прогон целиком, и --resume было нечего поднимать. Файлы .rdb в
+# .redis_runtime_exp1* датированы 23 июля, то есть архивы прогонов 24 июля на диск не
+# попали ни разу. 300/100 и 60/10000 дают снимок раз в несколько минут под нагрузкой;
+# программа после обрезки весит ~0.9 МБ, поэтому форк BGSAVE недорогой.
+save 300 100
+save 60 10000
+rdbcompression yes
+rdbchecksum yes
+# Иначе первая же неудачная фоновая запись переводит redis в режим отказа от записей и
+# роняет прогон. Потеря снимка не повод останавливать эволюцию.
+stop-writes-on-bgsave-error no
 appendonly no
 maxmemory-policy noeviction
 daemonize no
@@ -343,9 +378,25 @@ else
   log "эволюция завершилась с кодом $RUN_RC — постран всё равно запускаю (архив уже есть)"
 fi
 
+# Снимок сразу после эволюции, до постобработки: она читает архив, но не пишет его, а
+# держать несколько гигабайт единственной копией в памяти на всё время stage2/stage3 нет
+# причины. Периодические save в redis.conf покрывают падение по ходу прогона, этот вызов
+# фиксирует финальное состояние.
+log "снимок архива на диск"
+"$PYBIN" - "$PORT" "$RUNTIME" <<'PY' || log "снимок не удался (архив остаётся в памяти redis)"
+import pathlib, sys, redis
+port, runtime = int(sys.argv[1]), pathlib.Path(sys.argv[2])
+r = redis.Redis(host="127.0.0.1", port=port, socket_connect_timeout=5, socket_timeout=900)
+r.save()
+rdb = next(iter(runtime.glob("*.rdb")), None)
+size = f"{rdb.stat().st_size / 2**20:.0f} МБ" if rdb else "файл не найден"
+print(f"  ключей {r.dbsize()}, файл {rdb} ({size})")
+PY
+
 log "постран: ${POSTRUN_ARGV[*]}"
 "${POSTRUN_ARGV[@]}"; POST_RC=$?
 
 log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, redis :$PORT, контракт $CONTRACT"
+log "остановить redis и освободить память: scripts/stop_alpha.sh --name $NAME --shutdown"
 [ "$RUN_RC" = 0 ] || exit "$RUN_RC"
 exit "$POST_RC"
