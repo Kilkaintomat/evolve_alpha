@@ -193,8 +193,14 @@ def gate_panel_name(gate_start: pd.Timestamp) -> str:
 # ALPHA_FITNESS_METRIC=ricir, or the wf-contour's tk_pnl_ulcer/tk_martin) cannot
 # inject an unknown --criterion default. Module level so tests can import it directly
 # without invoking main()/argparse (final-review fix C2).
-_CRIT_ALIASES = {"ricir": "rank_icir", "rank_ic": "rank_icir", "net_pnl": "calmar",
-                 "martin": "calmar", "tk_pnl_ulcer": "calmar", "tk_martin": "calmar"}
+_CRIT_ALIASES = {"ricir": "rank_icir", "net_pnl": "calmar",
+                 "martin": "calmar", "tk_pnl_ulcer": "calmar", "tk_martin": "calmar",
+                 # Пять объявленных формул (Э-3, П-1/П-18). Без этих строк лончер,
+                 # передающий ALPHA_FITNESS_METRIC=f4_ricir, ронял КАЖДОГО кандидата на
+                 # KeyError('f4_ricir_val') и отчёт получался пустым.
+                 "f1_net_pnl": "calmar", "f2_ic": "rank_ic", "f3_icir": "rank_icir",
+                 "f4_ricir": "rank_icir", "f5_martin": "calmar"}
+_CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic")
 
 
 def main() -> None:
@@ -202,7 +208,7 @@ def main() -> None:
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--top", type=int, default=0, help="cap candidates by archive fitness; 0 = all")
     _crit_env = os.environ.get("ALPHA_FITNESS_METRIC", "calmar").strip().lower()
-    ap.add_argument("--criterion", choices=["calmar", "sharpe", "rank_icir"],
+    ap.add_argument("--criterion", choices=list(_CRIT_CHOICES),
                     default=_CRIT_ALIASES.get(_crit_env, _crit_env),
                     help="selection criterion (report: Sharpe or Calmar; rank_icir for "
                          "the IC-fitness contour)")
@@ -274,6 +280,14 @@ def main() -> None:
     ap.add_argument("--market", choices=["resid", "noresid"],
                     default=os.environ.get("ALPHA_MARKET_CLEAN", "resid"))
     args = ap.parse_args()
+    # argparse не проверяет ЗНАЧЕНИЕ ПО УМОЛЧАНИЮ против choices, поэтому незнакомый
+    # ALPHA_FITNESS_METRIC доезжал до цикла по кандидатам и падал там на каждом
+    # KeyError('<crit>_val'), оставляя пустой отчёт. Падаем один раз и внятно.
+    if args.criterion not in _CRIT_CHOICES:
+        raise SystemExit(
+            f"--criterion={args.criterion!r} не является критерием stage-2 "
+            f"(ALPHA_FITNESS_METRIC={_crit_env!r}). Допустимо: {', '.join(_CRIT_CHOICES)}; "
+            f"псевдонимы фитнесов: {', '.join(sorted(_CRIT_ALIASES))}")
 
     _PRESETS = {"research_relaxed": {"tstat_gate": 2.0, "dsr_gate": 0.5,
                                      "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
@@ -648,7 +662,8 @@ def main() -> None:
                     "icir_upper", "fdr_q", "fit_calmar_min", "full_span_year_frac",
                     "style_flag", "strict")} | {
             "criterion": crit, "book": book,
-            "selection_span": f"{val_dates[0].date()}..{val_dates[-1].date()} (V1)",
+            "selection_span": f"{val_dates[0].date()}..{val_dates[-1].date()} "
+                              f"(окно допуска, П-7)",
             # Leak-audit M2 (2026-07-09): the selection window is a DEVELOPMENT window,
             # not virgin data — the evolution prompt carries distilled outcomes of prior
             # experiments' gates on overlapping years (task_description DEPRECATED/
@@ -717,8 +732,8 @@ def main() -> None:
              f"{'wf_relaxed + --block-consistency' if args.block_consistency else 'wf_relaxed only'}): "
              f"block_pos_frac>={pool.ALPHA_BLOCK_POS_MIN}; worst_block_mdd диагностика "
              f"(П-10); test window {tzwf.MINITEST} bars, step {tzwf.STEP}",
-             f"- book: {book}; selection span: V1 {val_dates[0].date()}..{val_dates[-1].date()} "
-             f"(V2 2023 reserved for the combiner race)",
+             f"- book: {book}; окно допуска {val_dates[0].date()}..{val_dates[-1].date()} "
+             f"(один статистический отбор; гонки комбайнера нет, П-7/П-21)",
              f"- candidates: {len(rows)}; programs tried (m для DSR/FDR): {n_trials_dsr}; "
              f"corr-clusters: {n_clusters_dsr} (диагностика); "
              f"participation ratio: {n_eff:.1f}; criterion: {crit}",

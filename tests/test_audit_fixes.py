@@ -667,3 +667,77 @@ class TestP8OneGateSetPerComparison:
         run_sh = (Path(__file__).resolve().parents[1] / "scripts" / "run_alpha.sh").read_text()
         argv = run_sh[run_sh.index("POSTRUN_ARGV=("):run_sh.index("[ \"$OPEN_HOLDOUT\" = 1 ] && POSTRUN_ARGV+=")]
         assert "--gates" not in argv
+
+
+class TestLauncherContract:
+    """Лончер и стадии не должны расходиться по именам.
+
+    Обе проверки написаны по факту: смоук-прогон постобработки на архиве exp_20 показал,
+    что stage-2 роняет КАЖДОГО кандидата на KeyError('f4_ricir_val'), потому что имена
+    пяти объявленных формул не были заведены в псевдонимы критерия, а stage-3 не
+    запускается вовсе, потому что постран передавал снятый ключ --combiner auto.
+    """
+
+    def _mod(self, name):
+        import importlib.util
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(f"{name}_contract",
+                                                      root / "scripts" / f"{name}.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_every_fitness_name_maps_to_a_stage2_criterion(self):
+        import alpha_factors.validate as v
+        mod = self._mod("run_stage2")
+        for fit in v._VALID_FITNESS:
+            crit = mod._CRIT_ALIASES.get(fit, fit)
+            assert crit in mod._CRIT_CHOICES, f"{fit} -> {crit}"
+
+    def test_every_fitness_name_maps_to_a_stage3_criterion(self):
+        import alpha_factors.validate as v
+        mod = self._mod("run_stage3")
+        for fit in v._VALID_FITNESS:
+            crit = mod._CRIT_ALIASES.get(fit, fit)
+            assert crit in mod._CRIT_CHOICES, f"{fit} -> {crit}"
+
+    def test_unknown_criterion_fails_before_the_candidate_loop(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(root / "src"),
+               "ALPHA_FITNESS_METRIC": "no_such_fitness"}
+        r = subprocess.run([sys.executable, str(root / "scripts" / "run_stage2.py"),
+                            "--exp", "98"], capture_output=True, text=True, env=env,
+                           cwd=str(root))
+        assert r.returncode != 0
+        assert "не является критерием stage-2" in (r.stderr + r.stdout)
+
+    def test_postrun_calls_stage3_with_a_supported_combiner(self):
+        from pathlib import Path
+        import re
+        root = Path(__file__).resolve().parents[1]
+        postrun = (root / "scripts" / "postrun_alpha.sh").read_text()
+        mod = self._mod("run_stage3")
+        used = set(re.findall(r"--combiner (\S+)", postrun))
+        assert used, "постран больше не вызывает stage-3 с явным комбайнером"
+        grid = {c[2] for c in mod.COMBINER_GRID} | {c[0] for c in mod.COMBINER_GRID}
+        for name in used:
+            assert name in grid, f"постран передаёт снятый комбайнер {name}"
+
+    def test_postrun_stage2_flags_are_supported(self):
+        from pathlib import Path
+        import re
+        root = Path(__file__).resolve().parents[1]
+        postrun = (root / "scripts" / "postrun_alpha.sh").read_text()
+        # только фактические вызовы стадии, не строка справки
+        gates = set(re.findall(r'--gates "\$(\w+)"', postrun))
+        mod = self._mod("run_stage2")
+        presets = {"research_relaxed", "paper_strict", "ensemble", "wf_relaxed"}
+        assert gates == {"GATES"}, "набор порогов должен идти одной переменной (П-8)"
+        # набор порогов по умолчанию должен быть одним из известных
+        m = re.search(r'GATES="(\w+)"', postrun)
+        assert m and m.group(1) in presets
+        assert mod is not None

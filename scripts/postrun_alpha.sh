@@ -223,12 +223,12 @@ postrun_one(){
   if [ "$OPEN_HOLDOUT" = 1 ]; then
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер + ОДНОКРАТНОЕ вскрытие TEST 2025+"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
-        "$PY" scripts/run_stage3.py --exp "$EXP" --no-cluster --combiner auto --book long_only \
+        "$PY" scripts/run_stage3.py --exp "$EXP" --no-cluster --combiner equal_rank --book long_only \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   else
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер, холдаут 2025+ закрыт (--skip-holdout)"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
-        "$PY" scripts/run_stage3.py --exp "$EXP" --no-cluster --combiner auto --book long_only \
+        "$PY" scripts/run_stage3.py --exp "$EXP" --no-cluster --combiner equal_rank --book long_only \
         --skip-holdout \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   fi

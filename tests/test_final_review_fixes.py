@@ -67,7 +67,10 @@ def test_stage2_crit_aliases_resolve_new_metrics():
     assert aliases.get("net_pnl", "net_pnl") == "calmar"
     assert aliases.get("martin", "martin") == "calmar"
     assert aliases.get("ricir", "ricir") == "rank_icir"
-    assert aliases.get("rank_ic", "rank_ic") == "rank_icir"
+    # 2026-07-28: rank_ic стал самостоятельным критерием stage-2 (строка rank_ic_val в
+    # отчёте есть), поэтому больше не подменяется на rank_icir и проходит как есть
+    assert aliases.get("rank_ic", "rank_ic") == "rank_ic"
+    assert "rank_ic" in mod._CRIT_CHOICES
     # an unmapped name (the old-contour default) passes through unchanged
     assert aliases.get("calmar", "calmar") == "calmar"
 

@@ -134,6 +134,7 @@ def _sentinels() -> dict[str, float]:
         "selection_pnl": -1.0, "ulcer": 1.0, "turnover_ann": 0.0, "turnover_reg": 0.0,
         "ic_decay_horizon_raw": 1.0, "factor_autocorr_raw": 0.0, "style_max_corr_raw": 1.0,
         "b2_net_pnl": -1.0, "b2_mdd": 1.0, "b2_realized_beta": 0.0, "b2_turnover_ann": 0.0,
+        "b2_realized_beta_tstat": 0.0,
     })
     return out
 
@@ -445,11 +446,15 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                 "b2_sharpe": float(b2.metrics["sharpe"]),
                 "b2_mdd": float(b2.metrics["max_drawdown"]),
                 "b2_realized_beta": float(b2.metrics["realized_beta"]),
+                # шаг 7 приложения А.3: нейтральность по построению это свойство ВЕСОВ,
+                # поэтому рядом идёт t-статистика реализованной беты книги
+                "b2_realized_beta_tstat": float(b2.metrics["realized_beta_tstat"]),
                 "b2_turnover_ann": float(b2.metrics["turnover_ann"]),
             }
         except Exception:  # noqa: BLE001 - вторая книга не должна ронять кандидата
             b2_card = {"b2_net_pnl": -1.0, "b2_sharpe": SENTINEL, "b2_mdd": 1.0,
-                       "b2_realized_beta": 0.0, "b2_turnover_ann": 0.0}
+                       "b2_realized_beta": 0.0, "b2_realized_beta_tstat": 0.0,
+                       "b2_turnover_ann": 0.0}
         # ТЗ п.7 metric card, computed inside the evolution loop for every candidate:
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))

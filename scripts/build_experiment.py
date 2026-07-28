@@ -192,6 +192,54 @@ def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors",
     return out
 
 
+def _niche_coverage(valid: list[dict]) -> dict | None:
+    """Занятые клетки архива против ДОСТИЖИМЫХ, а не номинальных (П-22).
+
+    После преобразования Розенблатта оси равномерны на [0, 1], но занятая область всё
+    равно не заполняет куб целиком: клетка, в которую не попадает ни один фактор опорной
+    выборки пула, недостижима по построению метрик, и держать её в знаменателе значит
+    занижать покрытие любым способом. Число достижимых клеток измерено на опорной выборке
+    и лежит в foundation/behavior_knots.json.
+
+    Геометрия сетки берётся из ALPHA_MAP_RESOLUTIONS ("8,10,6" по умолчанию, как в
+    algorithm=factor_3d_roles_wide). Без замороженных узлов возвращается None: оси тогда
+    сырые, и сравнивать нечего.
+    """
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from foundation.behavior_axes import AXES, load_knots, reachable_cells
+
+    if not load_knots():
+        return None
+    try:
+        res = tuple(int(x) for x in os.environ.get("ALPHA_MAP_RESOLUTIONS", "8,10,6").split(","))
+    except ValueError:
+        res = (8, 10, 6)
+    if len(res) != len(AXES):
+        res = (8, 10, 6)
+    occupied, counted = set(), 0
+    for p in valid:
+        m = p.get("metrics") or {}
+        try:
+            u = [float(m[a]) for a in AXES]
+        except (KeyError, TypeError, ValueError):
+            continue
+        # архив, снятый ДО П-22, несёт оси в исходных единицах (горизонт до 40 баров,
+        # автокорреляция от -1): такие значения в кубе не лежат и в счёт не идут
+        if any(x != x or not (0.0 <= x <= 1.0) for x in u):
+            continue
+        counted += 1
+        occupied.add(tuple(min(int(x * r), r - 1) for x, r in zip(u, res)))
+    if not occupied or counted < 0.5 * max(1, len(valid)):
+        return None
+    reach = max(1, reachable_cells(res))
+    nominal = 1
+    for r in res:
+        nominal *= r
+    return {"occupied": len(occupied), "reachable": reach, "nominal": nominal,
+            "frac_reachable": len(occupied) / reach, "resolutions": list(res)}
+
+
 def _write_summary(out: Path, exp_id: int, programs: list[dict], valid: list[dict],
                    top: list[dict], primary: str) -> None:
     seeds = [p for p in valid if _source(p) == "seed"]
@@ -208,6 +256,12 @@ def _write_summary(out: Path, exp_id: int, programs: list[dict], valid: list[dic
         bm = best.get("metrics", {})
         # FetchMetrics stores metric values as strings; coerce before formatting
         lines.append(f"- best {primary}: {float(bm.get(primary, 0.0)):.3f}  ({_name(best)}, {_source(best)})")
+    cov = _niche_coverage(valid)
+    if cov:
+        lines.append(
+            f"- покрытие ниш: {cov['occupied']} клеток из {cov['reachable']} достижимых "
+            f"({cov['frac_reachable']:.0%}); номинальный размер сетки {cov['nominal']} "
+            f"(П-22: знаменатель это достижимые клетки, а не номинальные)")
     lines += ["", f"## Top {len(top)} by {primary}", "",
               "| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |",
               "|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|"]

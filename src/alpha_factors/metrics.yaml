@@ -254,6 +254,12 @@ specs:
     is_primary: false
     higher_is_better: false
     include_in_prompts: false
+  b2_realized_beta_tstat:
+    description: "t-stat of the B2 book's realized beta (step 7 of the construction): neutrality holds when this is indistinguishable from zero; a significant value means the beta estimate, not the construction, is off"
+    decimals: 2
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false
   b2_turnover_ann:
     description: "Annualized gross turnover of the beta-neutral book B2"
     decimals: 2

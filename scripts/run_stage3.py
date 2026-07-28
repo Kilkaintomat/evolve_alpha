@@ -276,7 +276,13 @@ def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
 #     (decide t, fill t+1, earn t+1->t+2; shift by ic_skip_bars + horizon_bars = 2 bars).
 # All three are computed on the V1 window from the same walk-forward, so the library order
 # matches the objective the factor was evolved against.
-_CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "wf_fitness", "tk_martin": "wf_fitness"}
+#   * Пять объявленных формул (Э-3): f1_net_pnl и f5_martin судят книгу, поэтому идут в
+#     calmar; f2_ic в rank_ic, f3_icir и f4_ricir в rank_icir. Без этих строк лончер,
+#     передающий ALPHA_FITNESS_METRIC=f4_ricir, ронял стадию на неизвестном критерии.
+_CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "wf_fitness", "tk_martin": "wf_fitness",
+                 "f1_net_pnl": "calmar", "f2_ic": "rank_ic", "f3_icir": "rank_icir",
+                 "f4_ricir": "rank_icir", "f5_martin": "calmar"}
+_CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic", "wf_fitness", "stability")
 
 
 def main() -> None:
@@ -284,7 +290,7 @@ def main() -> None:
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--top", type=int, default=20, help="fallback candidate cap when stage2 is absent")
     ap.add_argument("--criterion",
-                    choices=["calmar", "sharpe", "rank_icir", "rank_ic", "wf_fitness", "stability"],
+                    choices=list(_CRIT_CHOICES),
                     default=os.environ.get("ALPHA_FITNESS_METRIC", "calmar"),
                     help="library-ordering criterion, coherent with the evolution fitness. "
                          "'wf_fitness': walk-forward OOS book net_pnl - lambda*Ulcer (tk "
@@ -322,6 +328,13 @@ def main() -> None:
     os.environ["ALPHA_BOOK"] = "long_short" if args.book == "long_short" else "long"
 
     crit = _CRIT_ALIASES.get(args.criterion, args.criterion)
+    # argparse не проверяет значение по умолчанию против choices: незнакомый
+    # ALPHA_FITNESS_METRIC доехал бы до ранжирования библиотеки по несуществующему ключу.
+    if crit not in _CRIT_CHOICES:
+        raise SystemExit(
+            f"--criterion={args.criterion!r} не является критерием stage-3. "
+            f"Допустимо: {', '.join(_CRIT_CHOICES)}; "
+            f"псевдонимы фитнесов: {', '.join(sorted(_CRIT_ALIASES))}")
     # walk-forward book metrics carry no rank_icir key: the descriptive comparison and the
     # metric-card fallbacks always read a book metric
     race_crit = crit if crit in ("calmar", "sharpe") else "calmar"
@@ -447,6 +460,18 @@ def main() -> None:
     blend_w = {fid: _direction(fid) for fid in library}
     gate_signs = {fid: (1.0 if blend_w[fid] >= 0 else -1.0) for fid in library}
 
+    # П-20: знак полного RankIC и знак квантильного разброса обязаны совпадать. Расхождение
+    # означает, что ранжирование работает вне торгуемой зоны: книга держит десять имён из
+    # сорока, а вердикт вынесен по всем парам кросс-секции. По такому фактору объявляется
+    # расхождение, а не победитель, поэтому он называется в отчёте поимённо.
+    s2_rows = (stage2 or {}).get("factors", {}) or {}
+    sign_disagreement = [fid for fid in library
+                         if s2_rows.get(fid, {}).get("sign_agreement_pass") is False]
+    if sign_disagreement:
+        print(f"ВНИМАНИЕ (П-20): у {len(sign_disagreement)} факторов библиотеки знак полного "
+              f"RankIC расходится со знаком торгуемого хвоста: "
+              f"{[f[:8] for f in sign_disagreement]}. По ним вердикт не выносится.")
+
     # П-21: no combiner race. The mode comes from --combiner (equal_rank by default) and is
     # fixed before the runs; nothing on the gate window is maximized over combiners. The
     # race this replaced picked an arm on a single year, where the standard error of a
@@ -525,6 +550,9 @@ def main() -> None:
         "book": args.book, "gates": (stage2 or {}).get("gates", "unknown"),
         "criterion": crit, "combiner": chosen, "combiner_mode": chosen_mode,
         "combiner_fixed_before_run": True, "combiner_signs": gate_signs,
+        # П-20: поимённо факторы, у которых знак полного RankIC разошёлся со знаком
+        # торгуемого хвоста; по ним объявляется расхождение, а не результат
+        "sign_disagreement": sign_disagreement,
         "library_clusters": {fid: cluster_assign.get(fid) for fid in series},
         "selection_window": f"{GATE_START:%Y-%m-%d}..{GATE_END:%Y-%m-%d} "
                             f"(admission + library, one argmax; no combiner race)",
