@@ -25,7 +25,13 @@ class DirectoryProgramLoader:
         initial_dir = self.problem_dir / "initial_programs"
         if not initial_dir.exists():
             return []
-        python_files = list(initial_dir.glob("*.py"))
+        # Underscore-prefixed files are package plumbing, not candidates. When
+        # initial_programs points at a seed-pool package (evolve_alpha symlinks it at
+        # src/seed_pools/alpha_448), its __init__.py was loaded as a program and died
+        # every run with "Function 'entrypoint' not found or not callable": one guaranteed
+        # DAG failure and one junk entry in the archive, and the reason "Loaded 449 initial
+        # programs" never matched the pool's 448 seeds.
+        python_files = [p for p in initial_dir.glob("*.py") if not p.name.startswith("_")]
         programs: list[Program] = []
         for program_file in tqdm(python_files, desc="Loading initial programs"):
             try:

@@ -21,6 +21,12 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "alpha_factors"))
+# The venv installs gigaevo editable from the SIBLING repo (evolve_strategies), whose
+# DANGEROUS_PATTERNS carries 17 entries and none of the look-ahead, PIT or partition-escape
+# guards. A run resolves gigaevo from THIS repo (43 patterns) because
+# `python src/gigaevo_core/run.py` puts the script directory on sys.path[0]. Without this
+# insert the pool would be cleared against a list the evolution never enforces.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "gigaevo_core"))
 
 from factor_research.leakcheck import check_factor_code, scan_source
 from gigaevo.programs.constants import DANGEROUS_PATTERNS
