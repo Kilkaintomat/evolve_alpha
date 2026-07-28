@@ -59,11 +59,11 @@ def test_gate_book_and_fitness_book_share_the_mechanics():
     assert "simulate_topk_dropout(factor_wide, panel, k=k, n_drop=n_drop," in stage2
 
 
-def test_tk_card_comes_from_the_same_card():
+def test_every_book_number_comes_from_the_one_call():
+    """П-5: карта метрик книги собирается из результата одного вызова симулятора."""
     src = _validate_src()
-    assert "def _tk_card_from_book(card: dict) -> dict:" in src
-    assert "out.update(_tk_card_from_book(m))" in src
-    # ни определения, ни вызова прежней функции не осталось (упоминание в docstring
-    # оставлено намеренно: по нему находится причина замены)
-    assert "def _tk_card_from_wf" not in src
-    assert "_tk_card_from_wf(" not in src
+    for key in ('"net_pnl": float(m["net_pnl"])', '"ulcer": float(m["ulcer"])',
+                '"mdd": float(m["max_drawdown"])', 'm["invested"]'):
+        assert key in src, key
+    # прежние пути расчёта книги удалены вместе с контуром tk
+    assert "_tk_card_from_wf" not in src and "_tk_card_from_book" not in src

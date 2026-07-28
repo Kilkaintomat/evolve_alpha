@@ -1,16 +1,30 @@
 """Validator for a candidate factor program: the evolution read-out (the fitness seam).
 
 The engine executes entrypoint(panel) to obtain the factor matrix F[begin, secid], then calls
-validate(panel, F). The candidate is scored through the ТЗ.txt protocol: the factor ranks the
-top-K book with a RUONIA cash leg (tz_sim; ALPHA_BOOK=long — п.10 'лонги', default — or
-long_short — п.10 'шорты': bottom-K sold short, dollar-neutral), driven by the 70/30/30
-walk-forward with per-window val tuning (tz_walkforward), minitests reported from 2014-01-01.
-The primary key is `fitness`: the walk-forward Calmar by default (ТЗ п.7 "кальмар — главная
-метрика"); ALPHA_FITNESS_METRIC switches it to sharpe / rank_ic (x100) / net_pnl for
-evolution-direction A/B runs. The IC family versus market-residual forward returns stays as
-diagnostics and feeds the MAP axes (ic_decay_horizon, factor_autocorr); complexity_score is
-merged in by the engine. Never raises: on any failure it returns sentinels so the candidate
-is recorded as invalid.
+validate(panel, F). The candidate is scored on the DELIVERED book: one pass of
+simulate_topk_dropout(k=10, n_drop=1, fee=3bp) over the fit window (П-4, П-5), with the IC
+family measured against beta-residual forward returns (П-3).
+
+Пять объявленных функций приспособленности (Э-3 отчёта об аудите), выстроенных лестницей:
+каждая соседняя пара различается ровно одним решением, поэтому разницу между ними есть к
+чему отнести.
+
+    f1_net_pnl  net_pnl - R          контроль: накопленная доходность книги B1
+    f2_ic       rank_ic * 100 - R    кросс-секционное ранжирование вместо доходности книги
+    f3_icir     rank_icir - R        деление среднего IC на его собственное отклонение
+    f4_ricir    ricir - R            взвешивание наблюдений по свежести (HL = 252 бара)
+    f5_martin   martin_recency - R   риск-скорректированная доходность рыночно-нейтральной
+                                     надстройки над B1 (селекционный ряд, П-2)
+
+R = TURNOVER_PENALTY * signal_turnover_ann входит во ВСЕ пять одинаково (П-18), поэтому
+различий между вариантами не создаёт; он регуляризатор против частой перестановки рангов,
+а не модель издержек (издержки живут внутри симулятора, 3 базисных пункта с обеих сторон).
+
+Член Ulcer убран (П-1): при изменении его коэффициента в сто раз будущая просадка
+отобранных факторов держалась в полосе 0.422-0.433, то есть член не работал ни при каком
+значении. Роль критерия риска несёт f5_martin, считаемый на селекционном ряде.
+
+Never raises: on any failure it returns sentinels so the candidate is recorded as invalid.
 """
 from __future__ import annotations
 
@@ -44,45 +58,31 @@ COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
 # dominant unstack(...).fillna(const) idiom at evolution time (constants.DANGEROUS_PATTERNS,
 # absent from all 448 seeds); (3) the stage-2 prefix-replay is the authoritative hard gate.
 # pit_fill_frac (share of non-live cells the raw factor painted) is reported, not gated.
-# Evolution direction (the launch flag). The report's base modes are Calmar/Sharpe of the
-# ТЗ walk-forward book; rank_ic (the original Fig-4 mode: pure ranking skill on residual
-# forward returns) and net_pnl (raw walk-forward PnL) are selectable for A/B experiments.
-# "ricir" (2026-07-09, exp_11 contour) scores recency-weighted RankICIR minus a turnover
-# penalty: the exp_9 post-mortem showed the walk-forward Calmar on the fit span carries
-# ZERO rank information about the selection window (Spearman -0.06, and the top-fitness
-# decile had the WORST subsequent IC), while rank-IC metrics transfer between adjacent
-# recent windows (V1->V2 rho ~0.71). See experiments/exp_9/diagnostics/.
-# "martin" (2026-07-09, exp_12 contour): recency-weighted Martin ratio (ann. return /
-# Ulcer index) of the honest tail-signal overlay over half-year blocks, minus a
-# dispersion penalty and the turnover penalty. Pre-flight on the exp_9 archive
-# (diagnostics/martin_fitness_preflight.json): fitness through 2021 -> next-2y returns
-# rho +0.46 / next-2y Martin +0.44 (plain book Calmar was -0.06 on the same test).
-FITNESS_METRIC = os.environ.get("ALPHA_FITNESS_METRIC", "calmar").strip().lower() or "calmar"
-_FITNESS_ALIASES = {"pnl": "net_pnl", "rankic": "rank_ic", "ic": "rank_ic",
-                    "rank_icir_recency": "ricir", "icir_recency": "ricir",
-                    "martin_recency": "martin", "upi": "martin"}
+# Пять объявленных вариантов приспособленности (Э-3). Старые ключи (calmar, sharpe,
+# sortino, tk_martin, tk_pnl_ulcer) выбираемыми фитнесами больше не являются: член Ulcer
+# убран (П-1), а calmar/sharpe/sortino остались полями карты метрик. Решение пользователя
+# от 2026-07-28: пять канонических формул, старые прогоны не воспроизводим.
+_VALID_FITNESS = {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin"}
+_FITNESS_ALIASES = {
+    "net_pnl": "f1_net_pnl", "pnl": "f1_net_pnl", "f1": "f1_net_pnl",
+    "rank_ic": "f2_ic", "rankic": "f2_ic", "ic": "f2_ic", "f2": "f2_ic",
+    "rank_icir": "f3_icir", "icir": "f3_icir", "f3": "f3_icir",
+    "ricir": "f4_ricir", "rank_icir_recency": "f4_ricir", "icir_recency": "f4_ricir",
+    "f4": "f4_ricir",
+    "martin": "f5_martin", "martin_recency": "f5_martin", "upi": "f5_martin",
+    "f5": "f5_martin",
+}
+FITNESS_METRIC = os.environ.get("ALPHA_FITNESS_METRIC", "f4_ricir").strip().lower() or "f4_ricir"
 FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)
-# tk contour (ported from alpha_factors_tk_ulcer, 2026-07-23): the one-pass long-only
-# top-k/drop-n book of topk_sim (qlib TopkDropoutStrategy mechanics, no cash yield).
-#   tk_martin    : Martin ratio (excess CAGR / Ulcer) of that book;
-#   tk_pnl_ulcer : net_pnl - lambda * Ulcer of that book.
-# net_pnl is a CUMULATIVE total return over the whole sim (hundreds of %), Ulcer is a
-# level (~0.1-0.3), so lambda must be large to give drawdown real weight: 12.4 puts the
-# Ulcer term at ~20-30% of a typical net_pnl (exp_16 setting), 1.0 would leave it inert.
-TK_MODE = FITNESS_METRIC in ("tk_martin", "tk_pnl_ulcer")
-TK_ULCER_LAMBDA = float(os.environ.get("ALPHA_ULCER_LAMBDA", "12.4"))
 TK_TOPK = int(os.environ.get("ALPHA_TK_TOPK", "10"))
 TK_NDROP = int(os.environ.get("ALPHA_TK_NDROP", "1"))
 TK_FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0
-# Fail loud at import if the fitness key is unknown: the old out.get(METRIC, calmar)
-# fallback silently optimized calmar when METRIC was missing (e.g. tk_pnl_ulcer on a
-# contour without the branch), and 'mdd' would have maximized drawdown (wrong sign).
-_VALID_FITNESS = {"calmar", "sharpe", "net_pnl", "sortino", "rank_ic",
-                  "ricir", "martin", "tk_martin", "tk_pnl_ulcer"}
+# Fail loud at import if the fitness key is unknown: a silent fallback would optimize a
+# different objective than the one the run is labelled with.
 if FITNESS_METRIC not in _VALID_FITNESS:
     raise ValueError(
         f"ALPHA_FITNESS_METRIC={FITNESS_METRIC!r} is not a recognized fitness metric; "
-        f"valid: {sorted(_VALID_FITNESS)}")
+        f"valid: {sorted(_VALID_FITNESS)} (плюс псевдонимы {sorted(_FITNESS_ALIASES)})")
 # Recency half-life (trading days) for the "ricir" fitness: a bar HL days old weighs 0.5.
 FITNESS_HALFLIFE = float(os.environ.get("ALPHA_FITNESS_HALFLIFE", "252"))
 # Pre-backtest clone gate (2026-07-09, exp_11; QuantaAlpha-style reject-and-rewrite):
@@ -94,23 +94,22 @@ FITNESS_HALFLIFE = float(os.environ.get("ALPHA_FITNESS_HALFLIFE", "252"))
 CLONE_CACHE = os.environ.get("ALPHA_CLONE_CACHE", "").strip()
 CLONE_CORR = float(os.environ.get("ALPHA_CLONE_CORR", "0.95"))
 CLONE_SIG_BARS = int(os.environ.get("ALPHA_CLONE_SIG_BARS", "252"))
-# Penalty per 1x of ANNUAL gross turnover of the tail-signal book (see calibration in
-# scripts/calibrate_fitness_exp9.py before changing).
+# Регуляризатор оборота R = TURNOVER_PENALTY * signal_turnover_ann. Входит во все пять
+# вариантов одинаково (П-18), поэтому различий между ними не создаёт. Это НЕ модель
+# издержек: издержки берутся внутри симулятора (3 базисных пункта с обеих сторон), а
+# вычитание из отношения имело бы неопределённую размерность. Значение калибруется ВНУТРИ
+# окна обучения (П-16, scripts/calibrate_fitness_window.py), а не по качеству на окне
+# допуска, как это делал прежний scripts/calibrate_fitness_exp9.py.
 TURNOVER_PENALTY = float(os.environ.get("ALPHA_TURNOVER_PENALTY", "0.005"))
 SIGNAL_TAIL = float(os.environ.get("ALPHA_SIGNAL_TAIL", "1.0"))
-# exp_14 contour: side of the fitness overlay. "ls" (default) is the dollar-neutral
-# tail spread; "long" is the ТЗ-п.10 long-only book (top tail invested, rest at RUONIA,
-# market beta included) — pair with ALPHA_BOOK=long in the simulator.
-OVERLAY_SIDE = os.environ.get("ALPHA_OVERLAY_SIDE", "ls").strip().lower()
 # martin fitness knobs: half-year blocks, recency half-life in blocks (~252 bars),
-# dispersion penalty (0.5 was the best transfer in the pre-flight sweep)
+# dispersion penalty (пересчитывается внутри окна обучения, П-16)
 MARTIN_BLOCK = int(os.environ.get("ALPHA_MARTIN_BLOCK", "126"))
 MARTIN_HALFLIFE_BLOCKS = float(os.environ.get("ALPHA_MARTIN_HALFLIFE_BLOCKS", "2.0"))
 MARTIN_LAMBDA_D = float(os.environ.get("ALPHA_MARTIN_LAMBDA_D", "0.5"))
-OVERLAY_FEE = 0.0003
 SENTINEL = -10.0
-_RATIO_KEYS = ("fitness", "sharpe", "calmar", "sortino", "rank_ic", "ic", "icir",
-               "rank_icir", "rank_icir_recency", "martin_recency")
+_RATIO_KEYS = ("fitness", "fitness_core", "sharpe", "calmar", "sortino", "rank_ic", "ic",
+               "icir", "rank_icir", "rank_icir_recency", "martin_recency")
 _MISSING = object()
 
 
@@ -121,14 +120,8 @@ def _sentinels() -> dict[str, float]:
         "quantile_spread": 0.0, "coverage": 0.0, "ic_decay_horizon": 1.0,
         "factor_autocorr": 0.0, "is_valid": 0.0, "signal_turnover_ann": 0.0,
         "style_max_corr": 1.0, "clone_rejected": 0.0, "pit_fill_frac": 0.0,
+        "selection_pnl": -1.0, "ulcer": 1.0, "turnover_ann": 0.0, "turnover_reg": 0.0,
     })
-    # TK contour requires the tk_* metric card (metrics.yaml of alpha_factors_tk_ulcer);
-    # an early sentinel return must still carry those keys or EnsureMetricsStage raises
-    # "Missing required metric keys" and the candidate dies on an exception path instead
-    # of being cleanly recorded as invalid (is_valid=0, filtered by the acceptor).
-    if TK_MODE:
-        out.update({"tk_martin": SENTINEL, "tk_ulcer": 1.0, "tk_cagr": SENTINEL,
-                    "tk_ruonia_cagr": 0.0, "tk_turnover_ann": 0.0, "tk_swaps": 0.0})
     return out
 
 
@@ -171,20 +164,6 @@ def _signal_weights_wide(factor: pd.DataFrame, listed: pd.DataFrame,
     s = s.fillna(0.0)
     denom = s.abs().sum(axis=1)
     return s.div(denom.where(denom > 1e-12), axis=0).fillna(0.0)
-
-
-def _signal_weights_long(factor: pd.DataFrame, listed: pd.DataFrame,
-                         tail: float, cap: float = 0.20) -> pd.DataFrame:
-    """Long-only tail book (exp_14 contour): equal weights on the top `tail` fraction
-    of the day's ranking, per-name cap (ТЗ п.10), the remainder stays in cash.
-
-    w_i = min(1/n_top, cap) for names ranked above 1-tail, 0 otherwise; sum w <= 1.
-    """
-    ranks = factor.where(listed).rank(axis=1, pct=True)
-    top = ranks > 1.0 - tail
-    n_top = top.sum(axis=1)
-    w = top.astype(float).div(n_top.where(n_top > 0), axis=0).clip(upper=cap)
-    return w.fillna(0.0)
 
 
 def _style_max_corr(factor: pd.DataFrame, panel: pd.DataFrame,
@@ -265,35 +244,6 @@ def _clone_save(sig: np.ndarray, fitness: float) -> None:
     os.replace(tmp, d / f"{name}.npz")
 
 
-def _overlay_net(w_sig: pd.DataFrame, ret_wide: pd.DataFrame,
-                 panel: pd.DataFrame) -> pd.Series:
-    """Honest tail-signal overlay returns: T+2 fills, 3 bps on |dw|, spread carry."""
-    from factor_portfolio import ls_frictions as fr
-    exec_w = w_sig.shift(EVAL_PROTOCOL.exec_lag_bars).fillna(0.0)
-    gross = (exec_w * ret_wide.fillna(0.0)).sum(axis=1)
-    dw = (exec_w - exec_w.shift(1).fillna(0.0)).abs().sum(axis=1)
-    carry = fr.short_carry_cost(exec_w, panel)
-    return gross - OVERLAY_FEE * dw - carry.reindex(gross.index).fillna(0.0)
-
-
-def _overlay_net_long(w_sig: pd.DataFrame, ret_wide: pd.DataFrame,
-                      panel: pd.DataFrame) -> pd.Series:
-    """Long-only book returns for the martin fitness (exp_14, ALPHA_OVERLAY_SIDE=long).
-
-    Full economics of ТЗ п.10 «лонги»: the invested fraction earns the stocks (market
-    beta INCLUDED — the objective is total return over cash), the idle fraction accrues
-    the full RUONIA rate; T+2 fills, 3 bps on |dw|, no short leg and no borrow.
-    """
-    from foundation.market_series import ruonia_daily_rate
-    exec_w = w_sig.shift(EVAL_PROTOCOL.exec_lag_bars).fillna(0.0)
-    invested = exec_w.sum(axis=1).clip(upper=1.0)
-    gross = (exec_w * ret_wide.fillna(0.0)).sum(axis=1)
-    rate = ruonia_daily_rate(panel).reindex(gross.index).fillna(0.0)
-    cash_leg = (1.0 - invested) * rate
-    dw = (exec_w - exec_w.shift(1).fillna(0.0)).abs().sum(axis=1)
-    return gross + cash_leg - OVERLAY_FEE * dw
-
-
 def _block_upis(net: pd.Series) -> np.ndarray:
     """Martin ratio (UPI = ann. return / Ulcer index) per MARTIN_BLOCK bars, newest last."""
     v = net.dropna().values
@@ -348,20 +298,6 @@ def _sortino(net: np.ndarray, annual_days: int = 252) -> float:
     return float(r.mean() / ds * np.sqrt(annual_days)) if ds > 1e-12 else SENTINEL
 
 
-def _tk_card_from_book(card: dict) -> dict:
-    """Карта tk_* из карты книги top-k/drop-n (simulate_topk_dropout).
-
-    До 2026-07-28 эти поля пересчитывались из результата walk-forward (_tk_card_from_wf,
-    удалена): приспособленность и поставляемая книга расходились, см. П-5 отчёта об аудите.
-    Теперь источник один, поэтому пересчитывать нечего, поля берутся из карты как есть."""
-    return {"tk_martin": float(np.clip(card["martin"], -50.0, 50.0)),
-            "tk_ulcer": float(card["ulcer"]),
-            "tk_cagr": float(card["cagr"]),
-            "tk_ruonia_cagr": float(card["ruonia_cagr"]),
-            "tk_turnover_ann": float(card["turnover_ann"]),
-            "tk_swaps": float(card["swaps"])}
-
-
 def validate(context, result=_MISSING) -> dict[str, float]:
     """Score one candidate factor. Accepts validate(panel, F) or validate(F) (loads the panel)."""
     try:
@@ -410,37 +346,23 @@ def validate(context, result=_MISSING) -> dict[str, float]:
 
         rep = ic_report(factor, target)
 
-        # ricir components: recency-weighted daily RankIC series + tail-book turnover.
+        # Компоненты IC-семейства: дневной ряд RankIC, его recency-взвешенный ICIR и
+        # годовой оборот книги сигнала. Оборот считается одинаково для всех пяти вариантов
+        # (П-18), поэтому регуляризатор R не создаёт между ними различий.
         skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
         ics = ic_series(factor, target.shift(-skip), method="spearman")
         rank_icir_recency = _recency_icir(ics, FITNESS_HALFLIFE)
-        if OVERLAY_SIDE == "long":
-            w_sig = _signal_weights_long(factor, listed, SIGNAL_TAIL)
-        else:
-            w_sig = _signal_weights_wide(factor, listed, SIGNAL_TAIL)
+        w_sig = _signal_weights_wide(factor, listed, SIGNAL_TAIL)
         signal_turnover_ann = float(
             w_sig.diff().abs().sum(axis=1).iloc[1:].mean() * 252.0)
+        turnover_reg = TURNOVER_PENALTY * signal_turnover_ann
 
-        # martin components (exp_12/14): recency-Martin of the honest book overlay
-        # (dollar-neutral tail spread, or the long-only ТЗ book when OVERLAY_SIDE=long).
-        martin_recency = SENTINEL
-        if FITNESS_METRIC == "martin":
-            if OVERLAY_SIDE == "long":
-                net_overlay = _overlay_net_long(w_sig, ret_wide, panel)
-            else:
-                net_overlay = _overlay_net(w_sig, ret_wide, panel)
-            martin_recency = float(_recency_martin(net_overlay))
-
-        # Pre-backtest clone gate (ricir/martin modes: their fitness is known before
-        # the walk-forward). A near-duplicate of a cached candidate that does NOT
-        # improve the family's fitness is rejected here, before the expensive sim.
+        # Клон-гейт до бэктеста работает только для вариантов, чья приспособленность
+        # известна ДО симуляции книги, то есть для IC-семейства (f2, f3, f4). У f1 и f5
+        # величина берётся из книги, поэтому отсекать клона раньше симуляции нечем.
         clone_sig = None
-        if FITNESS_METRIC == "martin":
-            fitness_pre = martin_recency - TURNOVER_PENALTY * signal_turnover_ann
-        else:
-            fitness_pre = (float(rank_icir_recency)
-                           - TURNOVER_PENALTY * signal_turnover_ann)
-        if CLONE_CACHE and FITNESS_METRIC in ("ricir", "martin"):
+        fitness_pre = float(rank_icir_recency) - turnover_reg
+        if CLONE_CACHE and FITNESS_METRIC in ("f2_ic", "f3_icir", "f4_ricir"):
             clone_sig = _clone_signature(factor, listed)
             corr, cached_fit = _clone_scan(clone_sig)
             if corr >= CLONE_CORR and fitness_pre <= cached_fit + 1e-6:
@@ -448,7 +370,6 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                 out.update({
                     "coverage": coverage, "clone_rejected": 1.0,
                     "rank_icir_recency": float(rank_icir_recency),
-                    "martin_recency": float(martin_recency),
                     "signal_turnover_ann": signal_turnover_ann,
                     "rank_ic": float(rep["rank_ic"]),
                     "factor_autocorr": float(rep["factor_autocorr"]),
@@ -477,6 +398,28 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         sharpe = float(m["sharpe"])
         calmar = float(m["calmar"])
         net = m["net"].fillna(0.0)
+
+        # П-2: селекционный ряд книги B1, то есть её дневной путь за вычетом рыночной
+        # части. Книга инвестирована 99% времени, и 96% ранжируемой величины у всех
+        # кандидатов общие: на research-спане книга без коротких позиций дала +1253%,
+        # дельта-нейтральная составляющая того же сигнала +47%, вклад отбора 3.8%. Пока
+        # приспособленность считалась на сыром пути, различия между факторами тонули в
+        # шуме одного источника. Селекционный ряд это надстройка над той же книгой B1, а
+        # не другая книга: invested это доля капитала в бумагах на баре.
+        try:
+            mkt = market_return(panel).reindex(net.index).fillna(0.0)
+        except (KeyError, ValueError):
+            # Панель без рыночного ряда (синтетические панели тестов): вычитать нечего,
+            # селекционный ряд вырождается в сырой путь книги. На рабочей панели колонка
+            # mkt_ret есть всегда, поэтому в прогоне эта ветка не срабатывает.
+            mkt = pd.Series(0.0, index=net.index)
+        invested = m["invested"].reindex(net.index).fillna(1.0)
+        selection_net = net - invested * mkt
+        # f5 меряет риск-скорректированную доходность именно вклада отбора; f1 намеренно
+        # остаётся на сыром пути B1 как контрольный вариант, иначе сравнение теряет точку
+        # отсчёта (П-2, область действия правки).
+        martin_recency = float(_recency_martin(selection_net))
+        selection_pnl = float((1.0 + selection_net).prod() - 1.0)
         # ТЗ п.7 metric card, computed inside the evolution loop for every candidate:
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))
@@ -500,34 +443,31 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             "factor_autocorr": float(rep["factor_autocorr"]),
             "rank_icir_recency": float(rank_icir_recency),
             "martin_recency": float(martin_recency),
+            "selection_pnl": selection_pnl,
+            "ulcer": float(m["ulcer"]),
+            "turnover_ann": float(m["turnover_ann"]),
             "signal_turnover_ann": signal_turnover_ann,
             "style_max_corr": _style_max_corr(factor, panel, ret_wide),
             "pit_fill_frac": float(pit_fill_frac),
         }
-        if TK_MODE:
-            out.update(_tk_card_from_book(m))
-        # fitness = the metric named by ALPHA_FITNESS_METRIC (calmar default; sharpe,
-        # rank_ic and net_pnl selectable for A/B evolution-direction experiments).
-        # rank_ic is scaled x100 (units: RankIC percentage points): raw daily RankICs live
-        # in 0.01-0.04 — a near-flat fitness landscape whose deltas also sat below the
-        # PROMPT-side significant_change=0.05 marker (metrics.yaml; the engine's archive
-        # acceptance uses a strict > and never reads it). The first exp_4 attempt starved
-        # on that flat landscape (8750 orphaned mutations by generation 5) before scaling.
-        # "ricir": annualized recency RankICIR minus the turnover penalty (exp_11 contour).
-        # "martin": recency-Martin of the overlay minus the turnover penalty (exp_12).
-        if FITNESS_METRIC == "tk_martin":
-            out["fitness"] = float(out["tk_martin"])
-        elif FITNESS_METRIC == "tk_pnl_ulcer":
-            # net_pnl - lambda*Ulcer той же книги top-k/drop-n, что и остальные метрики.
-            out["fitness"] = float(m["net_pnl"] - TK_ULCER_LAMBDA * m["ulcer"])
-        elif FITNESS_METRIC in ("ricir", "martin"):
-            out["fitness"] = float(fitness_pre)
-        else:
-            # FITNESS_METRIC was validated against _VALID_FITNESS at import, so it is
-            # always present here; no silent calmar fallback.
-            out["fitness"] = float(out[FITNESS_METRIC])
-            if FITNESS_METRIC == "rank_ic":
-                out["fitness"] *= 100.0
+        # Пять объявленных формул (Э-3). Каждая минус один и тот же регуляризатор оборота
+        # R (П-18), поэтому лестница сравнений различает ровно одно решение на ступеньку.
+        # rank_ic умножается на 100 (единицы: процентные пункты RankIC): сырые дневные
+        # RankIC лежат в 0.01-0.04, и на таком плоском ландшафте эволюция голодала
+        # (exp_4: 8750 осиротевших мутаций к пятому поколению).
+        # f3 берётся АННУАЛИЗИРОВАННЫМ (x sqrt(252)), как и f4: иначе соседние ступеньки
+        # лестницы различались бы двумя решениями сразу, взвешиванием по свежести и
+        # масштабом, и разницу между ними не к чему было бы отнести.
+        fitness_core = {
+            "f1_net_pnl": float(m["net_pnl"]),
+            "f2_ic": float(rep["rank_ic"]) * 100.0,
+            "f3_icir": float(rep["rank_icir"]) * np.sqrt(252.0),
+            "f4_ricir": float(rank_icir_recency),
+            "f5_martin": float(martin_recency),
+        }[FITNESS_METRIC]
+        out["fitness"] = float(fitness_core - turnover_reg)
+        out["fitness_core"] = float(fitness_core)
+        out["turnover_reg"] = float(turnover_reg)
 
         # Lenient archive-validity: the candidate ran, covers enough names, and trades a live
         # book. The statistical admission gates (t-stat, ICIR, ADF, DSR, PBO) are Stage 2.

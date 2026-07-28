@@ -136,6 +136,117 @@ class TestP23Universe:
         assert "invested" in res
 
 
+def _panel_with_market(n_bars=400, n_names=5, seed=3, mkt_scale=1.0):
+    """Панель с рыночным рядом mkt_ret: нужна селекционному ряду (П-2)."""
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2015-01-05", periods=n_bars)
+    cols = [f"S{i}" for i in range(n_names)]
+    mkt = pd.Series(rng.normal(0.0004, 0.01, n_bars) * mkt_scale, index=dates)
+    idio = pd.DataFrame(rng.normal(0, 0.008, (n_bars, n_names)), index=dates, columns=cols)
+    ret = idio.add(mkt, axis=0)
+    px = 100 * (1.0 + ret).cumprod()
+    value = pd.DataFrame(5e8, index=dates, columns=cols)
+    frame = pd.DataFrame({
+        "adj_close": px.stack(), "close": px.stack(), "ret": ret.stack(),
+        "value": value.stack(), "ruonia": pd.DataFrame(7.5, index=dates, columns=cols).stack(),
+        "mkt_ret": pd.DataFrame({c: mkt for c in cols}).stack(),
+        "imoex": pd.DataFrame({c: (1 + mkt).cumprod() * 1000 for c in cols}).stack(),
+    })
+    frame.index.names = ["begin", "secid"]
+    return frame.sort_index()
+
+
+def _validate_with(metric, panel, factor):
+    """Импорт валидатора с заданным фитнесом в отдельном интерпретаторе модуля."""
+    import importlib
+    import os
+    old = os.environ.get("ALPHA_FITNESS_METRIC")
+    os.environ["ALPHA_FITNESS_METRIC"] = metric
+    try:
+        import alpha_factors.validate as v
+        importlib.reload(v)
+        return v.validate(panel, factor)
+    finally:
+        if old is None:
+            os.environ.pop("ALPHA_FITNESS_METRIC", None)
+        else:
+            os.environ["ALPHA_FITNESS_METRIC"] = old
+        import alpha_factors.validate as v
+        importlib.reload(v)
+
+
+class TestP2SelectionSeries:
+    def _factor(self, panel):
+        ret = panel["ret"].unstack("secid")
+        return ret.rolling(20, min_periods=10).sum().rank(axis=1, pct=True)
+
+    def test_f5_is_measured_on_the_selection_series(self):
+        """f5 меряет вклад отбора: при том же ранжировании и более сильном рынке ядро f5
+        не должно повторять сырой путь книги, у которого рыночная часть внутри."""
+        panel = _panel_with_market()
+        factor = self._factor(panel)
+        out5 = _validate_with("f5_martin", panel, factor)
+        out1 = _validate_with("f1_net_pnl", panel, factor)
+        assert out5["is_valid"] == 1.0 and out1["is_valid"] == 1.0
+        # селекционный PnL это путь книги за вычетом рыночной части, поэтому он другой
+        assert abs(out1["net_pnl"] - out1["selection_pnl"]) > 1e-6
+        assert out5["fitness_core"] == pytest.approx(out5["martin_recency"])
+        assert out1["fitness_core"] == pytest.approx(out1["net_pnl"])
+
+    def test_selection_series_removes_the_market_leg(self):
+        from factor_portfolio.topk_sim import simulate_topk_dropout
+        from foundation.market_series import market_return
+        panel = _panel_with_market()
+        res = simulate_topk_dropout(self._factor(panel), panel, k=3, n_drop=1, fee=3e-4)
+        mkt = market_return(panel).reindex(res["net"].index).fillna(0.0)
+        sel = res["net"] - res["invested"] * mkt
+        # вклад рынка снят: корреляция селекционного ряда с рынком заметно ниже, чем у
+        # сырого пути книги
+        assert abs(sel.corr(mkt)) < abs(res["net"].corr(mkt))
+
+
+class TestP18Regularizer:
+    def test_every_variant_subtracts_the_same_term(self):
+        panel = _panel_with_market()
+        ret = panel["ret"].unstack("secid")
+        factor = ret.rolling(20, min_periods=10).sum().rank(axis=1, pct=True)
+        regs, fits = [], {}
+        for metric in ("f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin"):
+            out = _validate_with(metric, panel, factor)
+            regs.append(out["turnover_reg"])
+            fits[metric] = (out["fitness"], out["fitness_core"], out["turnover_reg"])
+        assert max(regs) - min(regs) < 1e-12          # один и тот же член у всех пяти
+        for metric, (fit, core, reg) in fits.items():
+            assert fit == pytest.approx(core - reg), metric
+
+    def test_regularizer_scales_with_turnover(self):
+        panel = _panel_with_market()
+        ret = panel["ret"].unstack("secid")
+        slow = ret.rolling(120, min_periods=60).mean().rank(axis=1, pct=True)
+        fast = ret.rank(axis=1, pct=True)
+        out_slow = _validate_with("f4_ricir", panel, slow)
+        out_fast = _validate_with("f4_ricir", panel, fast)
+        assert out_fast["turnover_reg"] > out_slow["turnover_reg"]
+
+
+class TestP3BetaResidual:
+    def test_default_target_mode_is_the_beta_residual(self):
+        from foundation.market_series import target_mode
+        assert target_mode() == "market"
+
+    def test_launch_scripts_do_not_ask_for_the_rate_mode(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        for name in ("run_alpha.sh", "postrun_alpha.sh"):
+            # только действующие строки: в комментариях старый режим назван намеренно,
+            # чтобы читатель знал, что именно заменено и почему
+            lines = [ln for ln in (root / "scripts" / name).read_text().splitlines()
+                     if not ln.lstrip().startswith("#")]
+            src = "\n".join(lines)
+            assert "ALPHA_TARGET_MODE=ruonia_excess" not in src
+            assert "ALPHA_TARGET_MODE=market" in src
+
+
 class TestP21Combiner:
     def _stage3(self):
         import importlib.util

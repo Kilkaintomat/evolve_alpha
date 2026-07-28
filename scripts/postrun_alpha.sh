@@ -61,10 +61,6 @@ EOF
 
 EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0
 BLOCK_CONSISTENCY=0; WF_LOOKBACK=""; WF_TEST=""
-# λ фитнеса tk_pnl_ulcer. run_alpha.sh передаёт его ключом, чтобы эволюция и стадии
-# постобработки считали по ОДНОМУ значению; при самостоятельном вызове берётся из
-# окружения, иначе 12.4 (калибровка на 158 сидах, exp_16).
-ULCER_LAMBDA="${ALPHA_ULCER_LAMBDA:-12.4}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
@@ -75,7 +71,6 @@ while [ $# -gt 0 ]; do
     --block-consistency) BLOCK_CONSISTENCY=1; shift ;;
     --wf-lookback)   WF_LOOKBACK="${2:-}"; shift 2 ;;
     --wf-test)       WF_TEST="${2:-}"; shift 2 ;;
-    --ulcer-lambda)  ULCER_LAMBDA="${2:-}"; shift 2 ;;
     --open-holdout)  OPEN_HOLDOUT=1; shift ;;
     --dry-run)       DRY=1; shift ;;
     -h|--help)       usage; exit 0 ;;
@@ -120,9 +115,8 @@ fi
 # этого скрипта: иначе --block-consistency судил бы кандидата на дефолтных 30-барных окнах,
 # молча разойдясь с той геометрией, на которой считался фитнес.
 COMMON_ENV=(
-  ALPHA_TARGET_MODE=ruonia_excess
+  ALPHA_TARGET_MODE=market
   ALPHA_BOOK=long
-  "ALPHA_ULCER_LAMBDA=$ULCER_LAMBDA"
   ALPHA_MAX_MDD=0.40
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   "PYTHONPATH=src:$CONTRACT"
@@ -231,7 +225,7 @@ if s2p.exists():
 if ids:
     (d / "selection_no_cluster.json").write_text(json.dumps(
         {"exp": int(n), "fitness_metric": fit, "book": "long_only",
-         "target_mode": "ruonia_excess", "stage2_book": "topk", "stage2_gates": "research_relaxed",
+         "target_mode": "market", "stage2_book": "topk", "stage2_gates": "research_relaxed",
          "no_cluster": True, "admitted": ids, "n_admitted": len(ids)}, indent=2))
     print(f"selection: {len(ids)} допущенных факторов")
 else:

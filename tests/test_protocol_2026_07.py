@@ -8,6 +8,7 @@ while legitimately different factors survive.
 from __future__ import annotations
 
 import numpy as np
+import pytest
 import pandas as pd
 
 from factor_portfolio.backtest import run_long_short
@@ -61,7 +62,7 @@ class TestExecutionLag:
 
 
 class TestFitnessCriterion:
-    def test_validate_emits_calmar_fitness_by_default(self, monkeypatch):
+    def test_default_fitness_is_f4_minus_the_regularizer(self, monkeypatch):
         import importlib
         import alpha_factors.validate as v
         monkeypatch.delenv("ALPHA_FITNESS_METRIC", raising=False)
@@ -72,19 +73,22 @@ class TestFitnessCriterion:
         factor = ret.rolling(20, min_periods=10).sum().rank(axis=1, pct=True)
         out = v.validate(panel, factor)
         assert out["is_valid"] == 1.0
-        assert out["fitness"] == out["calmar"]
+        # приспособленность = ядро варианта минус общий регуляризатор оборота (П-18)
+        assert out["fitness"] == pytest.approx(out["fitness_core"] - out["turnover_reg"])
+        assert out["fitness_core"] == pytest.approx(out["rank_icir_recency"])
 
-    def test_sharpe_switch(self, monkeypatch):
+    def test_f1_switch_scores_the_book_pnl(self, monkeypatch):
         import importlib
         import alpha_factors.validate as v
-        monkeypatch.setenv("ALPHA_FITNESS_METRIC", "sharpe")
+        monkeypatch.setenv("ALPHA_FITNESS_METRIC", "f1_net_pnl")
         monkeypatch.setenv("ALPHA_MARKET_CLEAN", "noresid")
         importlib.reload(v)
         panel = _panel(260, 8)
         ret = panel["ret"].unstack("secid")
         factor = ret.rolling(20, min_periods=10).sum().rank(axis=1, pct=True)
         out = v.validate(panel, factor)
-        assert out["fitness"] == out["sharpe"]
+        assert out["fitness_core"] == pytest.approx(out["net_pnl"])
+        assert out["fitness"] == pytest.approx(out["net_pnl"] - out["turnover_reg"])
         monkeypatch.delenv("ALPHA_FITNESS_METRIC", raising=False)
         importlib.reload(v)
 

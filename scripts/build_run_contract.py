@@ -10,8 +10,8 @@ produced 212-259 `ImportError: cannot import name 'SIGNEDPOWER'/'RSQUARE_T'/... 
 
 src/alpha_factors stays the single source of truth: validate.py and context.py are copied
 and their sha256 verified against it, and every anchor the build depends on (the
-_VALID_FITNESS set, the FITNESS section, the HELPERS line, the tk dispatch) is asserted by
-name, so a drifted source fails the build instead of silently becoming the contract a
+_VALID_FITNESS set, the FITNESS section, the HELPERS line, the fitness dispatch) is asserted
+by name, so a drifted source fails the build instead of silently becoming the contract a
 50-epoch run is scored under. The built directory carries:
 
   initial_programs -> relative symlink into src/seed_pools/<pool> (no seed file is copied),
@@ -20,9 +20,8 @@ name, so a drifted source fails the build instead of silently becoming the contr
   seed_pools/ops.py           embedded so the sandbox (python_path = problem.dir) resolves
                               the seeds' `from seed_pools.ops import ...`,
   task_description.txt        source prose with the FITNESS section of the chosen metric,
-  metrics.yaml                source card with the chosen fitness description (+ the four
-                              tk_* specs when the fitness is tk_*),
-  BUILD_INFO.json             fitness, pool, seed count, lambda, source, sha256 of the copies.
+  metrics.yaml                source card with the chosen fitness description,
+  BUILD_INFO.json             fitness, pool, seed count, source, sha256 of the copies.
 
 Rerunnable: the output directory is wiped before every build, so no stale file survives.
 
@@ -49,7 +48,6 @@ DEFAULT_SRC = REPO / "src" / "alpha_factors"
 POOLS_DIR = REPO / "src" / "seed_pools"
 OPS = POOLS_DIR / "ops.py"
 DEFAULT_OUT = REPO / "src" / "alpha_factors_run" / "default"
-DEFAULT_ULCER_LAMBDA = 12.4  # validate.py:70 (ALPHA_ULCER_LAMBDA default)
 
 # Appended to the source helper.py (verbatim from scripts/make_tk_problems.py:97-109,
 # only the first comment line retargeted at this builder).
@@ -80,227 +78,100 @@ HELPERS_LINE_NEW = ("  elementwise:               SIGN, LOG\n"
                     "                             SUMIF, HIGHDAY, LOWDAY, REGRESI\n")
 
 # --- fitness prose -----------------------------------------------------------------
-# One FITNESS section per key of validate.py's _VALID_FITNESS. Where production text
-# exists it is lifted verbatim: ricir from src/alpha_factors/task_description.txt (so
-# --fitness ricir is an identity transform), rank_ic from src/alpha_factors_exp19,
-# tk_pnl_ulcer from src/alpha_factors_exp17, tk_martin from scripts/make_tk_problems.py.
+# По одной секции FITNESS на каждый ключ _VALID_FITNESS из validate.py, то есть на каждый
+# из пяти вариантов Э-3. Тексты не содержат ничего, измеренного на окне допуска и позже
+# (П-15): ни имён выживших механизмов, ни полосы параметров, ни границы окна.
 
-FITNESS_RICIR = '''Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR minus a turnover penalty.
-Mechanics: every bar the cross-sectional Spearman correlation (RankIC) between your factor
-and the beta-residual return of bar t+2 is computed; the daily ICs are averaged with
-exponential recency weights (half-life 252 bars: the last year dominates, 2014 barely
-counts), divided by their weighted std and annualized (x sqrt(252)). From that skill score
-the harness subtracts 0.005 x the annual gross turnover of the book built from your
-ranking: a ranking that reshuffles daily burns ~0.3-0.6 of fitness, a slow one (rank
-autocorrelation >= 0.9) loses ~0.05. Fitness is measured on data THROUGH 2021 with the
-recent regime weighted most; admission is decided later on UNSEEN 2022-2023. A factor
-tuned to one old episode scores nothing where it matters.
+# --- Общая часть текста: книга, вселенная, исполнение -------------------------------
+# Один и тот же абзац у всех пяти вариантов: между ними различается ровно одна величина,
+# та, что стоит в `fitness`, и текст обязан это отражать (ограничение 7 отчёта).
+_BOOK_TEXT = """The book your ranking drives is long-only: it holds the 10 top-ranked names, swaps at most
+one name per bar (sell the worst held once it leaves the top ten, buy the best not-held),
+enters each position with an equal share that then drifts with prices, and pays 3 basis
+points on both sides of every trade. A position is additionally capped at 5% of the name's
+daily ruble turnover, so an illiquid name earns its place in the ranking but not the size.
+A name enters the cross-section only while it is liquid: median turnover of the last 60 bars
+at least 10 million rubles, at least 250 bars of history, trading on at least 90% of the last
+60 bars. Execution is T+1: the weight decided on bar t fills at the t+1 close and first earns
+the t+1->t+2 return, so a signal that dies within a day earns nothing.
 
-The book your ranking drives is dollar-neutral and CONTINUOUS: names ranked in the top
-20% of the cross-section are held long, the bottom 20% short, weight proportional to rank
-confidence (w_i = s_i / sum|s_j|, gross 1x, per-name cap 20%), the middle 60% abstains.
-BOTH tails pay: the worst-ranked names must genuinely underperform, not merely be "less
-good". Shorts pay RUONIA + 2%/yr carry on the short's market value and the FULL dividend
-on the ex-date (longs receive dividends x0.87): slow signals survive the carry, fast ones
-do not. Execution follows the ТЗ: the weight decided on bar t is filled at the t+1 price,
-so the first bar the book earns is t+2 -- a signal that dies within a day earns nothing.
-The full metric card (rank_icir_recency, signal_turnover_ann, plus the walk-forward book's
-net_pnl / sharpe / calmar / mdd and the decay/turnover axes) is reported per candidate.
-'''
+Every variant subtracts the SAME turnover regularizer, 0.005 x the annual gross turnover of
+the book built from your ranking: a ranking that reshuffles daily burns ~0.3-0.6, a slow one
+(rank autocorrelation >= 0.9) loses ~0.05. It is identical across variants, so it never
+decides which variant wins. Costs themselves are charged inside the simulator, once.
 
-FITNESS_RANK_IC = '''Primary key `fitness` = the mean out-of-sample RankIC of your factor (scaled x100). RankIC
-on a bar is the cross-sectional Spearman correlation between your factor and the T+2 forward
-BETA-RESIDUAL return: decide on bar t, fill at the t+1 close, earn the t+1->t+2 return,
-residualized against IMOEX with a 250-bar rolling beta (you are graded on stock-specific
-skill, not index exposure). Fitness is the average of that daily RankIC over the span, so
-a factor that orders the cross-section correctly EVERY bar wins. Because the ordering is
-what is scored, a monotone factor (quantile spread wide, both tails informative) beats one
-that only separates the extreme top. The library later ranks admitted factors by this same
-out-of-sample RankIC.
-'''
+The target you are graded against is the BETA-RESIDUAL return: the stock's return minus its
+own beta times the market return, beta estimated on a trailing 250-bar window and applied
+with a one-bar lag. Index exposure earns nothing; stock-specific skill does.
+The full metric card (rank_ic, rank_icir, rank_icir_recency, martin_recency,
+signal_turnover_ann, plus the book's net_pnl / sharpe / calmar / mdd and the decay and
+autocorrelation axes) is reported per candidate.
+"""
 
-FITNESS_TK_ULCER = '''Primary key `fitness` = net_pnl - {lam} * UlcerIndex of a long-only top-10 book driven by
-your ranking, measured on the WALK-FORWARD out-of-sample test windows: parameters are
-tuned on the past (70-bar train + 30-bar val), then the book is run FORWARD on the next
-30-bar block, and those out-of-sample blocks are stitched into one equity path over
-2014-2021. net_pnl is the compounded net return of that stitched OOS path; the Ulcer index
-is the root-mean-square drawdown of it. lambda = {lam} makes the drawdown penalty a LIGHT
-tiebreak (~20-30% of the median pnl): return dominates, drawdown discipline breaks ties.
-Book mechanics (qlib TopkDropoutStrategy): each bar the names are ranked by your factor;
-the book holds the 10 best and per bar makes at most ONE swap (sell the worst held once it
-leaves the top-10, buy the best not-held). Capital enters an EQUAL share at buy time and
-drifts with prices. Each trade side pays 3 bp; idle cash earns NOTHING, so staying
-invested in genuinely strong names is the only return source. Dividends accrue x0.87.
-Execution is T+1: the weight decided on bar t fills at the t+1 close and first earns the
-t+1->t+2 return; a signal that dies within a day earns nothing. Turnover is structurally
-capped (<= 1 swap/bar, ~10-bar holding), so fitness rewards RANKING QUALITY and drawdown
-discipline, not trading tricks. The library later ranks admitted factors by this same
-walk-forward OOS book fitness.
-'''
+FITNESS_F1 = ("Primary key is `fitness` = the NET PnL of the long-only top-10 book driven by your ranking,\n"
+              "minus the turnover regularizer: the cumulative compounded net return over the whole fitness\n"
+              "span, after fees. Nothing in this variant charges for volatility or drawdown, so a factor\n"
+              "that earned everything in one episode scores as high as one that earned it steadily; the\n"
+              "consistency gates at selection are what decide whether a spike counts.\n"
+              + _BOOK_TEXT)
 
-# make_tk_problems.py:117-138, verbatim.
-BOOK_TEXT = '''Mechanics of the book (qlib TopkDropoutStrategy): every bar the listed names are ranked
-by your factor (universe of 50 MOEX stocks; 32 listed on the fit window); the book always
-holds the 10 best, and per bar at most ONE swap happens --
-the worst-scored held name (once it leaves the combined top-10) is sold and the best
-not-held name is bought with the freed cash. Capital enters a position in an EQUAL share
-at buy time and then drifts with prices (no daily re-equalisation). Each trade side pays
-3 bp; idle cash earns NOTHING (no RUONIA parking), so staying invested in genuinely
-strong names is the only source of return. Dividends accrue x0.87. Execution is T+1: the
-weight decided on bar t fills at the t+1 close and first earns the t+1->t+2 return -- a
-signal that dies within a day earns nothing. The Ulcer index is the root-mean-square
-drawdown of the equity path: DEEP or LONG underwater stretches are punished
-quadratically, so high return delivered through SHALLOW, SHORT drawdowns wins. Turnover
-is structurally capped (<= 1 swap per bar, ~10-bar average holding), so fitness rewards
-RANKING QUALITY and drawdown discipline, not trading tricks.
-The full metric card (tk_martin, tk_ulcer, tk_cagr, plus the book's net_pnl / sharpe /
-calmar / mdd and the decay/turnover axes) is reported per candidate.
-'''
+FITNESS_F2 = ("Primary key is `fitness` = the mean RankIC of your factor (scaled x100), minus the turnover\n"
+              "regularizer. RankIC on a bar is the cross-sectional Spearman correlation between your factor\n"
+              "and the T+2 beta-residual forward return; fitness averages it over the span, so a factor that\n"
+              "orders the cross-section correctly EVERY bar wins. Because the ordering is what is scored, a\n"
+              "monotone factor (wide quantile spread, both tails informative) beats one that only separates\n"
+              "the extreme top.\n"
+              + _BOOK_TEXT)
 
-FITNESS_TK_MARTIN = ('Primary key is `fitness` = the MARTIN RATIO of a long-only top-10 book driven by your\n'
-                     'ranking: (annualized book return - annualized RUONIA) / Ulcer index over the whole\n'
-                     'fitness span. Beating the RUONIA cash rate through shallow drawdowns is the goal.\n'
-                     + BOOK_TEXT)
+FITNESS_F3 = ("Primary key is `fitness` = the annualized RankIC information ratio, minus the turnover\n"
+              "regularizer: the mean daily RankIC divided by its own standard deviation, x sqrt(252). A\n"
+              "factor with a small but steady edge beats one with the same average IC delivered through a\n"
+              "few violent bars. All bars weigh the same here, so an edge that worked years ago counts as\n"
+              "much as one that works now.\n"
+              + _BOOK_TEXT)
 
-# The five metrics read straight off the ТЗ walk-forward book (validate.py:464-495,
-# out["fitness"] = out[FITNESS_METRIC]). Numbers: tz_sim.py COMMISSION 0.0003,
-# PER_NAME_CAP 0.20; tz_walkforward.py MINI_TRAIN 70 / VAL_LEN 30 / MINITEST 30.
-_WF_BOOK = '''The book is the ТЗ long-only top-K book with a RUONIA cash leg: the strategy layer is
-tuned on a trailing 70-bar mini-train plus a 30-bar validation window, then the book runs
-FORWARD through the next 30-bar block, and only those forward blocks are stitched into the
-scored equity path. A factor that fits its own tuning window earns nothing here. Execution
-is T+1: the weight decided on bar t fills at the t+1 price and first earns the t+1->t+2
-return. Each traded side pays 3 bp of notional, no name exceeds 20% of equity, uninvested
-capital accrues RUONIA, and dividends accrue x0.87. Fitness is measured on data THROUGH
-2021; admission is decided later on UNSEEN 2022-2023.
-The full metric card (net_pnl / sharpe / calmar / mdd / sortino plus the IC, decay and
-turnover axes) is reported per candidate.
-'''
+FITNESS_F4 = ("Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR, minus the turnover\n"
+              "regularizer. Mechanics: the daily RankICs are averaged with exponential recency weights\n"
+              "(half-life 252 bars: the last year dominates, the first years barely count), divided by\n"
+              "their weighted std and annualized (x sqrt(252)). A factor tuned to one old episode scores\n"
+              "nothing; a factor whose edge is alive in the recent regime scores.\n"
+              + _BOOK_TEXT)
 
-FITNESS_CALMAR = ('Primary key is `fitness` = the CALMAR RATIO of the walk-forward book driven by your\n'
-                  'ranking: annualized return divided by the maximum drawdown of the stitched\n'
-                  'out-of-sample equity path. A drawdown divides the whole score, so return delivered\n'
-                  'through SHALLOW drawdowns beats a larger return bought with a 40% dip.\n'
-                  + _WF_BOOK)
-
-FITNESS_SHARPE = ('Primary key is `fitness` = the annualized SHARPE RATIO of the walk-forward book driven\n'
-                  'by your ranking: the mean daily return in excess of the RUONIA cash rate divided by\n'
-                  'its standard deviation, x sqrt(252). Upside volatility is charged the same as\n'
-                  'downside, so a smooth ranking with a modest edge outscores a jumpy one.\n'
-                  + _WF_BOOK)
-
-FITNESS_NET_PNL = ('Primary key is `fitness` = the NET PnL of the walk-forward book driven by your ranking:\n'
-                   'the cumulative compounded return of the stitched out-of-sample blocks, after fees.\n'
-                   'Nothing in the fitness charges for volatility or drawdown, so the drawdown ceiling\n'
-                   'and the cross-period consistency gates at selection decide whether a spike counts.\n'
-                   + _WF_BOOK)
-
-FITNESS_SORTINO = ('Primary key is `fitness` = the annualized SORTINO RATIO of the walk-forward book driven\n'
-                   'by your ranking: the mean return in excess of the RUONIA cash rate divided by the\n'
-                   'downside deviation (the standard deviation of the negative returns alone),\n'
-                   'x sqrt(252). Upside jumps are free; losing days are what the denominator counts.\n'
-                   + _WF_BOOK)
-
-# validate.py:420-438 (_recency_martin, MARTIN_BLOCK 126, MARTIN_HALFLIFE_BLOCKS 2.0,
-# MARTIN_LAMBDA_D 0.5, TURNOVER_PENALTY 0.005).
-FITNESS_MARTIN = '''Primary key is `fitness` = the recency-weighted MARTIN RATIO of the tail-signal overlay,
-minus a dispersion penalty and a turnover penalty. Mechanics: your ranking becomes a
-continuous dollar-neutral overlay (top tail long, bottom tail short, weight proportional to
-rank confidence, gross 1x, per-name cap 20%); its net returns are cut into 126-bar
-half-year blocks; the Martin ratio of each block (annualized return over the Ulcer index of
-that block) is averaged with exponential recency weights (half-life 2 blocks, so the last
-year dominates). From that score the harness subtracts 0.5 x the recency-weighted standard
-deviation of the block ratios and 0.005 x the annual gross turnover of the same book. A
-factor whose whole score sits in one half-year block gives it back through the dispersion
-term, and a ranking that reshuffles daily gives it back through the turnover term.
-Execution is T+1 and each traded side pays 3 bp. Fitness is measured on data THROUGH 2021;
-admission is decided later on UNSEEN 2022-2023. The full metric card (martin_recency,
-signal_turnover_ann, plus the walk-forward book's net_pnl / sharpe / calmar / mdd and the
-decay/turnover axes) is reported per candidate.
-'''
+FITNESS_F5 = ("Primary key is `fitness` = the recency-weighted MARTIN RATIO of the SELECTION series of the\n"
+              "book, minus a dispersion penalty and the turnover regularizer. The selection series is the\n"
+              "book's daily path with its market part removed (the invested fraction times the market\n"
+              "return), so what is scored is the contribution of your RANKING, not the market the book is\n"
+              "riding. That series is cut into 126-bar half-year blocks; the Martin ratio of each block\n"
+              "(annualized return over the Ulcer index of that block) is averaged with exponential recency\n"
+              "weights (half-life 2 blocks), and the recency-weighted dispersion of the block ratios is\n"
+              "subtracted. High return delivered through SHALLOW drawdowns, repeated across blocks, wins;\n"
+              "a score that sits in one lucky half-year is given back through the dispersion term.\n"
+              + _BOOK_TEXT)
 
 FITNESS_TEXT = {
-    "ricir": FITNESS_RICIR,
-    "rank_ic": FITNESS_RANK_IC,
-    "tk_pnl_ulcer": FITNESS_TK_ULCER,
-    "tk_martin": FITNESS_TK_MARTIN,
-    "calmar": FITNESS_CALMAR,
-    "sharpe": FITNESS_SHARPE,
-    "net_pnl": FITNESS_NET_PNL,
-    "sortino": FITNESS_SORTINO,
-    "martin": FITNESS_MARTIN,
+    "f1_net_pnl": FITNESS_F1,
+    "f2_ic": FITNESS_F2,
+    "f3_icir": FITNESS_F3,
+    "f4_ricir": FITNESS_F4,
+    "f5_martin": FITNESS_F5,
 }
 
 # --- metrics.yaml fitness descriptions ---------------------------------------------
-# One quoted YAML scalar per key; substituted into the `fitness:` spec. The ricir entry is
-# the current line of src/alpha_factors/metrics.yaml:7 verbatim (identity round-trip).
-METRICS_FIT_RICIR = ('"Primary fitness: metric named by the launch flag — ricir mode (exp_11): annualized '
-                     'recency-weighted RankICIR (half-life 252 bars) MINUS 0.005 x annual turnover; martin '
-                     'mode (exp_12): recency-weighted Martin ratio (annualized return / Ulcer index of the '
-                     'honest tail-signal overlay per half-year block, recent year dominates) MINUS a '
-                     'dispersion penalty MINUS 0.005 x annual turnover — high return delivered through '
-                     'SHALLOW drawdowns consistently wins; legacy: Calmar | Sharpe | RankIC x100 | net PnL"')
-
 METRICS_FIT = {
-    "ricir": METRICS_FIT_RICIR,
-    "rank_ic": ('"Primary fitness (rank_ic): mean per-bar cross-sectional Spearman IC of the factor against '
-                'the T+2 beta-residual forward return, scaled x100. Ranking skill on every bar; no book, no fees."'),
-    "tk_pnl_ulcer": ('"Primary fitness (tk_pnl_ulcer): net_pnl - lambda*Ulcer of the long-only top-10/drop-1 '
-                     'book on the walk-forward FORWARD segments (lambda={lam}, light penalty: pnl dominates, '
-                     'drawdown depth/length tiebreaks); 3bp per trade side, no cash yield, T+1 fills."'),
-    "tk_martin": ('"Primary fitness (tk_martin): Martin ratio of the long-only top-10/drop-1 daily book '
-                  '-- (annualized return - annualized RUONIA)/Ulcer index; 3bp per trade side, no cash '
-                  'yield, T+1 fills. High return through SHALLOW, SHORT drawdowns wins."'),
-    "calmar": ('"Primary fitness (calmar): annualized return over max drawdown of the ТЗ walk-forward book '
-               '(70/30/30 windows, forward segments only, 3bp per side, T+1 fills, RUONIA on idle cash)."'),
-    "sharpe": ('"Primary fitness (sharpe): annualized Sharpe of the ТЗ walk-forward book, mean daily return '
-               'in excess of RUONIA over its standard deviation x sqrt(252)."'),
-    "net_pnl": ('"Primary fitness (net_pnl): cumulative compounded net return of the ТЗ walk-forward book '
-                'over the stitched forward segments; volatility and drawdown are unpriced here."'),
-    "sortino": ('"Primary fitness (sortino): annualized Sortino of the ТЗ walk-forward book, mean excess '
-                'return over RUONIA divided by the downside deviation."'),
-    "martin": ('"Primary fitness (martin): recency-weighted Martin ratio of the tail-signal overlay over '
-               '126-bar blocks (half-life 2 blocks) MINUS 0.5 x the block dispersion MINUS 0.005 x annual '
-               'turnover."'),
+    "f1_net_pnl": ('"Primary fitness (f1_net_pnl): cumulative compounded net return of the long-only '
+                   'top-10/drop-1 book MINUS 0.005 x annual turnover; volatility and drawdown are '
+                   'unpriced here, this is the control variant."'),
+    "f2_ic": ('"Primary fitness (f2_ic): mean per-bar cross-sectional Spearman IC of the factor against '
+              'the T+2 beta-residual forward return, scaled x100, MINUS 0.005 x annual turnover."'),
+    "f3_icir": ('"Primary fitness (f3_icir): annualized RankIC information ratio (mean daily RankIC over '
+                'its own standard deviation, x sqrt(252)) MINUS 0.005 x annual turnover; every bar weighs '
+                'the same."'),
+    "f4_ricir": ('"Primary fitness (f4_ricir): annualized RECENCY-weighted RankICIR (half-life 252 bars) '
+                 'MINUS 0.005 x annual turnover; the recent regime dominates."'),
+    "f5_martin": ('"Primary fitness (f5_martin): recency-weighted Martin ratio of the book SELECTION series '
+                  '(book path net of the invested fraction times the market return) over 126-bar blocks '
+                  'MINUS the block dispersion MINUS 0.005 x annual turnover."'),
 }
-
-# make_tk_problems.py:154-188, verbatim: the four specs validate.py's tk card needs.
-# tk_ruonia_cagr and tk_swaps are emitted but unspecified, which EnsureMetricsStage tolerates.
-TK_METRIC_SPECS = '''  tk_martin:
-    description: "Martin ratio of the top-10/drop-1 book: (CAGR - RUONIA CAGR) / Ulcer index"
-    decimals: 3
-    is_primary: false
-    higher_is_better: true
-    lower_bound: -50.0
-    upper_bound: 50.0
-    include_in_prompts: true
-    significant_change: 0.05
-    sentinel_value: -100.0
-  tk_ulcer:
-    description: "Ulcer index of the book equity path (RMS drawdown, return fraction): lower = shallower/shorter drawdowns"
-    decimals: 4
-    is_primary: false
-    higher_is_better: false
-    lower_bound: 0.0
-    upper_bound: 1.0
-    include_in_prompts: true
-  tk_cagr:
-    description: "Annualized compounded return of the top-10/drop-1 book (fraction)"
-    decimals: 4
-    is_primary: false
-    higher_is_better: true
-    lower_bound: -1.0
-    upper_bound: 10.0
-    include_in_prompts: true
-  tk_turnover_ann:
-    description: "Annualized traded notional of the book (fraction of equity per year; hard-capped by the 1-swap/day rule)"
-    decimals: 2
-    is_primary: false
-    higher_is_better: false
-    lower_bound: 0.0
-    upper_bound: 100.0
-    include_in_prompts: true
-'''
 
 
 def _sha256(path: Path) -> str:
@@ -372,8 +243,7 @@ def _wipe(out: Path, src: Path) -> None:
         out.unlink()
 
 
-def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
-                   ulcer_lambda: float) -> dict:
+def build_contract(*, fitness: str, pool: str, out: Path, src: Path) -> dict:
     """Build the problem directory and return its manifest (also written as BUILD_INFO.json)."""
     src, out = Path(src), Path(out)
 
@@ -408,12 +278,13 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         shutil.copy2(source, out / name)
         if _sha256(source) != _sha256(out / name):
             raise SystemExit(f"{name}: sha256 mismatch after copy")
-    if fitness.startswith("tk_"):
-        v = (out / "validate.py").read_text()
-        for anchor in ("TK_MODE", "_tk_card_from_wf", 'FITNESS_METRIC == "tk_martin"'):
-            if anchor not in v:
-                raise SystemExit(f"validate.py: tk dispatch missing (source drifted), "
-                                 f"anchor {anchor!r} not found")
+    # Диспетчер приспособленности обязан быть на месте: контракт называет вариант, а
+    # считает его validate.py, и расхождение между ними тихо оптимизировало бы не то.
+    v = (out / "validate.py").read_text()
+    for anchor in ("fitness_core = {", "turnover_reg", f'"{fitness}"'):
+        if anchor not in v:
+            raise SystemExit(f"validate.py: fitness dispatch missing (source drifted), "
+                             f"anchor {anchor!r} not found")
 
     # 6. helper.py = source helper + the pool-operator re-exports
     helper_src = src / "helper.py"
@@ -438,10 +309,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     m = re.search(r"(?ms)^FITNESS\n(.*?)(?=^Selection later applies)", t)
     if not m:
         raise SystemExit("task_description.txt: FITNESS anchor missing")
-    lam = f"{ulcer_lambda:g}"
     body = FITNESS_TEXT[fitness]
-    if "{lam}" in body:
-        body = body.format(lam=lam)
     t = t[:m.start(1)] + body + t[m.end(1):]
     if HELPERS_LINE_OLD not in t:
         raise SystemExit("task_description.txt: HELPERS anchor missing "
@@ -457,22 +325,16 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
          + rest)
     (out / "task_description.txt").write_text(t)
 
-    # 9. metrics.yaml: fitness description (+ tk_* specs in tk mode)
+    # 9. metrics.yaml: описание приспособленности выбранного варианта
     y_src = src / "metrics.yaml"
     if not y_src.is_file():
         raise SystemExit(f"metrics.yaml not found in {src}")
     y = y_src.read_text()
     desc = METRICS_FIT[fitness]
-    if "{lam}" in desc:
-        desc = desc.format(lam=lam)
     y, n_sub = re.subn(r'(?m)^(  fitness:\n    description: ).*$',
                        lambda mo: mo.group(1) + desc, y, count=1)
     if n_sub != 1:
         raise SystemExit("metrics.yaml: fitness description anchor missing")
-    if fitness.startswith("tk_"):
-        if "tk_martin:" in y:
-            raise SystemExit("metrics.yaml: tk_martin spec already present in the source")
-        y = y.rstrip("\n") + "\n" + TK_METRIC_SPECS
     (out / "metrics.yaml").write_text(y)
 
     # 10. manifest
@@ -482,7 +344,6 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         "fitness": fitness,
         "pool": pool,
         "n_seeds": n_seeds,
-        "ulcer_lambda": float(ulcer_lambda),
         "src": str(src),
         "sha256": {
             "validate.py": _sha256(src / "validate.py"),
@@ -506,11 +367,9 @@ def main() -> int:
                     help=f"output problem directory (default: {DEFAULT_OUT})")
     ap.add_argument("--src", default=str(DEFAULT_SRC),
                     help=f"source contract directory (default: {DEFAULT_SRC})")
-    ap.add_argument("--ulcer-lambda", type=float, default=DEFAULT_ULCER_LAMBDA,
-                    help=f"lambda of the tk_pnl_ulcer fitness (default: {DEFAULT_ULCER_LAMBDA})")
     a = ap.parse_args()
     man = build_contract(fitness=a.fitness, pool=a.seeds, out=Path(a.out),
-                         src=Path(a.src), ulcer_lambda=a.ulcer_lambda)
+                         src=Path(a.src))
     print(f"OK: {a.out} (fitness={man['fitness']}, pool={man['pool']}, "
           f"{man['n_seeds']} seeds symlinked, ops embedded)")
     return 0

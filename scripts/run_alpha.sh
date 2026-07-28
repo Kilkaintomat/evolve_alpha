@@ -252,7 +252,6 @@ if [ "$ASKED" = 1 ] && [ "$DRY" != 1 ]; then
   esac
 fi
 
-LAMBDA="${ALPHA_ULCER_LAMBDA:-12.4}"
 CONTRACT="$B/src/alpha_factors_run/$NAME"
 RUNTIME="$B/.redis_runtime_$NAME"
 RUN_LOG="experiments/logs/${NAME}_run.log"
@@ -280,7 +279,7 @@ fi
 
 # --- контракт ----------------------------------------------------------------------
 BUILD_CMD=("$PYBIN" scripts/build_run_contract.py --fitness "$FIT" --seeds "$SEEDS"
-           --out "$CONTRACT" --ulcer-lambda "$LAMBDA")
+           --out "$CONTRACT")
 
 # --- свободный порт redis ----------------------------------------------------------
 pick_port(){ # печатает первый свободный порт 6400..6499
@@ -319,9 +318,12 @@ fi
 # --model уходит только переменной окружения: id со слэшем не становится токеном команды.
 RUN_ENV=(
   "ALPHA_FITNESS_METRIC=$FIT"
-  ALPHA_TARGET_MODE=ruonia_excess
+  # Цель предсказания это бета-резидуал по индивидуальной бете (П-3). Прежний режим
+  # ALPHA_TARGET_MODE=ruonia_excess вычитал ставку, одинаковую для всех бумаг дня, то есть
+  # сдвигал кросс-секцию на константу: к такому сдвигу и Спирмен, и Пирсон инвариантны
+  # точно, значит режим был тождествен работе без очистки вообще.
+  ALPHA_TARGET_MODE=market
   ALPHA_BOOK=long
-  "ALPHA_ULCER_LAMBDA=$LAMBDA"
   "ALPHA_LLM_MODEL=$MODEL"
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   PYTHONPATH=src
@@ -339,10 +341,6 @@ RUN_ARGV=(
 POSTRUN_ARGV=(
   bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
-  # λ передаётся явно: раньше он дефолтился к 12.4 независимо в обоих скриптах, и прогон
-  # с нестандартным ALPHA_ULCER_LAMBDA мог считать фитнес по одному значению, а стадии
-  # постобработки по другому.
-  --ulcer-lambda "$LAMBDA"
 )
 # Автоподключение гейта устойчивости по тест-окнам снято вместе с ключом --walkforward
 # (причины в блоке выше). Чтобы прогнать отбор с этим гейтом, постобработка вызывается

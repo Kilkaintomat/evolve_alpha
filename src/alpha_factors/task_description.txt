@@ -3,12 +3,12 @@ TASK: SINGLE-STOCK ALPHA FACTOR (MOEX, DAILY BARS)
 OBJECTIVE
 Write the body of `entrypoint(panel)` that returns one continuous cross-sectional alpha factor:
 a real number per security per bar. The factor ranks stocks by expected relative performance.
-Only the cross-sectional ordering pays: the harness longs your top-K and shorts your bottom-K
-(a long-only mode exists behind a launch flag) and scores that book. IC diagnostics are
-additionally computed against beta-residual (vs IMOEX) forward returns. You return the factor
-matrix, not a discrete signal; the factor body cannot see the future and cannot tune the
-metric. Both tails of your ranking matter: the worst-ranked names should genuinely
-underperform, not merely be "less good".
+Only the cross-sectional ordering pays: the harness holds the top-ranked names in a long-only
+book and scores it, and it measures the rank correlation of your factor with the beta-residual
+forward return. You return the factor matrix, not a discrete signal; the factor body cannot see
+the future and cannot tune the metric. Both tails of your ranking matter: the worst-ranked
+names should genuinely underperform, not merely be "less good", because a beta-neutral
+long-short book over the same ranking is reported alongside.
 
 INPUT
 panel: pandas DataFrame, MultiIndex (begin, secid), daily bars, past-only by construction. Unstack
@@ -27,57 +27,66 @@ a column to a wide (begin x secid) frame, transform it, and return the wide fact
   mkt_ret     IMOEX daily return (use for beta and residual factors)
   usdrub, ruonia, brent   exogenous context (FX, risk-free rate, oil), same value across names
 
+A name enters the cross-section on a bar only if it is liquid there: median ruble turnover of
+the last 60 bars at least 10 million, at least 250 bars of history, and trading on at least 90%
+of the last 60 bars. Membership is recomputed every bar, so names enter and leave; your factor
+may return NaN for a name and abstain.
+
 OUTPUT
 A wide pandas DataFrame indexed by begin with secid columns (or a (begin, secid) Series): the
 factor value for every bar. NaN abstains on that name and bar. The value on the last bar is the
 live decision; earlier bars let the world model measure the factor over time.
 
 FITNESS
-Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR minus a turnover penalty.
+Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR minus a turnover regularizer.
 Mechanics: every bar the cross-sectional Spearman correlation (RankIC) between your factor
 and the beta-residual return of bar t+2 is computed; the daily ICs are averaged with
-exponential recency weights (half-life 252 bars: the last year dominates, 2014 barely
-counts), divided by their weighted std and annualized (x sqrt(252)). From that skill score
-the harness subtracts 0.005 x the annual gross turnover of the book built from your
+exponential recency weights (half-life 252 bars: the last year dominates, the first years
+barely count), divided by their weighted std and annualized (x sqrt(252)). From that skill
+score the harness subtracts 0.005 x the annual gross turnover of the book built from your
 ranking: a ranking that reshuffles daily burns ~0.3-0.6 of fitness, a slow one (rank
-autocorrelation >= 0.9) loses ~0.05. Fitness is measured on data THROUGH 2021 with the
-recent regime weighted most; admission is decided later on UNSEEN 2022-2023. A factor
-tuned to one old episode scores nothing where it matters.
+autocorrelation >= 0.9) loses ~0.05. The same regularizer enters every fitness variant, so it
+never decides which variant wins.
 
-The book your ranking drives is dollar-neutral and CONTINUOUS: names ranked in the top
-20% of the cross-section are held long, the bottom 20% short, weight proportional to rank
-confidence (w_i = s_i / sum|s_j|, gross 1x, per-name cap 20%), the middle 60% abstains.
-BOTH tails pay: the worst-ranked names must genuinely underperform, not merely be "less
-good". Shorts pay RUONIA + 2%/yr carry on the short's market value and the FULL dividend
-on the ex-date (longs receive dividends x0.87): slow signals survive the carry, fast ones
-do not. Execution follows the ТЗ: the weight decided on bar t is filled at the t+1 price,
-so the first bar the book earns is t+2 -- a signal that dies within a day earns nothing.
-The full metric card (rank_icir_recency, signal_turnover_ann, plus the walk-forward book's
-net_pnl / sharpe / calmar / mdd and the decay/turnover axes) is reported per candidate.
-Selection later applies Newey-West t-stat gates on the unseen years, collapses AST
+The target you are graded against is the BETA-RESIDUAL return: the stock's return minus its own
+beta times the market return, with beta estimated on a trailing 250-bar window and applied with
+a one-bar lag. Index exposure earns nothing; stock-specific skill does.
+
+The book your ranking drives is long-only: it holds the 10 top-ranked names, swaps at most one
+name per bar (sell the worst held once it leaves the top ten, buy the best not-held), enters
+each position with an equal share that then drifts with prices, and pays 3 basis points on
+both sides of every trade. A position is additionally capped at 5% of the name's daily ruble
+turnover, so an illiquid name earns its place in the ranking but not the size. Execution
+follows the ТЗ: the weight decided on bar t is filled at the t+1 close, so the first bar the
+book earns is t+2 -- a signal that dies within a day earns nothing.
+
+The full metric card (rank_ic, rank_icir, rank_icir_recency, martin_recency,
+signal_turnover_ann, plus the book's net_pnl / sharpe / calmar / mdd and the decay and
+autocorrelation axes) is reported per candidate.
+
+Selection later applies Newey-West t-stat gates on data the fitness never saw, collapses AST
 near-clones, and admits at most ONE member of any correlated family into the final
 library: a copy may sit in today's archive, but it cannot add a second slot at the end.
 Change the mechanism, not the spelling.
 
 Admission also demands consistency ACROSS TIME: the candidate must not lose money over the
 fitness span as a whole, and the sign of its predictive relation must hold in most calendar
-years through the unseen validation years. A factor whose whole PnL sits in one episode or
-one rate regime is rejected at selection, however spectacular its headline fitness. Prefer
-mechanisms with a behavioral or structural reason to persist (investor habits, slow
-information diffusion, microstructure frictions) over patterns mined from one market phase;
-ask of every candidate "why would this still work in a year nothing like the last one?".
+years. A factor whose whole PnL sits in one episode or one rate regime is rejected at
+selection, however spectacular its headline fitness. Prefer mechanisms with a behavioral or
+structural reason to persist (investor habits, slow information diffusion, microstructure
+frictions) over patterns mined from one market phase; ask of every candidate "why would this
+still work in a year nothing like the last one?".
 
-DEPRECATED (saturated families — measured on the finished exp_9, do not add more)
+DEPRECATED (saturated families — do not add more)
 These mechanism families already have hundreds of evaluated members; the archive keeps at
 most one representative of each, a clone gate rejects near-duplicates BEFORE evaluation
 (clone_rejected=1), and the niche axis style_max_corr forces all members of one family to
 compete for a single archive cell. Adding another variant of these scores NOTHING:
   * residual/plain momentum re-weightings (12-1, 6-1, any window blend of past returns,
-    beta-residualized or not) — 79 of 246 exp_9 elites were near-clones of this family;
+    beta-residualized or not);
   * short-term reversal re-spellings (1-5-21 day return flips);
-  * multi-component blends of the above with hand-tuned weights (0.3/0.2/0.2/...) —
-    the whole family anti-predicted the unseen years;
-  * one-day signals of any mechanism (die on the t+1 fill and turnover costs).
+  * multi-component blends of the above with hand-tuned weights (0.3/0.2/0.2/...);
+  * one-day signals of any mechanism (they die on the t+1 fill and the turnover costs).
 A NEW mechanism = different data fields or a different anomaly logic, not new windows,
 new weights, or a new spelling of ranks over past returns.
 
@@ -100,22 +109,6 @@ Underexplored directions, pick one and commit to its mechanism:
     trend of that macro series (regime flips are allowed and encouraged);
   * cross-sectional lead-lag: beta to the LAGGED market return times today's market move;
   * interactions of two WEAK mechanisms often beat a third variant of one strong mechanism.
-
-EVIDENCE (what has actually survived honest unseen-years gates so far)
-Survivors share a shape: SLOW and SMOOTH (rank autocorrelation >= 0.9, windows 40-90 bars),
-profitable in most years, one legible mechanism. Confirmed survivors: signed trend quality
-(R^2 of the log-price path against time x sign of the slope, ~63 bars), its market-residual
-cousin (beta-residualize returns, cumsum into a residual price path, same trend test), and a
-multi-window volume/value/turnover surge blend (short EMA over long EMA). Confirmed failures,
-measured on the finished exp_9 (162 candidates): the fitness-span TOP of the old
-Calmar-fitness archive ANTI-predicted the unseen years (Spearman -0.30 against later ICIR;
-its best decile had the WORST subsequent IC), and any one-day signal dies on the t+1 fill
-plus turnover costs. What DID carry forward: recent-window ranking skill — recency-weighted
-RankICIR through 2021 predicted 2022-2023 quality at rho +0.59. That is exactly what the
-current fitness measures, so climb it honestly: recent, repeatable cross-sectional skill
-with low churn. Copying a survivor adds nothing (clone filters collapse the family);
-matching its TEMPO — slow, smooth, every-year — with a DIFFERENT mechanism is the winning
-move.
 
 HELPERS
 Available via `from helper import *`:
@@ -141,6 +134,7 @@ CONSTRAINTS
 HINTS
 Known anomalies expressible here: momentum (slow), short-term reversal (fast), low volatility, low
 beta, distance to the rolling high, MAX-daily-return lottery (negative), dividend yield, and their
-residual (beta-neutral) versions. In a long-short book negative anomalies (lottery MAX,
-high-beta junk) monetize directly through the short leg; mind the short carry -- slow
-signals survive RUONIA+2% and full dividends, one-day signals do not.
+residual (beta-neutral) versions. A negative anomaly (lottery MAX, high-beta junk) still pays in a
+long-only book through what it keeps you OUT of, and pays directly in the beta-neutral book that
+is reported next to it; slow signals survive the fill lag and the turnover costs, one-day signals
+do not.

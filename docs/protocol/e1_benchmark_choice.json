@@ -1,0 +1,30 @@
+{
+  "pool": "alpha_448",
+  "n_factors": 443,
+  "window_a": [
+    "2014-01-06",
+    "2019-12-26"
+  ],
+  "window_b": [
+    "2020-01-03",
+    "2022-12-28"
+  ],
+  "providers": {
+    "imoex": {
+      "transfer_spearman": 0.304410445150216,
+      "transfer_pvalue": 5.950973024393252e-11,
+      "mean_abs_ic_a": 0.008604369750946918,
+      "mean_abs_ic_b": 0.01137035127184216,
+      "mean_icir_a": 0.007618352816010582
+    },
+    "synthetic_ew": {
+      "transfer_spearman": 0.15695034536633204,
+      "transfer_pvalue": 0.0009175640734279464,
+      "mean_abs_ic_a": 0.009144298710374294,
+      "mean_abs_ic_b": 0.011810661847407035,
+      "mean_icir_a": 0.006425369531362045
+    }
+  },
+  "winner": "imoex",
+  "margin": 0.14746009978388394
+}

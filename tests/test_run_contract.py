@@ -35,13 +35,12 @@ POOLS = REPO / "src" / "seed_pools"
 FITNESS_RE = re.compile(r"(?ms)^FITNESS\n(.*?)(?=^Selection later applies)")
 
 
-def _build(tmp_path: Path, fitness: str = "rank_ic", pool: str = "alpha101",
-           ulcer_lambda: float = 12.4, name: str = "contract") -> Path:
+def _build(tmp_path: Path, fitness: str = "f2_ic", pool: str = "alpha101",
+           name: str = "contract") -> Path:
     """Build into tmp_path. alpha101 keeps pool traversal cheap; seeds are symlinked
     anyway, so the pool size costs nothing either way."""
     out = tmp_path / name
-    brc.build_contract(fitness=fitness, pool=pool, out=out, src=SRC,
-                       ulcer_lambda=ulcer_lambda)
+    brc.build_contract(fitness=fitness, pool=pool, out=out, src=SRC)
     return out
 
 
@@ -59,11 +58,14 @@ def _fitness_body(task_description: Path) -> str:
 
 
 class TestFitnessProse:
-    def test_ricir_body_round_trips(self, tmp_path):
-        """--fitness ricir is an identity transform on the FITNESS body of the source."""
-        out = _build(tmp_path, fitness="ricir")
-        assert _fitness_body(out / "task_description.txt") == \
-            _fitness_body(SRC / "task_description.txt")
+    def test_f4_body_matches_the_source_intent(self, tmp_path):
+        """Базовый текст файла описывает f4, поэтому его сборка не меняет смысла секции."""
+        out = _build(tmp_path, fitness="f4_ricir")
+        body = _fitness_body(out / "task_description.txt")
+        src_body = _fitness_body(SRC / "task_description.txt")
+        for marker in ("RECENCY-WEIGHTED RankICIR", "half-life 252 bars",
+                       "turnover regularizer"):
+            assert marker in body and marker in src_body
 
     def test_tables_carry_exactly_the_valid_fitness_keys(self):
         """Drift in either direction between validate.py and the prose tables fails."""
@@ -117,10 +119,11 @@ class TestAssembly:
             assert brc._sha256(out / name) == brc._sha256(SRC / name)
 
     def test_build_info_records_the_source_hashes(self, tmp_path):
-        out = _build(tmp_path, fitness="tk_pnl_ulcer", ulcer_lambda=7.5)
+        out = _build(tmp_path, fitness="f5_martin")
         man = json.loads((out / "BUILD_INFO.json").read_text())
         assert man["pool"] == "alpha101" and man["n_seeds"] == 101
-        assert man["ulcer_lambda"] == 7.5
+        assert man["fitness"] == "f5_martin"
+        assert "ulcer_lambda" not in man
         assert man["sha256"]["validate.py"] == brc._sha256(SRC / "validate.py")
         assert man["sha256"]["ops.py"] == brc._sha256(POOLS / "ops.py")
 
@@ -154,28 +157,33 @@ class TestAssembly:
 
 
 class TestMetricsCard:
-    def test_tk_specs_appended_for_a_tk_fitness(self, tmp_path):
-        y = (_build(tmp_path, fitness="tk_pnl_ulcer") / "metrics.yaml").read_text()
-        for key in ("tk_martin:", "tk_ulcer:", "tk_cagr:", "tk_turnover_ann:"):
-            assert key in y, key
-        assert "tk_ruonia_cagr:" not in y  # emitted by validate.py, deliberately unspecified
-
-    def test_non_tk_fitness_leaves_no_tk_key(self, tmp_path):
-        y = (_build(tmp_path, fitness="rank_ic") / "metrics.yaml").read_text()
-        assert "tk_" not in y
+    def test_no_tk_specs_survive(self, tmp_path):
+        """П-1: контур tk удалён вместе с членом Ulcer, его специй в карте быть не может."""
+        for fitness in sorted(brc.FITNESS_TEXT):
+            y = (_build(tmp_path, fitness=fitness, name=f"m_{fitness}")
+                 / "metrics.yaml").read_text()
+            assert "tk_" not in y and "ulcer_lambda" not in y
 
     def test_fitness_description_is_replaced(self, tmp_path):
-        y = (_build(tmp_path, fitness="rank_ic") / "metrics.yaml").read_text()
+        y = (_build(tmp_path, fitness="f2_ic") / "metrics.yaml").read_text()
         m = re.search(r'(?m)^  fitness:\n    description: (.*)$', y)
-        assert m and "rank_ic" in m.group(1)
+        assert m and "f2_ic" in m.group(1)
 
-    def test_ulcer_lambda_reaches_the_prose(self, tmp_path):
-        out = _build(tmp_path, fitness="tk_pnl_ulcer", ulcer_lambda=7.5)
-        body = _fitness_body(out / "task_description.txt")
-        assert "net_pnl - 7.5 * UlcerIndex" in body
-        assert "lambda = 7.5" in body
-        assert "12.4" not in body
-        assert "lambda=7.5" in (out / "metrics.yaml").read_text()
+    def test_every_variant_states_the_shared_regularizer(self, tmp_path):
+        """П-18: регуляризатор оборота назван во всех пяти текстах одинаково."""
+        for fitness in sorted(brc.FITNESS_TEXT):
+            body = _fitness_body(_build(tmp_path, fitness=fitness, name=f"r_{fitness}")
+                                 / "task_description.txt")
+            assert "turnover regularizer" in body
+            assert "0.005 x the annual gross turnover" in body
+
+    def test_prose_carries_no_gate_window_measurement(self, tmp_path):
+        """П-15: в описании задачи нет ничего, измеренного на окне допуска и позже."""
+        for fitness in sorted(brc.FITNESS_TEXT):
+            t = (_build(tmp_path, fitness=fitness, name=f"p_{fitness}")
+                 / "task_description.txt").read_text()
+            for banned in ("2022", "2023", "2024", "UNSEEN", "rho +0.59", "EVIDENCE"):
+                assert banned not in t, (fitness, banned)
 
 
 class TestRebuild:
@@ -183,25 +191,23 @@ class TestRebuild:
         out = _build(tmp_path)
         stray = out / "stale_from_a_previous_run.py"
         stray.write_text("# left over\n")
-        _build(tmp_path, fitness="ricir")
+        _build(tmp_path, fitness="f4_ricir")
         assert not stray.exists()
         assert (out / "BUILD_INFO.json").is_file()
-        assert json.loads((out / "BUILD_INFO.json").read_text())["fitness"] == "ricir"
+        assert json.loads((out / "BUILD_INFO.json").read_text())["fitness"] == "f4_ricir"
 
     def test_refuses_to_wipe_a_directory_it_did_not_build(self, tmp_path):
         out = tmp_path / "not_a_contract"
         out.mkdir()
         (out / "important.py").write_text("# hand-written\n")
         with pytest.raises(SystemExit) as e:
-            brc.build_contract(fitness="ricir", pool="alpha101", out=out, src=SRC,
-                               ulcer_lambda=12.4)
+            brc.build_contract(fitness="f4_ricir", pool="alpha101", out=out, src=SRC)
         assert "BUILD_INFO.json" in str(e.value)
         assert (out / "important.py").is_file()
 
     def test_refuses_to_wipe_the_source(self, tmp_path):
         with pytest.raises(SystemExit) as e:
-            brc.build_contract(fitness="ricir", pool="alpha101", out=SRC, src=SRC,
-                               ulcer_lambda=12.4)
+            brc.build_contract(fitness="f4_ricir", pool="alpha101", out=SRC, src=SRC)
         assert "refusing to wipe" in str(e.value)
         assert (SRC / "validate.py").is_file()
 
@@ -212,15 +218,14 @@ class TestDriftDetection:
             _build(tmp_path, fitness="bogus")
         msg = str(e.value)
         assert "bogus" in msg
-        assert "tk_pnl_ulcer" in msg and "ricir" in msg
+        assert "f4_ricir" in msg and "f5_martin" in msg
 
     def test_missing_valid_fitness_anchor(self, tmp_path):
         src = _src_copy(tmp_path)
         v = src / "validate.py"
         v.write_text(v.read_text().replace("_VALID_FITNESS = {", "_FITNESS_SET = {", 1))
         with pytest.raises(SystemExit) as e:
-            brc.build_contract(fitness="ricir", pool="alpha101", out=tmp_path / "c",
-                               src=src, ulcer_lambda=12.4)
+            brc.build_contract(fitness="f4_ricir", pool="alpha101", out=tmp_path / "c", src=src)
         assert "_VALID_FITNESS anchor missing" in str(e.value)
 
     def test_missing_fitness_section_anchor(self, tmp_path):
@@ -228,8 +233,7 @@ class TestDriftDetection:
         td = src / "task_description.txt"
         td.write_text(td.read_text().replace("\nFITNESS\n", "\nSCORING\n", 1))
         with pytest.raises(SystemExit) as e:
-            brc.build_contract(fitness="ricir", pool="alpha101", out=tmp_path / "c",
-                               src=src, ulcer_lambda=12.4)
+            brc.build_contract(fitness="f4_ricir", pool="alpha101", out=tmp_path / "c", src=src)
         assert "FITNESS anchor missing" in str(e.value)
 
     def test_missing_helpers_anchor(self, tmp_path):
@@ -237,20 +241,20 @@ class TestDriftDetection:
         td = src / "task_description.txt"
         td.write_text(td.read_text().replace(brc.HELPERS_LINE_OLD, "  elementwise: SIGN\n", 1))
         with pytest.raises(SystemExit) as e:
-            brc.build_contract(fitness="ricir", pool="alpha101", out=tmp_path / "c",
-                               src=src, ulcer_lambda=12.4)
+            brc.build_contract(fitness="f4_ricir", pool="alpha101", out=tmp_path / "c", src=src)
         assert "HELPERS anchor missing" in str(e.value)
 
-    def test_missing_tk_dispatch(self, tmp_path):
+    def test_missing_fitness_dispatch(self, tmp_path):
         src = _src_copy(tmp_path)
         v = src / "validate.py"
-        v.write_text(v.read_text().replace("_tk_card_from_wf", "_tk_card_dropped"))
+        v.write_text(v.read_text().replace("fitness_core = {", "core_values = {"))
         with pytest.raises(SystemExit) as e:
-            brc.build_contract(fitness="tk_martin", pool="alpha101", out=tmp_path / "c",
-                               src=src, ulcer_lambda=12.4)
-        assert "tk dispatch missing" in str(e.value)
+            brc.build_contract(fitness="f5_martin", pool="alpha101", out=tmp_path / "c",
+                               src=src)
+        assert "fitness dispatch missing" in str(e.value)
 
-    def test_tk_dispatch_intact_in_the_live_source(self, tmp_path):
-        """The same source builds a tk contract, so the assertion above is not vacuous."""
-        out = _build(tmp_path, fitness="tk_martin")
-        assert "_tk_card_from_wf" in (out / "validate.py").read_text()
+    def test_dispatch_intact_in_the_live_source(self, tmp_path):
+        """The same source builds a contract, so the assertion above is not vacuous."""
+        out = _build(tmp_path, fitness="f5_martin")
+        v = (out / "validate.py").read_text()
+        assert "fitness_core = {" in v and '"f5_martin"' in v
