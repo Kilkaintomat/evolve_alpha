@@ -218,26 +218,28 @@ class TestFactorGateReportBlockSurfacing:
 
 
 class TestRequireBlockMetricBookGuard:
-    """Review fix: wf_relaxed's block-consistency gate needs block_pos_frac and
-    worst_block_mdd, which only the tz (walk-forward) book produces. Under
-    ALPHA_STAGE2_BOOK=topk, factor_portfolio.stage2_book's top-k book result
-    carries neither field, so gate_regime_admit's block_consistency_pass
-    silently comes back False for every candidate and wf_relaxed admits
-    nothing with no message (Task 5 report, Concern 2).
-    run_stage2.require_block_metric_book is the startup guard that fails
-    loudly for this one combination instead, before any per-candidate work
-    runs. `book` here is the resolved stage2 book LAYER ("tz"/"topk"), the
-    return value of stage2_book(), not the long/long_short selection book."""
+    """The block-consistency gate needs block_pos_frac and worst_block_mdd. A
+    book layer that does not emit them would make block_consistency_pass False
+    for every candidate, so the gate would admit nothing with no message
+    (Task 5 report, Concern 2). run_stage2.require_block_metric_book is the
+    startup guard that fails loudly instead, before any per-candidate work.
 
-    def test_wf_relaxed_with_topk_book_raises(self):
-        with pytest.raises(SystemExit, match="topk"):
-            run_stage2.require_block_metric_book("wf_relaxed", "topk")
+    Contract change 2026-07-28: the top-k layer now emits both fields
+    (stage2_book.topk_v1_book splits its own equity path into test windows), so
+    the guard keys off the layer's declared capability rather than naming topk.
+    The old behaviour, `wf_relaxed` + `topk` raising SystemExit, is gone on
+    purpose: that combination is the production one and is now legal.
+
+    `book` here is the resolved stage2 book LAYER ("tz"/"topk"), the return
+    value of stage2_book(), not the long/long_short selection book."""
+
+    def test_wf_relaxed_with_topk_book_is_now_legal(self):
+        run_stage2.require_block_metric_book("wf_relaxed", "topk")
 
     def test_wf_relaxed_with_tz_book_does_not_raise(self):
         run_stage2.require_block_metric_book("wf_relaxed", "tz")
 
     def test_research_relaxed_with_topk_book_does_not_raise(self):
-        """Constraint: the guard must fire ONLY for wf_relaxed + topk."""
         run_stage2.require_block_metric_book("research_relaxed", "topk")
 
     def test_paper_strict_with_topk_book_does_not_raise(self):
@@ -245,3 +247,72 @@ class TestRequireBlockMetricBookGuard:
 
     def test_ensemble_with_topk_book_does_not_raise(self):
         run_stage2.require_block_metric_book("ensemble", "topk")
+
+    def test_book_without_block_metrics_still_raises(self):
+        """A layer added later is absent from BOOKS_WITH_BLOCK_METRICS, so it
+        keeps exiting loudly instead of gating on values it never produced."""
+        with pytest.raises(SystemExit, match="future_layer"):
+            run_stage2.require_block_metric_book("wf_relaxed", "future_layer")
+
+    def test_explicit_flag_also_requires_the_capability(self):
+        with pytest.raises(SystemExit, match="--block-consistency"):
+            run_stage2.require_block_metric_book("research_relaxed", "future_layer",
+                                                 True)
+
+    def test_flag_off_never_checks_the_book(self):
+        run_stage2.require_block_metric_book("research_relaxed", "future_layer", False)
+
+
+class TestBlockConsistencyFlag:
+    """--block-consistency makes the per-window gate hard under ANY preset.
+
+    The production runs use research_relaxed, under which block consistency was
+    diagnostic-only, so requiring per-window stability used to mean also taking
+    wf_relaxed's multiplicity thresholds. The flag separates the two."""
+
+    def test_flag_rejects_inconsistent_blocks_under_research_relaxed(self):
+        rep = _rep(stab9y_pass=True, block_pos_frac=0.40, worst_block_mdd=0.20)
+        assert gate_regime_admit(rep, gates="research_relaxed") is True
+        assert gate_regime_admit(rep, gates="research_relaxed",
+                                 block_consistency=True) is False
+
+    def test_flag_rejects_a_deep_single_window_drawdown(self):
+        rep = _rep(stab9y_pass=True, block_pos_frac=0.90, worst_block_mdd=0.50)
+        assert gate_regime_admit(rep, gates="research_relaxed",
+                                 block_consistency=True) is False
+
+    def test_flag_keeps_a_consistent_candidate(self):
+        rep = _rep(stab9y_pass=True, block_pos_frac=0.70, worst_block_mdd=0.20)
+        assert gate_regime_admit(rep, gates="research_relaxed",
+                                 block_consistency=True) is True
+
+    def test_flag_does_not_import_wf_relaxed_stability_threshold(self):
+        # stab9y stays diagnostic under research_relaxed even with the flag on:
+        # the flag adds the block gate only.
+        rep = _rep(stab9y_pass=False, block_pos_frac=0.70, worst_block_mdd=0.20)
+        assert gate_regime_admit(rep, gates="research_relaxed",
+                                 block_consistency=True) is True
+        assert gate_regime_admit(rep, gates="wf_relaxed") is False
+
+    def test_default_stays_off(self):
+        rep = _rep(stab9y_pass=True, block_pos_frac=0.40, worst_block_mdd=0.20)
+        assert gate_regime_admit(rep, gates="research_relaxed") is True
+
+    def test_flag_is_a_noop_where_the_gate_is_already_hard(self):
+        rep = _rep(stab9y_pass=True, block_pos_frac=0.40, worst_block_mdd=0.20)
+        assert gate_regime_admit(rep, gates="wf_relaxed") is False
+        assert gate_regime_admit(rep, gates="wf_relaxed",
+                                 block_consistency=True) is False
+
+
+def test_launcher_wires_walkforward_to_the_gate():
+    """run_alpha.sh --walkforward must reach run_stage2 as --block-consistency,
+    otherwise the window geometry would drive the fitness only and selection
+    would still judge one stitched curve."""
+    root = Path(__file__).resolve().parents[1]
+    run_sh = (root / "scripts" / "run_alpha.sh").read_text()
+    postrun_sh = (root / "scripts" / "postrun_alpha.sh").read_text()
+    assert '[ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency)' in run_sh
+    assert "--block-consistency) BLOCK_CONSISTENCY=1" in postrun_sh
+    assert 'STAGE2_EXTRA+=(--block-consistency)' in postrun_sh
+    assert '"${STAGE2_EXTRA[@]}"' in postrun_sh

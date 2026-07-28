@@ -914,7 +914,7 @@ def factor_gate_report(
     return report
 
 
-def gate_regime_admit(rep: dict, *, gates: str) -> bool:
+def gate_regime_admit(rep: dict, *, gates: str, block_consistency: bool = False) -> bool:
     """Final admission bool for one candidate under a stage-2 gate regime.
 
     Combines factor_gate_report's preset-independent base battery (t-stat,
@@ -929,7 +929,13 @@ def gate_regime_admit(rep: dict, *, gates: str) -> bool:
         #10 level 2): diagnostic-only under research_relaxed/ensemble, HARD
         under paper_strict and wf_relaxed.
       * block_consistency_pass (Task 5, block_consistency_gate on the
-        walk-forward's per-minitest blocks): HARD under wf_relaxed only.
+        per-test-window blocks of whichever book layer ran): HARD under
+        wf_relaxed, and under any preset when the caller passes
+        block_consistency=True (run_stage2 --block-consistency, which
+        run_alpha.sh --walkforward turns on). The flag exists because the
+        production presets are research_relaxed and ensemble, so requiring
+        per-window stability used to mean also accepting wf_relaxed's
+        multiplicity thresholds.
 
     `rep` is the dict factor_gate_report returns, updated in place by the
     caller with cross_span_ic_stability's output and fit_consistency_pass
@@ -947,6 +953,6 @@ def gate_regime_admit(rep: dict, *, gates: str) -> bool:
                  and bool(rep.get("mdd_gate_pass", False)))  # hard 20% FIT-span DD ceiling
     if gates in ("paper_strict", "wf_relaxed"):
         admissible = admissible and bool(rep.get("stability_full_pass", False))
-    if gates == "wf_relaxed":
+    if gates == "wf_relaxed" or block_consistency:
         admissible = admissible and bool(rep.get("block_consistency_pass", False))
     return admissible

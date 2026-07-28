@@ -34,7 +34,7 @@ usage(){
   cat <<'EOF'
 scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
                          --contract-dir <path> [--run-log <path>]
-                         [--open-holdout] [--dry-run]
+                         [--block-consistency] [--open-holdout] [--dry-run]
 
   --exp N             номер эксперимента (целое): experiments/exp_<N>
   --fitness metric    фитнес прогона (ALPHA_FITNESS_METRIC для стадий)
@@ -42,12 +42,16 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
   --contract-dir path контракт прогона (PYTHONPATH и ALPHA_HELPER_DIR стадий)
   --run-log path      лог эволюции для plot_evo_children
                       (по умолчанию experiments/logs/exp_<N>_run.log)
+  --block-consistency жёсткий гейт устойчивости по тест-окнам отбора: доля окон в
+                      плюсе >= ALPHA_BLOCK_POS_MIN, худшая просадка внутри окна
+                      <= ALPHA_WORST_BLOCK_MDD; длина окна ALPHA_WF_TEST
   --open-holdout      вскрыть выборку 2024+ (ОДИН раз на номер эксперимента)
   --dry-run           напечатать команды и выйти, ничего не запуская
 EOF
 }
 
 EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0
+BLOCK_CONSISTENCY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
@@ -55,6 +59,7 @@ while [ $# -gt 0 ]; do
     --redis-port)    PORT="${2:-}"; shift 2 ;;
     --contract-dir)  CONTRACT="${2:-}"; shift 2 ;;
     --run-log)       RUN_LOG="${2:-}"; shift 2 ;;
+    --block-consistency) BLOCK_CONSISTENCY=1; shift ;;
     --open-holdout)  OPEN_HOLDOUT=1; shift ;;
     --dry-run)       DRY=1; shift ;;
     -h|--help)       usage; exit 0 ;;
@@ -145,10 +150,16 @@ postrun_one(){
   # архив умеет голодать), включается фолбэк: топ-15 leak-clean, прибыльных на fit,
   # низкооборотных факторов по NW t-stat — отфильтрованная по качеству библиотека, не мусор
   # и никогда не пустая. Отчёт помечает фолбэк отдельно.
-  logt "exp_$EXP: run_stage2 — гейты на невиданном VAL 2022-2023 (leak HARD; research_relaxed t>=2.0/DSR>=0.5/FDR<=0.10; leak-clean фолбэк если пусто)"
+  # --block-consistency добавляется при --walkforward: кандидат обязан выйти в плюс
+  # минимум на ALPHA_BLOCK_POS_MIN доле тест-окон отбора и не проседать глубже
+  # ALPHA_WORST_BLOCK_MDD ни в одном окне. Геометрия окна берётся из ALPHA_WF_TEST /
+  # ALPHA_WF_STEP, которые выставил run_alpha.sh.
+  STAGE2_EXTRA=()
+  [ "$BLOCK_CONSISTENCY" = 1 ] && STAGE2_EXTRA+=(--block-consistency)
+  logt "exp_$EXP: run_stage2 — гейты на невиданном VAL 2022-2023 (leak HARD; research_relaxed t>=2.0/DSR>=0.5/FDR<=0.10; leak-clean фолбэк если пусто)${BLOCK_CONSISTENCY:+; block-consistency по тест-окнам}"
   run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" ALPHA_STAGE2_BOOK=topk \
       "$PY" scripts/run_stage2.py --exp "$EXP" --gates research_relaxed --book long_only \
-      --allow-fallback --fallback-top 15 \
+      --allow-fallback --fallback-top 15 "${STAGE2_EXTRA[@]}" \
     || log "exp_$EXP: stage2 WARN (продолжаю)"
 
   if [ "$OPEN_HOLDOUT" = 1 ]; then

@@ -53,12 +53,15 @@ from foundation.panel_loader import load_panel
 from foundation.market_series import market_return, market_clean_enabled, ic_target, target_mode
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.splits import SIM_START, TRAIN_END, V1_END, V2_START, VAL_START, GATE_START, GATE_END
+import foundation.tz_walkforward as tzwf
 from foundation.tz_walkforward import book_side, run_walkforward, selection_series
 from factor_research.ic_metrics import residualize_returns, ic_series, icir
 from factor_research import pool
 from factor_research.dedup import DEFAULT_THRESHOLD, dedup_codes
 from factor_research.leakcheck import check_factor_code
-from factor_portfolio.stage2_book import stage2_book, topk_v1_book
+from factor_portfolio.stage2_book import (BOOKS_WITH_BLOCK_METRICS,
+                                          book_emits_block_metrics,
+                                          stage2_book, topk_v1_book)
 
 EXPERIMENTS = ROOT / "experiments"
 
@@ -131,25 +134,32 @@ def _style_signals(panel_val: pd.DataFrame, val_dates: pd.DatetimeIndex) -> dict
             for name, w in styles.items()}
 
 
-def require_block_metric_book(gates: str, book: str) -> None:
+def require_block_metric_book(gates: str, book: str,
+                              block_consistency: bool = False) -> None:
     """Startup guard, review fix to Task 5: fail loudly instead of silently.
 
-    wf_relaxed's block-consistency gate (pool.block_consistency_gate, folded
-    into pool.gate_regime_admit) reads block_pos_frac/worst_block_mdd from
-    each candidate's walk-forward metrics. Those two fields are produced only
-    by the tz (walk-forward) book; the top-k book layer (ALPHA_STAGE2_BOOK=
-    topk, factor_portfolio.stage2_book.topk_v1_book) carries no block metrics
-    at all, so under that combination every candidate's block_consistency_pass
-    comes back False and wf_relaxed silently admits nothing (Task 5 report,
-    Concern 2). `book` is the resolved stage2 book LAYER ("tz"/"topk", the
-    return value of factor_portfolio.stage2_book.stage2_book()), not the
-    long/long_short selection book (book_side()) used elsewhere in main().
+    The block-consistency gate (pool.block_consistency_gate, folded into
+    pool.gate_regime_admit) reads block_pos_frac/worst_block_mdd from each
+    candidate's book metrics. A book layer that does not emit them would make
+    every candidate's block_consistency_pass False, and the gate would silently
+    admit nothing (Task 5 report, Concern 2). Since 2026-07-28 both shipped
+    layers emit the two fields, so the check keys off the layer's declared
+    capability instead of naming topk: a layer added later is absent from
+    stage2_book.BOOKS_WITH_BLOCK_METRICS and still exits here.
+
+    `book` is the resolved stage2 book LAYER ("tz"/"topk", the return value of
+    factor_portfolio.stage2_book.stage2_book()), not the long/long_short
+    selection book (book_side()) used elsewhere in main().
     """
-    if gates == "wf_relaxed" and book == "topk":
-        raise SystemExit(
-            "--gates wf_relaxed requires the walk-forward book (it needs "
-            "block_pos_frac/worst_block_mdd); ALPHA_STAGE2_BOOK=topk does "
-            "not produce them. Use the default tz book.")
+    if not (gates == "wf_relaxed" or block_consistency):
+        return
+    if book_emits_block_metrics(book):
+        return
+    trigger = "--gates wf_relaxed" if gates == "wf_relaxed" else "--block-consistency"
+    raise SystemExit(
+        f"{trigger} needs per-test-window metrics (block_pos_frac/"
+        f"worst_block_mdd); stage-2 book layer {book!r} does not emit them. "
+        f"Layers that do: {', '.join(BOOKS_WITH_BLOCK_METRICS)}.")
 
 
 def gate_panel_name(gate_start: pd.Timestamp) -> str:
@@ -212,6 +222,13 @@ def main() -> None:
                                        "wf_relaxed"],
                     default="research_relaxed",
                     help="threshold preset; the chosen regime is stamped into the report")
+    ap.add_argument("--block-consistency", action="store_true",
+                    help="hard-gate per-test-window stability under ANY preset: the "
+                         "candidate must end net positive on at least ALPHA_BLOCK_POS_MIN "
+                         "of the test windows spanning the selection period and must not "
+                         "draw down past ALPHA_WORST_BLOCK_MDD inside any single window. "
+                         "Window length is ALPHA_WF_TEST, step ALPHA_WF_STEP. Implied by "
+                         "--gates wf_relaxed; run_alpha.sh --walkforward passes it")
     ap.add_argument("--tstat-gate", type=float, default=None,
                     help="NW t-stat admission level (relaxed 2.0 / strict 3.0)")
     ap.add_argument("--adf-alpha", type=float, default=0.05)
@@ -283,7 +300,7 @@ def main() -> None:
     # Review fix (Task 5 follow-up): wf_relaxed's block-consistency gate reads
     # block_pos_frac/worst_block_mdd from the tz book only; under topk it
     # would otherwise silently admit nothing (Task 5 report, Concern 2).
-    require_block_metric_book(args.gates, book_layer)
+    require_block_metric_book(args.gates, book_layer, args.block_consistency)
     if book_layer != "tz":
         print(f"stage2 V1 book layer: {book_layer} "
               f"(simulate_topk_dropout; audit 2026-07-17 action item 1)")
@@ -496,7 +513,12 @@ def main() -> None:
             # (already folded into rep by factor_gate_report when the walk-forward's
             # block metrics were passed in above). One shared function so this
             # decision and its tests can never drift apart (see pool.gate_regime_admit).
-            rep["admissible"] = pool.gate_regime_admit(rep, gates=args.gates)
+            rep["blocks"] = [{"start": str(pd.Timestamp(b["start"]).date()),
+                              "end": str(pd.Timestamp(b["end"]).date()),
+                              "net_pnl": float(b["net_pnl"]), "mdd": float(b["mdd"])}
+                             for b in getattr(wf_val, "blocks", []) or []]
+            rep["admissible"] = pool.gate_regime_admit(
+                rep, gates=args.gates, block_consistency=args.block_consistency)
             rows[fid] = rep
         except Exception as exc:  # noqa: BLE001
             rows[fid] = {"error": f"{type(exc).__name__}: {exc}", "admissible": False,
@@ -592,7 +614,15 @@ def main() -> None:
                        # Task 5: always stamped for traceability; only wf_relaxed folds
                        # these into admissible (pool.gate_regime_admit).
                        "block_pos_min": pool.ALPHA_BLOCK_POS_MIN,
-                       "worst_block_mdd_max": pool.ALPHA_WORST_BLOCK_MDD},
+                       "worst_block_mdd_max": pool.ALPHA_WORST_BLOCK_MDD,
+                       # Window geometry the block metrics were split on, and whether
+                       # they were a hard gate. Without these a report row cannot be
+                       # reproduced: the same factor passes at 60-bar windows and fails
+                       # at 30-bar ones.
+                       "wf_test_bars": tzwf.MINITEST, "wf_step_bars": tzwf.STEP,
+                       "wf_lookback_bars": tzwf._LOOKBACK,
+                       "block_consistency_hard": bool(
+                           args.block_consistency or args.gates == "wf_relaxed")},
         "structural_duplicates": dup_records,
         "factors": rows,
     }
@@ -615,9 +645,11 @@ def main() -> None:
              f"fit-calmar>{args.fit_calmar_min} [deviation #10], "
              f"stab9y>={args.full_span_year_frac} [hard: paper_strict/wf_relaxed]; "
              f"ADF diagnostic-only)",
-             f"- block-consistency (Task 5, wf_relaxed only): "
+             f"- block-consistency (Task 5, hard under "
+             f"{'wf_relaxed + --block-consistency' if args.block_consistency else 'wf_relaxed only'}): "
              f"block_pos_frac>={pool.ALPHA_BLOCK_POS_MIN} AND "
-             f"worst_block_mdd<={pool.ALPHA_WORST_BLOCK_MDD}",
+             f"worst_block_mdd<={pool.ALPHA_WORST_BLOCK_MDD}; test window "
+             f"{tzwf.MINITEST} bars, step {tzwf.STEP}",
              f"- book: {book}; selection span: V1 {val_dates[0].date()}..{val_dates[-1].date()} "
              f"(V2 2023 reserved for the combiner race)",
              f"- candidates: {len(rows)}; archive trials: {n_trials}; "
@@ -632,11 +664,11 @@ def main() -> None:
         lines.insert(5, f"- stage2 V1 book layer: {book_layer} (top-k/drop-1 one-pass "
                         f"simulator; audit 2026-07-17 item 1)")
     lines += [
-             f"| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | {crit}(v1) | admissible |",
-             "|----|------|----------|---------|------|--------|---------|----------|-------|------------|------------|"]
+             f"| id | leak | t_NW(v1) | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | wf_blocks | {crit}(v1) | admissible |",
+             "|----|------|----------|---------|------|--------|---------|----------|-------|-----------|------------|------------|"]
     for fid, r in sorted(rows.items(), key=lambda kv: kv[1].get("ic_tstat_nw", -1e18), reverse=True):
         if r.get("error"):
-            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | | | no |")
+            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | | | | no |")
             continue
         style_flags = [k.replace("style_overlap_", "") for k, v in r.items()
                        if k.startswith("style_overlap_") and v]
@@ -647,11 +679,19 @@ def main() -> None:
         stab9 = f"{yf:.2f}" if np.isfinite(yf) else "n/a"
         if not r.get("stability_full_pass"):
             stab9 += "!"
+        bpf = r.get("block_pos_frac", float("nan"))
+        wbm = r.get("worst_block_mdd", float("nan"))
+        try:
+            blocks_cell = f"{float(bpf):.2f}/{float(wbm):.2f}"
+        except (TypeError, ValueError):
+            blocks_cell = "n/a"
+        if not r.get("block_consistency_pass"):
+            blocks_cell += "!"
         lines.append(
             f"| {fid[:8]} | {'ok' if r['leak_ok'] else 'LEAK'} | {r['ic_tstat_nw']:+.2f} | "
             f"{fit_cell} | "
             f"{'ok' if r.get('stability_pass') else 'no'} | {stab9} | {r['deflated_sharpe']:.2f} | "
-            f"{r['rank_autocorr']:.3f} | {','.join(style_flags) or '-'} | "
+            f"{r['rank_autocorr']:.3f} | {','.join(style_flags) or '-'} | {blocks_cell} | "
             f"{r['criterion_val']:+.3f} | {'YES' if fid in admitted else 'no'} |")
     (out_dir / "stage2_report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines[:14]))

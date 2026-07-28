@@ -133,3 +133,143 @@ def test_run_stage2_default_tz_path_preserved():
     src = (ROOT / "scripts" / "run_stage2.py").read_text()
     assert "run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)" in src
     assert "stage2_book" in src
+
+
+def _equity(values, start="2022-01-03"):
+    idx = pd.date_range(start, periods=len(values), freq="B")
+    return pd.Series(np.asarray(values, dtype=float), index=idx, name="equity")
+
+
+class TestEquityBlocks:
+    """Per-test-window split: the geometry the stability gate judges."""
+
+    def test_window_count_and_bounds(self):
+        from factor_portfolio.stage2_book import equity_blocks
+        eq = _equity(np.linspace(1.0, 2.0, 100))
+        blocks = equity_blocks(eq, minitest=30, step=30)
+        # 100 bars at 30 per window: three full windows and a trailing 10-bar one
+        assert len(blocks) == 4
+        assert [b["end"] - b["start"] for b in blocks][:3] == [
+            eq.index[29] - eq.index[0]] * 3
+        assert blocks[-1]["start"] == eq.index[90]
+        assert blocks[-1]["end"] == eq.index[99]
+
+    def test_each_window_rebased_at_its_own_first_bar(self):
+        from factor_portfolio.stage2_book import equity_blocks
+        # Doubling every window: net_pnl per window is +100%, not the +700% of
+        # the stitched curve. This is the whole point of the per-window view.
+        eq = _equity([1, 2, 2, 4, 4, 8])
+        blocks = equity_blocks(eq, minitest=2, step=2)
+        assert [round(b["net_pnl"], 10) for b in blocks] == [1.0, 1.0, 1.0]
+
+    def test_drawdown_is_measured_inside_the_window(self):
+        from factor_portfolio.stage2_book import equity_blocks
+        eq = _equity([1.0, 0.5, 1.0, 1.0])          # 50% drop inside window 1
+        blocks = equity_blocks(eq, minitest=2, step=2)
+        assert blocks[0]["mdd"] == pytest.approx(0.5)
+        assert blocks[1]["mdd"] == pytest.approx(0.0)
+
+    def test_drop_between_windows_is_invisible_to_both(self):
+        # Each window is rebased at its own first bar, so a fall that happens
+        # across a window boundary belongs to neither. The stitched-curve mdd
+        # still catches it; that is the tz metric, reported separately.
+        from factor_portfolio.stage2_book import equity_blocks
+        blocks = equity_blocks(_equity([1.0, 1.0, 0.5, 1.0]), minitest=2, step=2)
+        assert [b["mdd"] for b in blocks] == [0.0, 0.0]
+
+    def test_span_shorter_than_one_window_is_one_partial_block(self):
+        from factor_portfolio.stage2_book import equity_blocks
+        blocks = equity_blocks(_equity([1.0, 1.1]), minitest=30, step=30)
+        assert len(blocks) == 1
+        assert blocks[0]["net_pnl"] == pytest.approx(0.1)
+
+    def test_empty_equity_yields_no_blocks(self):
+        from factor_portfolio.stage2_book import equity_blocks
+        assert equity_blocks(_equity([]), minitest=30, step=30) == []
+
+    def test_non_positive_base_window_is_skipped(self):
+        from factor_portfolio.stage2_book import equity_blocks
+        eq = _equity([0.0, 1.0, 1.0, 1.2])
+        blocks = equity_blocks(eq, minitest=2, step=2)
+        assert len(blocks) == 1                      # the 0.0-based window is dropped
+        assert blocks[0]["net_pnl"] == pytest.approx(0.2)
+
+    def test_rejects_non_positive_geometry(self):
+        from factor_portfolio.stage2_book import equity_blocks
+        with pytest.raises(ValueError):
+            equity_blocks(_equity([1.0, 1.0]), minitest=0, step=30)
+        with pytest.raises(ValueError):
+            equity_blocks(_equity([1.0, 1.0]), minitest=30, step=0)
+
+
+class TestBlockMetrics:
+    def test_aggregates(self):
+        from factor_portfolio.stage2_book import block_metrics
+        m = block_metrics([{"net_pnl": 0.1, "mdd": 0.02},
+                           {"net_pnl": -0.1, "mdd": 0.30},
+                           {"net_pnl": 0.05, "mdd": 0.10}])
+        assert m["block_pos_frac"] == pytest.approx(2 / 3)
+        assert m["worst_block_mdd"] == pytest.approx(0.30)
+
+    def test_empty_fallback_is_a_rejection(self):
+        from factor_research.pool import block_consistency_gate
+        from factor_portfolio.stage2_book import block_metrics
+        m = block_metrics([])
+        assert m == {"block_pos_frac": 0.0, "worst_block_mdd": 0.0}
+        # 0.0 < ALPHA_BLOCK_POS_MIN, so an unsplittable span fails the gate
+        assert block_consistency_gate(m) is False
+
+    def test_matches_tz_definition_on_the_same_blocks(self):
+        # The two books must mean the same thing by these two names. tz computes
+        # them at tz_walkforward.py:227-229 from its own block dicts; feeding the
+        # same dicts through block_metrics must reproduce them exactly.
+        from factor_portfolio.stage2_book import block_metrics
+        blocks = [{"net_pnl": 0.4, "mdd": 0.11}, {"net_pnl": -0.2, "mdd": 0.44},
+                  {"net_pnl": 0.0, "mdd": 0.05}]
+        tz_pos = float(np.mean([b["net_pnl"] > 0 for b in blocks]))
+        tz_worst = float(max(b["mdd"] for b in blocks))
+        m = block_metrics(blocks)
+        assert m["block_pos_frac"] == tz_pos
+        assert m["worst_block_mdd"] == tz_worst
+
+
+class TestTopkBookReportsBlocks:
+    def setup_method(self):
+        rng = np.random.default_rng(11)
+        self.dates = pd.date_range("2019-01-01", periods=260, freq="B")
+        self.secids = [f"S{i:02d}" for i in range(12)]
+        self.panel = _panel(self.dates, self.secids,
+                            rng.normal(0.0003, 0.02, size=(260, 12)), ruonia=7.5)
+        self.factor = pd.DataFrame(rng.normal(size=(260, 12)),
+                                   index=self.dates, columns=self.secids)
+        self.start, self.stop = self.dates[60], self.dates[199]
+
+    def test_blocks_and_aggregates_are_reported(self, monkeypatch):
+        import foundation.tz_walkforward as tzwf
+        from factor_portfolio.stage2_book import block_metrics, topk_v1_book
+        monkeypatch.setattr(tzwf, "MINITEST", 30, raising=True)
+        monkeypatch.setattr(tzwf, "STEP", 30, raising=True)
+        res = topk_v1_book(self.factor, self.panel,
+                           sim_start=self.start, sim_stop=self.stop)
+        assert len(res.daily) == 140                 # 140 bars at 30 per window
+        assert len(res.blocks) == 5                  # 4 full + a 20-bar trailing one
+        assert res.metrics["block_pos_frac"] == pytest.approx(
+            block_metrics(res.blocks)["block_pos_frac"])
+        assert res.metrics["worst_block_mdd"] == pytest.approx(
+            block_metrics(res.blocks)["worst_block_mdd"])
+
+    def test_window_length_follows_alpha_wf_test(self, monkeypatch):
+        import foundation.tz_walkforward as tzwf
+        from factor_portfolio.stage2_book import topk_v1_book
+        monkeypatch.setattr(tzwf, "MINITEST", 60, raising=True)
+        monkeypatch.setattr(tzwf, "STEP", 60, raising=True)
+        res = topk_v1_book(self.factor, self.panel,
+                           sim_start=self.start, sim_stop=self.stop)
+        assert len(res.blocks) == 3                  # 140 bars at 60 per window
+        assert res.blocks[0]["start"] == self.start
+
+    def test_book_declares_the_capability(self):
+        from factor_portfolio.stage2_book import book_emits_block_metrics
+        assert book_emits_block_metrics("topk") is True
+        assert book_emits_block_metrics("tz") is True
+        assert book_emits_block_metrics("some_future_layer") is False

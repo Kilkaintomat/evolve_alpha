@@ -243,6 +243,10 @@ POSTRUN_ARGV=(
   bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
 )
+# --walkforward задаёт геометрию окон, поэтому включает и гейт устойчивости по этим
+# окнам на отборе: иначе окна влияли бы только на фитнес, а stage-2 судил бы кандидата
+# по одной сшитой кривой.
+[ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency)
 [ "$OPEN_HOLDOUT" = 1 ] && POSTRUN_ARGV+=(--open-holdout)
 
 if [ "$DRY" = 1 ]; then
