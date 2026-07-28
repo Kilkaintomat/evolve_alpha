@@ -22,6 +22,7 @@ import pandas as pd
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.splits import SIM_START
+from foundation.universe import liquid_mask
 # run_walkforward больше не участвует в приспособленности (П-4/П-5 отчёта об аудите):
 # книга кандидата считается одним проходом simulate_topk_dropout.
 # from foundation.tz_walkforward import run_walkforward
@@ -385,11 +386,16 @@ def validate(context, result=_MISSING) -> dict[str, float]:
 
         listed = ret_wide.notna()
         # Point-in-time mask: a not-yet-listed / delisted name (ret is NaN) can never enter a
-        # cross-section. Masking here makes the whole fitness point-in-time — the walk-forward
-        # book, the IC series and the turnover book all see NaN where a name is not trading,
-        # exactly as a live desk would. pit_fill_frac records how much of the RAW factor sat
-        # on non-live cells (diagnostic only; the module note explains why it is not a gate).
+        # cross-section. Masking here makes the whole fitness point-in-time — the book, the IC
+        # series and the turnover book all see NaN where a name is not trading, exactly as a
+        # live desk would. pit_fill_frac records how much of the RAW factor sat on non-live
+        # cells (diagnostic only; the module note explains why it is not a gate) and stays on
+        # the STRUCTURAL listing mask: painting an illiquid but listed name is not a leak.
         pit_fill_frac = pit_fill_fraction(factor, listed)
+        # П-23: вселенная оценивания это не список имён панели, а членство по ликвидности,
+        # пересчитанное на каждом баре (оборот, история, доля торговых баров). Маска ставится
+        # здесь, поэтому ранги, IC, оборот и книга видят одну кросс-секцию.
+        listed = liquid_mask(panel)
         factor = factor.where(listed)
 
         cov = (factor.notna() & listed).sum(axis=1) / listed.sum(axis=1).replace(0, np.nan)

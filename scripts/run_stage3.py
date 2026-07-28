@@ -44,6 +44,7 @@ from foundation.holdout_lock import unlock_flag_path, assert_unlockable, mark_un
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.eval_protocol import EVAL_PROTOCOL, trim_window_tail
 from foundation.splits import SIM_START, TRAIN_END, VAL_START, TEST_START, GATE_START, GATE_END
+from foundation.universe import apply_universe
 from foundation.tz_walkforward import (FULL_GRID, book_side, run_walkforward,
                                        selection_series, tz_metrics)
 from factor_research.ic_metrics import residualize_returns, ic_series, icir, rank_ic
@@ -379,7 +380,8 @@ def main() -> None:
     stab, pnl_ulcer = {}, {}   # stability primary + net_pnl - lambda*Ulcer tie-break (V1)
     for fid in cand_ids:
         try:
-            F_val = _factor_wide(facs[fid]["code"], val_panel)
+            # П-23: та же вселенная оценивания, что в приспособленности и в гейтах
+            F_val = apply_universe(_factor_wide(facs[fid]["code"], val_panel), val_panel)
             rec = s2f.get(fid, {})
             wf = run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)
             sel = selection_series(wf.daily, mkt_val, book).reindex(gate_dates).fillna(0.0)

@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -48,6 +49,91 @@ class TestBoundarySkip:
     def test_trim_is_a_noop_on_a_short_window(self):
         idx = pd.bdate_range("2023-01-02", periods=2)
         assert len(trim_window_tail(idx)) == 2
+
+
+def _panel_with_turnover(n_bars=400, n_names=4, seed=5):
+    """Панель с оборотом: имя D неликвидно (оборот на два порядка ниже порога),
+    имя C выходит из торгов в последней трети (пропуски в ret и обороте)."""
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2015-01-05", periods=n_bars)
+    cols = [f"S{i}" for i in range(n_names)]
+    px = pd.DataFrame(100 * np.exp(np.cumsum(rng.normal(0, 0.01, (n_bars, n_names)), axis=0)),
+                      index=dates, columns=cols)
+    ret = px.pct_change()
+    value = pd.DataFrame(5e8, index=dates, columns=cols)
+    value[cols[-1]] = 1e6                      # неликвидное имя
+    ret.iloc[-80:, -2] = np.nan                # остановка торгов у предпоследнего
+    value.iloc[-80:, -2] = np.nan
+    ruonia = pd.DataFrame(7.5, index=dates, columns=cols)   # ставка, одинаковая по именам
+    long = pd.DataFrame({"adj_close": px.stack(), "close": px.stack(),
+                         "ret": ret.stack(), "value": value.stack(),
+                         "ruonia": ruonia.stack()})
+    long.index.names = ["begin", "secid"]
+    return long.sort_index()
+
+
+class TestP23Universe:
+    def test_illiquid_name_is_out_of_the_universe(self):
+        from foundation.universe import liquid_mask
+        panel = _panel_with_turnover()
+        mask = liquid_mask(panel)
+        last = mask.iloc[-1]
+        assert not last["S3"]          # оборот 1 млн руб против порога 10 млн
+        assert last["S0"] and last["S1"]
+
+    def test_halted_name_leaves_the_universe(self):
+        from foundation.universe import liquid_mask
+        panel = _panel_with_turnover()
+        mask = liquid_mask(panel)
+        assert mask["S2"].iloc[250]    # торговалось
+        assert not mask["S2"].iloc[-1]  # ушло после остановки
+
+    def test_history_requirement_bites_at_the_start(self):
+        from foundation.universe import liquid_mask
+        panel = _panel_with_turnover()
+        mask = liquid_mask(panel)
+        assert mask.iloc[10].sum() == 0        # истории ещё нет
+        assert mask.iloc[300].sum() >= 2
+
+    def test_panel_without_turnover_falls_back_to_listing(self):
+        from foundation.universe import liquid_mask, has_turnover
+        panel = _panel_with_turnover().drop(columns=["value"])
+        assert not has_turnover(panel)
+        mask = liquid_mask(panel)
+        ret = panel["ret"].unstack("secid")
+        pd.testing.assert_frame_equal(mask, ret.notna())
+
+    def test_position_cap_follows_turnover(self):
+        from foundation.universe import position_cap
+        panel = _panel_with_turnover()
+        cap = position_cap(panel, capital_rub=5e7)
+        # 5% от 500 млн это 25 млн против капитала 50 млн, то есть выше потолка 20%
+        assert cap["S0"].iloc[-1] == pytest.approx(0.20)
+        # 5% от 1 млн это 50 тыс, то есть 0.1% капитала
+        assert cap["S3"].iloc[-1] == pytest.approx(0.001, rel=1e-6)
+
+    def test_position_cap_is_absent_without_turnover(self):
+        from foundation.universe import position_cap
+        panel = _panel_with_turnover().drop(columns=["value"])
+        cap = position_cap(panel)
+        assert (cap == 1.0).all().all()
+
+    def test_book_size_rule(self):
+        from foundation.universe import book_size
+        assert book_size(40) == 10 and book_size(120) == 10
+        # правило П-23: k пересчитывается только на вселенной шире 120 имён
+        assert book_size(150) == 15 and book_size(101) == 10
+
+    def test_book_respects_the_liquidity_cap(self):
+        from factor_portfolio.topk_sim import simulate_topk_dropout
+        panel = _panel_with_turnover(n_bars=400, n_names=6, seed=9)
+        ret = panel["ret"].unstack("secid")
+        factor = pd.DataFrame(np.tile(np.arange(ret.shape[1])[::-1], (len(ret), 1)),
+                              index=ret.index, columns=ret.columns, dtype=float)
+        res = simulate_topk_dropout(factor, panel, k=3, n_drop=1, fee=3e-4)
+        # неликвидное имя не может занять равную долю: часть капитала остаётся в деньгах
+        assert float(res["invested"].iloc[-1]) < 1.0
+        assert "invested" in res
 
 
 class TestP21Combiner:

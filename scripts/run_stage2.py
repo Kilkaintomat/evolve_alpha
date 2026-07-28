@@ -53,6 +53,7 @@ from foundation.panel_loader import load_panel
 from foundation.market_series import market_return, market_clean_enabled, ic_target, target_mode
 from foundation.eval_protocol import EVAL_PROTOCOL, trim_window_tail
 from foundation.splits import SIM_START, TRAIN_END, VAL_START, GATE_START, GATE_END
+from foundation.universe import apply_universe
 import foundation.tz_walkforward as tzwf
 from foundation.tz_walkforward import book_side, run_walkforward, selection_series
 from factor_research.ic_metrics import residualize_returns, ic_series, icir
@@ -371,7 +372,10 @@ def main() -> None:
         fid = f["id"]
         try:
             leak = check_factor_code(f["code"], val_panel)
-            F_val = _factor_wide(f["code"], val_panel).astype(float)
+            # П-23: гейты судят кандидата на вселенной оценивания, той же, на которой
+            # считалась приспособленность; иначе IC и книга смотрят разные кросс-секции.
+            F_val = apply_universe(_factor_wide(f["code"], val_panel).astype(float),
+                                   val_panel)
             if book_layer == "topk":
                 wf_val = topk_v1_book(F_val, val_panel,
                                       sim_start=GATE_START, sim_stop=GATE_END)
@@ -486,7 +490,8 @@ def main() -> None:
             # Deviation #10 level 2: IC sign consistency over fit+V1 anchored to the
             # V1 direction. A fit-span eval crash fails closed (empty fit series).
             try:
-                F_fit = (_factor_wide(f["code"], fit_panel).astype(float)
+                F_fit = (apply_universe(_factor_wide(f["code"], fit_panel).astype(float),
+                                        fit_panel)
                          .reindex(columns=ret_fit.columns).reindex(fit_dates))
                 ics_fit_s = ic_series(F_fit, fwd_fit, method="spearman")
             except Exception as fit_exc:  # noqa: BLE001

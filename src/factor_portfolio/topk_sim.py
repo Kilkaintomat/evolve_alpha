@@ -34,6 +34,7 @@ import pandas as pd
 
 from foundation.market_series import ruonia_daily_rate
 from foundation.scoring import calmar_from_path, sharpe_from_returns
+from foundation.universe import apply_universe, position_cap
 
 ANNUAL_DAYS = 252
 _UI_FLOOR = 1e-3  # Ulcer floor: a near-zero-drawdown path would explode the ratio
@@ -66,15 +67,25 @@ def simulate_topk_dropout(
     """
     ret_wide = panel["ret"].unstack("secid")  # total return: dividends already embedded
     factor = factor.reindex(index=ret_wide.index, columns=ret_wide.columns)
+    # П-23: книга торгует только вселенную оценивания (ликвидность проверяется на каждом
+    # баре). Имя вне вселенной получает NaN и перестаёт быть покупаемым: ниже кандидат
+    # обязан иметь конечный счёт. На панели без оборота маска вырождается в прежнее
+    # членство по наличию доходности.
+    factor = apply_universe(factor, panel)
 
     ruonia = ruonia_daily_rate(panel).reindex(ret_wide.index).fillna(0.0)
 
     # T+1 close fill: the score traded at close of bar t is the factor of bar t-1
     score_wide = factor.shift(1)
+    # Потолок веса имени: min(20%, 5% дневного оборота / капитал). Как и счёт, он берётся
+    # с бара t-1, потому что решение принимается по закрытию t-1 и исполняется на t.
+    cap_wide = position_cap(panel).reindex(
+        index=ret_wide.index, columns=ret_wide.columns).shift(1)
 
     if sim_start is not None:
         keep = ret_wide.index >= pd.Timestamp(sim_start)
         ret_wide, score_wide = ret_wide.loc[keep], score_wide.loc[keep]
+        cap_wide = cap_wide.loc[keep]
         ruonia = ruonia.loc[keep]
 
     dates = ret_wide.index
@@ -82,6 +93,7 @@ def simulate_topk_dropout(
     ret_a = np.nan_to_num(ret_wide.to_numpy(dtype=float), nan=0.0)
     listed = ret_wide.notna().to_numpy()
     score_a = score_wide.to_numpy(dtype=float)
+    cap_a = np.nan_to_num(cap_wide.to_numpy(dtype=float), nan=1.0)
 
     n_assets = len(cols)
     pos = np.zeros(n_assets)  # position values in units of initial capital
@@ -90,6 +102,7 @@ def simulate_topk_dropout(
 
     equity_path: list[float] = []
     held_path: list[int] = []
+    invested_path: list[float] = []   # доля капитала в бумагах на баре (П-2)
     fees_total = 0.0
     swaps_total = 0
     traded_notional = 0.0
@@ -131,15 +144,25 @@ def simulate_topk_dropout(
         if buy and cash > 1e-12:
             budget = cash / len(buy)          # qlib: value = cash / len(buy)
             invest = budget / (1.0 + fee)     # reserve exactly the 3bp buy fee
+            equity_now = float(pos.sum() + cash)
             for j in buy:
-                pos[j] += invest
-                cash -= invest * (1.0 + fee)
-                fees_total += invest * fee
-                traded_notional += invest
+                # П-23: доля имени в книге не выше min(20%, 5% его дневного оборота /
+                # капитал). Неликвидное имя получает меньший размер, остаток остаётся в
+                # деньгах, а не переливается в соседнее имя: перелив вернул бы книге
+                # ровно тот размер, который ограничение и запрещает.
+                room = max(cap_a[t, j] * equity_now - pos[j], 0.0)
+                take = min(invest, room)
+                if take <= 1e-12:
+                    continue
+                pos[j] += take
+                cash -= take * (1.0 + fee)
+                fees_total += take * fee
+                traded_notional += take
                 held.add(j)
 
         equity_path.append(float(pos.sum() + cash))
         held_path.append(len(held))
+        invested_path.append(float(pos.sum()) / max(float(pos.sum() + cash), 1e-12))
 
     equity = pd.Series(equity_path, index=dates, name="equity")
     net = equity.pct_change().fillna(equity.iloc[0] - 1.0 if len(equity) else 0.0)
@@ -161,6 +184,10 @@ def simulate_topk_dropout(
     return {
         "net": net,
         "equity": equity,
+        # Доля капитала в бумагах на каждом баре. Нужна селекционному ряду (П-2):
+        # вклад отбора это дневная доходность книги за вычетом invested * рыночной
+        # доходности, то есть путь книги, очищенный от общей для всех кандидатов беты.
+        "invested": pd.Series(invested_path, index=dates, name="invested"),
         "net_pnl": float(path[-1] - 1.0) if path.size else 0.0,
         "cagr": cagr,
         "ruonia_cagr": ruonia_cagr,
