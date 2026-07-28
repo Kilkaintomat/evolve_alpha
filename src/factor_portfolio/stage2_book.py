@@ -2,7 +2,8 @@
 
 Stat-tests audit 2026-07-17 (docs/stat_tests_audit_2026-07-17.md, verdict 7 +
 action items 1-2, 4): stage-2 DSR/PBO/correlation clusters were computed on the
-legacy tz walk-forward book (RUONIA cash parking, per-window top_k tuner) even
+legacy tz walk-forward book (RUONIA cash parking; its top_k is fixed at 10 since
+2026-07-28, same size as here) even
 for the exp_15/16 contour whose fitness and deployment book is the one-pass
 top-k/drop-1 simulator (factor_portfolio.topk_sim). Admission statistics with
 absolute thresholds (DSR >= x, PBO < 0.5) should be measured on the monetization

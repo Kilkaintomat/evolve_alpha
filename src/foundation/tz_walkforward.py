@@ -1,13 +1,18 @@
 """ТЗ.txt walk-forward driver: 70 mini-train / 30 val / 30 minitest, step 30.
 
-п.4-6 verbatim: the window [mini-train 70 | val 30 | minitest 30] slides in steps of the
-minitest size. Before every minitest block the strategy-layer parameters (top-K, rebalance
-step) are re-tuned: each candidate combo is simulated FRESH over the trailing
-mini-train+val 100 days and scored by the val-block Calmar (п.5: "учимся пока растет
-метрика на val, метрика на minitrain нас не интересует"). The winning combo then drives the
-CONTINUOUS main book through the minitest month, whose daily rows go to the report
-(п.5: "симуляция торговли на minitest идет в отчет... метрики на каждый день"). The next
-window starts 30 days later (п.6), so its val block is the month just traded.
+п.4-6: the window [mini-train 70 | val 30 | minitest 30] slides in steps of the minitest
+size, and the CONTINUOUS main book runs through each minitest block, whose daily rows go to
+the report (п.5: "симуляция торговли на minitest идет в отчет... метрики на каждый день").
+The next window starts 30 days later (п.6), so its val block is the month just traded.
+
+The strategy layer is NOT tuned per window (decision of 2026-07-28): the book is fixed at
+top_k=10, matching the top-k/drop-n contour of factor_portfolio/topk_sim (ALPHA_TK_TOPK=10,
+ALPHA_TK_NDROP=1). The tuning path stays in the code below and switches on by itself if
+TUNE_GRID ever gets more than one combo again. Measured on 9 factors of exp_20 over the
+full span: fixing top_k=10 keeps the candidate order (Spearman +0.967 on calmar, +0.933 on
+sharpe and net_pnl), lowers the metric level (mean calmar +0.779 -> +0.693) and cuts the
+walk-forward from 3.6 s to 0.5 s per candidate. Archives scored under the tuner are not
+comparable with archives scored after this change.
 
 The first minitest day is SIM_START (2014-01-01, п.3); the tuning windows before it reach
 into 2013, which the ТЗ reserves for training only. Everything after 2024-01-01 (п.2) never
@@ -52,14 +57,16 @@ def weight_scheme() -> str:
         return "signal_long"
     return "signal" if raw in ("signal", "continuous", "sw") else "topk"
 
-# ONE tuning grid of the strategy layer for every book in the pipeline (the factor body
-# has no free parameters). п.14 fixes top-30 as the base case; smaller books are legal
-# (<= 30) and the val block picks among them. Unified 2026-07-02: selection books used to
-# tune over {10,30} while the champion swept 5..30 x 3 thresholds — candidates were ranked
-# under one tuner and deployed under another, and a 12-combo argmax on a 30-bar val block
-# is mostly noise (SE of a 30-bar annualized Sharpe ~2.9). Three arms is what the block
-# can resolve.
-TUNE_GRID: dict[str, tuple] = {"top_k": (10, 20, 30), "threshold": (0.01,)}
+# ONE grid of the strategy layer for every book in the pipeline (the factor body has no free
+# parameters). Since 2026-07-28 it holds a single point: the book is top_k=10, the same size
+# the top-k/drop-n contour trades (ALPHA_TK_TOPK=10 / ALPHA_TK_NDROP=1 in
+# factor_portfolio/stage2_book.py and alpha_factors/validate.py), and nothing is picked per
+# window. History: до 2026-07-02 отбор тюнил {10,30}, а чемпион перебирал 5..30 x 3 порога,
+# то есть кандидатов ранжировали под одним тюнером, а разворачивали под другим; затем сетку
+# свели к трём значениям top_k, а теперь к одному. Аргумент против перебора прежний и
+# измеренный: argmax по 30-барному val-блоку это шум (SE 30-барного годового Sharpe ~2.9).
+# Вернуть перебор = добавить значения в кортеж, ветка выбора в run_walkforward включится сама.
+TUNE_GRID: dict[str, tuple] = {"top_k": (10,), "threshold": (0.01,)}
 DEFAULT_GRID = TUNE_GRID   # compat alias (fitness loop)
 FULL_GRID = TUNE_GRID      # compat alias (champion cards)
 

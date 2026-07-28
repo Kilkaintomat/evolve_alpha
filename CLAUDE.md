@@ -160,7 +160,7 @@
 | `validate()` (fitness) | Runs the ТЗ walk-forward, returns the metrics dict incl. `fitness`, MAP-axis diagnostics, sentinels on failure | `src/alpha_factors/validate.py` |
 | `build_context()` | Loads the fitness-partition panel once per candidate, shared by `entrypoint` and `validate` | `src/alpha_factors/context.py` |
 | `initial_programs/` | 60 hand-written seed factors (`entrypoint(panel) -> factor`) that bootstrap the archive | `src/alpha_factors/initial_programs/*.py` |
-| `run_walkforward()` | ТЗ 70/30/30 walk-forward driver, per-window strategy-layer re-tuning | `src/foundation/tz_walkforward.py` |
+| `run_walkforward()` | ТЗ 70/30/30 walk-forward driver; the strategy layer is fixed at top_k=10 since 2026-07-28, nothing is tuned per window | `src/foundation/tz_walkforward.py` |
 | `TZPortfolioSim` | Stateful bar-by-bar portfolio simulator (long or long_short book) implementing the ТЗ execution rules | `src/factor_portfolio/tz_sim.py` |
 | `EVAL_PROTOCOL` | Single evaluation-method contract (lag, horizon, beta window) shared by fitness, gates, and backtest | `src/foundation/eval_protocol.py` |
 | Partition boundaries | Fixed TRAIN/VAL(V1/V2)/TEST date constants + the `ALPHA_PARTITION` physical lock on TEST | `src/foundation/splits.py`, `src/foundation/panel_loader.py` |

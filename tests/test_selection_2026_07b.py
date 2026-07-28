@@ -122,7 +122,17 @@ class TestTunerGridUnified:
     def test_single_grid_everywhere(self):
         from foundation.tz_walkforward import DEFAULT_GRID, FULL_GRID
         assert DEFAULT_GRID is TUNE_GRID and FULL_GRID is TUNE_GRID
-        assert TUNE_GRID["top_k"] == (10, 20, 30)
+
+    def test_book_size_is_fixed_at_ten(self):
+        """No per-window search: the book is top_k=10, as the top-k/drop-n contour trades.
+
+        Fixed 2026-07-28. A one-point grid also switches off the tuning branch in
+        run_walkforward (len(combos) > 1), so every window trades the same book and the
+        schedule column is constant. Measured on exp_20: the candidate order is preserved
+        against the old three-arm tuner (Spearman +0.967 on calmar), the metric level drops
+        (mean calmar +0.779 -> +0.693) and a candidate costs 0.5 s instead of 3.6 s."""
+        assert TUNE_GRID["top_k"] == (10,)
+        assert TUNE_GRID["threshold"] == (0.01,)
 
 
 class TestFitConsistencyGate:

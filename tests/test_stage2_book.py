@@ -1,7 +1,7 @@
 """ALPHA_STAGE2_BOOK switch (stat-tests audit 2026-07-17, action items 1-2, 4).
 
 The stage-2 V1 book layer historically came from the tz walk-forward simulator
-(RUONIA cash parking, per-window top_k tuner). The exp_15/16 contour trades the
+(RUONIA cash parking; its top_k is fixed at 10 since 2026-07-28). The exp_15/16 contour trades the
 top-k/drop-1 book of factor_portfolio.topk_sim, so DSR/PBO/correlation series
 should be buildable on that book. The switch is additive: default "tz" keeps the
 existing behaviour untouched; "topk" swaps only the book construction.

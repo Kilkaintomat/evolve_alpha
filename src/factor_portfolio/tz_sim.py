@@ -51,7 +51,10 @@ SIGNAL_TAIL = float(__import__("os").environ.get("ALPHA_SIGNAL_TAIL", "1.0"))
 @dataclass
 class TZParams:
     """Per-window tunables of the strategy layer (the factor itself has none)."""
-    top_k: int = 30                      # п.14: берем топ 30 акций (может тюниться <= 30)
+    top_k: int = 10                      # размер книги контура: top-10 / drop-1
+                                         # (п.14 брал топ-30 как базовый случай; с
+                                         # 2026-07-28 размер зафиксирован на 10 и
+                                         # per-window перебор снят, см. TUNE_GRID)
     threshold: float = REBALANCE_STEP    # п.9: шаг ребалансировки
     per_name_cap: float = PER_NAME_CAP
     commission: float = COMMISSION
