@@ -148,3 +148,7 @@ compile.log
 *.compile.log
 docs/report_src2/*.log
 docs/report_src3/*.log
+
+# Рабочие каталоги, которые не публикуются: планирование задач и настройки GitHub
+/.planning/
+/.github/
