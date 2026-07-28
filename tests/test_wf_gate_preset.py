@@ -312,7 +312,26 @@ def test_launcher_wires_walkforward_to_the_gate():
     root = Path(__file__).resolve().parents[1]
     run_sh = (root / "scripts" / "run_alpha.sh").read_text()
     postrun_sh = (root / "scripts" / "postrun_alpha.sh").read_text()
-    assert '[ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency)' in run_sh
+    assert '[ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency' in run_sh
     assert "--block-consistency) BLOCK_CONSISTENCY=1" in postrun_sh
     assert 'STAGE2_EXTRA+=(--block-consistency)' in postrun_sh
     assert '"${STAGE2_EXTRA[@]}"' in postrun_sh
+
+
+def test_launcher_passes_window_geometry_explicitly():
+    """The geometry must travel as arguments, not only as inherited exports.
+
+    postrun_alpha.sh is a documented standalone entry point. Called on its own
+    with --block-consistency and no ALPHA_WF_* in the environment, the gate
+    would judge candidates on the default 30-bar windows while the fitness that
+    produced the archive used something else, and nothing would say so."""
+    root = Path(__file__).resolve().parents[1]
+    run_sh = (root / "scripts" / "run_alpha.sh").read_text()
+    postrun_sh = (root / "scripts" / "postrun_alpha.sh").read_text()
+    assert '--wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST"' in run_sh
+    assert '--wf-lookback)   WF_LOOKBACK="${2:-}"' in postrun_sh
+    assert '--wf-test)       WF_TEST="${2:-}"' in postrun_sh
+    assert 'export ALPHA_WF_LOOKBACK="$WF_LOOKBACK"' in postrun_sh
+    assert 'export ALPHA_WF_TEST="$WF_TEST" ALPHA_WF_STEP="$WF_TEST"' in postrun_sh
+    # the resolved geometry is logged, so a fitness/gate mismatch is visible
+    assert "окна walk-forward" in postrun_sh

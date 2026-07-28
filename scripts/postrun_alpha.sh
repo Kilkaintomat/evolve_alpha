@@ -44,14 +44,18 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
                       (по умолчанию experiments/logs/exp_<N>_run.log)
   --block-consistency жёсткий гейт устойчивости по тест-окнам отбора: доля окон в
                       плюсе >= ALPHA_BLOCK_POS_MIN, худшая просадка внутри окна
-                      <= ALPHA_WORST_BLOCK_MDD; длина окна ALPHA_WF_TEST
+                      <= ALPHA_WORST_BLOCK_MDD
+  --wf-lookback N     ALPHA_WF_LOOKBACK для стадий (>30); без ключа берётся
+                      унаследованное значение, иначе дефолт 100
+  --wf-test N         ALPHA_WF_TEST и ALPHA_WF_STEP: длина тест-окна гейта
+                      устойчивости; без ключа унаследованное значение, иначе 30
   --open-holdout      вскрыть выборку 2024+ (ОДИН раз на номер эксперимента)
   --dry-run           напечатать команды и выйти, ничего не запуская
 EOF
 }
 
 EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0
-BLOCK_CONSISTENCY=0
+BLOCK_CONSISTENCY=0; WF_LOOKBACK=""; WF_TEST=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
@@ -60,6 +64,8 @@ while [ $# -gt 0 ]; do
     --contract-dir)  CONTRACT="${2:-}"; shift 2 ;;
     --run-log)       RUN_LOG="${2:-}"; shift 2 ;;
     --block-consistency) BLOCK_CONSISTENCY=1; shift ;;
+    --wf-lookback)   WF_LOOKBACK="${2:-}"; shift 2 ;;
+    --wf-test)       WF_TEST="${2:-}"; shift 2 ;;
     --open-holdout)  OPEN_HOLDOUT=1; shift ;;
     --dry-run)       DRY=1; shift ;;
     -h|--help)       usage; exit 0 ;;
@@ -76,6 +82,19 @@ case "$PORT" in ''|*[!0-9]*) echo "--redis-port: нужно целое, полу
 [ "$DRY" = 1 ] || mkdir -p experiments/logs
 LOG="experiments/logs/postrun_${EXP}.log"
 
+# Явная геометрия окон перебивает унаследованную. Валидация та же, что в run_alpha.sh:
+# VAL_LEN=30 зашит в src/foundation/tz_walkforward.py:29, MINI_TRAIN = lookback - 30.
+if [ -n "$WF_LOOKBACK" ]; then
+  case "$WF_LOOKBACK" in ''|*[!0-9]*) echo "--wf-lookback: нужно целое, получено '$WF_LOOKBACK'" >&2; exit 2 ;; esac
+  [ "$WF_LOOKBACK" -gt 30 ] || { echo "--wf-lookback=$WF_LOOKBACK: должно быть строго больше 30 (VAL_LEN=30)" >&2; exit 2; }
+  export ALPHA_WF_LOOKBACK="$WF_LOOKBACK"
+fi
+if [ -n "$WF_TEST" ]; then
+  case "$WF_TEST" in ''|*[!0-9]*) echo "--wf-test: нужно целое, получено '$WF_TEST'" >&2; exit 2 ;; esac
+  [ "$WF_TEST" -ge 1 ] || { echo "--wf-test=$WF_TEST: нужно целое >= 1" >&2; exit 2; }
+  export ALPHA_WF_TEST="$WF_TEST" ALPHA_WF_STEP="$WF_TEST"
+fi
+
 # Общее окружение стадий. PYTHONPATH=src:$CONTRACT резолвит и `from helper import *`,
 # и `from seed_pools.ops import ...` семян пула; ALPHA_HELPER_DIR направляет офлайн-стадии
 # (run_stage2, run_stage3, plot_growth_selected) на helper ЭТОГО прогона, а не на
@@ -85,9 +104,11 @@ LOG="experiments/logs/postrun_${EXP}.log"
 # книга из 10 имён штатно уходит глубже 20%, и жёсткий 0.20 резал адекватные факторы
 # независимо от предсказательной силы. Качество даёт статистическая батарея (t>=2.0 на
 # невиданном VAL, FDR<=0.10, DSR>=0.5, PBO<0.5), просадка остаётся санитарным потолком.
-# ALPHA_WF_LOOKBACK / ALPHA_WF_TEST / ALPHA_WF_STEP тут НЕ выставляются: `env VAR=val ...`
-# дополняет окружение, а не очищает его, поэтому экспортированные run_alpha.sh значения
-# доходят до каждой стадии как есть.
+# ALPHA_WF_LOOKBACK / ALPHA_WF_TEST / ALPHA_WF_STEP: `env VAR=val ...` дополняет окружение,
+# а не очищает его, поэтому экспортированные run_alpha.sh значения доходят до каждой стадии
+# сами. Ключи --wf-lookback / --wf-test делают геометрию ЯВНОЙ для самостоятельного вызова
+# этого скрипта: иначе --block-consistency судил бы кандидата на дефолтных 30-барных окнах,
+# молча разойдясь с той геометрией, на которой считался фитнес.
 COMMON_ENV=(
   ALPHA_TARGET_MODE=ruonia_excess
   ALPHA_BOOK=long
@@ -125,6 +146,9 @@ postrun_one(){
     log "exp_$EXP: постран уже завершён (графики на месте) — пропускаю"; return 0
   fi
   logt "===== exp_$EXP (fitness=$FIT, redis :$PORT, contract=$CONTRACT) START ====="
+  # Геометрия окон печатается такой, какой её увидит tz_walkforward на импорте, чтобы
+  # расхождение между фитнесом и гейтом было видно в логе, а не всплывало в отчёте.
+  logt "exp_$EXP: окна walk-forward: lookback=${ALPHA_WF_LOOKBACK:-100 (дефолт)} test=${ALPHA_WF_TEST:-30 (дефолт)} step=${ALPHA_WF_STEP:-30 (дефолт)}; block-consistency=$BLOCK_CONSISTENCY"
 
   logt "exp_$EXP: build_experiment (+ insights.md на каждый фактор)"
   run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" ALPHA_REDIS_HOST=127.0.0.1 \
