@@ -19,8 +19,8 @@ evolution fitness never saw:
   * block_pos_frac по тест-окнам, когда включён соответствующий режим (П-10).
 
 Диагностика, выведенная из конъюнкции (П-9, маржинальный отсев ноль на трёх архивах):
-Deflated Sharpe, rank autocorrelation, ICIR-tripwire, fit-consistency, потолок просадки
-окна обучения, worst_block_mdd (П-10), ADF, style-overlap.
+Deflated Sharpe, rank autocorrelation, ICIR-tripwire, fit-consistency, worst_block_mdd
+(П-10), ADF, style-overlap. Требования по просадке окна обучения нет вовсе.
 
 Pool-level PBO считается по рядам IC, то есть по величине, по которой идёт отбор (П-12);
 значение на доходностях книги остаётся полем отчёта.
@@ -561,10 +561,9 @@ def main() -> None:
             # (observed: 269a3a21, V1 t_NW 4.27 over fit PnL -56%).
             rep["fit_consistency_pass"] = pool.fit_consistency_gate(
                 am, min_calmar=args.fit_calmar_min)
-            # Hard 20% full-path drawdown ceiling on the FIT-span fitness book
-            # (user decision 2026-07-23); unconditional across gate regimes.
+            # Просадка окна обучения остаётся числом в отчёте: требования по ней нет
+            # (2026-07-28), поэтому и гейта по ней нет.
             rep["mdd_fit"] = float(am.get("mdd", float("nan")))
-            rep["mdd_gate_pass"] = pool.mdd_gate(am, max_mdd=pool.ALPHA_MAX_MDD)
             # Regime-conditional hard gates: paper_strict/wf_relaxed harden stab9y;
             # wf_relaxed additionally requires the Task 5 block-consistency gate
             # (already folded into rep by factor_gate_report when the walk-forward's
@@ -717,7 +716,7 @@ def main() -> None:
                        "worst_block_mdd_max_diagnostic": pool.ALPHA_WORST_BLOCK_MDD,
                        # П-9: выведено из конъюнкции в диагностику
                        "diagnostic_only": ["deflated_sharpe", "rank_autocorr",
-                                           "icir_band", "fit_consistency", "mdd_gate",
+                                           "icir_band", "fit_consistency",
                                            "worst_block_mdd", "adf"],
                        # Window geometry the block metrics were split on, and whether
                        # they were a hard gate. Without these a report row cannot be
@@ -749,8 +748,7 @@ def main() -> None:
              f"компонента [П-11] + stab9y>={args.full_span_year_frac} жёстко [П-6])",
              f"- диагностика, из конъюнкции выведено (П-9): DSR>={args.dsr_gate}, "
              f"autocorr>={args.autocorr_gate}, ICIR-tripwire, "
-             f"fit-calmar>{args.fit_calmar_min}, mdd<={pool.ALPHA_MAX_MDD}, "
-             f"worst_block_mdd (П-10), ADF",
+             f"fit-calmar>{args.fit_calmar_min}, worst_block_mdd (П-10), ADF",
              f"- block-consistency (Task 5, hard under "
              f"{'wf_relaxed + --block-consistency' if args.block_consistency else 'wf_relaxed only'}): "
              f"block_pos_frac>={pool.ALPHA_BLOCK_POS_MIN}; worst_block_mdd диагностика "

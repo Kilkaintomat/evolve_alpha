@@ -159,6 +159,116 @@ def load_stocks(zf: zipfile.ZipFile) -> dict[str, pd.DataFrame]:
     return out
 
 
+def _detect_splits(close: pd.Series, volume: pd.Series) -> pd.Series:
+    """Коэффициенты сплита по самим данным: у догруженных с ISS имён их взять неоткуда.
+
+    Сплит виден по паре признаков на одном баре: цена падает (или растёт при обратном
+    сплите) в разы, а объём в штуках меняется противоположно и примерно в той же мере.
+    Обычное падение цены на новостях объём в штуках так не двигает, поэтому пара условий
+    отделяет корпоративное действие от рыночного движения. Коэффициент округляется до
+    целого, если он рядом с целым: биржевые сплиты идут круглыми числами (100:1 у TRNFP
+    в феврале 2024). Возвращается ряд для _split_share_factor, то есть отметка события на
+    том баре, где цена фактически перебазировалась.
+    """
+    out = pd.Series(1.0, index=close.index)
+    lp = np.log(close.where(close > 0))
+    lv = np.log(volume.where(volume > 0)) if volume is not None else None
+    dlp, dlv = lp.diff(), (lv.diff() if lv is not None else None)
+    for i in range(1, len(close)):
+        d = dlp.iloc[i]
+        if not np.isfinite(d) or abs(d) < math.log(2.0):
+            continue
+        if dlv is not None:
+            dv = dlv.iloc[i]
+            # объём обязан двинуться в противоход цене и хотя бы вдвое
+            if not (np.isfinite(dv) and dv * d < 0 and abs(dv) > math.log(2.0)):
+                continue
+        ratio = math.exp(-d)
+        nearest = round(ratio) if ratio >= 2 else 1.0 / round(1.0 / ratio)
+        if nearest > 0 and abs(math.log(ratio / nearest)) < math.log(1.15):
+            ratio = float(nearest)
+        out.iloc[i] = ratio
+    return out
+
+
+def load_extra_stocks() -> dict[str, pd.DataFrame]:
+    """Бумаги, догруженные с ISS (scripts/fetch_extra_stocks.py), в схеме load_stocks.
+
+    Отличий от курированного архива три, и все три обрабатываются здесь:
+
+      * дивиденды приходят датой закрытия реестра, а архив ставит их торговым днём ранее
+        (проверено на GAZP и LKOH), поэтому дата сдвигается по календарю самой бумаги;
+      * коэффициента сплита в выгрузке нет, он определяется по цене и объёму;
+      * глубина дивидендного ряда у ISS разная, поэтому рядом пишется дата, с которой
+        полная доходность бумаги вообще восстановима: до неё имя не входит во вселенную
+        оценивания (колонка div_covered), а не участвует с заниженной доходностью.
+    """
+    path = RAW_DIR / "extra_ohlcv.parquet"
+    if not path.exists():
+        return {}
+    hist = pd.read_parquet(path)
+    hist["begin"] = pd.to_datetime(hist["begin"])
+    hist["secid"] = hist["secid"].astype(str).str.upper()
+
+    div_path = RAW_DIR / "extra_dividends.csv"
+    divs = pd.DataFrame(columns=["secid", "registry_date", "value", "currency"])
+    if div_path.exists():
+        divs = pd.read_csv(div_path)
+        divs["secid"] = divs["secid"].astype(str).str.upper()
+        divs["registry_date"] = pd.to_datetime(divs["registry_date"], errors="coerce")
+        divs["value"] = pd.to_numeric(divs["value"], errors="coerce")
+        divs = divs.dropna(subset=["registry_date", "value"])
+
+    out: dict[str, pd.DataFrame] = {}
+    for secid, g in hist.groupby("secid"):
+        g = g.sort_values("begin").drop_duplicates("begin", keep="last").set_index("begin")
+        close = g["close"].astype(float)
+        volume = g["volume"].astype(float) if "volume" in g.columns else None
+        cal = close.index
+
+        div = pd.Series(0.0, index=cal)
+        d = divs[divs["secid"] == secid]
+        for _, r in d.iterrows():
+            cur = str(r.get("currency", "RUB")).upper()
+            if cur not in ("RUB", "SUR", "NAN", ""):
+                continue                       # пересчёт валюты внёс бы свою ошибку
+            prior = cal[cal < r["registry_date"]]
+            if len(prior):
+                div.loc[prior[-1]] += float(r["value"])
+        # Покрытие полной доходности. Записи есть: доходность восстановима с первой из
+        # них (раньше ISS дивиденды по многим бумагам просто не отдаёт). Записей нет
+        # вообще: бумага дивидендов не платила (проверено на YNDX), и её ценовая
+        # доходность и есть полная, поэтому покрытие начинается с первого бара.
+        paid = div[div > 0]
+        if len(paid):
+            # Покрытие начинается с НАЧАЛА КАЛЕНДАРНОГО ГОДА первой известной выплаты.
+            # Российские эмитенты платят раз в год, летом, по итогам предыдущего года:
+            # если первая запись это июль 2014, то за 2014 год выплата известна целиком, и
+            # обрезать первое полугодие незачем. Остаточный риск это промежуточная выплата
+            # в первом полугодии того же года, она редка и названа в отчёте.
+            first = paid.index[0]
+            covered_from = pd.Timestamp(year=int(first.year), month=1, day=1)
+        else:
+            covered_from = cal[0] if len(cal) else pd.NaT
+
+        ratio = _detect_splits(close, volume)
+        shares_factor = _split_share_factor(close, ratio)
+        p_star = close * shares_factor
+        div_star = div * shares_factor
+        tot_ret = (p_star + 0.87 * div_star) / p_star.shift(1) - 1.0
+        adj = (1.0 + tot_ret.fillna(0.0)).cumprod() * float(p_star.dropna().iloc[0])
+        adj[p_star.isna()] = float("nan")
+        out[secid] = pd.DataFrame({
+            "close": close,
+            "adj_close": adj,
+            "dividend": div,
+            "shares_factor": shares_factor,
+            "div_covered": pd.Series(
+                (cal >= covered_from) if pd.notna(covered_from) else False, index=cal),
+        })
+    return out
+
+
 def load_reference(zf: zipfile.ZipFile, secid: str) -> pd.Series:
     for name, base in _iter_members(zf):
         if os.path.splitext(base)[0].upper() == secid:
@@ -187,12 +297,21 @@ def _add_ohlcv(panel: pd.DataFrame) -> pd.DataFrame:
     (begin, secid); turnover = volume / shares_out (data/raw/shares.csv). Columns are created
     even when the files are absent (all-NaN) so the panel schema stays stable.
     """
-    path = RAW_DIR / "ohlcv.parquet"
-    if path.exists():
+    frames = []
+    for name in ("ohlcv.parquet", "extra_ohlcv.parquet"):
+        path = RAW_DIR / name
+        if not path.exists():
+            continue
         oh = pd.read_parquet(path)
         oh["begin"] = pd.to_datetime(oh["begin"])
         oh["secid"] = oh["secid"].astype(str).str.upper()
-        oh = oh.set_index(["begin", "secid"]).sort_index()
+        frames.append(oh)
+    if frames:
+        # Курированные имена берут OHLCV из своей выгрузки, догруженные из своей; при
+        # пересечении по (бар, имя) остаётся первая, то есть основная выгрузка.
+        oh = (pd.concat(frames, ignore_index=True)
+              .drop_duplicates(["begin", "secid"], keep="first")
+              .set_index(["begin", "secid"]).sort_index())
         panel = panel.join(oh[[c for c in _OHLCV_COLS if c in oh.columns]], how="left")
     for c in _OHLCV_COLS:
         if c not in panel.columns:
@@ -266,6 +385,14 @@ def assemble_panel() -> pd.DataFrame:
         usd = load_reference(zf, "USD")
         brent = load_reference(zf, "BRENT")
         ruonia = load_reference(zf, "RUONIA")
+    extra = load_extra_stocks()
+    # Курированный архив главнее: если имя есть и там, и в выгрузке ISS, берётся архивное
+    # (у него дивиденды и сплиты выверены поставщиком).
+    added = {k: v for k, v in extra.items() if k not in stocks}
+    if added:
+        print(f"догружено с ISS: {len(added)} имён ({', '.join(sorted(added))})")
+    stocks = {**stocks, **added}
+
     imoex = load_index_csv("imoex")
     mcftrr = load_index_csv("mcftrr")
 
@@ -276,6 +403,15 @@ def assemble_panel() -> pd.DataFrame:
     div = pd.DataFrame({s: df["dividend"] for s, df in stocks.items()}).reindex(calendar)
     shares_factor = pd.DataFrame({s: df["shares_factor"] for s, df in stocks.items()}) \
         .reindex(calendar).ffill().fillna(1.0)   # step function; safe to fill across gaps
+    # Полная доходность восстановима только там, где известны дивиденды. У курированных
+    # имён это вся история, у догруженных с ISS — с первой записи дивидендного ряда:
+    # глубина ряда у ISS разная (у SBER записи начинаются с 2019 года). Бар без покрытия
+    # не выбрасывается из панели, но и не попадает во вселенную оценивания (universe.py),
+    # иначе фактор учился бы на заниженной доходности.
+    div_covered = pd.DataFrame(
+        {s: (df["div_covered"] if "div_covered" in df.columns
+             else pd.Series(True, index=df.index)) for s, df in stocks.items()}
+    ).reindex(calendar).fillna(False).astype(bool)
 
     ret = adj.pct_change(fill_method=None).clip(-RET_CAP, RET_CAP)  # total return; clip residual glitches
     # Trailing yield as a rolling sum of DAILY yields (dividend_t / close_t): each term uses
@@ -297,7 +433,7 @@ def assemble_panel() -> pd.DataFrame:
     long = pd.concat(
         [_stack(close, "close"), _stack(adj, "adj_close"), _stack(ret, "ret"),
          _stack(div, "dividend"), _stack(div_yield, "div_yield"),
-         _stack(shares_factor, "shares_factor")],
+         _stack(shares_factor, "shares_factor"), _stack(div_covered, "div_covered")],
         axis=1,
     )
     panel = long.join(ctx, on="begin")

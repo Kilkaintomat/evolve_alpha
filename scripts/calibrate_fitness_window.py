@@ -111,6 +111,50 @@ def _martin_core(upis: np.ndarray, lambda_d: float) -> float:
     return mu - lambda_d * sd
 
 
+def _bootstrap_se(rows: list[dict], grid, turn_a: np.ndarray, *, kind: str,
+                  n_boot: int, seed: int) -> dict[str, float]:
+    """Стандартная ошибка переноса на каждом значении сетки, бутстрап ПО ФАКТОРАМ.
+
+    Перенос это ранговая корреляция по факторам, поэтому её ошибка берётся
+    пересэмплированием факторов с возвращением. Пересэмплирование по барам здесь не
+    подходит: окна подбора и проверки фиксированы постановкой.
+    """
+    rng = np.random.default_rng(seed)
+    n = len(rows)
+    if n < 10:
+        return {f"{g:g}": float("nan") for g in grid}
+    idx = rng.integers(0, n, size=(n_boot, n))
+    out: dict[str, float] = {}
+    for g in grid:
+        if kind == "turnover":
+            per_core = []
+            for core in CORES:
+                if core == "f5_martin":
+                    a = np.array([_martin_core(r["a"]["block_upis"], V.MARTIN_LAMBDA_D) for r in rows])
+                    b = np.array([_martin_core(r["b"]["block_upis"], V.MARTIN_LAMBDA_D) for r in rows])
+                else:
+                    a = np.array([r["a"][core] for r in rows])
+                    b = np.array([r["b"][core] for r in rows])
+                fit_a = a - g * turn_a
+                per_core.append(np.array([
+                    stats.spearmanr(fit_a[s], b[s]).statistic for s in idx]))
+            draws = np.mean(np.vstack(per_core), axis=0)
+        else:
+            a = np.array([_martin_core(r["a"]["block_upis"], g) for r in rows])
+            b = np.array([_martin_core(r["b"]["block_upis"], g) for r in rows])
+            draws = np.array([stats.spearmanr(a[s], b[s]).statistic for s in idx])
+        out[f"{g:g}"] = float(np.nanstd(draws, ddof=1))
+    return out
+
+
+def _parsimonious(values: dict[str, float], se: dict[str, float]) -> float:
+    """Наименьшее значение сетки в пределах одной стандартной ошибки от лучшего."""
+    best_key = max(values, key=lambda k: values[k])
+    band = float(values[best_key]) - float(se.get(best_key, 0.0) or 0.0)
+    ok = [float(k) for k, v in values.items() if float(v) >= band]
+    return min(ok) if ok else float(best_key)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pool", default="alpha_448")
@@ -118,6 +162,8 @@ def main() -> None:
                     help="граница подбора и проверки внутри окна обучения")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--top", type=int, default=20, help="размер топа для замера качества")
+    ap.add_argument("--boot", type=int, default=500, help="число бутстрап-выборок по факторам")
+    ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
     panel = load_panel("train_val", include_warmup=True)
@@ -207,12 +253,31 @@ def main() -> None:
     mean_transfer = {lam: float(np.mean([v["transfer_spearman"]
                                          for v in result["turnover_penalty"][lam].values()]))
                      for lam in result["turnover_penalty"]}
-    best_lam = max(mean_transfer, key=lambda k: mean_transfer[k])
-    best_lam_d = max(result["martin_lambda_d"],
-                     key=lambda k: result["martin_lambda_d"][k]["transfer_spearman"])
     result["mean_transfer_by_turnover_penalty"] = mean_transfer
+
+    # ПРАВИЛО ВЫБОРА, записано до взгляда на кривую: берётся НАИМЕНЬШЕЕ значение сетки,
+    # чей перенос лежит в пределах одной стандартной ошибки от лучшего. Голый аргмаксимум
+    # шумной кривой это подгонка: на каждое значение приходится одно число переноса,
+    # посчитанное по сильно скоррелированным факторам, поэтому разница в сотые доли ранговой
+    # корреляции ничего не значит. Ошибка берётся бутстрапом ПО ФАКТОРАМ.
+    se_turn = _bootstrap_se(rows, TURNOVER_GRID, turn_a, kind="turnover", seed=args.seed,
+                            n_boot=args.boot)
+    se_disp = _bootstrap_se(rows, DISPERSION_GRID, turn_a, kind="dispersion", seed=args.seed,
+                            n_boot=args.boot)
+    best_lam = _parsimonious(mean_transfer, se_turn)
+    best_lam_d = _parsimonious({k: v["transfer_spearman"]
+                                for k, v in result["martin_lambda_d"].items()}, se_disp)
+    result["bootstrap_se"] = {"turnover_penalty": se_turn, "martin_lambda_d": se_disp,
+                              "n_boot": args.boot}
+    result["selection_rule"] = ("наименьшее значение сетки, чей перенос не ниже "
+                                "максимума минус одна стандартная ошибка бутстрапа "
+                                "по факторам")
     result["chosen"] = {"ALPHA_TURNOVER_PENALTY": float(best_lam),
                         "ALPHA_MARTIN_LAMBDA_D": float(best_lam_d)}
+    result["argmax_unregularized"] = {
+        "ALPHA_TURNOVER_PENALTY": float(max(mean_transfer, key=lambda k: mean_transfer[k])),
+        "ALPHA_MARTIN_LAMBDA_D": float(max(result["martin_lambda_d"],
+                                           key=lambda k: result["martin_lambda_d"][k]["transfer_spearman"]))}
     # Доля регуляризатора в приспособленности при выбранном коэффициенте: если он
     # перевешивает ядро, сравнение вариантов измеряет оборот, а не приспособленность.
     share = {}
@@ -226,7 +291,13 @@ def main() -> None:
         share[core] = float(np.median(np.abs(reg) / np.where(denom > 0, denom, np.nan)))
     result["regularizer_share_median"] = share
 
-    print(f"\nвыбрано: TURNOVER_PENALTY={best_lam}, MARTIN_LAMBDA_D={best_lam_d}")
+    print(f"\nстандартные ошибки бутстрапа (штраф): "
+          f"{ {k: round(v, 3) for k, v in se_turn.items()} }")
+    print(f"стандартные ошибки бутстрапа (разброс): "
+          f"{ {k: round(v, 3) for k, v in se_disp.items()} }")
+    print(f"аргмаксимум без правила: {result['argmax_unregularized']}")
+    print(f"выбрано правилом бережливости: TURNOVER_PENALTY={best_lam}, "
+          f"MARTIN_LAMBDA_D={best_lam_d}")
     print("доля регуляризатора в приспособленности (медиана по факторам):")
     for core, s in share.items():
         print(f"  {core:12s} {s:.0%}")

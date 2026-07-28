@@ -11,20 +11,20 @@
   ],
   "providers": {
     "imoex": {
-      "transfer_spearman": 0.304410445150216,
-      "transfer_pvalue": 5.950973024393252e-11,
-      "mean_abs_ic_a": 0.008604369750946918,
-      "mean_abs_ic_b": 0.01137035127184216,
-      "mean_icir_a": 0.007618352816010582
+      "transfer_spearman": 0.44504476687140415,
+      "transfer_pvalue": 6.164433984352821e-23,
+      "mean_abs_ic_a": 0.007827850456083658,
+      "mean_abs_ic_b": 0.01239906607462904,
+      "mean_icir_a": 0.00948575528024627
     },
     "synthetic_ew": {
-      "transfer_spearman": 0.15695034536633204,
-      "transfer_pvalue": 0.0009175640734279464,
-      "mean_abs_ic_a": 0.009144298710374294,
-      "mean_abs_ic_b": 0.011810661847407035,
-      "mean_icir_a": 0.006425369531362045
+      "transfer_spearman": 0.3501725131388876,
+      "transfer_pvalue": 3.171378266917811e-14,
+      "mean_abs_ic_a": 0.008229534331378364,
+      "mean_abs_ic_b": 0.012920365350017497,
+      "mean_icir_a": 0.008675270468210336
     }
   },
   "winner": "imoex",
-  "margin": 0.14746009978388394
+  "margin": 0.09487225373251656
 }

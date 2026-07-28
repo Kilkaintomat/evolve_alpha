@@ -74,12 +74,19 @@ def _panel_with_turnover(n_bars=400, n_names=4, seed=5):
 
 class TestP23Universe:
     def test_illiquid_name_is_out_of_the_universe(self):
+        """Порог оборота с 2026-07-28 равен 1 млн руб: ширину держит потолок по числу имён
+        (топ по обороту на баре), а жёсткий порог в 10 млн обрезал ранние годы до полутора
+        десятков имён. Проверяется поэтому и порог, и потолок."""
         from foundation.universe import liquid_mask
         panel = _panel_with_turnover()
+        assert liquid_mask(panel, min_adv_rub=1e7).iloc[-1]["S3"] == False  # noqa: E712
         mask = liquid_mask(panel)
         last = mask.iloc[-1]
-        assert not last["S3"]          # оборот 1 млн руб против порога 10 млн
         assert last["S0"] and last["S1"]
+        # потолок ширины: из шести имён во вселенную попадают только два самых оборотистых
+        capped = liquid_mask(_panel_with_turnover(n_bars=400, n_names=6, seed=9),
+                             max_names=2)
+        assert int(capped.iloc[-1].sum()) <= 2
 
     def test_halted_name_leaves_the_universe(self):
         from foundation.universe import liquid_mask
@@ -497,8 +504,12 @@ class TestP16Constants:
         import alpha_factors.validate as v
         rep = json.loads((Path(__file__).resolve().parents[1] / "docs" / "protocol"
                           / "p16_calibration.json").read_text())
-        assert v.TURNOVER_PENALTY == pytest.approx(rep["chosen"]["ALPHA_TURNOVER_PENALTY"])
-        assert v.MARTIN_LAMBDA_D == pytest.approx(rep["chosen"]["ALPHA_MARTIN_LAMBDA_D"])
+        # Сверяется с ЗАРЕГИСТРИРОВАННЫМИ значениями: вывод правила лежит рядом в поле
+        # chosen, и там, где он расходится с регистрацией, причина записана в протоколе.
+        assert v.TURNOVER_PENALTY == pytest.approx(rep["registered"]["ALPHA_TURNOVER_PENALTY"])
+        assert v.MARTIN_LAMBDA_D == pytest.approx(rep["registered"]["ALPHA_MARTIN_LAMBDA_D"])
+        assert rep["registered_reason"]
+        assert rep["selection_rule"] and rep["bootstrap_se"]
 
     def test_calibration_stayed_inside_the_training_window(self):
         import json

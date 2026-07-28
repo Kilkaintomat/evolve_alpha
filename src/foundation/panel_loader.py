@@ -29,6 +29,9 @@ _EXPOSED_COLUMNS: tuple[str, ...] = (
     "close", "adj_close", "ret", "dividend", "div_yield", "shares_factor",
     "open", "high", "low", "volume", "value", "vwap", "turnover", "cap", "sector",
     "imoex", "mkt_ret", "usdrub", "ruonia", "brent",
+    # флаг восстановимости полной доходности: по нему вселенная оценивания исключает
+    # бары, где дивидендный ряд имени ещё не начался (foundation.universe.liquid_mask)
+    "div_covered",
 )
 _REALIZED_COLUMNS: tuple[str, ...] = ("fwd_ret", "fwd_resid", "target", "future_ret")
 

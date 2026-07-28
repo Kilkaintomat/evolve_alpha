@@ -36,9 +36,18 @@ import pandas as pd
 # Пороги вселенной оценивания. Значения из П-23; переменные окружения оставлены для
 # диагностических пересчётов, в прогонах берутся значения по умолчанию.
 ADV_WINDOW = int(os.environ.get("ALPHA_UNIVERSE_ADV_WINDOW", "60"))
-MIN_ADV_RUB = float(os.environ.get("ALPHA_UNIVERSE_MIN_ADV", "1e7"))
+# Порог оборота опущен с 10 млн до 1 млн руб: ширину вселенной теперь держит потолок
+# MAX_NAMES (топ по обороту на баре), а жёсткий порог в ранние годы просто обрезал
+# кросс-секцию до полутора десятков имён. Неликвидный хвост участвует в ОЦЕНКЕ сигнала и
+# не получает размера: вес ограничен оборотом (position_cap, П-23, пункт 2).
+MIN_ADV_RUB = float(os.environ.get("ALPHA_UNIVERSE_MIN_ADV", "1e6"))
 MIN_HISTORY_BARS = int(os.environ.get("ALPHA_UNIVERSE_MIN_HISTORY", "250"))
 MIN_TRADED_FRAC = float(os.environ.get("ALPHA_UNIVERSE_MIN_TRADED", "0.9"))
+# Ширина вселенной оценивания: на каждом баре остаются MAX_NAMES самых оборотистых имён из
+# прошедших фильтр. Фиксированная ширина делает окна сравнимыми (стандартная ошибка
+# среднего RankIC зависит от числа имён как 1/sqrt(N-1), см. П-17) и держит книгу из десяти
+# имён верхним децилем, а не долей, плавающей от года к году. Ноль снимает ограничение.
+MAX_NAMES = int(os.environ.get("ALPHA_UNIVERSE_MAX_NAMES", "50"))
 
 # Ограничение размера позиции. C это капитал книги: при k = 10 и участии 5% дневного
 # оборота порог ADV в 100 млн руб соответствует капиталу 50 млн руб (П-23).
@@ -82,6 +91,7 @@ def liquid_mask(panel: pd.DataFrame, *,
                 min_adv_rub: float = MIN_ADV_RUB,
                 min_history_bars: int = MIN_HISTORY_BARS,
                 min_traded_frac: float = MIN_TRADED_FRAC,
+                max_names: int | None = None,
                 mode: str | None = None) -> pd.DataFrame:
     """Булева маска (begin x secid): имя входит во вселенную оценивания на баре t.
 
@@ -104,7 +114,31 @@ def liquid_mask(panel: pd.DataFrame, *,
     # выводят имя из вселенной, а не оставляют его с нулевой доходностью.
     traded = listed.rolling(window, min_periods=1).mean() >= min_traded_frac
 
-    return listed & liquid & history & traded
+    mask = listed & liquid & history & traded
+    # Полная доходность должна быть восстановима на баре. У имён, догруженных с ISS,
+    # дивидендный ряд начинается не с начала истории (глубина у ISS разная), и до первой
+    # записи доходность занижена на весь дивиденд. Такой бар выводится из вселенной
+    # оценивания, а не участвует в ранжировании с неверной целью. Панели без колонки
+    # (старые срезы, синтетика тестов) ведут себя как раньше.
+    covered = _wide(panel, "div_covered")
+    if covered is not None:
+        covered = covered.reindex(index=mask.index, columns=mask.columns)
+        mask = mask & covered.astype("boolean").fillna(False).astype(bool)
+    return _cap_by_adv(mask, adv, max_names if max_names is not None else MAX_NAMES)
+
+
+def _cap_by_adv(mask: pd.DataFrame, adv: pd.DataFrame, max_names: int) -> pd.DataFrame:
+    """Оставить на каждом баре не более max_names имён, самых оборотистых из прошедших.
+
+    Отбор идёт по обороту за прошедшие 60 баров, то есть по величине, известной на баре;
+    заглядывания вперёд нет. Ничьи разрешаются порядком колонок панели, он стабилен между
+    прогонами.
+    """
+    if max_names <= 0 or mask.shape[1] <= max_names:
+        return mask
+    scored = adv.reindex(index=mask.index, columns=mask.columns).where(mask)
+    rank = scored.rank(axis=1, ascending=False, method="first")
+    return mask & (rank <= max_names)
 
 
 def apply_universe(factor: pd.DataFrame, panel: pd.DataFrame, **kwargs) -> pd.DataFrame:

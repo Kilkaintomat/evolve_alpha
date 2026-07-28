@@ -25,12 +25,6 @@ HLZ_TSTAT = 3.0     # multiple-testing level (Harvey, Liu, Zhu), anti-overfit
 # codebase (e.g. foundation/tz_walkforward.py's _LOOKBACK/MINITEST/STEP).
 ALPHA_BLOCK_POS_MIN = float(os.environ.get("ALPHA_BLOCK_POS_MIN", "0.55"))
 ALPHA_WORST_BLOCK_MDD = float(os.environ.get("ALPHA_WORST_BLOCK_MDD", "0.35"))
-# Hard full-path drawdown ceiling on the FIT-span fitness book (user decision
-# 2026-07-23): admit only candidates whose fitness-span max drawdown is <= 20%. This
-# is a stage-2 admission guarantee, NOT a fitness penalty -- the drawdown pressure in
-# the fitness itself is the soft Ulcer term of net_pnl - lambda*Ulcer, so the fitness
-# landscape stays smooth while the library carries a hard 20% floor.
-ALPHA_MAX_MDD = float(os.environ.get("ALPHA_MAX_MDD", "0.20"))
 
 _EULER_GAMMA = 0.5772156649015329   # Euler-Mascheroni constant
 
@@ -684,22 +678,6 @@ def fit_consistency_gate(fit_metrics: dict, *, min_calmar: float = 0.0) -> bool:
     return bool(np.isfinite(c) and c > min_calmar)
 
 
-def mdd_gate(fit_metrics: dict, *, max_mdd: float = ALPHA_MAX_MDD) -> bool:
-    """Hard full-path drawdown ceiling on the FIT-span fitness book (user decision
-    2026-07-23): admit only when the fitness-span max drawdown is <= max_mdd (0.20).
-
-    `mdd` is a positive drawdown magnitude in [0, 1] (see scoring/tz_metrics
-    max_drawdown = (1 - path/peak).max()). Missing or non-numeric cards, and a NaN
-    drawdown, fail closed. This is a stage-2 admission guarantee, not a fitness
-    penalty (the fitness carries drawdown softly via its Ulcer term).
-    """
-    try:
-        d = float(fit_metrics.get("mdd"))
-    except (TypeError, ValueError):
-        return False
-    return bool(np.isfinite(d) and d <= max_mdd)
-
-
 def block_consistency_gate(metrics: dict, *,
                            min_block_pos_frac: float = ALPHA_BLOCK_POS_MIN,
                            max_worst_block_mdd: float | None = None,
@@ -863,8 +841,11 @@ def factor_gate_report(
     отсечка по Sharpe книги, а не проверка гипотезы; при своём документированном пороге
     0.95 допускает 2 кандидата из 454), icir_band (верхняя отсечка на неправдоподобные
     значения, поставленная для выявления утечек), rank_autocorr, а на стороне
-    вызывающего кода fit_consistency и mdd_gate. Они продолжают считаться и попадать в
-    отчёт; решение принимается по t с поправкой на множественность.
+    вызывающего кода fit_consistency. Они продолжают считаться и попадать в отчёт;
+    решение принимается по t с поправкой на множественность. Потолок просадки окна
+    обучения убран совсем (2026-07-28): такого требования в постановке задачи нет, а
+    величина, при 0.20 отсекавшая почти всех и при 0.40 почти никого, делила прогоны, а
+    не кандидатов.
 
     ADF is computed and reported as a DIAGNOSTIC but no longer gates: per-name
     ADF of factor LEVELS tests level mean-reversion, which cross-sectional
@@ -1036,12 +1017,11 @@ def gate_regime_admit(rep: dict, *, gates: str, block_consistency: bool = False)
         пропускает кандидатов, которые меняют знак между окнами, а привязывает
         требуемый знак к направлению на окне допуска именно
         cross_span_ic_stability.
-      * fit_consistency_pass и mdd_gate_pass: диагностика с 2026-07-28 (П-9).
-        Ни один из трёх разобранных архивов не дал им маржинального отсева:
-        карта метрик окна обучения для эволюционных кандидатов была целью
-        приспособленности, то есть критерий проверял то, по чему кандидатов уже
-        оптимизировали, а потолок просадки при 0.20 отсекал почти всех и при
-        0.40 почти никого, не различая кандидатов внутри выборки.
+      * fit_consistency_pass: диагностика с 2026-07-28 (П-9). Карта метрик окна
+        обучения для эволюционных кандидатов была целью приспособленности, то
+        есть критерий проверял то, по чему кандидатов уже оптимизировали.
+        Потолок просадки окна обучения убран из контура совсем: такого
+        требования в постановке задачи нет.
       * block_consistency_pass (Task 5, block_consistency_gate on the
         per-test-window blocks of whichever book layer ran): HARD under
         wf_relaxed, and under any preset when the caller passes

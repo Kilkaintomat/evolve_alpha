@@ -11,9 +11,10 @@
     (block_pos_frac >= ALPHA_BLOCK_POS_MIN). Абсолютный потолок просадки блока
     убран в диагностику (П-10): на exp_20 объявленные 0.35 лежали ниже минимума
     наблюдённого распределения (0.317) и обнуляли допуск целиком;
-  * deflated_sharpe, rank_autocorr, ICIR-tripwire, fit_consistency и mdd_gate
-    считаются и попадают в отчёт, но в конъюнкцию не входят (П-9: маржинальный
-    отсев ноль на всех разобранных архивах).
+  * deflated_sharpe, rank_autocorr, ICIR-tripwire и fit_consistency считаются и
+    попадают в отчёт, но в конъюнкцию не входят (П-9: маржинальный отсев ноль на
+    всех разобранных архивах). Требования по просадке окна обучения в контуре нет
+    вовсе: гейт и константа убраны 2026-07-28.
 
 pool.gate_regime_admit(rep, gates=...) is the single function that folds the
 regime-conditional hard gates on top of factor_gate_report's preset-independent
@@ -38,7 +39,6 @@ from factor_research.pool import (
     factor_gate_report,
     fit_consistency_gate,
     gate_regime_admit,
-    mdd_gate,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -72,7 +72,6 @@ def _rep(*, stab9y_pass: bool, block_pos_frac: float, worst_block_mdd: float) ->
         "admissible": True,
         "leak_ok": True,
         "fit_consistency_pass": fit_consistency_gate({"calmar": 0.20}),
-        "mdd_gate_pass": mdd_gate({"mdd": 0.10}),  # 10% FIT DD, under the 20% ceiling
         "stability_full_pass": stab9y_pass,
         "block_pos_frac": block_pos_frac,
         "worst_block_mdd": worst_block_mdd,
@@ -168,43 +167,32 @@ class TestBlockConsistencyGate:
         assert block_consistency_gate({"block_pos_frac": 0.70}) is True
 
 
-class TestMddGate:
-    def test_env_default_is_20pct(self):
-        from factor_research.pool import ALPHA_MAX_MDD
-        assert ALPHA_MAX_MDD == pytest.approx(0.20)
+class TestNoDrawdownRequirement:
+    """Требования по просадке окна обучения в контуре нет (2026-07-28).
 
-    def test_passes_under_ceiling(self):
-        assert mdd_gate({"mdd": 0.15}) is True
+    Прежний потолок 20% был решением, а не постановкой задачи: при нём допуск проходили
+    единицы, при 0.40 не отсеивался никто, то есть величина делила прогоны, а не
+    кандидатов. Гейт и константа убраны, просадка осталась числом в отчёте.
+    """
 
-    def test_boundary_passes(self):
-        assert mdd_gate({"mdd": 0.20}) is True
+    def test_gate_function_is_gone(self):
+        import factor_research.pool as pool
+        assert not hasattr(pool, "mdd_gate")
+        assert not hasattr(pool, "ALPHA_MAX_MDD")
 
-    def test_rejects_above_ceiling(self):
-        assert mdd_gate({"mdd": 0.26}) is False
-
-    def test_fails_closed_on_missing_or_non_numeric(self):
-        assert mdd_gate({}) is False
-        assert mdd_gate({"mdd": "n/a"}) is False
-        assert mdd_gate({"mdd": float("nan")}) is False
-
-    def test_admission_no_longer_depends_on_it(self):
-        """П-9: потолок просадки окна обучения выведен в диагностику.
-
-        При 0.20 он отсекал почти всех (фактическая просадка от 0.193 до 0.418 при
-        медиане 0.316), при 0.40 почти никого; величина разделяла прогон и
-        не-прогон, а не кандидатов. Функция считается и пишется в отчёт, но допуск
-        от неё не зависит."""
+    def test_admission_ignores_a_deep_fit_drawdown(self):
         rep = _rep(stab9y_pass=True, block_pos_frac=0.7, worst_block_mdd=0.2)
-        rep["mdd_gate_pass"] = mdd_gate({"mdd": 0.30})
-        assert rep["mdd_gate_pass"] is False
+        rep["mdd_fit"] = 0.42          # число в отчёте, не условие
         for regime in ("research_relaxed", "ensemble", "paper_strict", "wf_relaxed"):
             assert gate_regime_admit(rep, gates=regime) is True, regime
 
-    def test_fit_consistency_is_diagnostic_too(self):
-        rep = _rep(stab9y_pass=True, block_pos_frac=0.7, worst_block_mdd=0.2)
-        rep["fit_consistency_pass"] = fit_consistency_gate({"calmar": -0.20})
-        assert rep["fit_consistency_pass"] is False
-        assert gate_regime_admit(rep, gates="research_relaxed") is True
+    def test_scripts_do_not_set_a_drawdown_ceiling(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        for name in ("postrun_alpha.sh", "run_alpha.sh"):
+            lines = [ln for ln in (root / "scripts" / name).read_text().splitlines()
+                     if not ln.lstrip().startswith("#")]
+            assert "ALPHA_MAX_MDD" not in "\n".join(lines), name
 
 
 def _mini_gate_inputs(n_bars: int = 250, n_stocks: int = 5, seed: int = 7):
