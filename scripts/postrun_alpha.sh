@@ -139,7 +139,7 @@ run(){ # запустить стадию (или напечатать её по�
 logt(){ if [ "$DRY" = 1 ]; then log "$@"; else log "$@" | tee -a "$LOG"; fi; }
 
 postrun_one(){
-  # Идемпотентность: полный постран заканчивается growth-графиками и графиками эволюции.
+  # Идемпотентность: полная постобработка заканчивается графиками роста и графиками эволюции.
   # Если оба на месте, эксперимент уже обработан: перезапуск не переделывает stage2/stage3
   # и не бьётся о однократный замок холдаута. Маркер зависит от режима: без --open-holdout
   # plot_growth_selected не рисует тестовую панель, поэтому fig_growth_compare_test.pdf не
@@ -148,7 +148,7 @@ postrun_one(){
   [ "$OPEN_HOLDOUT" = 1 ] && done_plot="experiments/exp_${EXP}/plots/fig_growth_compare_test.pdf"
   if [ "$DRY" != 1 ] && [ -f "$done_plot" ] \
      && [ -f "experiments/exp_${EXP}/plots/evo_children.png" ]; then
-    log "exp_$EXP: постран уже завершён (графики на месте) — пропускаю"; return 0
+    log "exp_$EXP: постобработка уже выполнена (графики на месте), пропускаю"; return 0
   fi
   logt "===== exp_$EXP (fitness=$FIT, redis :$PORT, contract=$CONTRACT) START ====="
   # Геометрия окон печатается такой, какой её увидит tz_walkforward на импорте, чтобы
