@@ -1,22 +1,23 @@
 """Stage 3: combine the admitted factors and run the ТЗ champion.
 
-Consumes the Stage-2 admitted list, orders candidates by their V1 criterion (Calmar default),
-forms a diversified library by correlation clustering at 0.70 on book-aware V1 walk-forward
-series (one representative per cluster — replaces the greedy 0.70/0.90 admit walk), combines
-the library into one composite score per stock, and evaluates the champion through the full
-ТЗ protocol:
+Consumes the Stage-2 admitted list, orders candidates by their gate-window criterion, forms a
+diversified library by correlation clustering at 0.70 on book-aware gate-window series (one
+representative per cluster), combines the library into one composite score per stock, and
+evaluates the champion through the full ТЗ protocol:
 
-  * research card: walk-forward 70/30/30 with per-window val tuning over 2014-01-01 ..
-    2023-12-31 (ТЗ п.3-6), long-only top-K book with RUONIA cash, T+1 fills, 0.03% fee,
-    dividends*0.87, splits (tz_sim);
-  * deferred sample: the same continuous protocol over 2024-01-01 .. data end (ТЗ п.2,
-    gated behind ALPHA_PARTITION=test), reported once;
+  * research card: walk-forward over 2014-01-01 .. gate-window end, long-only top-K book
+    with RUONIA cash, T+1 fills, 0.03% fee, dividends*0.87, splits (tz_sim);
+  * deferred sample: the same continuous protocol over 2025-01-01 .. data end, gated behind
+    ALPHA_PARTITION=test, reported once;
   * both execution bases: close prices and vwap (ТЗ п.14 — 2 оценки, а не одна);
   * metric card per ТЗ п.7: Calmar (main), Sharpe over RUONIA, PnL, drawdown.
 
-Combiner modes: ic_blend (static signed ICIR from val, default), ic_blend_rolling, and the
-ridge / elasticnet / lightgbm / lambdarank ladder fit on TRAIN with recency sample weights
-(ТЗ п.14 "недавние данные важнее"). Writes experiments/exp_<N>/champion/.
+Combiner (П-21 of the audit): FIXED BEFORE THE RUNS, no race. equal_rank gives every cluster
+representative the same weight and takes only its SIGN from the gate window, so stage 3 holds
+no argmax at all. The race it replaced ran on a single year, where the standard error of a
+Sharpe difference is about 1.7: it selected noise and spent a window on it. The ic_blend /
+ic_blend_rolling / ridge / elasticnet / lightgbm / lambdarank modes stay callable for
+descriptive comparison, never for selection. Writes experiments/exp_<N>/champion/.
 """
 from __future__ import annotations
 
@@ -41,8 +42,8 @@ if _helper_dir:
 from foundation.panel_loader import load_panel
 from foundation.holdout_lock import unlock_flag_path, assert_unlockable, mark_unlocked
 from foundation.market_series import market_return, market_clean_enabled, ic_target
-from foundation.eval_protocol import EVAL_PROTOCOL
-from foundation.splits import SIM_START, TRAIN_END, V1_END, V2_START, VAL_START, TEST_START, GATE_START, GATE_END
+from foundation.eval_protocol import EVAL_PROTOCOL, trim_window_tail
+from foundation.splits import SIM_START, TRAIN_END, VAL_START, TEST_START, GATE_START, GATE_END
 from foundation.tz_walkforward import (FULL_GRID, book_side, run_walkforward,
                                        selection_series, tz_metrics)
 from factor_research.ic_metrics import residualize_returns, ic_series, icir, rank_ic
@@ -98,11 +99,11 @@ def _load_factors(exp_id: int) -> tuple[dict[str, dict], dict, dict | None]:
     return facs, meta, stage2
 
 
-# Combiner hyperparameter grid raced on VAL alongside the mode itself (Table-5 discipline:
-# fit on train, select on val; the deferred sample never sees the race). A small explicit
-# grid replaces optuna: with 49 names the val budget is thin and ~11 combos is the honest
-# search size; every combo pays one extra val walk-forward, nothing touches the holdout.
+# Combiner arms available for the DESCRIPTIVE comparison table. Nothing here selects the
+# combiner: it is fixed to equal_rank before the runs (П-21). The comparison is printed on
+# the gate window so a reader can see what the alternatives would have produced.
 COMBINER_GRID: list[tuple[str, dict, str]] = [
+    ("equal_rank", {}, "equal_rank"),
     ("ic_blend", {}, "ic_blend"),
     ("ic_blend_rolling", {}, "ic_blend_rolling"),
     ("ridge", {"alpha": 0.3}, "ridge_a0.3"),
@@ -128,6 +129,21 @@ def _composite_on_panel(mode: str, panel: pd.DataFrame, code_by_id: dict[str, st
     """
     if wides is None:
         wides = {fid: _factor_wide(code, panel) for fid, code in code_by_id.items()}
+    if mode == "equal_rank":
+        # П-21: the pre-registered combiner. F_comb = sum_f a_f * rank(F_f) with EQUAL
+        # a_f over cluster representatives; `weights` carries only the direction of the
+        # factor on the gate window, so its magnitude never enters. Ranks put factors of
+        # different scales on one axis; centering keeps the composite cross-sectionally
+        # neutral, exactly as the rank of a sum of ranks requires.
+        out = None
+        n = max(len(wides), 1)
+        for fid, F in wides.items():
+            sign = 1.0 if float(weights.get(fid, 1.0)) >= 0 else -1.0
+            r = F.rank(axis=1, pct=True)
+            term = (r.sub(r.mean(axis=1), axis=0)) * (sign / n)
+            out = term if out is None else out + term
+        assert out is not None
+        return out
     if mode == "ic_blend":
         total = sum(abs(w) for w in weights.values()) or 1.0
         out = None
@@ -274,8 +290,8 @@ def main() -> None:
                          "contour). 'rank_ic': mean Spearman RankIC vs the T+2 forward "
                          "residual return on V1. 'rank_icir': RankIC information ratio. "
                          "'stability': block positivity + cross-span sign, tie-broken by "
-                         "net_pnl - lambda*Ulcer. calmar/sharpe rank by that single V1 "
-                         "metric. The combiner race always scores the V2 BOOK separately.")
+                         "the gate-window book PnL. calmar/sharpe rank by that single "
+                         "gate-window metric.")
     ap.add_argument("--corr-gate", type=float, default=0.70,
                     help="clustering cut on book-aware V1 series: candidates with "
                          "|corr| >= cut share a cluster and send ONE representative "
@@ -285,20 +301,18 @@ def main() -> None:
     ap.add_argument("--no-cluster", action="store_true",
                     help="bypass correlation clustering: every candidate is its own "
                          "cluster (admission gates and dedup upstream remain)")
-    ap.add_argument("--combiner", default="auto",
-                    choices=["auto", "ic_blend", "ic_blend_rolling", "ridge", "elasticnet",
-                             "lightgbm", "lambdarank"],
-                    help="auto = default-with-margin race on V2 (2023): ic_blend is the "
-                         "pre-registered default; a challenger must beat it by >= 1 SE of "
-                         "the paired daily difference (block bootstrap) AND match it on V1")
-    ap.add_argument("--full-race", action="store_true",
-                    help="race the full 11-combo grid (research only; V2 has ~250 bars and "
-                         "cannot statistically resolve 11 arms — the default races 3)")
+    ap.add_argument("--combiner", default="equal_rank",
+                    choices=["equal_rank", "ic_blend", "ic_blend_rolling", "ridge",
+                             "elasticnet", "lightgbm", "lambdarank"],
+                    help="pre-registered default equal_rank (П-21): equal weights over "
+                         "cluster representatives, sign from the gate window, no race and "
+                         "no argmax. The other modes are research alternatives; picking one "
+                         "is a deliberate, reportable deviation")
     ap.add_argument("--book", choices=["long_only", "long_short"], default="long_only",
                     help="ТЗ п.10 book for the champion: 'лонги' (default) or 'шорты' "
                          "(top-K long + bottom-K short, dollar-neutral, RUONIA+spread carry)")
     ap.add_argument("--skip-holdout", action="store_true",
-                    help="research card only; keep the deferred 2024+ sample untouched")
+                    help="research card only; keep the deferred 2025+ sample untouched")
     ap.add_argument("--allow-ungated", action="store_true",
                     help="permit the archive-top fallback when stage2 admitted zero "
                          "candidates (research-only; the result is NOT gated)")
@@ -307,7 +321,7 @@ def main() -> None:
     os.environ["ALPHA_BOOK"] = "long_short" if args.book == "long_short" else "long"
 
     crit = _CRIT_ALIASES.get(args.criterion, args.criterion)
-    # walk-forward book metrics carry no rank_icir key: the combiner race and the
+    # walk-forward book metrics carry no rank_icir key: the descriptive comparison and the
     # metric-card fallbacks always read a book metric
     race_crit = crit if crit in ("calmar", "sharpe") else "calmar"
     facs, meta, stage2 = _load_factors(args.exp)
@@ -344,39 +358,39 @@ def main() -> None:
     ret_val = val_panel["ret"].unstack("secid")
     target_val = ic_target(ret_val, val_panel,
                            beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
-    # final-review fix C3: VAL_START/V1_END (not GATE_START/GATE_END) bound the
-    # library-selection window, so the library is clustered/scored on held-out VAL, not
-    # on whatever span GATE_START/GATE_END happen to cover (the new wf-contour repoints
-    # those at the FIT window, 2014-2021). Old contour: VAL_START == GATE_START
-    # (2020-01-01) and V1_END == GATE_END (2022-12-31), byte-identical.
-    val_dates = ret_val.index[ret_val.index >= VAL_START]
+    # П-7/П-21: one gate window, one selection. The V1/V2 halves existed only to feed the
+    # combiner race, which is gone; the library is clustered and ordered on the whole gate
+    # window, minus the two boundary bars whose target lies in the deferred sample.
+    val_dates = trim_window_tail(
+        ret_val.index[(ret_val.index >= GATE_START) & (ret_val.index <= GATE_END)])
     fwd_val = target_val.loc[val_dates].shift(
         -(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
 
-    # Book-aware comparison series on V1 ONLY (V2 is reserved for the combiner race):
-    # long-only books are compared net of realized beta (1-cash_frac)*mkt; a long-short
-    # book is already ~dollar-neutral and is compared on raw net returns.
+    # Book-aware comparison series: long-only books are compared net of realized beta
+    # (1-cash_frac)*mkt; a long-short book is already ~dollar-neutral and is compared on
+    # raw net returns.
     book = book_side()
-    v1_dates = val_dates[val_dates <= V1_END]
-    mkt_val = market_return(val_panel).reindex(v1_dates).fillna(0.0)
-    # T+2 forward residual return on the V1 window: decide t, fill t+1, earn t+1->t+2
+    gate_dates = val_dates
+    mkt_val = market_return(val_panel).reindex(gate_dates).fillna(0.0)
+    # T+2 forward residual return on the gate window: decide t, fill t+1, earn t+1->t+2
     # (the shift by ic_skip_bars + horizon_bars = 2 is already in fwd_val).
-    fwd_v1 = fwd_val.reindex(v1_dates)
+    fwd_gate = fwd_val.reindex(gate_dates)
     series, scores, tstats, icir_val, rankic_val = {}, {}, {}, {}, {}
     stab, pnl_ulcer = {}, {}   # stability primary + net_pnl - lambda*Ulcer tie-break (V1)
     for fid in cand_ids:
         try:
             F_val = _factor_wide(facs[fid]["code"], val_panel)
             rec = s2f.get(fid, {})
-            wf = run_walkforward(val_panel, F_val, sim_start=VAL_START, sim_stop=V1_END)
-            sel = selection_series(wf.daily, mkt_val, book).reindex(v1_dates).fillna(0.0)
+            wf = run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)
+            sel = selection_series(wf.daily, mkt_val, book).reindex(gate_dates).fillna(0.0)
             series[fid] = sel.values
             icir_val[fid] = float(rec.get("rank_icir_val",
                                           icir(F_val.reindex(val_dates), fwd_val, method="spearman")))
-            # RankIC: mean Spearman IC of the factor vs the T+2 forward residual return
-            # on V1 -- the library-ranking criterion (rank_ic). Computed directly so it
-            # honours the exact eval protocol, not a possibly-stale stage2 field.
-            rankic_val[fid] = _finite(rank_ic(F_val.reindex(v1_dates), fwd_v1), float("-inf"))
+            # RankIC: mean Spearman IC of the factor vs the T+2 forward residual return on
+            # the gate window -- the library-ranking criterion (rank_ic) and the source of
+            # the combiner SIGN (П-21). Computed directly so it honours the exact eval
+            # protocol, not a possibly-stale stage2 field.
+            rankic_val[fid] = _finite(rank_ic(F_val.reindex(gate_dates), fwd_gate), float("-inf"))
             # stability score (kept for the 'stability' criterion): positive-block frac +
             # cross-span IC sign consistency; tie-break net_pnl - lambda*Ulcer on V1.
             stab[fid] = (_finite(wf.metrics.get("block_pos_frac"))
@@ -420,72 +434,26 @@ def main() -> None:
         print("no factors survived; nothing to evaluate")
         return
     code_by_id = {fid: facs[fid]["code"] for fid in library}
-    blend_w = {fid: icir_val.get(fid, 0.0) for fid in library}
+    # Weights of the pre-registered combiner: equal in magnitude, direction taken from the
+    # factor's RankIC on the gate window (П-21). ic_blend/ladder arms of the descriptive
+    # comparison read the same dict and use its magnitude; equal_rank uses only the sign.
+    def _direction(fid: str) -> float:
+        for v in (icir_val.get(fid), rankic_val.get(fid)):
+            if v is not None and np.isfinite(v) and abs(v) > 0:
+                return float(v)
+        return 1.0
+    blend_w = {fid: _direction(fid) for fid in library}
+    gate_signs = {fid: (1.0 if blend_w[fid] >= 0 else -1.0) for fid in library}
 
-    # Combiner selection, default-with-margin on V2 (2023, ~250 bars — touched once):
-    # ic_blend is the pre-registered default; a challenger replaces it only if it beats
-    # the default's V2 book by >= 1 SE of the mean paired daily difference (circular
-    # block bootstrap, block=21) AND is not worse on V1 (binary consistency check, no
-    # V1 re-argmax). An 11-way argmax on 250 bars was statistically unresolvable —
-    # the full grid stays behind --full-race for research.
-    # Default 2026-07-09: ic_blend_rolling — the exp_9 post-mortem showed static V1
-    # ICIR weights frozen onto 2024+ are a transfer risk, while the rolling variant
-    # re-estimates weights causally (window 250) and needs no refit to deploy.
-    RACE = [c for c in COMBINER_GRID
-            if args.full_race or c[2] in ("ic_blend_rolling", "ic_blend",
-                                          "ridge_a1.0", "lgbm_7l")]
-    DEFAULT_LABEL = "ic_blend_rolling"
-    combiner_val_scores: dict[str, float] = {}
-    race_details: dict[str, dict] = {}
-    if args.combiner == "auto":
-        wides_val = {fid: _factor_wide(code, val_panel) for fid, code in code_by_id.items()}
-        needs_ladder = any(m not in ("ic_blend", "ic_blend_rolling") for m, _, _ in RACE)
-        xy = _train_xy(code_by_id) if needs_ladder else None
-        fitted: dict[str, tuple[str, Combiner | None]] = {}
-        v2_rets: dict[str, pd.Series] = {}
-        v1_scores: dict[str, float] = {}
-        for mode, params, label in RACE:
-            try:
-                m_cmb = None if mode in ("ic_blend", "ic_blend_rolling") \
-                    else _fit_ladder(mode, code_by_id, params=params, xy=xy)
-                comp_val = _composite_on_panel(mode, val_panel, code_by_id, blend_w, m_cmb,
-                                               wides=wides_val)
-                wf_v2 = run_walkforward(val_panel, comp_val, sim_start=V2_START)
-                wf_v1 = run_walkforward(val_panel, comp_val, sim_start=VAL_START,
-                                        sim_stop=V1_END)
-                combiner_val_scores[label] = float(wf_v2.metrics[race_crit])
-                v1_scores[label] = float(wf_v1.metrics[race_crit])
-                v2_rets[label] = wf_v2.daily["ret"].fillna(0.0)
-                fitted[label] = (mode, m_cmb)
-                print(f"  combiner[{label:16s}] V2 {race_crit}="
-                      f"{combiner_val_scores[label]:+.3f} (V1 {v1_scores[label]:+.3f})")
-            except Exception as exc:  # noqa: BLE001 - a combo may lack deps or data
-                print(f"  combiner[{label:16s}] failed: {exc!r:.70}")
-        if not combiner_val_scores:
-            print("no combiner combo survived; nothing to evaluate")
-            return
-        chosen = DEFAULT_LABEL if DEFAULT_LABEL in combiner_val_scores \
-            else max(combiner_val_scores, key=lambda k: combiner_val_scores[k])
-        for label in combiner_val_scores:
-            if label == DEFAULT_LABEL or DEFAULT_LABEL not in v2_rets:
-                continue
-            diff = (v2_rets[label] - v2_rets[DEFAULT_LABEL]).dropna().values
-            se = pool.paired_diff_se(diff)
-            margin_ok = bool(np.isfinite(se) and diff.mean() >= 1.0 * se)
-            v1_ok = v1_scores.get(label, -1e18) >= v1_scores.get(DEFAULT_LABEL, -1e18)
-            race_details[label] = {"mean_daily_diff": float(diff.mean()),
-                                   "se_diff": float(se), "margin_ok": margin_ok,
-                                   "v1_consistent": v1_ok}
-            if margin_ok and v1_ok and \
-                    combiner_val_scores[label] > combiner_val_scores.get(chosen, -1e18):
-                chosen = label
-        chosen_mode, cmb = fitted[chosen]
-        print(f"combiner chosen (default-with-margin on V2): {chosen} "
-              f"({race_crit}={combiner_val_scores[chosen]:+.3f})")
-    else:
-        chosen = chosen_mode = args.combiner
-        cmb = None if chosen_mode in ("ic_blend", "ic_blend_rolling") \
-            else _fit_ladder(chosen_mode, code_by_id)
+    # П-21: no combiner race. The mode comes from --combiner (equal_rank by default) and is
+    # fixed before the runs; nothing on the gate window is maximized over combiners. The
+    # race this replaced picked an arm on a single year, where the standard error of a
+    # Sharpe difference is about 1.7 — it spent a window on an argmax the sample cannot
+    # resolve, and П-7 needs that window for admission only.
+    chosen = chosen_mode = args.combiner
+    cmb = None if chosen_mode in ("equal_rank", "ic_blend", "ic_blend_rolling") \
+        else _fit_ladder(chosen_mode, code_by_id)
+    print(f"combiner FIXED before the run (no race): {chosen}")
 
     champ_dir = EXPERIMENTS / f"exp_{args.exp}" / "champion"
     champ_dir.mkdir(parents=True, exist_ok=True)
@@ -554,9 +522,12 @@ def main() -> None:
         "protocol": EVAL_PROTOCOL.fingerprint(),
         "book": args.book, "gates": (stage2 or {}).get("gates", "unknown"),
         "criterion": crit, "combiner": chosen, "combiner_mode": chosen_mode,
-        "combiner_val_scores": combiner_val_scores, "combiner_race": race_details,
+        "combiner_fixed_before_run": True, "combiner_signs": gate_signs,
         "library_clusters": {fid: cluster_assign.get(fid) for fid in series},
-        "selection_split": "V1 2020..2022 gates+library / V2 2023 race",
+        "selection_window": f"{GATE_START:%Y-%m-%d}..{GATE_END:%Y-%m-%d} "
+                            f"(admission + library, one argmax; no combiner race)",
+        "holdout_note": "2024 was opened once on exp_11/exp_12 and now sits inside the "
+                        "gate window; the deferred sample is 2025+",
         "n_trials": n_trials,
         "stage2_mode": (stage2 or {}).get("mode", "absent"), "pool_pbo": pool_pbo,
         "library": library,
@@ -566,22 +537,20 @@ def main() -> None:
     if args.no_cluster:  # stamped only when set: default report stays byte-identical
         out["no_cluster"] = True
 
-    # 3b) combiner comparison — ALWAYS runs (2026-07-10): the four pre-declared arms
-    # (pre-registered rolling ICIR, its static ancestor, ridge, LightGBM) are scored on
-    # the same selection-window book so every stage3 report carries the comparison.
-    # Ladder arms fit on TRAIN only (fitness span, recency weights); the selection
-    # window is a test for all four. Descriptive: does NOT override the chosen combiner
-    # (that stays pinned, or picked by the default-with-margin race under --combiner auto).
-    print(f"\n=== COMBINER COMPARISON (selection window "
+    # 3b) combiner comparison — descriptive only. The arms are scored on the gate-window
+    # book so the report shows what the alternatives would have produced; the chosen
+    # combiner stays the pre-registered one whatever this table says (П-21). Ladder arms
+    # fit on TRAIN only (fitness span, recency weights).
+    print(f"\n=== COMBINER COMPARISON, DESCRIPTIVE (selection window "
           f"{GATE_START:%Y-%m-%d} .. {GATE_END:%Y-%m-%d}, book={book}, ladder fit on TRAIN) ===")
     COMPARE = [c for c in COMBINER_GRID
-               if c[2] in ("ic_blend_rolling", "ic_blend", "ridge_a1.0", "lgbm_7l")]
+               if c[2] in ("equal_rank", "ic_blend_rolling", "ic_blend", "ridge_a1.0", "lgbm_7l")]
     wides_cmp = {fid: _factor_wide(code, val_panel) for fid, code in code_by_id.items()}
     xy_cmp: tuple[pd.DataFrame, pd.Series] | None = None
     comparison: dict[str, dict] = {}
     for c_mode, c_params, c_label in COMPARE:
         try:
-            if c_mode in ("ic_blend", "ic_blend_rolling"):
+            if c_mode in ("equal_rank", "ic_blend", "ic_blend_rolling"):
                 c_cmb = None
             else:
                 if xy_cmp is None:
@@ -609,9 +578,9 @@ def main() -> None:
         "arms": comparison,
     }
 
-    # 4) research card: ТЗ walk-forward 2014 -> 2024 (both execution bases, п.14).
+    # 4) research card: ТЗ walk-forward over fit + gate window (both bases, п.14).
     # The composite is computed ONCE per panel and reused by every card on that panel.
-    print(f"\n=== RESEARCH (walk-forward 2014-01-01 .. 2023-12-31, combiner={chosen}) ===")
+    print(f"\n=== RESEARCH (walk-forward {SIM_START:%Y-%m-%d} .. {GATE_END:%Y-%m-%d}, combiner={chosen}) ===")
     tv_panel = load_panel("train_val")
     comp_tv = _composite_on_panel(chosen_mode, tv_panel, code_by_id, blend_w, cmb)
     for basis in ("close", "vwap"):
@@ -626,12 +595,12 @@ def main() -> None:
     out["ls_diagnostic_research"] = _ls_card(tv_panel, SIM_START, "LS-diag research",
                                              signal=comp_tv)
 
-    # 5) deferred sample 2024+ (п.2), once, both bases
+    # 5) deferred sample 2025+ (П-7), once, both bases
     if not args.skip_holdout:
         # single-use gate: refuse a second open BEFORE touching the deferred sample,
-        # so a re-run cannot re-peek at 2024+ or clobber test_metrics.json.
+        # so a re-run cannot re-peek at the deferred sample or clobber test_metrics.json.
         assert_unlockable(args.exp)
-        print("\n=== DEFERRED SAMPLE (2024-01-01 .. data end, locked) ===")
+        print(f"\n=== DEFERRED SAMPLE ({TEST_START:%Y-%m-%d} .. data end, locked) ===")
         os.environ["ALPHA_PARTITION"] = "test"
         mark_unlocked(args.exp)
         test_panel = load_panel("test", include_warmup=True)

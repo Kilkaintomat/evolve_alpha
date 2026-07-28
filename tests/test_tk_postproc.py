@@ -139,9 +139,9 @@ class TestSliceSpan:
 
 class TestSpans:
     def test_fit_and_select_boundaries(self):
-        # 2026-07-23 scheme: FIT 2014-2021, SELECT (VAL) 2022-2023.
-        assert tk.FIT_SPAN == (pd.Timestamp("2014-01-01"), pd.Timestamp("2021-12-31"))
-        assert tk.SELECT_SPAN == (pd.Timestamp("2022-01-01"), pd.Timestamp("2023-12-31"))
+        # П-7 scheme: FIT 2014-2022, gate window (VAL) 2023-2024.
+        assert tk.FIT_SPAN == (pd.Timestamp("2014-01-01"), pd.Timestamp("2022-12-31"))
+        assert tk.SELECT_SPAN == (pd.Timestamp("2023-01-01"), pd.Timestamp("2024-12-31"))
 
 
 class TestSourceLocks:

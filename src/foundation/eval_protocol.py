@@ -39,9 +39,33 @@ class EvalProtocol:
         """
         return self.exec_lag_bars - 1
 
+    @property
+    def boundary_skip_bars(self) -> int:
+        """Bars to drop at the END of a window so its target stays inside it.
+
+        The IC target of bar t is the residual return of bar t + ic_skip_bars +
+        horizon_bars, so the last two bars of any window are scored against bars
+        of the NEXT window. П-7 of the audit requires those bars dropped at every
+        window boundary; trim_window_tail does it.
+        """
+        return self.ic_skip_bars + self.horizon_bars
+
     def fingerprint(self) -> str:
         """Stable string logged with the champion to prove the same protocol ran in both stages."""
         return "|".join(f"{k}={v}" for k, v in sorted(vars(self).items()))
 
 
 EVAL_PROTOCOL = EvalProtocol()
+
+
+def trim_window_tail(dates, *, protocol: EvalProtocol = EVAL_PROTOCOL):
+    """Drop the last boundary_skip_bars bars of a window's date index (П-7).
+
+    Warming a factor across a boundary backwards is legal (it reads only the past),
+    so only the tail is trimmed. Returns the index unchanged when it is shorter
+    than the skip.
+    """
+    n = protocol.boundary_skip_bars
+    if n <= 0 or len(dates) <= n:
+        return dates
+    return dates[:-n]

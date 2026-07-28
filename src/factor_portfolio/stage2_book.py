@@ -35,9 +35,8 @@ book layer. Window geometry comes from the same three variables the tz book
 reads (ALPHA_WF_LOOKBACK / ALPHA_WF_TEST / ALPHA_WF_STEP, via the module
 attributes of foundation.tz_walkforward), and each window is rebased at its own
 first bar exactly as run_walkforward does, so the two numbers mean the same
-thing in both books. On the production gate span (ALPHA_GATE_START=2022-01-01,
-ALPHA_GATE_END=2023-12-31: 506 trading days 2022-01-03..2023-12-29) the defaults
-give 17 windows, 16 of 30 bars and a trailing one of 26.
+thing in both books. On a two-year gate span (~500 trading days) the defaults
+give about 17 windows of 30 bars plus a shorter trailing one.
 
 One asymmetry with the tz book: the top-k book has no tunable strategy layer
 (k / n_drop / fee are fixed by ALPHA_TK_TOPK / ALPHA_TK_NDROP / ALPHA_TK_FEE_BPS

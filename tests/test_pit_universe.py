@@ -107,7 +107,6 @@ class TestBoundaries:
         day = pd.Timedelta(days=1)
         assert S.TRAIN_END + day == S.VAL_START      # val begins the day after train ends
         assert S.VAL_END + day == S.TEST_START        # test begins the day after val ends
-        assert S.V1_END + day == S.V2_START           # V1|V2 split contiguous
         assert S.TRAIN_END < S.VAL_START              # no train/val overlap
         assert S.VAL_END < S.TEST_START               # no val/test overlap
 

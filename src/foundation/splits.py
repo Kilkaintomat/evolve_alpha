@@ -17,22 +17,29 @@ def _date(env: str, default: str) -> pd.Timestamp:
     """Resolve a partition boundary from environment or default."""
     return pd.Timestamp(os.environ.get(env, default))
 
-# Partition boundaries per ТЗ.txt (2026-07-02):
-#   п.2  данные после 2024-01-01 — отложенная выборка, не используем в исследовании
-#   п.3  данные до 2014-01-01 — только обучение (warmup/lookback), сам бэктест
-#        скользящим окном идёт с 2014-01-01 до 2024-01-01
+# Границы выборок, схема П-7 отчёта об аудите (docs/fitness_and_selection_audit.pdf,
+# 2026-07-28). Было: обучение 2014-2021, допуск 2022-2023 (внутри него V1 под гейты и V2
+# под гонку комбайнера), отложенная выборка 2024+. Стало:
+#   TRAIN  data start → 2022-12-31 — прогрев (2013) + окно обучения (FIT) с
+#          SIM_START = 2014-01-01; приспособленность и шаги проверки живут здесь
+#   VAL    2023-01-01 → 2024-12-31 — окно допуска, единственный статистический отбор
+#   TEST   2025-01-01 → data end   — отложенная выборка, однократная оценка вердикта,
+#          закрыта переменной окружения ALPHA_PARTITION
 #
-# Scheme (user decision 2026-07-23): FIT 2014-2021 / VAL 2022-2023 / TEST 2024+.
-# The fitness span is pushed forward to 2021 so the gates then sit on years the
-# fitness never saw (recency-RankICIR through 2021 predicts 2022-2023 at rho +0.585
-# vs +0.14 through 2019; exp_9 recency_span_preflight). The frozen parquet files still
-# split at 2019/2020 physically; the windows below re-carve them, and the evolution
-# loads train_val capped at 2021-12-31 (context.py) for the FIT span.
-#   TRAIN  data start → 2021-12-31 — warmup (2013) + fitness span (FIT), minitests
-#          from SIM_START = 2014-01-01 through 2021-12-31
-#   VAL    2022-01-01 → 2023-12-31 — selection/confirmation, held out of the fitness;
-#          V1 (2022) feeds the stage-2 gates, V2 (2023) the combiner race
-#   TEST   2024-01-01 → data end   — the ТЗ deferred sample, locked behind ALPHA_PARTITION
+# Две причины сдвига. Первая: 2023 год обслуживал два независимых аргмаксимума разом,
+# допуск в библиотеку и выбор комбайнера; гонка комбайнера убрана (П-21), допуск остался
+# один. Вторая: разрыв февраля-марта 2022 (обвал, остановка торгов, смена состава
+# участников) стоял ровно на окне допуска, поэтому отбиралась устойчивость к кризису, а не
+# рабочая альфа. Теперь разрыв лежит внутри окна обучения, а окно допуска 2023-2024
+# попадает в тот же режим, что и отложенная выборка.
+#
+# Длины окон не изменились: девять лет на обучение, два года на допуск, два года на
+# отложенную выборку. Цена схемы: 2024 год однократно вскрывался на exp_11/exp_12
+# (experiments/exp_11/champion/test_metrics.json), и это записано в протокол.
+#
+# Границы между окнами закрывает пропуск skip_bars() = ic_skip_bars + horizon_bars = 2
+# бара: цель последних баров каждого окна лежит уже в следующем окне, поэтому эти бары
+# отбрасываются (foundation.eval_protocol.trim_window_tail).
 #
 # Architectural invariants (preserved):
 #   • Strategy code MUST NOT import this module (AST guard rule 9)
@@ -40,31 +47,26 @@ def _date(env: str, default: str) -> pd.Timestamp:
 #   • Helper defaults to train_val for evolution and train_val_test for
 #     explicit external full-period evaluation
 TRAIN_START = pd.Timestamp("2013-03-01")
-TRAIN_END   = _date("ALPHA_TRAIN_END",   "2021-12-31")
-VAL_START   = _date("ALPHA_VAL_START",   "2022-01-01")
-VAL_END     = _date("ALPHA_VAL_END",     "2023-12-31")
-TEST_START  = pd.Timestamp("2024-01-01")
+TRAIN_END   = _date("ALPHA_TRAIN_END",   "2022-12-31")
+VAL_START   = _date("ALPHA_VAL_START",   "2023-01-01")
+VAL_END     = _date("ALPHA_VAL_END",     "2024-12-31")
+TEST_START  = pd.Timestamp("2025-01-01")
 TEST_END    = pd.Timestamp("2026-12-31")
 
-# Anti-reuse split of VAL (registered deviation from report _2, 2026-07-02): the val
-# bars must not absorb the same argmax three times (stage-2 gates -> library
-# ordering/corr-gate -> combiner race -> champion). Under the 2026-07-23 scheme VAL is
-# 2022-2023, entirely out of the FIT span: V1 (2022, the crash-and-halt regime) feeds
-# the gates and the library formation; V2 (2023) is touched once by the combiner race
-# and the final champion ordering. ТЗ.txt is silent on selection partitioning.
-V1_END   = _date("ALPHA_V1_END",   "2022-12-31")
-V2_START = _date("ALPHA_V2_START",  "2023-01-01")
+# Разбиение окна допуска на V1 и V2 существовало ради двух аргмаксимумов: гейты на V1,
+# гонка комбайнера на V2. Гонка убрана (П-21: на одном годе стандартная ошибка разности
+# коэффициентов Шарпа около 1.7, различить комбайнеры невозможно), веса комбайнера
+# фиксируются до прогонов, поэтому окно допуска одно и делить его больше не на что.
+# Константы оставлены как псевдонимы всего окна на время перевода стадий; удаляются
+# вместе с последним потребителем.
+V1_END   = VAL_END
+V2_START = VAL_START
 
-# Registered deviation 2026-07-09 (exp_11 contour): the SELECTION (gate) window of
-# stage 2/3 is configurable, decoupled from the fixed parquet partition boundaries.
-# Motivation, measured on the exp_9 archive (diagnostics/recency_span_preflight.json):
-# recency-RankICIR computed through 2019 predicts the next two years at rho +0.14,
-# through 2021 at rho +0.585 — the fitness span must move forward, and the gates then
-# move to the years the fitness has NOT seen. Defaults reproduce the old V1 window.
-# exp_11: ALPHA_FITNESS_END=2021-12-31 (context.py), ALPHA_GATE_START=2022-01-01,
-# ALPHA_GATE_END=2023-12-31; the combiner race is dropped (pre-registered default).
-GATE_START = pd.Timestamp(os.environ.get("ALPHA_GATE_START", "2022-01-01"))
-GATE_END = pd.Timestamp(os.environ.get("ALPHA_GATE_END", "2022-12-31"))
+# Окно допуска стадий 2 и 3, отвязанное от физических границ parquet. По умолчанию
+# совпадает с VAL (2023-2024); переменные окружения оставлены для диагностических
+# пересчётов на других отрезках, в прогонах они не задаются.
+GATE_START = pd.Timestamp(os.environ.get("ALPHA_GATE_START", str(VAL_START.date())))
+GATE_END = pd.Timestamp(os.environ.get("ALPHA_GATE_END", str(VAL_END.date())))
 
 # ТЗ walk-forward: первый minitest-день бэктеста (окна mini-train/val лежат левее и могут
 # заходить в 2013 — «до 2014-01-01 только обучение»).

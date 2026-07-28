@@ -51,8 +51,8 @@ if _helper_dir:
 
 from foundation.panel_loader import load_panel
 from foundation.market_series import market_return, market_clean_enabled, ic_target, target_mode
-from foundation.eval_protocol import EVAL_PROTOCOL
-from foundation.splits import SIM_START, TRAIN_END, V1_END, V2_START, VAL_START, GATE_START, GATE_END
+from foundation.eval_protocol import EVAL_PROTOCOL, trim_window_tail
+from foundation.splits import SIM_START, TRAIN_END, VAL_START, GATE_START, GATE_END
 import foundation.tz_walkforward as tzwf
 from foundation.tz_walkforward import book_side, run_walkforward, selection_series
 from factor_research.ic_metrics import residualize_returns, ic_series, icir
@@ -343,19 +343,19 @@ def main() -> None:
     print(f"stage2: exp_{args.exp}, {len(factors)} candidates, n_trials={n_trials}, "
           f"market={'resid' if clean else 'raw'}, target={target_mode()}, strict={args.strict}")
 
-    # V1 panel rows only (anti-reuse split, registered deviation): every stage-2
-    # statistic and every series stage-3 consumes for library formation lives on
-    # V1 = 2020..2022; V2 (2023) is reserved for the combiner race / champion ordering.
+    # Окно допуска целиком (П-7: 2023-2024, один статистический отбор, гонки комбайнера
+    # больше нет). Хвост окна режется на boundary_skip_bars = 2 бара: цель последних баров
+    # лежит уже в отложенной выборке.
     # gate_panel_name (final-review fix C1): the new wf-contour's GATE_START=2014-01-01
     # predates the physical val.parquet boundary, so the gate/walk-forward/block metrics
-    # need train_val (2013-2023, still excludes TEST), not the frozen val partition alone;
-    # old contour (GATE_START=2020-01-01) resolves back to "val", byte-identical.
+    # need train_val (2013-2024, still excludes TEST), not the frozen val partition alone.
     val_panel = load_panel(gate_panel_name(GATE_START), include_warmup=True)
     ret_val = val_panel["ret"].unstack("secid")
     target_val = ic_target(ret_val, val_panel,
                            beta_window_bars=EVAL_PROTOCOL.beta_window_bars,
                            clean_mode=args.market)
-    val_dates = ret_val.index[(ret_val.index >= GATE_START) & (ret_val.index <= GATE_END)]
+    val_dates = trim_window_tail(
+        ret_val.index[(ret_val.index >= GATE_START) & (ret_val.index <= GATE_END)])
     resid_val = target_val.loc[val_dates]
     mkt_val = market_return(val_panel).reindex(val_dates).fillna(0.0)
 
@@ -439,18 +439,18 @@ def main() -> None:
     # PASS 2 — gate battery per candidate on the V1 selection series.
     fwd_val = resid_val.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
 
-    # Deviation #10 level 2: the fit-span panel for the full FIT-span (2014-2021) IC
+    # Deviation #10 level 2: the fit-span panel for the full FIT span (2014-2022) IC
     # stability. IC only — no walk-forward, so one factor eval per candidate.
-    # The physical train.parquet ends 2019-12-30; the 2020-2021 FIT years live in
-    # val.parquet (splits.TRAIN_END moved to 2021-12-31). Load train_val and cap at
-    # TRAIN_END so the fit series covers the full FIT span without leaking 2022-2023
-    # VAL into this "fit" side of the disjoint-span stab9y comparison.
+    # Load train_val and cap at TRAIN_END so the fit series covers the whole FIT span
+    # without leaking the gate window into this "fit" side of the disjoint-span
+    # comparison; the last two bars are dropped for the same reason (П-7).
     fit_panel = load_panel("train_val", include_warmup=True)
     ret_fit = fit_panel["ret"].unstack("secid")
     target_fit = ic_target(ret_fit, fit_panel,
                            beta_window_bars=EVAL_PROTOCOL.beta_window_bars,
                            clean_mode=args.market)
-    fit_dates = ret_fit.index[(ret_fit.index >= SIM_START) & (ret_fit.index <= TRAIN_END)]
+    fit_dates = trim_window_tail(
+        ret_fit.index[(ret_fit.index >= SIM_START) & (ret_fit.index <= TRAIN_END)])
     resid_fit = target_fit.loc[fit_dates]
     fwd_fit = resid_fit.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
     for f in factors:

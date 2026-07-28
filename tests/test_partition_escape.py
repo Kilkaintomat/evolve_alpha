@@ -96,4 +96,7 @@ class TestPhysicalIsolation:
             pytest.skip("panel_fitness not built yet (launch_exp11.sh builds it)")
         assert not (d / "test.parquet").exists(), "test.parquet must be absent"
         val = pd.read_parquet(d / "val.parquet")
-        assert val.index.get_level_values("begin").max() <= pd.Timestamp("2021-12-31")
+        # a fitness-panel copy must never reach past the training window (П-7 moved its
+        # boundary to 2022-12-31; the assertion reads the constant, not a literal)
+        from foundation.splits import TRAIN_END
+        assert val.index.get_level_values("begin").max() <= TRAIN_END

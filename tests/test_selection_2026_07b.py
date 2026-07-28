@@ -7,14 +7,16 @@ import pandas as pd
 import pytest
 
 from factor_research import pool
-from foundation.splits import V1_END, V2_START, VAL_END, VAL_START
+from foundation.splits import GATE_END, GATE_START, VAL_END, VAL_START
 from foundation.tz_walkforward import TUNE_GRID, selection_series
 
 
 class TestSplits:
-    def test_v1_v2_partition_val(self):
-        assert VAL_START < V1_END < V2_START <= VAL_END
-        assert (V2_START - V1_END).days == 1
+    def test_gate_window_is_the_whole_val_span(self):
+        # П-21 removed the combiner race, so VAL is no longer split into V1 and V2:
+        # one window, one selection.
+        assert GATE_START == VAL_START and GATE_END == VAL_END
+        assert (VAL_END - VAL_START).days > 300
 
 
 class TestICStability:

@@ -48,7 +48,7 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --fitness metric  фитнес прогона (набор берётся из src/alpha_factors/validate.py)
   --seeds pool      пул альфа-факторов под src/seed_pools (по умолчанию alpha_448)
   --dags N          max_concurrent_dags (по умолчанию nproc/4)
-  --open-holdout    вскрыть выборку 2024+ (один раз на номер эксперимента)
+  --open-holdout    вскрыть выборку 2025+ (один раз на номер эксперимента)
   --resume          продолжить прогон: тот же redis и тот же номер эксперимента
   --dry-run         напечатать план и выйти, ничего не запуская
 EOF

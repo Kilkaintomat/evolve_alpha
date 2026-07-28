@@ -6,17 +6,17 @@
 # Цепочка (порядок обязателен, каждый шаг пишет в experiments/logs/postrun_<N>.log):
 #   build_experiment   redis :PORT db0 -> experiments/exp_N/all_elites/ (+ insights.md)
 #   plot_evo_children  графики эволюции из живого redis (evo_children, metrics_children)
-#   run_stage2         статистические гейты на НЕВИДАННОМ VAL 2022-2023 (leak-check HARD)
-#   run_stage3         комбайнер на VAL; холдаут 2024+ ЗАКРЫТ, если не задан --open-holdout
+#   run_stage2         статистические гейты на НЕВИДАННОМ окне допуска 2023-2024 (leak HARD)
+#   run_stage3         комбайнер зафиксирован (П-21); холдаут 2025+ ЗАКРЫТ без --open-holdout
 #   selection_no_cluster.json   допущенные факторы, иначе фолбэк по топу архива
 #   plot_growth_selected        fig_growth_compare_{full,val[,test]}.pdf
 #
 # ХОЛДАУТ. По умолчанию ЗАКРЫТ: run_stage3 идёт с --skip-holdout, графики строятся без
 # тестовой панели, ALPHA_HOLDOUT_OK и ALPHA_PARTITION не выставляются, поэтому
 # holdout_lock.sanction_holdout_open не срабатывает. Ключ --open-holdout вскрывает выборку
-# 2024+ ОДИН раз на номер эксперимента: маркер experiments/exp_<N>/test/UNLOCKED_ONCE.flag,
+# 2025+ ОДИН раз на номер эксперимента: маркер experiments/exp_<N>/test/UNLOCKED_ONCE.flag,
 # повторное вскрытие того же номера обрывает stage 3. Замок привязан к НОМЕРУ, а не к
-# формуле: 2026-07-24 выборку 2024+ вскрыли шесть раз, потому что каждый переименованный
+# формуле: 2026-07-24 отложенную выборку вскрыли шесть раз, потому что каждый переименованный
 # вариант получал свежий маркер. Поэтому номер эксперимента переиспользовать нельзя.
 #
 # Запуск руками (в tmux, см. /home/kulichenko/trading/CLAUDE.md):
@@ -54,7 +54,7 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
                       унаследованное значение, иначе дефолт 100
   --wf-test N         ALPHA_WF_TEST и ALPHA_WF_STEP: длина тест-окна гейта
                       устойчивости; без ключа унаследованное значение, иначе 30
-  --open-holdout      вскрыть выборку 2024+ (ОДИН раз на номер эксперимента)
+  --open-holdout      вскрыть выборку 2025+ (ОДИН раз на номер эксперимента)
   --dry-run           напечатать команды и выйти, ничего не запуская
 EOF
 }
@@ -123,8 +123,6 @@ COMMON_ENV=(
   ALPHA_TARGET_MODE=ruonia_excess
   ALPHA_BOOK=long
   "ALPHA_ULCER_LAMBDA=$ULCER_LAMBDA"
-  ALPHA_GATE_START=2022-01-01
-  ALPHA_GATE_END=2023-12-31
   ALPHA_MAX_MDD=0.40
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   "PYTHONPATH=src:$CONTRACT"
@@ -190,19 +188,19 @@ postrun_one(){
   # ALPHA_WF_STEP, которые выставил run_alpha.sh.
   STAGE2_EXTRA=()
   [ "$BLOCK_CONSISTENCY" = 1 ] && STAGE2_EXTRA+=(--block-consistency)
-  logt "exp_$EXP: run_stage2 — гейты на невиданном VAL 2022-2023 (leak HARD; research_relaxed t>=2.0/DSR>=0.5/FDR<=0.10; leak-clean фолбэк если пусто)${BLOCK_CONSISTENCY:+; block-consistency по тест-окнам}"
+  logt "exp_$EXP: run_stage2 — гейты на невиданном окне допуска 2023-2024 (leak HARD; research_relaxed t>=2.0/DSR>=0.5/FDR<=0.10; leak-clean фолбэк если пусто)${BLOCK_CONSISTENCY:+; block-consistency по тест-окнам}"
   run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" ALPHA_STAGE2_BOOK=topk \
       "$PY" scripts/run_stage2.py --exp "$EXP" --gates research_relaxed --book long_only \
       --allow-fallback --fallback-top 15 "${STAGE2_EXTRA[@]}" \
     || log "exp_$EXP: stage2 WARN (продолжаю)"
 
   if [ "$OPEN_HOLDOUT" = 1 ]; then
-    logt "exp_$EXP: run_stage3 — комбайнер на VAL + ОДНОКРАТНОЕ вскрытие TEST 2024+"
+    logt "exp_$EXP: run_stage3 — фиксированный комбайнер + ОДНОКРАТНОЕ вскрытие TEST 2025+"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
         "$PY" scripts/run_stage3.py --exp "$EXP" --no-cluster --combiner auto --book long_only \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   else
-    logt "exp_$EXP: run_stage3 — комбайнер на VAL, холдаут 2024+ закрыт (--skip-holdout)"
+    logt "exp_$EXP: run_stage3 — фиксированный комбайнер, холдаут 2025+ закрыт (--skip-holdout)"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
         "$PY" scripts/run_stage3.py --exp "$EXP" --no-cluster --combiner auto --book long_only \
         --skip-holdout \

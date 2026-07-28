@@ -12,7 +12,7 @@ same discipline):
    the wf_relaxed gate depend on; it needs no new source change and is
    expected to already pass under Tasks 1-4's implementation.
 2. `configs/wf_contour.env` is a static, sourceable profile carrying the exact
-   FIT 2014-2021 / VAL 2022-2023 / TEST 2024+ env vars for the new contour.
+   FIT 2014-2022 / gate window 2023-2024 / TEST 2025+ env vars (П-7).
    This test only reads and parses the file as text; it never sets an env var
    or imports foundation.splits/tz_walkforward for this part.
 """
@@ -32,18 +32,14 @@ ENV_FILE = REPO_ROOT / "configs" / "wf_contour.env"
 _EXPORT_RE = re.compile(r"^export\s+([A-Za-z_][A-Za-z0-9_]*)=(\S+)\s*$")
 
 EXPECTED_ENV: dict[str, str] = {
-    "ALPHA_TRAIN_END": "2021-12-31",
-    "ALPHA_VAL_START": "2022-01-01",
-    "ALPHA_VAL_END": "2023-12-31",
-    "ALPHA_V1_END": "2022-12-31",
-    "ALPHA_V2_START": "2023-01-01",
-    "ALPHA_GATE_START": "2014-01-01",
-    "ALPHA_GATE_END": "2021-12-31",
+    "ALPHA_TRAIN_END": "2022-12-31",
+    "ALPHA_VAL_START": "2023-01-01",
+    "ALPHA_VAL_END": "2024-12-31",
+    "ALPHA_GATE_START": "2023-01-01",
+    "ALPHA_GATE_END": "2024-12-31",
     "ALPHA_WF_LOOKBACK": "252",
     "ALPHA_WF_TEST": "63",
     "ALPHA_WF_STEP": "63",
-    "ALPHA_FITNESS_METRIC": "tk_pnl_ulcer",
-    "ALPHA_ULCER_LAMBDA": "12.4",
 }
 
 

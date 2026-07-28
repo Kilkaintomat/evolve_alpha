@@ -120,44 +120,39 @@ def test_gate_panel_name_used_at_load_site():
 
 
 # ---------------------------------------------------------------------------
-# C3: stage-3 library-selection window (VAL_START/V1_END vs GATE_START/GATE_END)
+# C3 после П-7/П-21: у stage-3 одно окно отбора и ни одного аргмаксимума по комбайнеру
 # ---------------------------------------------------------------------------
 
-def test_stage3_selection_window_uses_val_start_v1_end():
+def test_stage3_selection_window_is_the_gate_window():
     src = (ROOT / "scripts" / "run_stage3.py").read_text()
-    assert "val_dates = ret_val.index[ret_val.index >= VAL_START]" in src
-    assert "v1_dates = val_dates[val_dates <= V1_END]" in src
-    assert ("wf = run_walkforward(val_panel, F_val, sim_start=VAL_START, "
-            "sim_stop=V1_END)") in src
-    # the buggy lines the review found must be gone
-    assert "val_dates = ret_val.index[ret_val.index >= GATE_START]" not in src
-    assert "v1_dates = val_dates[val_dates <= GATE_END]" not in src
+    assert "ret_val.index[(ret_val.index >= GATE_START) & (ret_val.index <= GATE_END)]" in src
     assert ("wf = run_walkforward(val_panel, F_val, sim_start=GATE_START, "
-            "sim_stop=GATE_END)") not in src
+            "sim_stop=GATE_END)") in src
+    # the V1/V2 halves existed only for the combiner race
+    assert "V1_END" not in src and "V2_START" not in src
 
 
-def test_stage3_combiner_race_and_test_holdout_untouched():
-    """The combiner-race lines (already VAL_START/V1_END/V2_START before this fix) and
-    the TEST holdout lock must be byte-identical after the C3 rewrite."""
+def test_stage3_has_no_combiner_race():
+    """П-21: the combiner is fixed before the run; nothing on the gate window is
+    maximized over combiner arms, and the holdout lock stays in place."""
     src = (ROOT / "scripts" / "run_stage3.py").read_text()
-    assert "wf_v2 = run_walkforward(val_panel, comp_val, sim_start=V2_START)" in src
-    assert "wf_v1 = run_walkforward(val_panel, comp_val, sim_start=VAL_START," in src
+    assert "--full-race" not in src
+    assert "combiner_val_scores" not in src
+    assert 'ap.add_argument("--combiner", default="equal_rank"' in src
     assert 'os.environ["ALPHA_PARTITION"] = "test"' in src
 
 
-def test_old_contour_gate_window_equals_val_window():
-    """Proves the C3 rewrite is a no-op under the old contour: with every ALPHA_GATE_*/
-    ALPHA_VAL_*/ALPHA_V1_END var unset, GATE_START/GATE_END and VAL_START/V1_END resolve
-    to the same dates. Runs in a fresh subprocess with those vars stripped, so no other
+def test_gate_window_equals_the_val_window():
+    """П-7/П-21: with every ALPHA_GATE_*/ALPHA_VAL_* var unset the gate window is the
+    whole VAL span. Runs in a fresh subprocess with those vars stripped, so no other
     test file's env mutation or importlib.reload can leak into this result.
     """
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith("ALPHA_GATE") and not k.startswith("ALPHA_VAL")
-           and k != "ALPHA_V1_END"}
+           if not k.startswith("ALPHA_GATE") and not k.startswith("ALPHA_VAL")}
     env["PYTHONPATH"] = str(ROOT / "src")
-    code = ("from foundation.splits import GATE_START, GATE_END, VAL_START, V1_END\n"
+    code = ("from foundation.splits import GATE_START, GATE_END, VAL_START, VAL_END\n"
             "assert GATE_START == VAL_START, (GATE_START, VAL_START)\n"
-            "assert GATE_END == V1_END, (GATE_END, V1_END)\n"
+            "assert GATE_END == VAL_END, (GATE_END, VAL_END)\n"
             "print('ok')\n")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                          env=env, timeout=60)

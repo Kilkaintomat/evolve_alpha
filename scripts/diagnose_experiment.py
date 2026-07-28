@@ -48,7 +48,7 @@ from foundation.panel_loader import load_panel  # noqa: E402
 from foundation.holdout_lock import require_unlocked  # noqa: E402
 from foundation.market_series import market_return, market_clean_enabled  # noqa: E402
 from foundation.eval_protocol import EVAL_PROTOCOL  # noqa: E402
-from foundation.splits import (SIM_START, V1_END, V2_START, VAL_START, VAL_END,  # noqa: E402
+from foundation.splits import (SIM_START, VAL_START, VAL_END,  # noqa: E402
                                TEST_START)
 from foundation.scoring import calmar_from_path, sharpe_from_returns  # noqa: E402
 from foundation.tz_walkforward import run_walkforward, tz_metrics  # noqa: E402
@@ -347,8 +347,13 @@ def transfer(exp: int, *, holdout_ic: bool = True) -> dict | None:
     target = residualize_returns(ret_val, market_return(val_panel),
                                  window_bars=EVAL_PROTOCOL.beta_window_bars) \
         if market_clean_enabled() else ret_val
-    v1_dates = ret_val.index[(ret_val.index >= VAL_START) & (ret_val.index <= V1_END)]
-    v2_dates = ret_val.index[(ret_val.index >= V2_START) & (ret_val.index <= VAL_END)]
+    # Диагностический сплит окна допуска пополам. Раньше здесь стояли V1 и V2, половины
+    # под гейты и под гонку комбайнера; гонка убрана (П-21), окно допуска одно, поэтому
+    # для сравнения «первая половина против второй» окно делится по числу баров. Ключи
+    # v1_*/v2_* в записях сохранены, чтобы старые отчёты читались.
+    gate_dates = ret_val.index[(ret_val.index >= VAL_START) & (ret_val.index <= VAL_END)]
+    half = len(gate_dates) // 2
+    v1_dates, v2_dates = gate_dates[:half], gate_dates[half:]
     fwd_v1 = target.loc[v1_dates].shift(-SKIP)
     fwd_v2 = target.loc[v2_dates].shift(-SKIP)
 

@@ -87,21 +87,21 @@ class TestDecayTable:
 
 class TestSplicedDailyIcs:
     def test_no_duplicate_dates_and_span_bounds(self):
-        # FIT frames live in 2021 (FIT ends 2021-12-31), SELECT frames overlap the
-        # 2021 tail (warmup) + 2022 (SELECT starts 2022-01-01, the 2026-07-23 scheme)
-        tgt_fit = _wide(120, start="2021-05-01", seed=1)
+        # FIT frames live in 2022 (FIT ends 2022-12-31), SELECT frames overlap the
+        # 2022 tail (warmup) + 2023 (SELECT starts 2023-01-01, the П-7 scheme)
+        tgt_fit = _wide(120, start="2022-05-01", seed=1)
         f_fit = tgt_fit.shift(-(SKIP + 1))
-        tgt_sel = _wide(120, start="2021-11-01", seed=2)
+        tgt_sel = _wide(120, start="2022-11-01", seed=2)
         f_sel = tgt_sel.shift(-(SKIP + 1))
         ics = pid.spliced_daily_ics(f_fit, tgt_fit, f_sel, tgt_sel)
         assert not ics.index.duplicated().any()
         fit_part = ics[ics.index <= tk.FIT_SPAN[1]]
         sel_part = ics[ics.index >= tk.SELECT_SPAN[0]]
         assert len(fit_part) > 0 and len(sel_part) > 0
-        # the select series' 2021 tail (warmup dates) must NOT leak into the splice:
-        # the fit series ends in October 2021, so November-December 2021 bars could
+        # the select series' 2022 tail (warmup dates) must NOT leak into the splice:
+        # the fit series ends in October 2022, so November-December 2022 bars could
         # only come from the select frames
-        leak = ics[(ics.index > pd.Timestamp("2021-10-25"))
+        leak = ics[(ics.index > pd.Timestamp("2022-10-25"))
                    & (ics.index < tk.SELECT_SPAN[0])]
         assert leak.empty
 
