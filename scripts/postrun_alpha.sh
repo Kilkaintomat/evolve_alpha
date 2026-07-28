@@ -44,7 +44,12 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
                       (по умолчанию experiments/logs/exp_<N>_run.log)
   --block-consistency жёсткий гейт устойчивости по тест-окнам отбора: доля окон в
                       плюсе >= ALPHA_BLOCK_POS_MIN, худшая просадка внутри окна
-                      <= ALPHA_WORST_BLOCK_MDD
+                      <= ALPHA_WORST_BLOCK_MDD. С автозапуска снят 2026-07-28:
+                      на отборе 2022-2023 у всех 194 кандидатов exp_20 самая
+                      глубокая просадка приходится на одно окно
+                      2022-01-03..2022-03-29, порог по умолчанию 0.35 пропускает
+                      2% кандидатов, порог 0.55 пропускает всех. Перед
+                      использованием задайте ALPHA_WORST_BLOCK_MDD осознанно
   --wf-lookback N     ALPHA_WF_LOOKBACK для стадий (>30); без ключа берётся
                       унаследованное значение, иначе дефолт 100
   --wf-test N         ALPHA_WF_TEST и ALPHA_WF_STEP: длина тест-окна гейта

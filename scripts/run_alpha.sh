@@ -33,7 +33,6 @@ usage(){
 scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                      [--candidates <N>] [--parallel <N>] [--fitness <metric>]
                      [--seeds <pool>] [--dags <N>]
-                     [--walkforward [--wf-lookback <N>] [--wf-test <N>]]
                      [--open-holdout] [--resume] [--dry-run] [--help]
 
 Запускается один прогон. Первые семь ключей скрипт спрашивает в диалоге, если они не
@@ -49,9 +48,6 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --fitness metric  фитнес прогона (набор берётся из src/alpha_factors/validate.py)
   --seeds pool      пул семян под src/seed_pools (по умолчанию alpha_448)
   --dags N          max_concurrent_dags (по умолчанию nproc/4)
-  --walkforward     переопределить геометрию walk-forward (иначе 100/30/30)
-  --wf-lookback N   окно обучения+валидации, строго больше 30 (VAL_LEN=30)
-  --wf-test N       длина форвард-блока; шаг STEP берётся равным ему
   --open-holdout    вскрыть выборку 2024+ (один раз на номер эксперимента)
   --resume          продолжить прогон: тот же redis и тот же номер эксперимента
   --dry-run         напечатать план и выйти, ничего не запуская
@@ -59,7 +55,7 @@ EOF
 }
 
 NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""
-SEEDS="alpha_448"; WF=0; WF_LOOKBACK=""; WF_TEST=""
+SEEDS="alpha_448"   # WF/WF_LOOKBACK/WF_TEST убраны вместе с ключом --walkforward
 OPEN_HOLDOUT=0; RESUME=0; DRY=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -71,9 +67,14 @@ while [ $# -gt 0 ]; do
     --dags)         DAGS="${2:-}"; shift 2 ;;
     --fitness)      FIT="${2:-}"; shift 2 ;;
     --seeds)        SEEDS="${2:-}"; shift 2 ;;
-    --walkforward)  WF=1; shift ;;
-    --wf-lookback)  WF_LOOKBACK="${2:-}"; shift 2 ;;
-    --wf-test)      WF_TEST="${2:-}"; shift 2 ;;
+    # Ключи walk-forward отключены 2026-07-28 по итогам замера (см. блок ниже и раздел
+    # Окна walk-forward в README). Оставлены с явной ошибкой, чтобы старые команды из
+    # логов не запускались молча с другим смыслом.
+    # --walkforward)  WF=1; shift ;;
+    # --wf-lookback)  WF_LOOKBACK="${2:-}"; shift 2 ;;
+    # --wf-test)      WF_TEST="${2:-}"; shift 2 ;;
+    --walkforward|--wf-lookback|--wf-test)
+      die "ключ $1 отключён: геометрия walk-forward зафиксирована на 100/30/30, гейт по тест-окнам снят с автозапуска (README, раздел Окна walk-forward). Гейт можно вызвать руками: scripts/postrun_alpha.sh --block-consistency" ;;
     --open-holdout) OPEN_HOLDOUT=1; shift ;;
     --resume)       RESUME=1; shift ;;
     --dry-run)      DRY=1; shift ;;
@@ -208,29 +209,37 @@ fi
 [ -d "src/seed_pools/$SEEDS" ] || die "--seeds '$SEEDS': нет пула src/seed_pools/$SEEDS (есть: $(pools_list))"
 in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; допустимы: $FITSET"
 
-# Геометрия walk-forward. ALPHA_WF_* читаются на импорте модуля
-# src/foundation/tz_walkforward.py (строки 28-32), поэтому экспортируются здесь, до
-# старта интерпретатора эволюции, и через окружение доходят до стадий постобработки.
-# Тот же набор переменных читает гейт устойчивости на отборе.
-if [ "$WF" = 1 ]; then
-  [ -n "$WF_LOOKBACK" ] || WF_LOOKBACK=100
-  [ -n "$WF_TEST" ] || WF_TEST=30
-  is_pos_int "$WF_LOOKBACK" || die "--wf-lookback '$WF_LOOKBACK': нужно целое >= 1"
-  is_pos_int "$WF_TEST" || die "--wf-test '$WF_TEST': нужно целое >= 1"
-  [ "$WF_LOOKBACK" -gt 30 ] || die "ALPHA_WF_LOOKBACK=$WF_LOOKBACK: lookback должен быть строго больше 30 (VAL_LEN=30 в src/foundation/tz_walkforward.py:29, MINI_TRAIN = lookback - 30)"
-  export ALPHA_WF_LOOKBACK="$WF_LOOKBACK"
-  export ALPHA_WF_TEST="$WF_TEST"
-  export ALPHA_WF_STEP="$WF_TEST"
-else
-  [ -z "$WF_LOOKBACK" ] && [ -z "$WF_TEST" ] || die "ключи --wf-* требуют --walkforward"
-fi
+# Настраиваемая геометрия walk-forward отключена 2026-07-28. Замеры на архиве exp_20
+# (13 факторов, полный период с 2014 года, scratchpad/audit_wf_geometry.py):
+#   1. смена геометрии со 100/30/30 на 250/60/60 почти не меняет порядок кандидатов
+#      (Spearman по calmar +0.918, по net_pnl +0.824, по pnl_ulcer +0.813, совпадение
+#      топ-4 три из четырёх), но поднимает уровень метрик (средний calmar +0.790 -> +0.904),
+#      то есть прогоны с разной геометрией становятся несопоставимы, а отбирается то же;
+#   2. в окне 30 дней подбирается только размер книги top_k из трёх значений, сам фактор
+#      свободных параметров не имеет (TUNE_GRID в src/foundation/tz_walkforward.py);
+#   3. гейт устойчивости по тест-окнам на отборе 2022-2023 определяется одним окном
+#      2022-01-03..2022-03-29: у всех 194 кандидатов exp_20 самая глубокая просадка именно
+#      там, доля прошедших порог worst_block_mdd идёт 0% при 0.30, 2% при 0.35 (значение по
+#      умолчанию) и 100% при 0.55, оба условия вместе проходит 1 кандидат из 194.
+# Геометрия зафиксирована значениями по умолчанию tz_walkforward (100/30/30). Гейт остался
+# в scripts/postrun_alpha.sh и вызывается руками, когда порог осознанно выбран.
+# if [ "$WF" = 1 ]; then
+#   [ -n "$WF_LOOKBACK" ] || WF_LOOKBACK=100
+#   [ -n "$WF_TEST" ] || WF_TEST=30
+#   is_pos_int "$WF_LOOKBACK" || die "--wf-lookback '$WF_LOOKBACK': нужно целое >= 1"
+#   is_pos_int "$WF_TEST" || die "--wf-test '$WF_TEST': нужно целое >= 1"
+#   [ "$WF_LOOKBACK" -gt 30 ] || die "ALPHA_WF_LOOKBACK=$WF_LOOKBACK: lookback должен быть строго больше 30 (VAL_LEN=30 в src/foundation/tz_walkforward.py:29, MINI_TRAIN = lookback - 30)"
+#   export ALPHA_WF_LOOKBACK="$WF_LOOKBACK"
+#   export ALPHA_WF_TEST="$WF_TEST"
+#   export ALPHA_WF_STEP="$WF_TEST"
+# fi
 
 # Полный набор ключей прогона после диалога и подстановки значений по умолчанию. Именно
 # он уходит во вложенный запуск внутри tmux, поэтому там ничего спрашивать не нужно, а в
 # логе запуска остаётся строка, которую можно повторить руками.
 FINAL_ARGS=(--name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CANDIDATES"
             --parallel "$PARALLEL" --fitness "$FIT" --seeds "$SEEDS" --dags "$DAGS")
-[ "$WF" = 1 ] && FINAL_ARGS+=(--walkforward --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
+# [ "$WF" = 1 ] && FINAL_ARGS+=(--walkforward --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
 [ "$OPEN_HOLDOUT" = 1 ] && FINAL_ARGS+=(--open-holdout)
 [ "$RESUME" = 1 ] && FINAL_ARGS+=(--resume)
 
@@ -263,11 +272,7 @@ preflight(){
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT seeds=$SEEDS model=$MODEL"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
-  if [ "$WF" = 1 ]; then
-    echo "[dry-run] walk-forward: ALPHA_WF_LOOKBACK=$ALPHA_WF_LOOKBACK ALPHA_WF_TEST=$ALPHA_WF_TEST ALPHA_WF_STEP=$ALPHA_WF_STEP"
-  else
-    echo "[dry-run] walk-forward: дефолты tz_walkforward (lookback 100, test 30, step 30)"
-  fi
+  echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена" 
   [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
   [ -f .env ] || echo "[dry-run] ВНИМАНИЕ: .env нет (OPENAI_API_KEY)"
   [ -x "$RS" ] || echo "[dry-run] ВНИМАНИЕ: redis-server нет: $RS"
@@ -339,12 +344,11 @@ POSTRUN_ARGV=(
   # постобработки по другому.
   --ulcer-lambda "$LAMBDA"
 )
-# --walkforward задаёт геометрию окон, поэтому включает и гейт устойчивости по этим
-# окнам на отборе: иначе окна влияли бы только на фитнес, а stage-2 судил бы кандидата
-# по одной сшитой кривой. Геометрия передаётся ключами, а не только через экспорт, чтобы
-# строка вызова постобработки в логе была самодостаточной и воспроизводимой руками.
-[ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency
-                               --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
+# Автоподключение гейта устойчивости по тест-окнам снято вместе с ключом --walkforward
+# (причины в блоке выше). Чтобы прогнать отбор с этим гейтом, постобработка вызывается
+# руками: scripts/postrun_alpha.sh --exp N --fitness ... --block-consistency [--wf-test M].
+# [ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency
+#                                --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
 [ "$OPEN_HOLDOUT" = 1 ] && POSTRUN_ARGV+=(--open-holdout)
 
 if [ "$DRY" = 1 ]; then
