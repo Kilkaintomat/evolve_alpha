@@ -15,6 +15,9 @@ gigaevo_env_*/
 venv/
 .venv/
 project_venv/
+# те же окружения, подключённые символьной ссылкой (шаблоны выше ловят только каталоги)
+/.venv
+/gigaevo_env
 .env
 .env.*
 !.env.example
@@ -69,6 +72,13 @@ docs/report_src/*.fdb_latexmk
 docs/report_src/*.xdv
 docs/report_src/main.log
 docs/report_src/main.pdf
+# то же для отчёта об аудите фитнесов (PDF отслеживается как docs/fitness_and_selection_audit.pdf)
+docs/fitness_audit_src/*.aux
+docs/fitness_audit_src/*.fls
+docs/fitness_audit_src/*.fdb_latexmk
+docs/fitness_audit_src/*.xdv
+docs/fitness_audit_src/main.log
+docs/fitness_audit_src/main.pdf
 src/*_bak_pre_exp28/
 experiments/baselines/pair_only_test/
 experiments/baselines/pair_only_full/

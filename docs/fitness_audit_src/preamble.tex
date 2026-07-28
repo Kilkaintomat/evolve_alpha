@@ -1,0 +1,70 @@
+\documentclass[11pt]{article}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+
+\setmainfont{PT Serif}[
+  Path=fonts/,
+  UprightFont=PTSerif-Regular.ttf, BoldFont=PTSerif-Bold.ttf,
+  ItalicFont=PTSerif-Italic.ttf, BoldItalicFont=PTSerif-BoldItalic.ttf,
+  Script=Cyrillic ]
+\setmonofont{Ubuntu Mono}[
+  Path=fonts/, Scale=1.05,
+  UprightFont=UbuntuMono-R.ttf, BoldFont=UbuntuMono-B.ttf,
+  ItalicFont=UbuntuMono-RI.ttf, BoldItalicFont=UbuntuMono-BI.ttf ]
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage[autostyle=false]{csquotes}
+\DeclareQuoteStyle{russian}{«}{»}{„}{“}
+\setquotestyle{russian}
+\usepackage[a4paper,top=2.0cm,bottom=2.1cm,left=2.2cm,right=2.2cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{accent}{HTML}{2E7D5B}
+\definecolor{bad}{HTML}{B03A2E}
+\definecolor{panel}{HTML}{F2F4F5}
+\definecolor{panelline}{HTML}{D3D8DA}
+\color{ink}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{15pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{8pt}{3pt}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlist[itemize]{leftmargin=1.3em,itemsep=2pt,topsep=3pt,
+  label=\textcolor{accent}{\raisebox{0.12ex}{\scriptsize$\blacktriangleright$}}}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=3pt}
+
+\renewcommand{\arraystretch}{1.20}
+\setlength{\tabcolsep}{5pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\newcommand{\code}[1]{{\small\texttt{#1}}}
+\newcommand{\num}[1]{$#1$}
+
+% блок «наблюдение / дефект / решение»
+\newenvironment{finding}[1]{%
+  \subsubsection{#1}\par\nobreak\vspace{-2pt}}{\par\vspace{4pt}}
+\newcommand{\obs}{\textbf{Наблюдение.}\ }
+\newcommand{\why}{\textbf{Почему это дефект.}\ }
+\newcommand{\fix}{\textbf{Как надо.}\ }
+
+% мягкая вёрстка: растягиваем пробелы вместо выхода за поле
+\sloppy
+\emergencystretch=2.5em
+\hbadness=10000
