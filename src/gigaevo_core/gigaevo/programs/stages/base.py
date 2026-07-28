@@ -91,6 +91,7 @@ class Stage:
     Public surface:
         - timeout: float
         - cache_handler: CacheHandler (controls caching behavior)
+        - wired_inputs: set[str] (InputsModel fields that have a DAG producer)
         - attach_inputs(data: Mapping[str, Any]) -> None
         - params: InputsModel            (read-only; validated)
         - execute(program) -> ProgramStageResult
@@ -137,6 +138,12 @@ class Stage:
         self._raw_inputs: dict[str, Any] = {}
         self._params_obj: StageIO | None = None
         self._current_inputs_hash: str | None = None
+        # InputsModel field names that have a producer in the DAG this stage instance
+        # belongs to, populated by DAGAutomata.build. Empty means the stage was built
+        # outside a DAG, or the field has no producer. _normalize_inputs fills a missing
+        # optional field with None, so without this set a stage cannot tell "never wired"
+        # apart from "wired, but the producer delivered nothing".
+        self.wired_inputs: set[str] = set()
 
     @property
     def stage_name(self) -> str:

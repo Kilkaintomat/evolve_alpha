@@ -30,6 +30,10 @@ T = TypeVar("T")
 _ALPHA_PAIRS_PARIS_FULL_WF = "paris_full_wf"
 
 
+class MissingContextInputError(ValidationError):
+    """A context input wired in the DAG arrived as None."""
+
+
 def _alpha_pairs_eval_env() -> dict[str, str]:
     """Return subprocess env vars for the alpha_pairs evaluation contour.
 
@@ -289,8 +293,15 @@ class CallProgramFunction(PythonCodeExecutor):
 
     def _build_call(self, program: Program) -> tuple[Sequence[Any], dict[str, Any]]:
         params = cast(ContextInputModel, self.params)
-        args: list[Any] = []
         context: AnyContainer | None = params.context
+        if "context" in self.wired_inputs and context is None:
+            raise MissingContextInputError(
+                f"[{self.stage_name}] input 'context' is wired in the DAG but arrived "
+                f"as None: the producing stage has no usable output (dropped for "
+                f"persistence, or failed). Refusing to call '{self.function_name}' "
+                f"with 0 arguments."
+            )
+        args: list[Any] = []
         if context is not None:
             args.append(context.data)
         return args, {}

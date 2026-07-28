@@ -344,6 +344,15 @@ class DAGAutomata(BaseModel):
                 by_inp.setdefault(e.input_name, []).append(e)
             incoming_by_input[dest] = by_inp
 
+        # Tell each stage which of its declared inputs have a producer, so it can
+        # distinguish an input that is never wired from one whose producer delivered
+        # nothing. Writing to the instance is safe: DAGBlueprint.build() instantiates
+        # every stage fresh per DAG, so concurrent DAG runs share no Stage object.
+        for dest, by_input in incoming_by_input.items():
+            stage = nodes.get(dest)
+            if stage is not None:
+                stage.wired_inputs = set(by_input.keys())
+
         # Pre-sort required/optional input names per stage (static, class-level)
         sorted_required_names: dict[str, list[str]] = {}
         sorted_optional_names: dict[str, list[str]] = {}
