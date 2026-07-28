@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Единственная команда прогона эволюции альфа-факторов: контракт -> redis -> эволюция ->
-# постран. Заменяет пару «руками отредактированный launch_expNNN.sh + postrun_auto_NNN.sh».
+# Единственный лончер эволюции альфа-факторов. Запускает ОДИН прогон: сборка контракта
+# задачи, redis, эволюция, постобработка. Параметры прогона задаются ключами командной
+# строки, а при их отсутствии скрипт спрашивает их в диалоге.
 #
-# Скрипт САМ создаёт detached tmux-сессию и перезапускается внутри неё (см.
-# /home/kulichenko/trading/CLAUDE.md). Пользователь запускает одну команду в любом shell;
-# эволюция и постран живут в сессии `alpha_<name>` и переживают разрыв SSH. Форграундного
-# режима для эволюции нет; --dry-run и --help работают без tmux.
+# Скрипт сам создаёт detached-сессию tmux и перезапускается внутри неё (правило проекта в
+# /home/kulichenko/trading/CLAUDE.md). Пользователь выполняет одну команду в любом shell;
+# эволюция и постобработка живут в сессии alpha_<name> и переживают разрыв SSH. Режима
+# работы в переднем плане нет; --dry-run и --help работают без tmux.
 #
 # Что делает внутри сессии:
 #   1. build_run_contract.py собирает src/alpha_factors_run/<name> из src/alpha_factors и
-#      пула семян (контракт per-run: ре-экспорт пуловых операторов в helper.py, sha256
+#      пула семян (контракт на прогон: ре-экспорт пуловых операторов в helper.py, sha256
 #      проверка копий validate.py/context.py);
-#   2. поднимает СВОЙ redis на свободном порту 6400..6499 в .redis_runtime_<name>;
-#   3. запускает src/gigaevo_core/run.py и ждёт его PID (без pgrep-опроса);
+#   2. поднимает отдельный redis на свободном порту 6400..6499 в .redis_runtime_<name>;
+#   3. запускает src/gigaevo_core/run.py и ждёт его PID (без опроса pgrep);
 #   4. вызывает scripts/postrun_alpha.sh: архив, гейты, комбайнер, отбор, графики.
 #
-# Пример:
+# Два способа запуска:
+#   scripts/run_alpha.sh                       # диалог: спросит модель, эпохи и остальное
 #   scripts/run_alpha.sh --name exp20 --model google/gemini-3.1-flash-lite \
 #     --epochs 50 --candidates 40 --parallel 70 --fitness rank_ic
 set -u
@@ -28,13 +30,17 @@ die(){ echo "FATAL: $*" >&2; exit 1; }
 
 usage(){
   cat <<'EOF'
-scripts/run_alpha.sh --name <expN|N> --model <vendor/model> --epochs <N>
-                     --candidates <N> --parallel <N> --fitness <metric>
+scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
+                     [--candidates <N>] [--parallel <N>] [--fitness <metric>]
                      [--seeds <pool>] [--dags <N>]
                      [--walkforward [--wf-lookback <N>] [--wf-test <N>]]
                      [--open-holdout] [--resume] [--dry-run] [--help]
 
-  --name expN|N     номер прогона; стадии постран-цепочки принимают --exp <int>, поэтому
+Запускается один прогон. Первые семь ключей скрипт спрашивает в диалоге, если они не
+заданы в командной строке и есть терминал; при запуске из другого скрипта или из cron
+пропущенный ключ это ошибка с кодом возврата 2.
+
+  --name expN|N     номер прогона; стадии постобработки принимают --exp <int>, поэтому
                     имя обязано быть числом (папка experiments/exp_<N>)
   --model id        любой OpenRouter model id; уходит в ALPHA_LLM_MODEL (llm=openrouter)
   --epochs N        max_generations
@@ -43,16 +49,15 @@ scripts/run_alpha.sh --name <expN|N> --model <vendor/model> --epochs <N>
   --fitness metric  фитнес прогона (набор берётся из src/alpha_factors/validate.py)
   --seeds pool      пул семян под src/seed_pools (по умолчанию alpha_448)
   --dags N          max_concurrent_dags (по умолчанию nproc/4)
-  --walkforward     переопределить геометрию walk-forward (иначе дефолты 100/30/30)
+  --walkforward     переопределить геометрию walk-forward (иначе 100/30/30)
   --wf-lookback N   окно обучения+валидации, строго больше 30 (VAL_LEN=30)
   --wf-test N       длина форвард-блока; шаг STEP берётся равным ему
-  --open-holdout    вскрыть выборку 2024+ (ОДИН раз на номер эксперимента)
+  --open-holdout    вскрыть выборку 2024+ (один раз на номер эксперимента)
   --resume          продолжить прогон: тот же redis и тот же номер эксперимента
   --dry-run         напечатать план и выйти, ничего не запуская
 EOF
 }
 
-ORIG_ARGS=("$@")
 NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""
 SEEDS="alpha_448"; WF=0; WF_LOOKBACK=""; WF_TEST=""
 OPEN_HOLDOUT=0; RESUME=0; DRY=0
@@ -78,35 +83,13 @@ while [ $# -gt 0 ]; do
 done
 
 is_pos_int(){ case "${1:-}" in ''|*[!0-9]*) return 1 ;; *) [ "$1" -ge 1 ] ;; esac; }
-
-# --- проверка аргументов -----------------------------------------------------------
-[ -n "$NAME" ]  || { echo "нужен --name <expN|N>" >&2; usage >&2; exit 2; }
-case "$NAME" in
-  exp[0-9]*) EXP_ID="${NAME#exp}" ;;
-  *)         EXP_ID="$NAME" ;;
-esac
-case "$EXP_ID" in ''|*[!0-9]*)
-  die "--name '$NAME': имя должно быть вида exp20 или 20 — стадии (build_experiment/run_stage2/run_stage3/plot_growth_selected) принимают --exp <int>" ;;
-esac
-EXP_ID=$((10#$EXP_ID))
-NAME="exp$EXP_ID"
-
-[ -n "$MODEL" ] || { echo "нужен --model <vendor/model>" >&2; usage >&2; exit 2; }
-[ -n "$FIT" ]   || { echo "нужен --fitness <metric>" >&2; usage >&2; exit 2; }
-for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL"; do
-  key="${pair%%:*}"; val="${pair#*:}"
-  [ -n "$val" ] || { echo "нужен --$key <N>" >&2; usage >&2; exit 2; }
-  is_pos_int "$val" || die "--$key '$val': нужно целое >= 1"
-done
-# 56 ядер на этой машине -> 14; exp_17/18/19 крутились на 12.
-if [ -n "$DAGS" ]; then
-  is_pos_int "$DAGS" || die "--dags '$DAGS': нужно целое >= 1"
-else
-  DAGS=$(( $(nproc) / 4 ))
-  [ "$DAGS" -ge 1 ] || DAGS=1
-fi
+is_exp_name(){ # exp20 или 20
+  local n="${1:-}"; n="${n#exp}"
+  case "$n" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac
+}
 
 [ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
+
 pools_list(){ # имена пулов семян через пробел
   local d out=""
   for d in src/seed_pools/*/; do
@@ -116,10 +99,9 @@ pools_list(){ # имена пулов семян через пробел
   done
   printf '%s' "$out"
 }
-[ -d "src/seed_pools/$SEEDS" ] || die "--seeds '$SEEDS': нет пула src/seed_pools/$SEEDS (есть: $(pools_list))"
 
-# Набор фитнесов читается из validate.py, чтобы лаунчер и билдер контракта не могли
-# разойтись: единственный источник правды один и тот же.
+# Набор фитнесов читается из validate.py, чтобы лончер и сборка контракта не могли
+# разойтись: источник правды у них один.
 FITSET=$("$PYBIN" - src/alpha_factors/validate.py <<'PY'
 import ast, pathlib, re, sys
 src = pathlib.Path(sys.argv[1]).read_text()
@@ -129,15 +111,107 @@ if not m:
 print(" ".join(sorted(ast.literal_eval(m.group(1)))))
 PY
 ) || die "не смог прочитать _VALID_FITNESS из src/alpha_factors/validate.py"
-case " $FITSET " in
-  *" $FIT "*) : ;;
-  *) die "--fitness '$FIT': неизвестный фитнес; допустимы: $FITSET" ;;
-esac
+in_fitset(){ case " $FITSET " in *" ${1:-} "*) return 0 ;; *) return 1 ;; esac; }
 
-# Геометрия walk-forward. ALPHA_WF_* читаются на ИМПОРТЕ модуля
+# --- недостающие параметры: диалог -------------------------------------------------
+# Диалог и ключи командной строки дают один и тот же набор значений, дальше по скрипту
+# разницы нет. Диалог включается, если скрипт запущен в терминале и хотя бы один из шести
+# обязательных параметров не задан ключом; пул семян спрашивается в том же диалоге,
+# заданное ключом значение подставляется как значение по умолчанию.
+next_exp_id(){ # следующий номер после максимального занятого
+  local d n best=0
+  for d in experiments/exp_*/; do
+    [ -d "$d" ] || continue
+    n="${d%/}"; n="${n##*/exp_}"
+    case "$n" in ''|*[!0-9]*) continue ;; esac
+    n=$((10#$n)); [ "$n" -gt "$best" ] && best="$n"
+  done
+  echo $((best + 1))
+}
+ask(){ # $1=вопрос $2=значение по умолчанию; ответ уходит в stdout
+  local q="$1" def="${2:-}" reply=""
+  if [ -n "$def" ]; then printf '%s [%s]: ' "$q" "$def" > /dev/tty
+  else printf '%s: ' "$q" > /dev/tty; fi
+  IFS= read -r reply < /dev/tty || reply=""
+  [ -n "$reply" ] || reply="$def"
+  printf '%s' "$reply"
+}
+
+NEED_ASK=0
+for v in "$NAME" "$MODEL" "$EPOCHS" "$CANDIDATES" "$PARALLEL" "$FIT"; do
+  [ -n "$v" ] || NEED_ASK=1
+done
+ASKED=0
+if [ "$NEED_ASK" = 1 ] && [ -t 0 ] && [ -c /dev/tty ]; then
+  ASKED=1
+  echo "Параметры прогона. Enter принимает значение в скобках."
+  while [ -z "$NAME" ]; do
+    NAME=$(ask "Номер прогона (каталог experiments/exp_N)" "$(next_exp_id)")
+    if ! is_exp_name "$NAME"; then
+      echo "нужно число или expN, получено '$NAME'"; NAME=""; continue
+    fi
+    # Занятый номер отклонит preflight, но уже после всех вопросов, поэтому проверяем тут.
+    if [ "$RESUME" != 1 ] && [ -e "experiments/exp_$((10#${NAME#exp}))" ]; then
+      echo "experiments/exp_$((10#${NAME#exp})) уже существует, номер переиспользовать нельзя"
+      NAME=""
+    fi
+  done
+  while [ -z "$MODEL" ]; do
+    MODEL=$(ask "Модель OpenRouter" "google/gemini-3.1-flash-lite")
+  done
+  while ! is_pos_int "$EPOCHS"; do
+    EPOCHS=$(ask "Эпох (поколений)" 50)
+    is_pos_int "$EPOCHS" || echo "нужно целое >= 1, получено '$EPOCHS'"
+  done
+  while ! is_pos_int "$CANDIDATES"; do
+    CANDIDATES=$(ask "Кандидатов за эпоху" 40)
+    is_pos_int "$CANDIDATES" || echo "нужно целое >= 1, получено '$CANDIDATES'"
+  done
+  while ! is_pos_int "$PARALLEL"; do
+    PARALLEL=$(ask "Мутаций одновременно в работе" 70)
+    is_pos_int "$PARALLEL" || echo "нужно целое >= 1, получено '$PARALLEL'"
+  done
+  while ! in_fitset "$FIT"; do
+    echo "Фитнес, допустимые значения: $FITSET"
+    FIT=$(ask "Фитнес" ricir)
+    in_fitset "$FIT" || echo "неизвестный фитнес '$FIT'"
+  done
+  echo "Пулы семян: $(pools_list)"
+  while :; do
+    ans=$(ask "Пул семян" "$SEEDS")
+    [ -d "src/seed_pools/$ans" ] && { SEEDS="$ans"; break; }
+    echo "нет пула src/seed_pools/$ans"
+  done
+fi
+
+# --- проверка аргументов -----------------------------------------------------------
+[ -n "$NAME" ]  || { echo "нужен --name <expN|N>" >&2; usage >&2; exit 2; }
+is_exp_name "$NAME" || die "--name '$NAME': имя должно быть вида exp20 или 20, потому что стадии постобработки (build_experiment/run_stage2/run_stage3/plot_growth_selected) принимают --exp <int>"
+EXP_ID=$((10#${NAME#exp}))
+NAME="exp$EXP_ID"
+
+[ -n "$MODEL" ] || { echo "нужен --model <vendor/model>" >&2; usage >&2; exit 2; }
+[ -n "$FIT" ]   || { echo "нужен --fitness <metric>" >&2; usage >&2; exit 2; }
+for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL"; do
+  key="${pair%%:*}"; val="${pair#*:}"
+  [ -n "$val" ] || { echo "нужен --$key <N>" >&2; usage >&2; exit 2; }
+  is_pos_int "$val" || die "--$key '$val': нужно целое >= 1"
+done
+# 56 ядер на этой машине дают 14; exp_17/18/19 считались на 12.
+if [ -n "$DAGS" ]; then
+  is_pos_int "$DAGS" || die "--dags '$DAGS': нужно целое >= 1"
+else
+  DAGS=$(( $(nproc) / 4 ))
+  [ "$DAGS" -ge 1 ] || DAGS=1
+fi
+
+[ -d "src/seed_pools/$SEEDS" ] || die "--seeds '$SEEDS': нет пула src/seed_pools/$SEEDS (есть: $(pools_list))"
+in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; допустимы: $FITSET"
+
+# Геометрия walk-forward. ALPHA_WF_* читаются на импорте модуля
 # src/foundation/tz_walkforward.py (строки 28-32), поэтому экспортируются здесь, до
-# старта интерпретатора эволюции, и через окружение доходят до стадий постран-цепочки.
-# Тот же набор переменных будет читать отдельная задача про гейт устойчивости на отборе.
+# старта интерпретатора эволюции, и через окружение доходят до стадий постобработки.
+# Тот же набор переменных читает гейт устойчивости на отборе.
 if [ "$WF" = 1 ]; then
   [ -n "$WF_LOOKBACK" ] || WF_LOOKBACK=100
   [ -n "$WF_TEST" ] || WF_TEST=30
@@ -149,6 +223,24 @@ if [ "$WF" = 1 ]; then
   export ALPHA_WF_STEP="$WF_TEST"
 else
   [ -z "$WF_LOOKBACK" ] && [ -z "$WF_TEST" ] || die "ключи --wf-* требуют --walkforward"
+fi
+
+# Полный набор ключей прогона после диалога и подстановки значений по умолчанию. Именно
+# он уходит во вложенный запуск внутри tmux, поэтому там ничего спрашивать не нужно, а в
+# логе запуска остаётся строка, которую можно повторить руками.
+FINAL_ARGS=(--name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CANDIDATES"
+            --parallel "$PARALLEL" --fitness "$FIT" --seeds "$SEEDS" --dags "$DAGS")
+[ "$WF" = 1 ] && FINAL_ARGS+=(--walkforward --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
+[ "$OPEN_HOLDOUT" = 1 ] && FINAL_ARGS+=(--open-holdout)
+[ "$RESUME" = 1 ] && FINAL_ARGS+=(--resume)
+
+if [ "$ASKED" = 1 ] && [ "$DRY" != 1 ]; then
+  echo
+  echo "Команда прогона: scripts/run_alpha.sh ${FINAL_ARGS[*]}"
+  case "$(ask "Запускать" y)" in
+    y|Y|yes|да|д) : ;;
+    *) echo "запуск отменён"; exit 1 ;;
+  esac
 fi
 
 LAMBDA="${ALPHA_ULCER_LAMBDA:-12.4}"
@@ -219,7 +311,7 @@ fi
 
 # --- argv эволюции -----------------------------------------------------------------
 [ "$RESUME" = 1 ] && RESUME_FLAG=true || RESUME_FLAG=false
-# --model уходит ТОЛЬКО переменной окружения: id со слэшем не становится токеном команды.
+# --model уходит только переменной окружения: id со слэшем не становится токеном команды.
 RUN_ENV=(
   "ALPHA_FITNESS_METRIC=$FIT"
   ALPHA_TARGET_MODE=ruonia_excess
@@ -250,7 +342,7 @@ POSTRUN_ARGV=(
 # --walkforward задаёт геометрию окон, поэтому включает и гейт устойчивости по этим
 # окнам на отборе: иначе окна влияли бы только на фитнес, а stage-2 судил бы кандидата
 # по одной сшитой кривой. Геометрия передаётся ключами, а не только через экспорт, чтобы
-# строка постран-вызова в логе была самодостаточной и воспроизводимой руками.
+# строка вызова постобработки в логе была самодостаточной и воспроизводимой руками.
 [ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency
                                --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
 [ "$OPEN_HOLDOUT" = 1 ] && POSTRUN_ARGV+=(--open-holdout)
@@ -275,7 +367,7 @@ if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   fi
   LAUNCH_LOG="experiments/logs/${NAME}_launch.log"
   INNER="cd $(printf '%q' "$B") && ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
-  INNER="$INNER $(printf '%q ' "${ORIG_ARGS[@]}")2>&1 | tee $(printf '%q' "$LAUNCH_LOG")"
+  INNER="$INNER $(printf '%q ' "${FINAL_ARGS[@]}")2>&1 | tee $(printf '%q' "$LAUNCH_LOG")"
   if [ -z "$TMUX_BIN" ]; then
     die "tmux не найден ни в PATH, ни в $HOME/miniforge3/bin/tmux. Поставьте tmux и запустите: tmux new-session -d -s alpha_$NAME '$INNER'"
   fi
@@ -291,12 +383,13 @@ fi
 preflight
 log "===== $NAME: fitness=$FIT, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
 
-# Резюм пересобирает контракт, поэтому сверяем его с тем, под которым считался архив.
+# Продолжение прогона пересобирает контракт, поэтому сверяем его с тем, под которым
+# считался архив.
 # Иначе --resume с другим --fitness или --seeds молча подменил бы задачу под уже
 # посчитанными метриками, и половина архива оказалась бы оценена по одной цели, половина
 # по другой.
 if [ "$RESUME" = 1 ] && [ -f "$CONTRACT/BUILD_INFO.json" ]; then
-  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$LAMBDA" <<'PY' || die "контракт резюма не совпадает с прошлым"
+  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$LAMBDA" <<'PY' || die "контракт продолжения не совпадает с прошлым"
 import json, sys
 info = json.load(open(sys.argv[1]))
 want = {"fitness": sys.argv[2], "pool": sys.argv[3]}
@@ -308,7 +401,7 @@ for key, was, now in bad:
           file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
-  log "резюм: контракт совпадает с прошлым (fitness=$FIT, seeds=$SEEDS, lambda=$LAMBDA)"
+  log "продолжение: контракт совпадает с прошлым (fitness=$FIT, seeds=$SEEDS, lambda=$LAMBDA)"
 fi
 
 log "контракт: $CONTRACT"
@@ -375,7 +468,7 @@ wait "$PID"; RUN_RC=$?
 if [ "$RUN_RC" = 0 ]; then
   log "эволюция завершена штатно"
 else
-  log "эволюция завершилась с кодом $RUN_RC — постран всё равно запускаю (архив уже есть)"
+  log "эволюция завершилась с кодом $RUN_RC, постобработку всё равно запускаю (архив уже есть)"
 fi
 
 # Снимок сразу после эволюции, до постобработки: она читает архив, но не пишет его, а
@@ -393,7 +486,7 @@ size = f"{rdb.stat().st_size / 2**20:.0f} МБ" if rdb else "файл не на�
 print(f"  ключей {r.dbsize()}, файл {rdb} ({size})")
 PY
 
-log "постран: ${POSTRUN_ARGV[*]}"
+log "постобработка: ${POSTRUN_ARGV[*]}"
 "${POSTRUN_ARGV[@]}"; POST_RC=$?
 
 log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, redis :$PORT, контракт $CONTRACT"
