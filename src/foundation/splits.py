@@ -46,7 +46,13 @@ def _date(env: str, default: str) -> pd.Timestamp:
 #   • Test parquet access requires ALPHA_PARTITION=test
 #   • Helper defaults to train_val for evolution and train_val_test for
 #     explicit external full-period evaluation
-TRAIN_START = pd.Timestamp("2013-03-01")
+# Начало прогрева опущено с 2013-03-01 до 2013-01-01 вместе с догрузкой истории до начала
+# курированного архива (scripts/fetch_prefix_history.py, панель начинается 2013-01-08).
+# Требование вселенной в 250 баров истории отсчитывается от начала СРЕЗА, поэтому при
+# прежней границе первые 37 баров симуляции (январь и февраль 2014 года при
+# SIM_START = 2014-01-01) шли с пустой кросс-секцией: 250 баров от 2013-03-01 набирались
+# только к 2014-02-27. Окно обучения не изменилось, изменился прогрев перед ним.
+TRAIN_START = pd.Timestamp("2013-01-01")
 TRAIN_END   = _date("ALPHA_TRAIN_END",   "2022-12-31")
 VAL_START   = _date("ALPHA_VAL_START",   "2023-01-01")
 VAL_END     = _date("ALPHA_VAL_END",     "2024-12-31")

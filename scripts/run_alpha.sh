@@ -25,6 +25,10 @@ B=/home/kulichenko/trading/evolve_alpha
 cd "$B"
 PYBIN=.venv/bin/python
 RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"
+# Панель, на которой будет считаться фитнес: то же значение по умолчанию, что и в
+# src/foundation/panel_loader.py. Нужно паспорту прогона, чтобы отпечаток брался с тех
+# самых файлов, которые прочитает симуляция.
+PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel}"
 log(){ echo "[run_alpha $(date '+%m-%d %H:%M:%S')] $*"; }
 die(){ echo "FATAL: $*" >&2; exit 1; }
 
@@ -261,6 +265,31 @@ preflight(){
   [ -f .env ] || die ".env нет (OPENAI_API_KEY для OpenRouter)"
   [ -x "$RS" ] || die "redis-server нет: $RS"
   [ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
+  # Константы П-16 обязаны совпадать с зарегистрированными в протоколе. Расхождение уже
+  # случалось: калибровка переписала docs/protocol/p16_calibration.json, а константа в
+  # validate.py осталась прежней, и прогон ушёл бы с одним штрафом за оборот, тогда как
+  # протокол описывал бы другой. Проверка стоит до первой мутации, а не в тестах, потому
+  # что калибровка идёт своим темпом и файл меняется между прогоном тестов и запуском.
+  PYTHONPATH=src "$PYBIN" - <<'PY' || die "константы П-16 разошлись с протоколом"
+import json, sys
+from pathlib import Path
+import alpha_factors.validate as v
+p = Path("docs/protocol/p16_calibration.json")
+if not p.exists():
+    print(f"FATAL: {p} нет: калибровка П-16 не записана", file=sys.stderr); sys.exit(1)
+reg = json.loads(p.read_text()).get("registered") or {}
+pairs = [("ALPHA_TURNOVER_PENALTY", v.TURNOVER_PENALTY), ("ALPHA_MARTIN_LAMBDA_D", v.MARTIN_LAMBDA_D)]
+bad = []
+for k, got in pairs:
+    if k not in reg:
+        bad.append((k, "нет в протоколе", got)); continue
+    if abs(float(reg[k]) - float(got)) > 1e-12:
+        bad.append((k, reg[k], got))
+for k, want, got in bad:
+    print(f"FATAL: {k}: протокол {want!r}, прогон {got!r}", file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+  log "П-16: штраф за оборот и коэффициент разброса совпадают с протоколом"
   if [ "$RESUME" != 1 ] && [ -e "$EXP_DIR" ]; then
     die "$EXP_DIR уже существует: номер эксперимента переиспользовать нельзя (замок холдаута experiments/exp_$EXP_ID/test/UNLOCKED_ONCE.flag и архив привязаны к номеру). Возьмите свободный --name или добавьте --resume"
   fi
@@ -423,8 +452,14 @@ log "контракт: $CONTRACT"
 # не было ни одного места, где видно, чем этот номер занят и с какими параметрами
 # считается. Паспорт пишется до запуска, значит его нельзя подогнать под результат.
 mkdir -p "$EXP_DIR"
-"$PYBIN" - "$EXP_DIR/run_meta.json" <<PY || die "не смог записать паспорт прогона"
+PYTHONPATH=src "$PYBIN" - "$EXP_DIR/run_meta.json" <<PY || die "не смог записать паспорт прогона"
 import json, sys, time, pathlib
+sys.path.insert(0, "scripts")
+from panel_fingerprint import run_stamp
+import alpha_factors.validate as v
+
+root = pathlib.Path(".").resolve()
+stamp = run_stamp(root, "$PANEL_DIR")
 meta = {
     "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "seed_pool": "$SEEDS",
     "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
@@ -435,15 +470,34 @@ meta = {
     "resume": bool($RESUME), "open_holdout": bool($OPEN_HOLDOUT),
     "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     "run_log": "$RUN_LOG",
+    # Привязка прогона к состоянию данных и кода. Панель лежит вне git, поэтому без
+    # отпечатка её файлов номер эксперимента задним числом не связать с тем срезом, на
+    # котором считался архив.
+    "repo": stamp["repo"],
+    "panel": stamp["panel"],
+    "constants": {"ALPHA_TURNOVER_PENALTY": v.TURNOVER_PENALTY,
+                  "ALPHA_MARTIN_LAMBDA_D": v.MARTIN_LAMBDA_D,
+                  "eval_protocol": v.EVAL_PROTOCOL.fingerprint()},
 }
 p = pathlib.Path(sys.argv[1])
 if p.exists():           # продолжение прогона дописывает историю, а не затирает её
     old = json.loads(p.read_text())
     meta["previous"] = old.get("previous", []) + [{k: old.get(k) for k in
-                        ("started_at", "epochs", "fitness", "model", "resume")}]
+                        ("started_at", "epochs", "fitness", "model", "resume",
+                         "repo", "panel")}]
 p.write_text(json.dumps(meta, indent=2, ensure_ascii=False))
 print(f"паспорт прогона: {p}")
+print(f"  коммит: {stamp['repo']['commit'][:12] or '(нет git)'} "
+      f"ветка {stamp['repo']['branch'] or '-'} "
+      f"{'ГРЯЗНОЕ ДЕРЕВО: ' + str(stamp['repo']['dirty_files']) + ' файлов' if stamp['repo']['dirty'] else 'дерево чистое'}")
+print(f"  панель: {stamp['panel']['digest'][:12]} ({stamp['panel']['dir']})")
 PY
+if PYTHONPATH=src "$PYBIN" -c "
+import sys; sys.path.insert(0,'scripts')
+from panel_fingerprint import repo_state
+sys.exit(0 if repo_state('.')['dirty'] else 1)" 2>/dev/null; then
+  log "ВНИМАНИЕ: дерево не закоммичено, паспорт прогона привязан к коммиту с пометкой dirty"
+fi
 
 start_redis(){ # $1=port $2=runtime_dir
   local P=$1 D=$2

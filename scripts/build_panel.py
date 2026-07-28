@@ -120,7 +120,71 @@ def _split_share_factor(close: pd.Series, ratio: pd.Series) -> pd.Series:
     return daily.cumprod()
 
 
+# Пороги сверки цен на перекрытии двух источников. Медиана расхождения проверяет ОСНОВУ
+# цены: если источники берут разные доски, она отличается от нуля на всех барах сразу
+# (МТС 0.07%, Магнит 0.16%, Т-Технологии 0.56%), и такое имя клеить нельзя. Хвостовые пороги
+# ловят отдельные бары, где выгрузка на уровне рынка взяла другую доску: у ISS на каждую дату
+# остаётся строка с наибольшим оборотом, и в редкие дни это не та доска, из которой собран
+# архив. Такие бары в префиксе несут ошибку меньше половины процента, и это несопоставимо
+# меньше, чем отсутствие имени во вселенной первого года окна обучения.
+PREFIX_MEDIAN_TOL = float(os.environ.get("ALPHA_PREFIX_MEDIAN_TOL", "1e-6"))
+PREFIX_Q90_TOL = float(os.environ.get("ALPHA_PREFIX_Q90_TOL", "0.005"))
+PREFIX_MAX_TOL = float(os.environ.get("ALPHA_PREFIX_MAX_TOL", "0.02"))
+PREFIX_MIN_OVERLAP = int(os.environ.get("ALPHA_PREFIX_MIN_OVERLAP", "10"))
+
+
+def load_prefix_history() -> dict[str, pd.DataFrame]:
+    """История до начала курированного архива (scripts/fetch_prefix_history.py)."""
+    path = RAW_DIR / "prefix_ohlcv.parquet"
+    if not path.exists():
+        return {}
+    hist = pd.read_parquet(path)
+    hist["begin"] = pd.to_datetime(hist["begin"])
+    hist["secid"] = hist["secid"].astype(str).str.upper()
+    return {s: g.sort_values("begin").drop_duplicates("begin", keep="last").set_index("begin")
+            for s, g in hist.groupby("secid")}
+
+
+def _splice_prefix(secid: str, close: pd.Series, prefix: pd.DataFrame) -> pd.Series | None:
+    """Приклеить бары до начала архива, сверив цены двух источников на перекрытии.
+
+    Архив собран с доски TQBR, у которой история начинается 2014-06-09; ISS на уровне рынка
+    отдаёт те же бумаги с января 2013 года. Прежде чем брать ранние бары, цены сверяются на
+    отрезке, где источники пересекаются: расхождение означало бы разные доски или разные
+    единицы, и склейка испортила бы доходность на стыке. Имя без достаточного перекрытия или
+    с расхождением не клеится вовсе, а не клеится «на всякий случай».
+    """
+    first_archive = close.index.min()
+    px = prefix["close"].astype(float)
+    over = px.index.intersection(close.index)
+    if len(over) < PREFIX_MIN_OVERLAP:
+        print(f"  префикс {secid}: перекрытие {len(over)} баров, нужно "
+              f"{PREFIX_MIN_OVERLAP}: не клеится")
+        return None
+    rel = (px.loc[over] / close.loc[over] - 1.0).abs()
+    med, q90, worst = float(rel.median()), float(rel.quantile(0.9)), float(rel.max())
+    stats = f"медиана {med:.2%}, 90-й перцентиль {q90:.2%}, макс {worst:.2%}"
+    if not np.isfinite(worst):
+        print(f"  префикс {secid}: цены не сравнимы: не клеится")
+        return None
+    if med > PREFIX_MEDIAN_TOL:
+        print(f"  префикс {secid}: другая основа цены ({stats}): не клеится")
+        return None
+    if q90 > PREFIX_Q90_TOL or worst > PREFIX_MAX_TOL:
+        print(f"  префикс {secid}: слишком много баров с другой доски ({stats}): не клеится")
+        return None
+    early = px[px.index < first_archive].dropna()
+    if not len(early):
+        return None
+    print(f"  префикс {secid}: +{len(early)} баров "
+          f"{early.index.min().date()}..{early.index.max().date()} "
+          f"(перекрытие {len(over)} баров, {stats})")
+    return pd.concat([early, close]).sort_index()
+
+
 def load_stocks(zf: zipfile.ZipFile) -> dict[str, pd.DataFrame]:
+    prefixes = load_prefix_history()
+    divs, depth, rejected_paid = load_dividends()
     out: dict[str, pd.DataFrame] = {}
     for name, base in _iter_members(zf):
         secid = os.path.splitext(base)[0].upper()
@@ -137,6 +201,36 @@ def load_stocks(zf: zipfile.ZipFile) -> dict[str, pd.DataFrame]:
                else pd.Series(0.0, index=keep.index)).astype(float).fillna(0.0)
         ratio = (keep["split_ratio"] if "split_ratio" in keep.columns
                  else pd.Series(1.0, index=keep.index)).astype(float)
+
+        # Приклеенные ранние бары идут ДО архива, поэтому дивиденды и коэффициенты сплита на
+        # них архив не содержит: дивиденды берутся из общего источника (load_dividends), а
+        # коэффициента сплита на этом отрезке ни у одной из бумаг нет (все четыре события
+        # панели приходятся на 2024-2026 годы).
+        archive_start = close.index.min()
+        covered = pd.Series(True, index=close.index)
+        if secid in prefixes:
+            spliced = _splice_prefix(secid, close, prefixes[secid])
+            if spliced is not None:
+                close = spliced
+                ratio = ratio.reindex(close.index).fillna(1.0)
+                div = div.reindex(close.index).fillna(0.0)
+                early_cal = close.index[close.index < archive_start]
+                # Только отсечки ДО начала архива. Запись более поздней датой архив уже
+                # несёт своей колонкой dividend, и повторная простановка на последний ранний
+                # бар посчитала бы её дважды.
+                d = divs[(divs["secid"] == secid)
+                         & (divs["registry_date"] <= archive_start)]
+                for _, r in d.iterrows():
+                    if str(r.get("currency", "RUB")).upper() not in ("RUB", "SUR", "NAN", ""):
+                        continue
+                    prior = early_cal[early_cal < r["registry_date"]]
+                    if len(prior):
+                        div.loc[prior[-1]] += float(r["value"])
+                # Ранние бары входят во вселенную оценивания только там, где дивидендный ряд
+                # источника их покрывает. Непокрытые бары из панели не выбрасываются: они
+                # набирают требуемые 250 баров истории, а в ранжировании не участвуют.
+                covered = coverage_mask(close.index, secid, depth, rejected_paid,
+                                        floor=archive_start)
         shares_factor = _split_share_factor(close, ratio)
         # Rebuild the total-return series per ТЗ п.13 on split-continuous prices:
         # P*_t = close_t * F_t, div*_t = div_t * F_t (per-share values scale with the factor),
@@ -153,10 +247,53 @@ def load_stocks(zf: zipfile.ZipFile) -> dict[str, pd.DataFrame]:
             "adj_close": adj,
             "dividend": div,
             "shares_factor": shares_factor,
+            # У архивной части покрытие полное: дивиденды выверены поставщиком. У
+            # приклеенного префикса оно начинается там, где начинается ряд источника.
+            "div_covered": covered.reindex(close.index).fillna(False).astype(bool),
         })
     if not out:
         raise RuntimeError(f"no stock series found in {RAW_ZIP}")
     return out
+
+
+# Сетка коэффициентов сплита: одна значащая цифра и степень десяти (2, 5, 10, 100, 1000 и
+# так далее) плюс обратные величины для обратных сплитов. Раньше коэффициент округлялся до
+# ближайшего ЦЕЛОГО, и это давало неверный ответ на баре после простоя: TRNFP не торговался
+# с 2024-02-14 по 2024-02-21, весь ход цены за неделю (минус 5.1%) попал в оценку, отношение
+# вышло 105.4, а round() честно вернул 105 вместо биржевых 100. Сетка из круглых чисел таких
+# значений просто не содержит, поэтому ближайшим кандидатом остаётся 100.
+_SPLIT_GRID = tuple(sorted(
+    {float(m) * 10.0 ** k for m in range(1, 10) for k in range(0, 5)} - {1.0}
+))
+_SPLIT_CANDIDATES = tuple(sorted(_SPLIT_GRID + tuple(1.0 / r for r in _SPLIT_GRID)))
+_SPLIT_SNAP_TOL = math.log(1.15)      # базовый допуск на снап к круглому числу
+_SPLIT_GAP_TOL = math.log(1.02)       # добавка к допуску за каждый день простоя торгов
+_SPLIT_GAP_TOL_MAX = math.log(1.5)    # потолок добавки: дальше оценка уже ничего не значит
+_SPLIT_VOLUME_WINDOW = 20             # баров до и после для медианного объёма
+# Насколько устойчивый сдвиг объёма должен соответствовать ценовому, в логарифмах: не меньше
+# половины и не больше двух ценовых. Всплеск объёма на день (обвал на новостях) даёт сдвиг
+# около нуля и через нижнюю границу не проходит.
+_SPLIT_VOLUME_MIN = 0.5
+_SPLIT_VOLUME_MAX = 2.0
+
+
+def _snap_split_ratio(ratio: float, gap_days: int = 0) -> float:
+    """Ближайшее круглое значение коэффициента, если оно в пределах допуска.
+
+    Допуск расширяется на длину простоя: за дни без торгов цена успевает уйти, и эта часть
+    хода целиком садится в оценку коэффициента. Когда ни один кандидат не подходит, ратио
+    остаётся сырым: биржа изредка делает некруглые сплиты, и подменять реальное значение
+    круглым только ради красоты нельзя.
+    """
+    if not np.isfinite(ratio) or ratio <= 0:
+        return float(ratio)
+    tol = _SPLIT_SNAP_TOL + min(max(gap_days, 0) * _SPLIT_GAP_TOL, _SPLIT_GAP_TOL_MAX)
+    best, best_err = float(ratio), tol
+    for cand in _SPLIT_CANDIDATES:
+        err = abs(math.log(ratio / cand))
+        if err < best_err:
+            best, best_err = float(cand), err
+    return best
 
 
 def _detect_splits(close: pd.Series, volume: pd.Series) -> pd.Series:
@@ -165,15 +302,17 @@ def _detect_splits(close: pd.Series, volume: pd.Series) -> pd.Series:
     Сплит виден по паре признаков на одном баре: цена падает (или растёт при обратном
     сплите) в разы, а объём в штуках меняется противоположно и примерно в той же мере.
     Обычное падение цены на новостях объём в штуках так не двигает, поэтому пара условий
-    отделяет корпоративное действие от рыночного движения. Коэффициент округляется до
-    целого, если он рядом с целым: биржевые сплиты идут круглыми числами (100:1 у TRNFP
-    в феврале 2024). Возвращается ряд для _split_share_factor, то есть отметка события на
-    том баре, где цена фактически перебазировалась.
+    отделяет корпоративное действие от рыночного движения. Оценка отношения цен садится на
+    сетку круглых значений (см. _snap_split_ratio): биржевые сплиты идут круглыми числами.
+    Возвращается ряд для _split_share_factor, то есть отметка события на том баре, где цена
+    фактически перебазировалась.
     """
     out = pd.Series(1.0, index=close.index)
     lp = np.log(close.where(close > 0))
     lv = np.log(volume.where(volume > 0)) if volume is not None else None
     dlp, dlv = lp.diff(), (lv.diff() if lv is not None else None)
+    idx = close.index
+    vol = volume.astype(float) if volume is not None else None
     for i in range(1, len(close)):
         d = dlp.iloc[i]
         if not np.isfinite(d) or abs(d) < math.log(2.0):
@@ -183,12 +322,129 @@ def _detect_splits(close: pd.Series, volume: pd.Series) -> pd.Series:
             # объём обязан двинуться в противоход цене и хотя бы вдвое
             if not (np.isfinite(dv) and dv * d < 0 and abs(dv) > math.log(2.0)):
                 continue
-        ratio = math.exp(-d)
-        nearest = round(ratio) if ratio >= 2 else 1.0 / round(1.0 / ratio)
-        if nearest > 0 and abs(math.log(ratio / nearest)) < math.log(1.15):
-            ratio = float(nearest)
-        out.iloc[i] = ratio
+            # Сдвиг объёма обязан УДЕРЖАТЬСЯ. Сплит меняет число бумаг навсегда, поэтому
+            # типичный дневной объём после него отличается от прежнего примерно в то же
+            # число раз. Обвал на новостях тоже роняет цену в разы и тоже сопровождается
+            # всплеском объёма, но всплеск проходит за несколько дней, а цена остаётся
+            # внизу: без этой проверки такой бар не отличить от корпоративного действия.
+            w = _SPLIT_VOLUME_WINDOW
+            before = float(vol.iloc[max(0, i - w):i].median())
+            after = float(vol.iloc[i:i + w].median())
+            if not (np.isfinite(before) and np.isfinite(after) and before > 0 and after > 0):
+                continue
+            shift = math.log(after / before)
+            if not (shift * d < 0
+                    and _SPLIT_VOLUME_MIN * abs(d) <= abs(shift) <= _SPLIT_VOLUME_MAX * abs(d)):
+                continue
+        # Дней простоя между предыдущей сделкой и баром перебазировки: календарная разница
+        # минус один день, то есть у непрерывного ряда это ноль.
+        gap = 0
+        try:
+            gap = max(int((idx[i] - idx[i - 1]).days) - 1, 0)
+        except (TypeError, AttributeError):
+            gap = 0
+        out.iloc[i] = _snap_split_ratio(math.exp(-d), gap_days=gap)
     return out
+
+
+def _read_dividend_csv(path: Path) -> pd.DataFrame:
+    cols = ["secid", "registry_date", "value", "currency"]
+    if not path.exists():
+        out = pd.DataFrame(columns=cols)
+        out["registry_date"] = pd.to_datetime(out["registry_date"])
+        out["value"] = pd.to_numeric(out["value"])
+        return out
+    df = pd.read_csv(path)
+    df["secid"] = df["secid"].astype(str).str.upper()
+    df["registry_date"] = pd.to_datetime(df["registry_date"], errors="coerce")
+    df["value"] = pd.to_numeric(df["value"], errors="coerce")
+    if "currency" not in df.columns:
+        df["currency"] = "RUB"
+    keep = cols + [c for c in ("source", "verified") if c in df.columns]
+    return df.dropna(subset=["registry_date", "value"])[keep]
+
+
+def load_dividends() -> tuple[pd.DataFrame, dict[str, pd.Timestamp]]:
+    """Дивиденды двух источников плюс глубина ряда по каждому имени.
+
+    Ряд ISS (data/raw/extra_dividends.csv, scripts/fetch_extra_stocks.py) начинается в
+    2018-2019 годах у большинства имён, и без второго источника всё, что раньше, выпадает из
+    вселенной оценивания по флагу div_covered. Догрузка лежит в data/raw/dividends_backfill.csv
+    (scripts/fetch_dividends_backfill.py) и берётся ТОЛЬКО по именам, прошедшим сверку с ISS
+    на пересечении периодов: колонка verified. Имя, не прошедшее сверку, остаётся на данных
+    ISS, то есть ведёт себя как до правки.
+
+    Второе возвращаемое значение это дата, с которой ряд считается полным: начало
+    календарного года самой ранней ЗАПИСИ источника, а не самой ранней выплаты, попавшей на
+    календарь бумаги. Разница существенна для имён с паузой в выплатах. Распадская платила
+    до 2011 года и снова с 2019, и по прежнему правилу вся её история 2013-2018 годов
+    считалась невосстановимой, хотя источник эти годы покрывает: компания в них просто не
+    платила. Российские эмитенты платят по итогам года, поэтому граница берётся началом года
+    первой записи, а не её датой.
+    """
+    iss = _read_dividend_csv(RAW_DIR / "extra_dividends.csv")
+    back = _read_dividend_csv(RAW_DIR / "dividends_backfill.csv")
+    rejected_paid: dict[str, pd.Timestamp] = {}
+    if "verified" in back.columns:
+        flag = back["verified"].astype(str).str.lower().isin(("true", "1", "yes"))
+        rejected = sorted(set(back.loc[~flag, "secid"]))
+        # Отвергнутый источник величинам не годится, но факт выплат он показывает. Имя, по
+        # которому у принятых источников нет ни одной записи, а у отвергнутого они есть, не
+        # платившим считать нельзя: его ценовая доходность заведомо ниже полной. Такие бары
+        # выводятся из вселенной оценивания, а не проходят с заниженной целью.
+        for secid, g in back.loc[~flag].groupby("secid"):
+            rejected_paid[str(secid)] = pd.Timestamp(g["registry_date"].min())
+        back = back[flag]
+        if rejected:
+            print(f"  дивиденды: сверку с ISS не прошли и не взяты: {', '.join(rejected)}")
+    if len(back):
+        from fetch_dividends_backfill import merge_dividend_sources
+        merged = merge_dividend_sources(iss, back)
+        added = merged[merged["source"] != "iss"] if "source" in merged.columns else merged
+        if len(added):
+            print(f"  дивиденды: догружено {len(added)} записей по "
+                  f"{added['secid'].nunique()} именам (вторым источником)")
+    else:
+        merged = iss
+    depth: dict[str, pd.Timestamp] = {}
+    for secid, g in merged.groupby("secid"):
+        first = pd.Timestamp(g["registry_date"].min())
+        depth[str(secid)] = pd.Timestamp(year=int(first.year), month=1, day=1)
+    unknown = sorted(s for s in rejected_paid if s not in depth)
+    for secid in unknown:
+        # Записей нет вовсе: покрытие обрывается перед первой известной выплатой и больше
+        # не возобновляется, потому что величин у нас нет.
+        depth[secid] = pd.NaT
+    if unknown:
+        print(f"  дивиденды: выплаты известны, а величины нет, бары выведены из вселенной: "
+              f"{', '.join(f'{s} с {rejected_paid[s].date()}' for s in unknown)}")
+    return merged, depth, rejected_paid
+
+
+def coverage_mask(cal: pd.DatetimeIndex, secid: str, depth: dict, rejected_paid: dict,
+                  *, floor: pd.Timestamp | None = None) -> pd.Series:
+    """Бары, на которых полная доходность бумаги восстановима.
+
+    Три случая. Ряд источника есть: покрытие с начала года первой записи (или с ``floor``,
+    если часть истории заведомо выверена, как архивная часть курированного имени). Записей
+    нет ни у одного источника: бумага не платила, полной доходностью служит ценовая, покрыт
+    весь ряд. Записи есть только у источника, не прошедшего сверку: величины неизвестны, и
+    покрытие обрывается перед первой такой выплатой.
+    """
+    start = depth.get(secid)
+    stop = None
+    if start is None or pd.isna(start):
+        start = cal[0] if len(cal) else pd.NaT
+        if secid in rejected_paid:
+            stop = pd.Timestamp(year=int(rejected_paid[secid].year), month=1, day=1)
+    if floor is not None:
+        start = min(start, floor) if pd.notna(start) else floor
+    if pd.isna(start):
+        return pd.Series(False, index=cal)
+    mask = cal >= start
+    if stop is not None:
+        mask = mask & (cal < stop)
+    return pd.Series(mask, index=cal)
 
 
 def load_extra_stocks() -> dict[str, pd.DataFrame]:
@@ -210,14 +466,7 @@ def load_extra_stocks() -> dict[str, pd.DataFrame]:
     hist["begin"] = pd.to_datetime(hist["begin"])
     hist["secid"] = hist["secid"].astype(str).str.upper()
 
-    div_path = RAW_DIR / "extra_dividends.csv"
-    divs = pd.DataFrame(columns=["secid", "registry_date", "value", "currency"])
-    if div_path.exists():
-        divs = pd.read_csv(div_path)
-        divs["secid"] = divs["secid"].astype(str).str.upper()
-        divs["registry_date"] = pd.to_datetime(divs["registry_date"], errors="coerce")
-        divs["value"] = pd.to_numeric(divs["value"], errors="coerce")
-        divs = divs.dropna(subset=["registry_date", "value"])
+    divs, depth, rejected_paid = load_dividends()
 
     out: dict[str, pd.DataFrame] = {}
     for secid, g in hist.groupby("secid"):
@@ -235,21 +484,11 @@ def load_extra_stocks() -> dict[str, pd.DataFrame]:
             prior = cal[cal < r["registry_date"]]
             if len(prior):
                 div.loc[prior[-1]] += float(r["value"])
-        # Покрытие полной доходности. Записи есть: доходность восстановима с первой из
-        # них (раньше ISS дивиденды по многим бумагам просто не отдаёт). Записей нет
-        # вообще: бумага дивидендов не платила (проверено на YNDX), и её ценовая
-        # доходность и есть полная, поэтому покрытие начинается с первого бара.
-        paid = div[div > 0]
-        if len(paid):
-            # Покрытие начинается с НАЧАЛА КАЛЕНДАРНОГО ГОДА первой известной выплаты.
-            # Российские эмитенты платят раз в год, летом, по итогам предыдущего года:
-            # если первая запись это июль 2014, то за 2014 год выплата известна целиком, и
-            # обрезать первое полугодие незачем. Остаточный риск это промежуточная выплата
-            # в первом полугодии того же года, она редка и названа в отчёте.
-            first = paid.index[0]
-            covered_from = pd.Timestamp(year=int(first.year), month=1, day=1)
-        else:
-            covered_from = cal[0] if len(cal) else pd.NaT
+        # Покрытие полной доходности: с начала года САМОЙ РАННЕЙ записи источника
+        # (load_dividends, depth), а не с первой выплаты, попавшей на календарь бумаги.
+        # Пауза в выплатах это решение эмитента, а не дыра в данных: Распадская платила до
+        # 2011 года и снова с 2019, и годы между ними источник покрывает.
+        covered = coverage_mask(cal, secid, depth, rejected_paid)
 
         ratio = _detect_splits(close, volume)
         shares_factor = _split_share_factor(close, ratio)
@@ -263,8 +502,7 @@ def load_extra_stocks() -> dict[str, pd.DataFrame]:
             "adj_close": adj,
             "dividend": div,
             "shares_factor": shares_factor,
-            "div_covered": pd.Series(
-                (cal >= covered_from) if pd.notna(covered_from) else False, index=cal),
+            "div_covered": covered,
         })
     return out
 
@@ -298,7 +536,7 @@ def _add_ohlcv(panel: pd.DataFrame) -> pd.DataFrame:
     even when the files are absent (all-NaN) so the panel schema stays stable.
     """
     frames = []
-    for name in ("ohlcv.parquet", "extra_ohlcv.parquet"):
+    for name in ("ohlcv.parquet", "extra_ohlcv.parquet", "prefix_ohlcv.parquet"):
         path = RAW_DIR / name
         if not path.exists():
             continue
@@ -375,8 +613,44 @@ def _add_ohlcv(panel: pd.DataFrame) -> pd.DataFrame:
             for sc, lb, ff, fbb, lost in sorted(gated):
                 print(f"    {sc} [{lb}] FROM {ff} > first bar {fbb}: "
                       f"{lost} early bars -> whole-market")
+        # Имя панели, которого нет в sector.csv, молча уходит в одну корзину со всеми
+        # прочими: IndNeutralize перестаёт быть отраслевой нейтрализацией и становится
+        # общерыночной. Раньше это было незаметно (файл собран под прежний состав из
+        # пятидесяти имён), поэтому состав сверяется здесь и расхождение печатается.
+        missing = sorted(set(map(str, secids_ix.unique())) - set(key))
+        if missing:
+            print(f"  ВНИМАНИЕ: sector.csv не знает {len(missing)} имён панели: "
+                  f"{', '.join(missing)}")
+            print("    сектор у них пуст, фактор увидит их одной группой; "
+                  "обновите файл: PYTHONPATH=src .venv/bin/python scripts/fetch_sector.py")
+    else:
+        print(f"  ВНИМАНИЕ: {sector_path} нет, сектор пуст у всех имён")
     panel["sector"] = sector.astype(str)
+    n_named = int((panel["sector"].astype(str) != "").sum())
+    print(f"  sector: {n_named:,} из {len(panel):,} баров с отраслевой меткой "
+          f"({panel.loc[panel['sector'].astype(str) != '', :].index.get_level_values('secid').nunique()} имён)")
     return panel
+
+
+def _trim_ragged_tail(panel: pd.DataFrame, primary_last: pd.Timestamp) -> pd.DataFrame:
+    """Обрезать хвост, где кросс-секция держится на одном источнике.
+
+    Курированный архив и выгрузка ISS обновляются вразнобой: на 2026-07-27 архив кончался
+    2026-06-01, а догруженные имена шли дальше. Последние 38 баров панели несли 21 имя из
+    семидесяти, и все они были из второй половины списка по обороту. Кросс-секция такой
+    формы не сравнима ни с одним предыдущим баром: не выборка рынка, а один его угол.
+    Поэтому панель кончается там, где кончается основной источник.
+    """
+    begins = panel.index.get_level_values("begin")
+    if pd.isna(primary_last) or begins.max() <= primary_last:
+        return panel
+    dropped = panel[begins > primary_last]
+    n_bars = dropped.index.get_level_values("begin").nunique()
+    kept = panel[begins <= primary_last]
+    print(f"  хвост обрезан по последнему бару основного источника {primary_last.date()}: "
+          f"снято {n_bars} баров и {len(dropped):,} строк "
+          f"({dropped.index.get_level_values('secid').nunique()} имён держали кросс-секцию)")
+    return kept
 
 
 def assemble_panel() -> pd.DataFrame:
@@ -385,6 +659,10 @@ def assemble_panel() -> pd.DataFrame:
         usd = load_reference(zf, "USD")
         brent = load_reference(zf, "BRENT")
         ruonia = load_reference(zf, "RUONIA")
+    # Последний бар основного источника: по нему кончается панель, иначе хвост держат
+    # только догруженные имена (см. _trim_ragged_tail).
+    primary_last = max((df.index.max() for df in stocks.values() if len(df)),
+                       default=pd.NaT)
     extra = load_extra_stocks()
     # Курированный архив главнее: если имя есть и там, и в выгрузке ISS, берётся архивное
     # (у него дивиденды и сплиты выверены поставщиком).
@@ -441,6 +719,7 @@ def assemble_panel() -> pd.DataFrame:
     # Keep only rows where the stock is listed (a price exists), so the cross-section per bar
     # is the live universe. Ragged history is handled by this notna filter, not by ffill.
     panel = panel[panel["close"].notna() | panel["adj_close"].notna()]
+    panel = _trim_ragged_tail(panel, primary_last)
     panel = _add_ohlcv(panel)  # join ISS OHLCV + turnover (NaN where not fetched)
     assert not any(str(c).startswith(("fwd_", "target", "future")) for c in panel.columns), \
         "realized forward columns must not be written to the panel"

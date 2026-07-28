@@ -264,6 +264,10 @@ def _cross_check(panel: pd.DataFrame, ref_path: Path) -> tuple[list[dict[str, An
     SMA_CN-based formulas are excluded from the exact comparison by design (Pitfall 2).
     """
     ref = json.loads(ref_path.read_text())
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from panel_fingerprint import panel_fingerprint
+    panel_digest = panel_fingerprint(
+        os.environ.get("ALPHA_PANEL_DIR", "data/panel"))["digest"]
     records: list[dict[str, Any]] = []
     for chk in ref["checks"]:
         path = Path(__file__).resolve().parents[1] / "src" / "seed_pools" / chk["pool"] / chk["file"]
@@ -297,6 +301,14 @@ def _cross_check(panel: pd.DataFrame, ref_path: Path) -> tuple[list[dict[str, An
         within = n_bad == 0 and n_missing == 0 and n_cmp > 0
         if chk["tolerance_class"] == "sma":
             status = "sma-relaxed"  # diff reported, no hard tolerance (Pitfall 2)
+        elif chk.get("panel_dependent") and ref.get("panel_fingerprint") != panel_digest:
+            # Значение формулы зависит не только от истории самой бумаги: кросс-секционный
+            # RANK берёт состав кросс-секции на баре, накопительное произведение берёт
+            # первый бар ряда. Эталон посчитан на другой панели, поэтому сравнивать эти
+            # числа нельзя ни при каком допуске: разошлись данные, а не формула. Расхождение
+            # печатается, но провалом не считается; вернуть проверку в силу может только
+            # пересчёт эталона на текущей панели.
+            status = "stale-reference"
         else:
             status = "ok" if within else "fail"
         rec.update({"status": status, "n_compared": n_cmp, "n_bad": n_bad,
@@ -304,6 +316,8 @@ def _cross_check(panel: pd.DataFrame, ref_path: Path) -> tuple[list[dict[str, An
         records.append(rec)
     meta = {k: ref[k] for k in ("generated_at", "method", "min_periods_policy",
                                 "sma_note", "asof_dates") if k in ref}
+    meta["panel_fingerprint_reference"] = ref.get("panel_fingerprint")
+    meta["panel_fingerprint_current"] = panel_digest
     return records, meta
 
 

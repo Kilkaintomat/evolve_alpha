@@ -1,6 +1,6 @@
 # Seed-pool transfer validation report (Alpha158 / Alpha101 / Alpha191)
 
-Generated: 2026-07-23T11:47:35Z | panel: train+warmup (46417 rows, 1707 dates, 32 names) | coverage_min=0.5 nan_frac_max=0.5
+Generated: 2026-07-28T21:48:14Z | panel: train+warmup (140536 rows, 2517 dates, 66 names) | coverage_min=0.5 nan_frac_max=0.5
 
 Both static gates run on the source of every generated file: gate 1 = leakcheck.scan_source (case-sensitive) inside check_factor_code with prefix-replay; gate 2 = gigaevo DANGEROUS_PATTERNS compiled with re.IGNORECASE.
 
@@ -8,7 +8,7 @@ Both static gates run on the source of every generated file: gate 1 = leakcheck.
 
 | count | valid | high-NaN | inapplicable | errors | leak_fail | dangerous_fail |
 |------:|------:|---------:|-------------:|-------:|----------:|---------------:|
-| 450 | 434 | 16 | 0 | 0 | 0 | 0 |
+| 450 | 438 | 12 | 0 | 0 | 0 | 0 |
 
 ## alpha158
 
@@ -18,7 +18,7 @@ Both static gates run on the source of every generated file: gate 1 = leakcheck.
 
 Gate summary: leakcheck (scan+replay) PASS on all applicable files; DANGEROUS_PATTERNS PASS on all files.
 
-Non-finite cells (counted, folded into coverage as dead cells): `seed_a158_cord5`=4, `seed_a158_corr10`=1, `seed_a158_corr5`=6
+Non-finite cells (counted, folded into coverage as dead cells): `seed_a158_cord5`=10, `seed_a158_corr10`=4, `seed_a158_corr5`=14
 
 ## alpha101
 
@@ -32,39 +32,35 @@ High-NaN (6 — sparse but executed; not failures):
 
 | formula | coverage | nan_frac | n_inf |
 |---------|---------:|---------:|------:|
-| `seed_a101_003` | 0.258 | 0.740 | 12369 |
-| `seed_a101_092` | 0.007 | 0.993 | 0 |
-| `seed_a101_096` | 0.000 | 1.000 | 0 |
-| `seed_a101_097` | 0.059 | 0.934 | 0 |
-| `seed_a101_098` | 0.243 | 0.757 | 0 |
-| `seed_a101_100` | 0.153 | 0.846 | 0 |
+| `seed_a101_003` | 0.431 | 0.571 | 37549 |
+| `seed_a101_092` | 0.036 | 0.964 | 0 |
+| `seed_a101_096` | 0.001 | 0.999 | 0 |
+| `seed_a101_097` | 0.056 | 0.945 | 0 |
+| `seed_a101_098` | 0.451 | 0.549 | 0 |
+| `seed_a101_100` | 0.238 | 0.758 | 0 |
 
-Non-finite cells (counted, folded into coverage as dead cells): `seed_a101_003`=12369, `seed_a101_044`=1587, `seed_a101_045`=211, `seed_a101_055`=2524, `seed_a101_083`=16, `seed_a101_084`=380
+Non-finite cells (counted, folded into coverage as dead cells): `seed_a101_002`=1, `seed_a101_003`=37549, `seed_a101_022`=2, `seed_a101_044`=2587, `seed_a101_045`=619, `seed_a101_055`=2364, `seed_a101_083`=16, `seed_a101_084`=1803
 
 ## alpha191
 
 | count | valid | high-NaN | inapplicable | errors | leak_fail | dangerous_fail |
 |------:|------:|---------:|-------------:|-------:|----------:|---------------:|
-| 191 | 181 | 10 | 0 | 0 | 0 | 0 |
+| 191 | 185 | 6 | 0 | 0 | 0 | 0 |
 
 Gate summary: leakcheck (scan+replay) PASS on all applicable files; DANGEROUS_PATTERNS PASS on all files.
 
-High-NaN (10 — sparse but executed; not failures):
+High-NaN (6 — sparse but executed; not failures):
 
 | formula | coverage | nan_frac | n_inf |
 |---------|---------:|---------:|------:|
-| `seed_a191_036` | 0.143 | 0.856 | 0 |
-| `seed_a191_064` | 0.000 | 1.000 | 0 |
-| `seed_a191_074` | 0.456 | 0.527 | 0 |
-| `seed_a191_090` | 0.497 | 0.482 | 0 |
-| `seed_a191_105` | 0.258 | 0.740 | 12369 |
-| `seed_a191_119` | 0.245 | 0.746 | 0 |
-| `seed_a191_130` | 0.143 | 0.855 | 0 |
-| `seed_a191_138` | 0.053 | 0.941 | 0 |
-| `seed_a191_141` | 0.369 | 0.623 | 0 |
-| `seed_a191_179` | 0.291 | 0.708 | 0 |
+| `seed_a191_036` | 0.282 | 0.719 | 0 |
+| `seed_a191_064` | 0.001 | 0.999 | 0 |
+| `seed_a191_105` | 0.431 | 0.571 | 37549 |
+| `seed_a191_119` | 0.464 | 0.536 | 0 |
+| `seed_a191_130` | 0.283 | 0.717 | 0 |
+| `seed_a191_138` | 0.048 | 0.952 | 0 |
 
-Non-finite cells (counted, folded into coverage as dead cells): `seed_a191_001`=2, `seed_a191_002`=26, `seed_a191_017`=718, `seed_a191_040`=39, `seed_a191_062`=1587, `seed_a191_080`=95, `seed_a191_105`=12369, `seed_a191_113`=211, `seed_a191_114`=16, `seed_a191_145`=16, `seed_a191_164`=14123, `seed_a191_171`=2935, `seed_a191_176`=2524, `seed_a191_191`=4
+Non-finite cells (counted, folded into coverage as dead cells): `seed_a191_001`=1, `seed_a191_002`=26, `seed_a191_017`=3012, `seed_a191_040`=60, `seed_a191_062`=2587, `seed_a191_080`=333, `seed_a191_104`=2, `seed_a191_105`=37549, `seed_a191_113`=619, `seed_a191_114`=16, `seed_a191_145`=241, `seed_a191_164`=33074, `seed_a191_171`=6620, `seed_a191_176`=2364, `seed_a191_191`=8
 
 ## Cross-check vs reimplemented reference (27 formulas, 0 failures)
 
@@ -79,32 +75,32 @@ As-of dates (fixed, live names of each date): 2019-12-24, 2019-12-25, 2019-12-26
 | pool | formula | confidence | n | max_abs_diff | max_rel_diff | status |
 |------|---------|-----------|--:|-------------:|-------------:|--------|
 | alpha158 | `seed_a158_kmid.py` — KMID = ($close-$open)/$open | high | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha158 | `seed_a158_ma20.py` — MA20 = Mean($close,20)/$close | high | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha158 | `seed_a158_std20.py` — STD20 = Std($close,20)/$close | high | 160 | 0.000e+00 | 0.000e+00 | ok |
+| alpha158 | `seed_a158_ma20.py` — MA20 = Mean($close,20)/$close | high | 160 | 2.220e-16 | 2.463e-16 | ok |
+| alpha158 | `seed_a158_std20.py` — STD20 = Std($close,20)/$close | high | 160 | 3.944e-13 | 3.979e-11 | ok |
 | alpha158 | `seed_a158_roc10.py` — ROC10 = Ref($close,10)/$close | high | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha158 | `seed_a158_rsv5.py` — RSV5 = ($close-Min($low,5))/(Max($high,5)-Min($low,5)+1e-12) | high | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha158 | `seed_a158_qtlu5.py` — QTLU5 = Quantile($close,5,0.8)/$close | high | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha101 | `seed_a101_006.py` — Alpha#6 = -1*correlation(open,volume,10) | high | 160 | 6.361e-11 | 1.130e-10 | ok |
+| alpha101 | `seed_a101_006.py` — Alpha#6 = -1*correlation(open,volume,10) | high | 160 | 8.600e-11 | 2.314e-10 | ok |
 | alpha101 | `seed_a101_012.py` — Alpha#12 = sign(delta(volume,1))*(-1*delta(close,1)) | high | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha101 | `seed_a101_033.py` — Alpha#33 = rank(-1*((1-(open/close))^1)) | high | 160 | 0.000e+00 | 0.000e+00 | ok |
+| alpha101 | `seed_a101_033.py` — Alpha#33 = rank(-1*((1-(open/close))^1)) | high | 160 | 1.473e-01 | 1.286e+00 | stale-reference |
 | alpha101 | `seed_a101_041.py` — Alpha#41 = ((high*low)^0.5)-vwap | high | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha101 | `seed_a101_054.py` — Alpha#54 = (-1*((low-close)*(open^5)))/((low-high)*(close^5)) | high | 160 | 2.220e-16 | 2.632e-16 | ok |
 | alpha101 | `seed_a101_101.py` — Alpha#101 = (close-open)/((high-low)+.001) | high | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_004.py` — GTJA #4 (volume/band conditional) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_030.py` — GTJA #30 adapted: WMA((ret - beta60*bm)^2, 20) on IMOEX market model | low | 160 | 6.939e-18 | 7.883e-16 | ok |
-| alpha191 | `seed_a191_054.py` — GTJA #54 = -1*RANK(STD(ABS(c-o),10)+(c-o)+CORR(c,o,10)) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_055.py` — GTJA #55 = SUM(inner137, 20) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
+| alpha191 | `seed_a191_030.py` — GTJA #30 adapted: WMA((ret - beta60*bm)^2, 20) on IMOEX market model | low | 160 | 6.720e-15 | 4.139e-13 | ok |
+| alpha191 | `seed_a191_054.py` — GTJA #54 = -1*RANK(STD(ABS(c-o),10)+(c-o)+CORR(c,o,10)) | low | 160 | 1.384e-01 | 7.143e-01 | stale-reference |
+| alpha191 | `seed_a191_055.py` — GTJA #55 = SUM(inner137, 20) | low | 160 | 7.276e-12 | 1.253e-13 | ok |
 | alpha191 | `seed_a191_137.py` — GTJA #137 (16*(...)/TR-part*GREATER) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
 | alpha191 | `seed_a191_069.py` — GTJA #69 (DTM/DBM conditional ratio) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_127.py` — GTJA #127 = MEAN((100*(c-MAX(c,12))/MAX(c,12))^2,12)^0.5 | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_143.py` — GTJA #143 = cumprod(1 + up-day return) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_149.py` — GTJA #149 adapted: 252-day IMOEX beta | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_165.py` — GTJA #165 = (MAX(SUMAC,48)-MIN(SUMAC,48))/STD(c,48) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_166.py` — GTJA #166 (rolling 20-bar return skewness form) | low | 160 | 3.375e-14 | 8.430e-14 | ok |
-| alpha191 | `seed_a191_172.py` — GTJA #172 = MEAN(ABS(...DMI...)*100, 6) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_186.py` — GTJA #186 = (ADX + DELAY(ADX,6))/2 | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_183.py` — GTJA #183 = (MAX(SUMAC,24)-MIN(SUMAC,24))/STD(c,24) | low | 160 | 0.000e+00 | 0.000e+00 | ok |
-| alpha191 | `seed_a191_181.py` — GTJA #181 adapted: SUM(dev - bdev^2, 20) / SUM(bdev^3, 20) on IMOEX | low | 160 | 0.000e+00 | 0.000e+00 | ok |
+| alpha191 | `seed_a191_127.py` — GTJA #127 = MEAN((100*(c-MAX(c,12))/MAX(c,12))^2,12)^0.5 | low | 160 | 2.431e-14 | 1.248e-13 | ok |
+| alpha191 | `seed_a191_143.py` — GTJA #143 = cumprod(1 + up-day return) | low | 160 | 3.714e+06 | 1.706e+01 | stale-reference |
+| alpha191 | `seed_a191_149.py` — GTJA #149 adapted: 252-day IMOEX beta | low | 160 | 3.120e-18 | 1.726e-13 | ok |
+| alpha191 | `seed_a191_165.py` — GTJA #165 = (MAX(SUMAC,48)-MIN(SUMAC,48))/STD(c,48) | low | 160 | 2.217e-10 | 2.162e-12 | ok |
+| alpha191 | `seed_a191_166.py` — GTJA #166 (rolling 20-bar return skewness form) | low | 160 | 1.403e-13 | 1.489e-12 | ok |
+| alpha191 | `seed_a191_172.py` — GTJA #172 = MEAN(ABS(...DMI...)*100, 6) | low | 160 | 1.421e-14 | 4.347e-16 | ok |
+| alpha191 | `seed_a191_186.py` — GTJA #186 = (ADX + DELAY(ADX,6))/2 | low | 160 | 1.421e-14 | 3.996e-16 | ok |
+| alpha191 | `seed_a191_183.py` — GTJA #183 = (MAX(SUMAC,24)-MIN(SUMAC,24))/STD(c,24) | low | 160 | 4.421e-10 | 4.168e-11 | ok |
+| alpha191 | `seed_a191_181.py` — GTJA #181 adapted: SUM(dev - bdev^2, 20) / SUM(bdev^3, 20) on IMOEX | low | 160 | 3.816e-17 | 1.872e-15 | ok |
 
 ## Notes (accepted conventions)
 

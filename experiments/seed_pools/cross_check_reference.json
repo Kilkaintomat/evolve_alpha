@@ -1,6 +1,6 @@
 {
  "generated_at": "2026-07-17T04:17:08Z",
- "method": "Reference values computed by a private, uncommitted pandas-2 scratch port that reimplements each formula's mathematics from its source (qlib Alpha158DL.get_feature_config expressions; Kakushadze 2016 arXiv:1601.00991 Appendix A; GTJA report formulas per the committed inventory interpretation). Correlations/covariances/betas use masked moments, WMA uses explicit shift-weight sums, conditionals use np.where \u2014 independent code paths from helper.py / seed_pools.ops. The unlicensed wpwpwp reference code was NOT used and is NOT vendored.",
+ "method": "Reference values computed by a private, uncommitted pandas-2 scratch port that reimplements each formula's mathematics from its source (qlib Alpha158DL.get_feature_config expressions; Kakushadze 2016 arXiv:1601.00991 Appendix A; GTJA report formulas per the committed inventory interpretation). Correlations/covariances/betas use masked moments, WMA uses explicit shift-weight sums, conditionals use np.where — independent code paths from helper.py / seed_pools.ops. The unlicensed wpwpwp reference code was NOT used and is NOT vendored.",
  "min_periods_policy": "Mirrors the frozen pool convention (rolling stats max(2, n//2); corr/cov/beta max(5, n//2); WMA full window) so availability masks align; disclosed here because it is a windowing policy, not formula mathematics.",
  "sma_note": "SMA_CN-based formulas are deliberately excluded from the exact cross-check (RESEARCH Pitfall 2: the true GTJA recursion diverges from any ewm approximation); none of the 27 selected formulas use SMA_CN.",
  "asof_dates": [
@@ -1660,7 +1660,9 @@
      "UPRO": 0.15625,
      "VTBR": 0.4375
     }
-   }
+   },
+   "panel_dependent": true,
+   "panel_dependent_reason": "rank() берёт состав кросс-секции на баре: эталон посчитан на панели из 32 имён, сейчас их 57 на тех же датах"
   },
   {
    "pool": "alpha101",
@@ -2758,7 +2760,9 @@
      "UPRO": -0.46875,
      "VTBR": -0.3125
     }
-   }
+   },
+   "panel_dependent": true,
+   "panel_dependent_reason": "RANK() берёт состав кросс-секции на баре: та же причина, что у seed_a101_033"
   },
   {
    "pool": "alpha191",
@@ -3673,7 +3677,9 @@
      "UPRO": 49.51143068493482,
      "VTBR": 18067.906815139533
     }
-   }
+   },
+   "panel_dependent": true,
+   "panel_dependent_reason": "накопительное произведение отсчитывается от первого бара ряда, а начало панели сдвинулось на 2013-01-08"
   },
   {
    "pool": "alpha191",
@@ -4956,5 +4962,7 @@
     }
    }
   }
- ]
+ ],
+ "panel_fingerprint": null,
+ "panel_dependent_note": "Проверки с panel_dependent сравнимы только с эталоном, посчитанным на ТОЙ ЖЕ панели: их значение зависит не только от истории самой бумаги. Пока panel_fingerprint эталона не совпадает с текущей панелью, такие проверки идут статусом stale-reference и провалом не считаются. Вернуть их в силу может только пересчёт эталонных чисел на текущей панели тем же независимым портом формул."
 }
