@@ -1,0 +1,21 @@
+# @package _global_
+# Конвейер контура alpha_factors: контекстный плюс проверка причинности на префиксе (П-14).
+# Класс живёт в репозитории задачи (src/alpha_pipeline), движок gigaevo не меняется.
+
+evolution_context:
+  _target_: gigaevo.entrypoint.evolution_context.EvolutionContext
+  problem_ctx: ${problem_context}
+  llm_wrapper: ${ref:llm}
+  storage: ${ref:redis_storage}
+  prompts_dir: ${prompts.dir}
+  prompt_fetcher: ${prompt_fetcher}
+  memory_provider: ${memory_provider}
+
+pipeline_builder:
+  _target_: alpha_pipeline.builder.PrefixReplayPipelineBuilder
+  ctx: ${evolution_context}
+  dag_timeout: ${dag_timeout}
+
+dag_blueprint:
+  _target_: gigaevo.config.helpers.build_dag_from_builder
+  builder: ${pipeline_builder}

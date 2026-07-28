@@ -4,7 +4,7 @@ specs:
   # the key): ALPHA_FITNESS_METRIC = sharpe | rank_ic (x100) | net_pnl flips the metric;
   # ALPHA_BOOK = long (п.10 'лонги', default) | long_short (п.10 'шорты') flips the book.
   fitness:
-    description: "Primary fitness: metric named by the launch flag — ricir mode (exp_11): annualized recency-weighted RankICIR (half-life 252 bars) MINUS 0.005 x annual turnover; martin mode (exp_12): recency-weighted Martin ratio (annualized return / Ulcer index of the honest tail-signal overlay per half-year block, recent year dominates) MINUS a dispersion penalty MINUS 0.005 x annual turnover — high return delivered through SHALLOW drawdowns consistently wins; legacy: Calmar | Sharpe | RankIC x100 | net PnL"
+    description: "Primary fitness: one of the five declared variants (f1_net_pnl, f2_ic, f3_icir, f4_ricir, f5_martin) MINUS the shared turnover regularizer 0.005 x annual turnover. The launch flag names the variant; the regularizer is identical across variants"
     decimals: 3
     is_primary: true
     higher_is_better: true
@@ -60,7 +60,7 @@ specs:
     upper_bound: 1000.0
     include_in_prompts: true
   style_max_corr:
-    description: "MAP niche axis: |cross-sectional correlation| of the factor to its NEAREST canonical style anchor (momentum, reversal, volatility, beta, liquidity); <0.33 = a genuinely new mechanism, >0.67 = a style clone competing for one archive cell — new mechanisms get their own cells"
+    description: "MAP niche axis in [0,1] (Rosenblatt-transformed): closeness of the factor to its NEAREST canonical style anchor (momentum, reversal, volatility, beta, liquidity); a low value = a genuinely new mechanism, a high one = a style clone competing for one archive cell"
     decimals: 3
     is_primary: false
     higher_is_better: false
@@ -155,20 +155,122 @@ specs:
     include_in_prompts: true
   # --- MAP-Elites behavioral axes (library diversity; beta is residualized away) ---
   ic_decay_horizon:
-    description: "MAP axis: bars where RankIC falls to half, the factor information horizon"
+    description: "MAP axis in [0,1]: the factor information horizon (bars until RankIC halves) after the Rosenblatt transform, so the grid is quantile-spaced and the axes are independent"
+    decimals: 3
+    is_primary: false
+    higher_is_better: false
+    lower_bound: 0.0
+    upper_bound: 1.0
+    include_in_prompts: false
+  factor_autocorr:
+    description: "MAP axis in [0,1]: lag-1 rank autocorrelation of the factor (a turnover proxy) after the Rosenblatt transform, conditioned on the first axis so the two are independent"
+    decimals: 3
+    is_primary: false
+    higher_is_better: false
+    lower_bound: 0.0
+    upper_bound: 1.0
+    include_in_prompts: false
+  ic_decay_horizon_raw:
+    description: "Bars until the RankIC of the factor falls to half its bar-1 value: the raw information horizon behind the MAP axis"
     decimals: 1
     is_primary: false
     higher_is_better: false
-    include_in_prompts: false
-  factor_autocorr:
-    description: "MAP axis: lag-1 rank autocorrelation of the factor across bars, a turnover proxy"
+    include_in_prompts: true
+  factor_autocorr_raw:
+    description: "Lag-1 rank autocorrelation of the factor across bars: the raw turnover proxy behind the MAP axis; >= 0.9 means a slow, low-churn ranking"
     decimals: 3
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: true
+  style_max_corr_raw:
+    description: "Raw |cross-sectional correlation| with the nearest canonical style anchor behind the MAP axis"
+    decimals: 3
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: true
+  fitness_core:
+    description: "The fitness BEFORE the shared turnover regularizer: the variant's own quantity (net_pnl, RankIC x100, annualized ICIR, recency ICIR or the selection-series Martin ratio)"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    lower_bound: -20.0
+    upper_bound: 100.0
+    include_in_prompts: true
+    sentinel_value: -100.0
+  turnover_reg:
+    description: "The turnover regularizer subtracted from every fitness variant: 0.005 x the annual gross turnover of the signal book. Identical across variants, so it never decides which variant wins"
+    decimals: 3
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: true
+  selection_pnl:
+    description: "Cumulative return of the SELECTION series: the book path net of its market part (invested fraction x market return). This is the contribution of the ranking itself, roughly 4% of the raw book return"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  ulcer:
+    description: "Ulcer index of the book equity path (RMS drawdown): deep or long underwater stretches are punished quadratically"
+    decimals: 4
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false
+  turnover_ann:
+    description: "Annualized traded notional of the top-10/drop-1 book (fraction of equity per year; structurally capped by the one-swap rule)"
+    decimals: 2
     is_primary: false
     higher_is_better: false
     include_in_prompts: false
   complexity_score:
     description: "MAP axis: source complexity score emitted by the engine (weighted AST features)"
     decimals: 0
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false
+  b2_net_pnl:
+    description: "Cumulative net return of the BETA-NEUTRAL long-short book B2 over the same ranking: what the ranking earns with the market removed by construction (projection onto the orthogonal complement of {1, beta}), after 3bp per side, RUONIA+2% borrow and the full dividend to the lender"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: true
+  b2_sharpe:
+    description: "Annualized Sharpe of the beta-neutral book B2 (conservative convention: short-sale proceeds are not rebated)"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    lower_bound: -20.0
+    upper_bound: 20.0
+    include_in_prompts: true
+    sentinel_value: -100.0
+  b2_mdd:
+    description: "Max drawdown of the beta-neutral book B2"
+    decimals: 4
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false
+  b2_realized_beta:
+    description: "Realized beta of the B2 book measured after the fact by regressing its daily return on the market: neutrality by construction is a property of the WEIGHTS, this checks the result"
+    decimals: 4
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false
+  b2_turnover_ann:
+    description: "Annualized gross turnover of the beta-neutral book B2"
+    decimals: 2
+    is_primary: false
+    higher_is_better: false
+    include_in_prompts: false
+  prefix_ok:
+    description: "1 = the factor recomputed on a truncated (80%) panel reproduces its own past values; 0 = the candidate's past output changes when the panel grows, i.e. it uses full-history statistics and is rejected before it can take an archive cell"
+    decimals: 0
+    is_primary: false
+    higher_is_better: true
+    lower_bound: 0.0
+    upper_bound: 1.0
+    include_in_prompts: true
+  prefix_max_abs_diff:
+    description: "Largest absolute difference between the factor's past values computed on the full panel and on its 80% prefix; anything above the numeric tolerance is a look-ahead"
+    decimals: 6
     is_primary: false
     higher_is_better: false
     include_in_prompts: false

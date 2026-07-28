@@ -151,6 +151,43 @@ def prefix_consistency(
         return out
 
 
+def compare_prefix_frames(full: Any, prefix: Any, *, n_check: int = 60,
+                          rtol: float = 1e-6, atol: float = 1e-9) -> dict[str, Any]:
+    """Сравнить фактор, посчитанный на полной панели и на её префиксе (П-14).
+
+    Тот же расчёт, что внутри prefix_consistency, но по ГОТОВЫМ матрицам: цепочка
+    приспособленности считает фактор на префиксе отдельной песочницей и сравнивает
+    результаты здесь, без повторного вызова кода кандидата в доверенном процессе.
+    """
+    out: dict[str, Any] = {"ok": False, "max_abs_diff": float("nan"), "n_mismatch": 0,
+                           "n_nan_mismatch": 0, "rows_checked": 0, "error": None}
+    try:
+        a_full = _to_wide(full).astype(float)
+        a_pref = _to_wide(prefix).astype(float)
+        common_dates = a_pref.index.intersection(a_full.index).sort_values()[-n_check:]
+        common_cols = a_pref.columns.intersection(a_full.columns)
+        if len(common_dates) == 0 or len(common_cols) == 0:
+            out["error"] = "no overlapping rows between full and prefix factor"
+            return out
+        a = a_full.loc[common_dates, common_cols]
+        b = a_pref.loc[common_dates, common_cols]
+        both = a.notna() & b.notna()
+        nan_mismatch = int((a.notna() ^ b.notna()).values.sum())
+        diff = (a - b).abs()
+        bad = (diff > (atol + rtol * b.abs())) & both
+        out.update({
+            "ok": (int(bad.values.sum()) == 0 and nan_mismatch == 0),
+            "max_abs_diff": float(diff.where(both).max().max()) if both.values.any() else 0.0,
+            "n_mismatch": int(bad.values.sum()),
+            "n_nan_mismatch": nan_mismatch,
+            "rows_checked": int(len(common_dates)),
+        })
+        return out
+    except Exception as exc:  # noqa: BLE001 - candidate output is untrusted
+        out["error"] = f"{type(exc).__name__}: {exc}"
+        return out
+
+
 def check_factor_code(code: str, panel: pd.DataFrame, **kwargs: Any) -> dict[str, Any]:
     """Compile factor source, then run the static scan and the prefix replay.
 

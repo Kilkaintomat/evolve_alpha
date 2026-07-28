@@ -12,10 +12,16 @@
 #
 # Fix: keep dynamic:true (island.add calls check_and_expand unconditionally, so a plain
 # BehaviorSpace would AttributeError), but set bounds that COVER the full metric range so
-# check_and_expand never actually expands -> no reindex -> fast ingestion. factor_autocorr
-# is a rank autocorrelation in [-1,1]; ic_decay_horizon is capped near 40; style_max_corr is
-# a |correlation| in [0,1]. Grid 8 x 10 x 6 = 480 cells (>300, 2026-07-24: expanded the
-# ic_decay_horizon axis 6->8 and style_max_corr 5->6 for finer niche separation).
+# check_and_expand never actually expands -> no reindex -> fast ingestion.
+#
+# П-22 (2026-07-28): the three axes now arrive ALREADY TRANSFORMED to [0,1] by the
+# Rosenblatt map (foundation/behavior_axes.py, knots frozen on the seed pool), so the
+# bounds are [0,1] on every axis and dynamic expansion can never fire. Before the
+# transform the occupied region was a diagonal band inside a rectangular grid: axes are
+# causally linked (a slowly decaying IC means a slowly changing rank, measured rank
+# correlation +0.21..+0.51), which left 8-11% of the 480 cells occupied and made niche
+# coverage incomparable between grid configurations. Coverage is reported against the
+# REACHABLE cell count measured on the reference sample, not against the nominal 480.
 defaults:
   - factor_3d_roles
   - _self_
@@ -29,8 +35,8 @@ behavior_space:
     - factor_autocorr
     - style_max_corr
   bounds:
-    - [1.0, 41.0]
-    - [-1.0, 1.0]
+    - [0.0, 1.0]
+    - [0.0, 1.0]
     - [0.0, 1.0]
   resolutions:
     - 8

@@ -15,7 +15,8 @@ defaults:
   - /prompt_fetcher: fixed
   - /evolution: steady_state
   - /algorithm: factor_3d
-  - /pipeline: auto
+  # П-14: конвейер с проверкой причинности на префиксе (alpha_pipeline.builder)
+  - /pipeline: with_context_prefix
   - /runner: default
   - /scheduling: fifo
   - /loader: directory

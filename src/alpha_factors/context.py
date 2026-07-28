@@ -40,3 +40,25 @@ def build_context() -> pd.DataFrame:
             raise AssertionError(
                 f"fit panel leaks past the fit window: max begin {max_begin} > {cut}")
     return panel
+
+
+# Доля дат, остающаяся в префиксной панели проверки причинности (П-14).
+PREFIX_CUT_FRAC = float(os.environ.get("ALPHA_PREFIX_CUT_FRAC", "0.8"))
+
+
+def build_prefix_context() -> pd.DataFrame:
+    """Та же панель, обрезанная до PREFIX_CUT_FRAC дат: вход второй песочницы (П-14).
+
+    Фактор считается на ней отдельно, и стадия PrefixConsistencyStage сравнивает
+    перекрывающиеся строки с полным расчётом. Кандидат, чьи ПРОШЛЫЕ значения меняются от
+    того, что панель стала длиннее, использует статистику всей истории, то есть заглядывает
+    в будущее; такой отсеивается до попадания в архив, а не на стадии критериев допуска,
+    где он уже вытеснил из клетки честного кандидата.
+    """
+    panel = build_context()
+    begins = pd.DatetimeIndex(panel.index.get_level_values("begin").unique()).sort_values()
+    if len(begins) < 20:
+        return panel
+    cut_pos = max(10, int(len(begins) * PREFIX_CUT_FRAC))
+    cut = begins[cut_pos - 1]
+    return panel[panel.index.get_level_values("begin") <= cut]

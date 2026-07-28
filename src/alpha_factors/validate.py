@@ -37,10 +37,12 @@ from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.splits import SIM_START
 from foundation.universe import liquid_mask
+from foundation.behavior_axes import to_uniform
 # run_walkforward больше не участвует в приспособленности (П-4/П-5 отчёта об аудите):
 # книга кандидата считается одним проходом simulate_topk_dropout.
 # from foundation.tz_walkforward import run_walkforward
 from factor_portfolio.topk_sim import simulate_topk_dropout
+from factor_portfolio.beta_neutral import simulate_beta_neutral
 from factor_research.ic_metrics import residualize_returns, ic_report, ic_series, _xs_corr
 
 COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
@@ -100,16 +102,25 @@ CLONE_SIG_BARS = int(os.environ.get("ALPHA_CLONE_SIG_BARS", "252"))
 # вычитание из отношения имело бы неопределённую размерность. Значение калибруется ВНУТРИ
 # окна обучения (П-16, scripts/calibrate_fitness_window.py), а не по качеству на окне
 # допуска, как это делал прежний scripts/calibrate_fitness_exp9.py.
-TURNOVER_PENALTY = float(os.environ.get("ALPHA_TURNOVER_PENALTY", "0.005"))
+# Значение 0.0025 получено на пуле alpha_448 (443 фактора): подбор на 2014-2019, проверка
+# на 2020-2022, критерий — средний перенос порядка кандидатов по пяти вариантам
+# (0.250 против 0.232 при нуле и 0.205 при 0.02). Просмотрено 5 значений сетки, отчёт
+# docs/protocol/p16_calibration.json. Окно допуска 2023-2024 в калибровке не участвовало.
+TURNOVER_PENALTY = float(os.environ.get("ALPHA_TURNOVER_PENALTY", "0.0025"))
 SIGNAL_TAIL = float(os.environ.get("ALPHA_SIGNAL_TAIL", "1.0"))
 # martin fitness knobs: half-year blocks, recency half-life in blocks (~252 bars),
 # dispersion penalty (пересчитывается внутри окна обучения, П-16)
 MARTIN_BLOCK = int(os.environ.get("ALPHA_MARTIN_BLOCK", "126"))
 MARTIN_HALFLIFE_BLOCKS = float(os.environ.get("ALPHA_MARTIN_HALFLIFE_BLOCKS", "2.0"))
-MARTIN_LAMBDA_D = float(os.environ.get("ALPHA_MARTIN_LAMBDA_D", "0.5"))
+# 1.0 вместо прежних 0.5: на подборе 2014-2019 и проверке 2020-2022 перенос порядка даёт
+# внутренний максимум (0.057 при 0, 0.134 при 0.5, 0.213 при 1.0, 0.206 при 1.5, 0.028 при
+# 3.0), просмотрено 7 значений, отчёт docs/protocol/p16_calibration.json. Прежнее значение
+# выбиралось по качеству на окне допуска, то есть на выборке, которая затем объявлялась
+# невиданной.
+MARTIN_LAMBDA_D = float(os.environ.get("ALPHA_MARTIN_LAMBDA_D", "1.0"))
 SENTINEL = -10.0
 _RATIO_KEYS = ("fitness", "fitness_core", "sharpe", "calmar", "sortino", "rank_ic", "ic",
-               "icir", "rank_icir", "rank_icir_recency", "martin_recency")
+               "icir", "rank_icir", "rank_icir_recency", "martin_recency", "b2_sharpe")
 _MISSING = object()
 
 
@@ -121,6 +132,8 @@ def _sentinels() -> dict[str, float]:
         "factor_autocorr": 0.0, "is_valid": 0.0, "signal_turnover_ann": 0.0,
         "style_max_corr": 1.0, "clone_rejected": 0.0, "pit_fill_frac": 0.0,
         "selection_pnl": -1.0, "ulcer": 1.0, "turnover_ann": 0.0, "turnover_reg": 0.0,
+        "ic_decay_horizon_raw": 1.0, "factor_autocorr_raw": 0.0, "style_max_corr_raw": 1.0,
+        "b2_net_pnl": -1.0, "b2_mdd": 1.0, "b2_realized_beta": 0.0, "b2_turnover_ann": 0.0,
     })
     return out
 
@@ -420,6 +433,23 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # отсчёта (П-2, область действия правки).
         martin_recency = float(_recency_martin(selection_net))
         selection_pnl = float((1.0 + selection_net).prod() - 1.0)
+
+        # П-13: карта метрик считается на ОБЕИХ книгах одним и тем же кодом по одному и
+        # тому же сигналу. Приспособленность остаётся на B1 и объявлена до запуска, но
+        # фактор, выигравший на B1, мог выиграть бетой, и без B2 это неразличимо.
+        # Стоимость: около 0.5 с на кандидата против 0.3 с у B1.
+        try:
+            b2 = simulate_beta_neutral(factor, panel, sim_start=SIM_START)
+            b2_card = {
+                "b2_net_pnl": float(b2.metrics["net_pnl"]),
+                "b2_sharpe": float(b2.metrics["sharpe"]),
+                "b2_mdd": float(b2.metrics["max_drawdown"]),
+                "b2_realized_beta": float(b2.metrics["realized_beta"]),
+                "b2_turnover_ann": float(b2.metrics["turnover_ann"]),
+            }
+        except Exception:  # noqa: BLE001 - вторая книга не должна ронять кандидата
+            b2_card = {"b2_net_pnl": -1.0, "b2_sharpe": SENTINEL, "b2_mdd": 1.0,
+                       "b2_realized_beta": 0.0, "b2_turnover_ann": 0.0}
         # ТЗ п.7 metric card, computed inside the evolution loop for every candidate:
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))
@@ -439,17 +469,29 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             "pos_ic_bars": float(rep["pos_ic_bars"]),
             "quantile_spread": float(rep["quantile_spread"]),
             "coverage": coverage,
-            "ic_decay_horizon": float(rep["ic_decay_horizon"]),
-            "factor_autocorr": float(rep["factor_autocorr"]),
             "rank_icir_recency": float(rank_icir_recency),
             "martin_recency": float(martin_recency),
             "selection_pnl": selection_pnl,
             "ulcer": float(m["ulcer"]),
             "turnover_ann": float(m["turnover_ann"]),
             "signal_turnover_ann": signal_turnover_ann,
-            "style_max_corr": _style_max_corr(factor, panel, ret_wide),
             "pit_fill_frac": float(pit_fill_frac),
+            **b2_card,
         }
+        # Поведенческие оси MAP-Elites подаются в сетку после преобразования Розенблатта
+        # (П-22): занятая область в исходных метриках диагональная полоса, потому что оси
+        # зависимы, и прямоугольная сетка держала занятыми 8-11% клеток из 480. После
+        # преобразования каждая координата равномерна на [0,1], вторая очищена от
+        # зависимости от первой, и линейное разбиение отрезка тождественно квантильному
+        # разбиению исходной метрики. Узлы заморожены на опорной выборке пула
+        # (foundation/behavior_knots.json), поэтому клетки сопоставимы между вариантами.
+        raw_axes = {
+            "ic_decay_horizon": float(rep["ic_decay_horizon"]),
+            "factor_autocorr": float(rep["factor_autocorr"]),
+            "style_max_corr": _style_max_corr(factor, panel, ret_wide),
+        }
+        out.update(to_uniform(raw_axes))
+        out.update({f"{k}_raw": v for k, v in raw_axes.items()})
         # Пять объявленных формул (Э-3). Каждая минус один и тот же регуляризатор оборота
         # R (П-18), поэтому лестница сравнений различает ровно одно решение на ступеньку.
         # rank_ic умножается на 100 (единицы: процентные пункты RankIC): сырые дневные
