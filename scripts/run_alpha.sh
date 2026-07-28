@@ -418,6 +418,33 @@ fi
 log "контракт: $CONTRACT"
 "${BUILD_CMD[@]}" || die "сборка контракта не удалась"
 
+# Папка эксперимента заводится СРАЗУ, до первой мутации, и в ней лежит паспорт прогона.
+# Раньше experiments/exp_N появлялась только на постобработке, то есть по ходу прогона
+# не было ни одного места, где видно, чем этот номер занят и с какими параметрами
+# считается. Паспорт пишется до запуска, значит его нельзя подогнать под результат.
+mkdir -p "$EXP_DIR"
+"$PYBIN" - "$EXP_DIR/run_meta.json" <<PY || die "не смог записать паспорт прогона"
+import json, sys, time, pathlib
+meta = {
+    "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "seed_pool": "$SEEDS",
+    "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
+    "max_in_flight": $PARALLEL, "max_concurrent_dags": $DAGS,
+    "redis_port": $PORT, "redis_runtime": "$RUNTIME", "contract_dir": "$CONTRACT",
+    "algorithm": "factor_3d_roles_wide", "pipeline": "with_context_prefix",
+    "market_provider": "imoex", "target_mode": "market", "book": "long",
+    "resume": bool($RESUME), "open_holdout": bool($OPEN_HOLDOUT),
+    "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+    "run_log": "$RUN_LOG",
+}
+p = pathlib.Path(sys.argv[1])
+if p.exists():           # продолжение прогона дописывает историю, а не затирает её
+    old = json.loads(p.read_text())
+    meta["previous"] = old.get("previous", []) + [{k: old.get(k) for k in
+                        ("started_at", "epochs", "fitness", "model", "resume")}]
+p.write_text(json.dumps(meta, indent=2, ensure_ascii=False))
+print(f"паспорт прогона: {p}")
+PY
+
 start_redis(){ # $1=port $2=runtime_dir
   local P=$1 D=$2
   if "$PYBIN" -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3).ping()" 2>/dev/null; then
@@ -474,8 +501,28 @@ env "${RUN_ENV[@]}" "${RUN_ARGV[@]}" >> "$RUN_LOG" 2>&1 &
 PID=$!
 echo "$PID" > "experiments/logs/${NAME}_run.pid"
 log "PID $PID (redis :$PORT), жду завершения"
+
+# Папка эксперимента обновляется ПО ХОДУ прогона: раз в REFRESH_SEC живой архив redis
+# выкладывается в experiments/exp_N/all_elites вместе с SUMMARY.md, где видно число
+# сохранённых программ, валидных факторов, лучший фитнес и покрытие ниш. Снимок только
+# читает redis, поэтому эволюции не мешает; первый делается через минуту после старта,
+# чтобы папка не стояла пустой. Цикл живёт ровно столько, сколько живёт процесс прогона.
+REFRESH_SEC=${ALPHA_REFRESH_SEC:-600}
+(
+  sleep 60
+  while kill -0 "$PID" 2>/dev/null; do
+    env "${RUN_ENV[@]}" ALPHA_REDIS_HOST=127.0.0.1 "ALPHA_REDIS_PORT=$PORT" \
+        "$PYBIN" scripts/build_experiment.py --exp "$EXP_ID" --redis-db 0 \
+        --prefix alpha_factors >> "$EXP_DIR/refresh.log" 2>&1 || true
+    sleep "$REFRESH_SEC"
+  done
+) &
+REFRESHER=$!
+log "снимки архива в $EXP_DIR каждые ${REFRESH_SEC} с (PID $REFRESHER)"
+
 # Скрипт владеет процессом, поэтому ждём его PID, без опроса pgrep.
 wait "$PID"; RUN_RC=$?
+kill "$REFRESHER" 2>/dev/null || true
 if [ "$RUN_RC" = 0 ]; then
   log "эволюция завершена штатно"
 else
