@@ -142,6 +142,20 @@ def _style_signals(panel_val: pd.DataFrame, val_dates: pd.DatetimeIndex) -> dict
             for name, w in styles.items()}
 
 
+STAGE2_B2 = os.environ.get("ALPHA_STAGE2_B2", "all").strip().lower()
+if STAGE2_B2 not in ("all", "admitted", "off"):
+    raise SystemExit(f"ALPHA_STAGE2_B2={STAGE2_B2!r}: допустимо all, admitted или off")
+
+
+def _b2_card(F_val: pd.DataFrame, val_panel: pd.DataFrame) -> dict:
+    """Метрики бета-нейтральной книги B2 на окне допуска (П-13); сбой не роняет кандидата."""
+    try:
+        b2 = simulate_beta_neutral(F_val, val_panel, sim_start=GATE_START, sim_stop=GATE_END)
+        return {f"b2_{k}": float(v) for k, v in b2.metrics.items()}
+    except Exception as exc:  # noqa: BLE001 - вторая книга не должна ронять кандидата
+        return {"b2_error": f"{type(exc).__name__}: {exc}"}
+
+
 def require_block_metric_book(gates: str, book: str,
                               block_consistency: bool = False) -> None:
     """Startup guard, review fix to Task 5: fail loudly instead of silently.
@@ -514,12 +528,12 @@ def main() -> None:
             # П-13: карта метрик на ОБЕИХ книгах и на этом окне тоже. Приспособленность
             # остаётся на B1, но фактор, выигравший на ней, мог выиграть бетой, и без
             # рядом посчитанной бета-нейтральной книги это неразличимо.
-            try:
-                b2 = simulate_beta_neutral(F_val, val_panel, sim_start=GATE_START,
-                                           sim_stop=GATE_END)
-                rep.update({f"b2_{k}": float(v) for k, v in b2.metrics.items()})
-            except Exception as b2_exc:  # noqa: BLE001 - вторая книга не роняет кандидата
-                rep["b2_error"] = f"{type(b2_exc).__name__}: {b2_exc}"
+            # Цена: около 3 секунд на кандидата против 0.5 у одной книги, то есть на
+            # архиве в три тысячи кандидатов это часы. ALPHA_STAGE2_B2 переключает
+            # объём: all (по умолчанию, буква П-13), admitted (вторая книга считается
+            # только для прошедших допуск, то есть для будущей библиотеки) и off.
+            if STAGE2_B2 == "all":
+                rep.update(_b2_card(F_val, val_panel))
             rep["rank_icir_val"] = float(icir(F_val, fwd_val, method="spearman"))
             ics_val_s = ic_series(F_val, fwd_val, method="spearman")
             ic_paths[fid] = ics_val_s          # П-12: матрица для PBO по ряду IC
@@ -655,6 +669,14 @@ def main() -> None:
             print("no candidate clears the hard gates and --allow-fallback is not set: "
                   "admitting nothing (pre-registered discipline).")
 
+    if STAGE2_B2 == "admitted" and admitted:
+        # Вторая книга считается для тех, кто пойдёт в библиотеку: карта метрик вердикта
+        # получает обе книги, а часы счёта не тратятся на отсеянных (П-13, объём работы).
+        print(f"B2: считаю бета-нейтральную книгу для {len(admitted)} допущенных")
+        for fid in admitted:
+            if fid in pass1:
+                rows[fid].update(_b2_card(pass1[fid]["F_val"], val_panel))
+
     out_dir = EXPERIMENTS / f"exp_{args.exp}"
     report = {
         "params": {k: getattr(args, k.replace("-", "_")) for k in
@@ -680,6 +702,7 @@ def main() -> None:
         # П-12: pool_pbo/pool_pbo_full считаются по рядам IC (величина отбора);
         # pool_pbo_returns это прежнее значение по доходностям книги, поле отчёта
         "pool_pbo_series": "ic", "pool_pbo_returns": pool_pbo_returns,
+        "b2_scope": STAGE2_B2,
         "mode": mode, "gates": args.gates, "admitted": admitted, "hard_admitted": hard_admitted,
         "thresholds": {"tstat": args.tstat_gate, "dsr": args.dsr_gate,
                        "adf_pass_frac": args.adf_pass_frac, "autocorr": args.autocorr_gate,
