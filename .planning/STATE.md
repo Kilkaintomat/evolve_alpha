@@ -86,6 +86,12 @@ None yet.
 
 - Счётчик требований в REQUIREMENTS.md был заявлен как «10 v1», фактически размечено 13 (SEL 5 + MUT 3 + MEM 3 + VER 2). Coverage исправлен на 13/13 при создании роадмапа.
 
+## Quick Tasks Completed
+
+| Quick ID | Task | Completed | Commits |
+|----------|------|-----------|---------|
+| 260728-ij3 | Обрезанные результаты стадий больше не засчитываются как попадание в кэш DAG: `AddContext` перевыполняется при эпох-рефреше, sentinel-метрики не затирают метрики принятых элит | 2026-07-28 | 75af20c, f846827, ab5920d |
+
 ## Deferred Items
 
 Items acknowledged and carried forward from previous milestone close:
