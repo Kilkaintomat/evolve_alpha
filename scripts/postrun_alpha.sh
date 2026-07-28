@@ -125,6 +125,9 @@ fi
 # молча разойдясь с той геометрией, на которой считался фитнес.
 COMMON_ENV=(
   ALPHA_TARGET_MODE=market
+  # Бенчмарк резидуализации из Э-1 (docs/protocol/e1_benchmark_choice.json), тот же, что у
+  # эволюции: иначе гейты судили бы фактор по другой цели предсказания.
+  ALPHA_MARKET_PROVIDER=imoex
   ALPHA_BOOK=long
   ALPHA_MAX_MDD=0.40
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1

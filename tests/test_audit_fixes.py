@@ -741,3 +741,59 @@ class TestLauncherContract:
         m = re.search(r'GATES="(\w+)"', postrun)
         assert m and m.group(1) in presets
         assert mod is not None
+
+
+class TestExperimentOrder:
+    """Порядок экспериментов: Э-1 задаёт бенчмарк, Э-2 отсеивает критерии, потом Э-3."""
+
+    def _scripts(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1] / "scripts"
+        return (root / "run_alpha.sh").read_text(), (root / "postrun_alpha.sh").read_text()
+
+    def test_benchmark_choice_is_pinned_by_both_scripts(self):
+        import json
+        from pathlib import Path
+        run_sh, postrun_sh = self._scripts()
+        e1 = json.loads((Path(__file__).resolve().parents[1] / "docs" / "protocol"
+                         / "e1_benchmark_choice.json").read_text())
+        winner = e1["winner"]
+        assert e1["providers"][winner]["transfer_spearman"] == max(
+            p["transfer_spearman"] for p in e1["providers"].values())
+        for src in (run_sh, postrun_sh):
+            assert f"ALPHA_MARKET_PROVIDER={winner}" in src
+
+    def test_default_provider_agrees_with_the_experiment(self):
+        import json
+        from pathlib import Path
+        from foundation.market_series import DEFAULT_PROVIDER
+        e1 = json.loads((Path(__file__).resolve().parents[1] / "docs" / "protocol"
+                         / "e1_benchmark_choice.json").read_text())
+        assert DEFAULT_PROVIDER == e1["winner"]
+
+    def test_e2_runner_carries_the_declared_geometry_and_rule(self):
+        import importlib.util
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            "e2_transfer", root / "scripts" / "e2_transfer_test.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        assert mod.CONFIGS["main"] == {"lookback": 500, "test": 126}
+        assert mod.CONFIGS["robust"] == {"lookback": 250, "test": 63}
+        assert len(mod.METRICS) == 11 and "selection_pnl" in mod.METRICS
+        assert mod.CONTROL == "beta"
+        # шаг равен длине тестового окна, значит тестовые окна не перекрываются
+        dates = pd.bdate_range("2014-01-06", periods=1200)
+        steps = mod.steps_of(dates, 500, 126)
+        assert steps[1][2] > steps[0][3]
+        assert (steps[1][2] - steps[0][2]).days >= 126 * 7 / 5 - 7
+
+    def test_e2_decision_rule_thresholds(self):
+        from pathlib import Path
+        src = (Path(__file__).resolve().parents[1] / "scripts"
+               / "e2_transfer_test.py").read_text()
+        assert "same_sign >= 0.70" in src            # знак сохраняется в 70% шагов
+        assert 'default=0.10' in src                  # BH q = 0.10
+        assert 'default=10000' in src                 # 10 000 перестановок
+        assert "bh_reject" in src and "permutation_pvalues" in src

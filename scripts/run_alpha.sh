@@ -323,6 +323,11 @@ RUN_ENV=(
   # сдвигал кросс-секцию на константу: к такому сдвигу и Спирмен, и Пирсон инвариантны
   # точно, значит режим был тождествен работе без очистки вообще.
   ALPHA_TARGET_MODE=market
+  # Бенчмарк резидуализации выбран экспериментом Э-1 и зафиксирован для всех последующих
+  # прогонов: индекс МосБиржи против равновзвешенного среднего дал перенос RankIC 0.304
+  # против 0.157 на пуле alpha_448 (docs/protocol/e1_benchmark_choice.json). Значение
+  # передаётся явно, чтобы выбор не держался на значении по умолчанию в коде.
+  ALPHA_MARKET_PROVIDER=imoex
   ALPHA_BOOK=long
   "ALPHA_LLM_MODEL=$MODEL"
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
