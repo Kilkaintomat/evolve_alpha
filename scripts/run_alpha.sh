@@ -99,9 +99,12 @@ for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL"; do
   is_pos_int "$val" || die "--$key '$val': нужно целое >= 1"
 done
 # 56 ядер на этой машине -> 14; exp_17/18/19 крутились на 12.
-[ -n "$DAGS" ] || DAGS=$(( $(nproc) / 4 ))
-[ "$DAGS" -ge 1 ] 2>/dev/null || DAGS=1
-is_pos_int "$DAGS" || die "--dags '$DAGS': нужно целое >= 1"
+if [ -n "$DAGS" ]; then
+  is_pos_int "$DAGS" || die "--dags '$DAGS': нужно целое >= 1"
+else
+  DAGS=$(( $(nproc) / 4 ))
+  [ "$DAGS" -ge 1 ] || DAGS=1
+fi
 
 [ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
 pools_list(){ # имена пулов семян через пробел
