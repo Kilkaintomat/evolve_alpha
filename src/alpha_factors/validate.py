@@ -22,7 +22,9 @@ import pandas as pd
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.splits import SIM_START
-from foundation.tz_walkforward import run_walkforward
+# run_walkforward больше не участвует в приспособленности (П-4/П-5 отчёта об аудите):
+# книга кандидата считается одним проходом simulate_topk_dropout.
+# from foundation.tz_walkforward import run_walkforward
 from factor_portfolio.topk_sim import simulate_topk_dropout
 from factor_research.ic_metrics import residualize_returns, ic_report, ic_series, _xs_corr
 
@@ -345,22 +347,18 @@ def _sortino(net: np.ndarray, annual_days: int = 252) -> float:
     return float(r.mean() / ds * np.sqrt(annual_days)) if ds > 1e-12 else SENTINEL
 
 
-def _tk_card_from_wf(wf, panel: pd.DataFrame) -> dict:
-    """tk_* metric card from the ТЗ walk-forward result (stitched FORWARD minitest segments),
-    replacing the one-pass simulate_topk_dropout card (2026-07-24): CAGR/Ulcer of the forward
-    book, Martin = (CAGR - RUONIA CAGR)/Ulcer, and annualized turnover from the traded fees."""
-    from foundation.market_series import ruonia_daily_rate
-    m, daily = wf.metrics, wf.daily
-    ulcer, cagr = float(m["ulcer"]), float(m["cagr"])
-    ru = ruonia_daily_rate(panel).reindex(daily.index).fillna(0.0)
-    ru_cagr = float((1.0 + ru).prod() ** (252.0 / max(len(ru), 1)) - 1.0)
-    martin = float(np.clip((cagr - ru_cagr) / ulcer, -50.0, 50.0)) if ulcer > 1e-9 else 0.0
-    years = max(len(daily) / 252.0, 1e-6)
-    mean_eq = float(daily["equity"].mean()) if len(daily) else 1.0
-    fees = float(m.get("fees_total", 0.0))
-    turnover_ann = float(min(fees / (0.0003 * mean_eq * years), 100.0)) if mean_eq > 0 else 0.0
-    return {"tk_martin": martin, "tk_ulcer": ulcer, "tk_cagr": cagr,
-            "tk_ruonia_cagr": ru_cagr, "tk_turnover_ann": turnover_ann, "tk_swaps": 0.0}
+def _tk_card_from_book(card: dict) -> dict:
+    """Карта tk_* из карты книги top-k/drop-n (simulate_topk_dropout).
+
+    До 2026-07-28 эти поля пересчитывались из результата walk-forward (_tk_card_from_wf,
+    удалена): приспособленность и поставляемая книга расходились, см. П-5 отчёта об аудите.
+    Теперь источник один, поэтому пересчитывать нечего, поля берутся из карты как есть."""
+    return {"tk_martin": float(np.clip(card["martin"], -50.0, 50.0)),
+            "tk_ulcer": float(card["ulcer"]),
+            "tk_cagr": float(card["cagr"]),
+            "tk_ruonia_cagr": float(card["ruonia_cagr"]),
+            "tk_turnover_ann": float(card["turnover_ann"]),
+            "tk_swaps": float(card["swaps"])}
 
 
 def validate(context, result=_MISSING) -> dict[str, float]:
@@ -452,20 +450,27 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                 })
                 return out
 
-        # ТЗ protocol: long-only top-K book with RUONIA cash, 70/30/30 walk-forward with
-        # per-window val tuning, minitests reported from SIM_START (2014-01-01).
-        # EVERY book-based fitness — including tk_pnl_ulcer — is scored on the ТЗ walk-forward:
-        # [70 mini-train | 30 val | 30 minitest], step 30 (run_walkforward). The strategy layer
-        # is tuned on the trailing look-back+val, then the book runs FORWARD through the minitest
-        # month; metrics come from those stitched FORWARD segments, so the factor is judged
-        # out-of-sample on the train span (rolling), not on one continuous in-window pass.
-        # 2026-07-24 fix: tk_pnl_ulcer used a single simulate_topk_dropout pass with no
-        # walk-forward — the window-based out-of-sample selection was lost; restored here.
-        wf = run_walkforward(panel, factor, sim_start=SIM_START)
-        m = wf.metrics
+        # Приспособленность считается на ПОСТАВЛЯЕМОЙ книге: long-only top-k/drop-n
+        # (механика qlib TopkDropoutStrategy), k=10, n_drop=1, комиссия 3bp, один проход с
+        # SIM_START (2014-01-01). Так предписывают П-4 и П-5 отчёта об аудите
+        # (docs/fitness_and_selection_audit.pdf).
+        #
+        # П-4: walk-forward в приспособленности не давал out-of-sample. Скользящее окно
+        # даёт его только тогда, когда в окне обучения что-то оценивается и применяется
+        # вперёд; формула фактора фиксирована до контакта с данными, оценивался только
+        # top_k, а он на 30-барном блоке не разрешается. Замер: run_walkforward с сеткой из
+        # одного значения даёт побитово тот же путь капитала, что один сплошной вызов
+        # симулятора (максимум разницы 0.000e+00 на 2521 баре).
+        # П-5: до этой правки кандидат ранжировался по книге tz_sim (top_k из сетки, порог
+        # ребалансировки 1%), а поставлялся в книге top-10/drop-1 из simulate_topk_dropout,
+        # и расхождение нигде не контролировалось. Критерий приёмки из отчёта: метрики
+        # приспособленности и финальной таблицы метрик на одном факторе совпадают до
+        # машинной точности, что и даёт общий вызов одной функции.
+        m = simulate_topk_dropout(factor, panel, k=TK_TOPK, n_drop=TK_NDROP,
+                                  fee=TK_FEE, sim_start=SIM_START)
         sharpe = float(m["sharpe"])
         calmar = float(m["calmar"])
-        net = wf.daily["ret"].fillna(0.0)
+        net = m["net"].fillna(0.0)
         # ТЗ п.7 metric card, computed inside the evolution loop for every candidate:
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))
@@ -494,7 +499,7 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             "pit_fill_frac": float(pit_fill_frac),
         }
         if TK_MODE:
-            out.update(_tk_card_from_wf(wf, panel))
+            out.update(_tk_card_from_book(m))
         # fitness = the metric named by ALPHA_FITNESS_METRIC (calmar default; sharpe,
         # rank_ic and net_pnl selectable for A/B evolution-direction experiments).
         # rank_ic is scaled x100 (units: RankIC percentage points): raw daily RankICs live
@@ -507,9 +512,8 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         if FITNESS_METRIC == "tk_martin":
             out["fitness"] = float(out["tk_martin"])
         elif FITNESS_METRIC == "tk_pnl_ulcer":
-            # net_pnl - lambda*Ulcer of the walk-forward FORWARD segments (tz_walkforward.py
-            # computes it as pnl_ulcer_fitness); this is the out-of-sample-on-train objective.
-            out["fitness"] = float(m["pnl_ulcer_fitness"])
+            # net_pnl - lambda*Ulcer той же книги top-k/drop-n, что и остальные метрики.
+            out["fitness"] = float(m["net_pnl"] - TK_ULCER_LAMBDA * m["ulcer"])
         elif FITNESS_METRIC in ("ricir", "martin"):
             out["fitness"] = float(fitness_pre)
         else:

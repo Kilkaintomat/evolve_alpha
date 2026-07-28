@@ -1,22 +1,26 @@
-"""ТЗ.txt walk-forward driver: 70 mini-train / 30 val / 30 minitest, step 30.
+"""Симуляция книги ТЗ с 2014-01-01 и блочная статистика по 30-дневным отрезкам.
 
-п.4-6: the window [mini-train 70 | val 30 | minitest 30] slides in steps of the minitest
-size, and the CONTINUOUS main book runs through each minitest block, whose daily rows go to
-the report (п.5: "симуляция торговли на minitest идет в отчет... метрики на каждый день").
-The next window starts 30 days later (п.6), so its val block is the month just traded.
+Исторически это был walk-forward по ТЗ п.4-6: окно [mini-train 70 | val 30 | minitest 30]
+сдвигалось шагом 30 дней, и перед каждым тестовым отрезком на mini-train+val подбирались
+параметры слоя стратегии. Подбирать больше нечего: книга контура зафиксирована на
+top_k=10 / drop_n=1 (TUNE_GRID ниже, ALPHA_TK_TOPK / ALPHA_TK_NDROP в
+factor_portfolio/stage2_book.py), у самого фактора свободных параметров нет.
 
-The strategy layer is NOT tuned per window (decision of 2026-07-28): the book is fixed at
-top_k=10, matching the top-k/drop-n contour of factor_portfolio/topk_sim (ALPHA_TK_TOPK=10,
-ALPHA_TK_NDROP=1). The tuning path stays in the code below and switches on by itself if
-TUNE_GRID ever gets more than one combo again. Measured on 9 factors of exp_20 over the
-full span: fixing top_k=10 keeps the candidate order (Spearman +0.967 on calmar, +0.933 on
-sharpe and net_pnl), lowers the metric level (mean calmar +0.779 -> +0.693) and cuts the
-walk-forward from 3.6 s to 0.5 s per candidate. Archives scored under the tuner are not
-comparable with archives scored after this change.
+Замер 2026-07-28 (scripts/audit_wf_vs_continuous.py, 8 факторов exp_20): при сетке из
+одной точки результат этой функции СОВПАДАЕТ со сплошной симуляцией того же периода бит
+в бит, максимум |разницы| по equity 0.000e+00, по calmar / sharpe / net_pnl / mdd /
+pnl_ulcer тоже 0.000e+00. То есть нарезка на окна не влияет на торговлю и не даёт
+out-of-sample дисциплины: обучения внутри окна нет. Она нужна только для блочной
+статистики block_pos_frac / worst_block_mdd, которую читает ручной гейт
+run_stage2 --block-consistency, и стоит 0.42 c против 0.29 c на кандидата.
 
-The first minitest day is SIM_START (2014-01-01, п.3); the tuning windows before it reach
-into 2013, which the ТЗ reserves for training only. Everything after 2024-01-01 (п.2) never
-enters unless the caller explicitly passes the holdout span.
+Геометрия окон меняет метрики только через стартовый бар: при lookback 250 симуляция
+начинается позже, траектория та же (максимум |разницы| по mdd 3.7e-10 против 1.0e-01 по
+calmar на укороченном периоде). Ключи --walkforward / --wf-* в лончере отключены.
+
+Первый тестовый день это SIM_START (2014-01-01, п.3); прогрев до него берётся из 2013
+года, который ТЗ отводит только под обучение. Всё после 2024-01-01 (п.2) не попадает сюда,
+пока вызывающий явно не передаст отложенный период.
 """
 from __future__ import annotations
 
@@ -90,26 +94,31 @@ def _combos(grid: dict[str, tuple]) -> list[TZParams]:
             for vals in product(*(grid[k] for k in keys))]
 
 
-def _val_score(data: TZData, scores: np.ndarray, p: TZParams,
-               i_tune_start: int, i_val_start: int, i_val_stop: int
-               ) -> tuple[float, float, float]:
-    """Fresh-book sim over [tune_start, val_stop); returns (val PnL, val Calmar, PnL SE).
-
-    PnL leads the ranking (registered deviation-within-letter: ТЗ п.5 fixes the window
-    structure, not the window metric): a 30-bar Calmar is an extreme statistic of an
-    extreme statistic (terminal wealth ^ 8.4 over max drawdown of ~30 points) and made the
-    per-window argmax near-random. Calmar breaks ties; the SE feeds switch hysteresis.
-    """
-    sim = TZPortfolioSim(data)
-    out = sim.run(i_tune_start, i_val_stop, p, scores)
-    val = out.iloc[i_val_start - i_tune_start:]
-    path = val["equity"].values
-    if len(path) < 5 or path[0] <= 0:
-        return (-1e9, -1e9, float("inf"))
-    pnl = path[-1] / path[0] - 1.0
-    rets = val["ret"].fillna(0.0).values
-    se = float(np.std(rets, ddof=1) * np.sqrt(max(len(rets), 1)))
-    return (float(pnl), float(calmar_from_path(path / path[0])), se)
+# Подбор параметров по val-блоку отключён 2026-07-28 вместе с фиксацией книги на
+# top_k=10 / drop_n=1: выбирать не из чего, сетка TUNE_GRID состоит из одной точки.
+# Код оставлен закомментированным, чтобы решение было видно и обратимо. Вернуть перебор =
+# раскомментировать эту функцию и ветку выбора в run_walkforward и добавить значения в
+# TUNE_GRID.
+# def _val_score(data: TZData, scores: np.ndarray, p: TZParams,
+#                i_tune_start: int, i_val_start: int, i_val_stop: int
+#                ) -> tuple[float, float, float]:
+#     """Fresh-book sim over [tune_start, val_stop); returns (val PnL, val Calmar, PnL SE).
+#
+#     PnL leads the ranking (registered deviation-within-letter: ТЗ п.5 fixes the window
+#     structure, not the window metric): a 30-bar Calmar is an extreme statistic of an
+#     extreme statistic (terminal wealth ^ 8.4 over max drawdown of ~30 points) and made the
+#     per-window argmax near-random. Calmar breaks ties; the SE feeds switch hysteresis.
+#     """
+#     sim = TZPortfolioSim(data)
+#     out = sim.run(i_tune_start, i_val_stop, p, scores)
+#     val = out.iloc[i_val_start - i_tune_start:]
+#     path = val["equity"].values
+#     if len(path) < 5 or path[0] <= 0:
+#         return (-1e9, -1e9, float("inf"))
+#     pnl = path[-1] / path[0] - 1.0
+#     rets = val["ret"].fillna(0.0).values
+#     se = float(np.std(rets, ddof=1) * np.sqrt(max(len(rets), 1)))
+#     return (float(pnl), float(calmar_from_path(path / path[0])), se)
 
 
 def selection_series(daily: pd.DataFrame, mkt: pd.Series, side: str) -> pd.Series:
@@ -193,25 +202,28 @@ def run_walkforward(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
     ruonia = pd.Series(data.ruonia_daily, index=data.dates)
 
     i = t0
-    incumbent: TZParams | None = None
+    best = combos[0]
+    if len(combos) > 1:
+        raise ValueError(
+            f"TUNE_GRID даёт {len(combos)} комбинаций, а ветка выбора отключена "
+            "2026-07-28: раскомментируйте _val_score и блок выбора ниже")
     while i < t_end:
         stop = min(i + minitest, t_end)
-        if len(combos) > 1:
-            scored = {id(p): _val_score(data, scores, p, i - lookback, i - val, i)
-                      for p in combos}
-            ranked = sorted(combos, key=lambda p: scored[id(p)][:2], reverse=True)
-            best = ranked[0]
-            # switch hysteresis: keep the incumbent unless the challenger clears it by
-            # half a standard error of the val-block PnL — the 30-bar argmax alone is
-            # too noisy to justify param churn (and its turnover)
-            if incumbent is not None and incumbent in combos and best is not incumbent:
-                inc_pnl, _, inc_se = scored[id(incumbent)]
-                best_pnl = scored[id(best)][0]
-                if np.isfinite(inc_se) and best_pnl < inc_pnl + 0.5 * inc_se:
-                    best = incumbent
-        else:
-            best = combos[0]
-        incumbent = best
+        # Отключено вместе с _val_score: книга фиксирована, выбирать не из чего.
+        # if len(combos) > 1:
+        #     scored = {id(p): _val_score(data, scores, p, i - lookback, i - val, i)
+        #               for p in combos}
+        #     ranked = sorted(combos, key=lambda p: scored[id(p)][:2], reverse=True)
+        #     best = ranked[0]
+        #     # switch hysteresis: keep the incumbent unless the challenger clears it by
+        #     # half a standard error of the val-block PnL — the 30-bar argmax alone is
+        #     # too noisy to justify param churn (and its turnover)
+        #     if incumbent is not None and incumbent in combos and best is not incumbent:
+        #         inc_pnl, _, inc_se = scored[id(incumbent)]
+        #         best_pnl = scored[id(best)][0]
+        #         if np.isfinite(inc_se) and best_pnl < inc_pnl + 0.5 * inc_se:
+        #             best = incumbent
+        # incumbent = best
         seg = main.run(i, stop, best, scores)
         pieces.append(seg)
         sched.append({"minitest_start": data.dates[i], "top_k": best.top_k,
