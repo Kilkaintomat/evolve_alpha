@@ -81,8 +81,8 @@ evolve_alpha/
 │   ├── run_stage3.py                 # library + combiner race + champion backtest
 │   ├── run_baselines.py, smoke_eval.py, diagnose_experiment.py, export_library.py,
 │   │   dump_factor_series.py, calibrate_fitness_exp9.py, preflight_*.py   # diagnostics/one-offs
-│   └── launch_exp*.sh, watch_exp*.sh, postrun_exp*.sh, resume_exp*.sh,
-│       watchdog_exp*.sh              # per-experiment operational shell scripts
+│   └── run_alpha.sh, postrun_alpha.sh,
+│       stop_alpha.sh                 # launch, post-run and stop a single run
 ├── tests/                            # pytest suite (141 tests per README)
 │   └── test_*.py                     # one file per topic (see Naming Conventions)
 ├── docs/
@@ -192,7 +192,7 @@ evolve_alpha/
 **Files:**
 - Seed factors: `seed_<N>_<short_name>.py` inside `initial_programs/` (e.g. `seed_1_mom_12_1.py`, `seed_23_alpha101.py`). Each defines `entrypoint(panel: pd.DataFrame) -> pd.DataFrame`.
 - Pipeline scripts: `<verb>_<noun>.py` (`build_panel.py`, `build_experiment.py`, `run_stage2.py`, `fetch_ohlcv.py`).
-- Per-experiment operational scripts: `<verb>_exp<N>[_<N2>].sh` (`launch_exp11.sh`, `watch_exp9.sh`, `postrun_exp10.sh`, `resume_exp9_10.sh`, `watchdog_exp78.sh`) — one family of shell scripts per live/resumed experiment.
+- Operational scripts are experiment-independent: `run_alpha.sh`, `postrun_alpha.sh`, `stop_alpha.sh`, parameterised by `--name` / `--exp`. The old `<verb>_exp<N>.sh` family was removed on 2026-07-28.
 - Tests: `test_<topic>.py`; a few are dated to a registered-deviation batch (`test_protocol_2026_07.py`, `test_selection_2026_07b.py`) rather than a component name.
 - Hydra config files: one YAML per selectable option inside its group directory, named after the option value used on the CLI (e.g. `llm/openrouter_gemini_flash.yaml` selected via `llm=openrouter_gemini_flash`).
 
@@ -233,7 +233,7 @@ evolve_alpha/
 - Add it to `_EXPOSED_COLUMNS` (candidate-visible) or leave it internal in `src/foundation/panel_loader.py`, depending on whether candidate code should see it.
 
 **New experiment run:**
-- Add a Hydra experiment config `src/gigaevo_core/config/experiment/<name>.yaml` (copy `alpha_factors.yaml`), and a matching `scripts/launch_exp<N>.sh` / `watch_exp<N>.sh` / `postrun_exp<N>.sh`.
+- Add a Hydra experiment config `src/gigaevo_core/config/experiment/<name>.yaml` (copy `alpha_factors.yaml`); no new shell script is needed, `scripts/run_alpha.sh --name <N>` covers the run.
 - **Pre-register the protocol in `RUNBOOK.md` before the run starts** if it will ever touch the TEST partition — this is a hard project convention (see README.md "Дисциплина отложенной выборки").
 
 **New test:**

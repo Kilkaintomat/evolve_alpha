@@ -39,7 +39,7 @@
   - Two physical local Redis instances run side by side to isolate concurrent experiments, each with its own config/data/log files directly under the repo (not containerized):
     - `.redis_runtime/redis.conf` — data file `alpha.rdb`, historically used on ports 6379/6390
     - `.redis_runtime2/redis.conf` — data file `alpha2.rdb`, port 6391
-  - The `redis-server` binary is not vendored in this repo; it is invoked from a sibling repository's environment, e.g. `../evolve_strategies/gigaevo_env/bin/redis-server` (see `scripts/launch_exp14.sh`).
+  - The `redis-server` binary is not vendored in this repo; it is invoked from a sibling repository's environment, e.g. `../evolve_strategies/gigaevo_env/bin/redis-server` (see `scripts/run_alpha.sh`).
   - Connection tuning constants: `redis_max_connections: 150`, `redis_connection_pool_timeout: 45.0`, `redis_health_check_interval: 120`, `redis_max_retries: 5`, `redis_retry_delay: 0.5` (`src/gigaevo_core/config/constants/redis.yaml`).
   - `fakeredis` (`fakeredis[lua]`) substitutes for real Redis in tests and disconnected local dev.
 - SQLite — `db.sqlite3` and `dummy.db` exist at the repo root (~112KB each). No `sqlite3`/`sqlalchemy` usage was found anywhere in `src/` or `scripts/` (excluding vendored `gigaevo_core` internals) — these appear to be inert scaffolding files, not an active data path for this repo's alpha-factor pipeline.
@@ -69,12 +69,12 @@
 
 **Experiment / Metrics Tracking:**
 - TensorBoardX — the default logging backend for evolution runs (`src/gigaevo_core/config/logging/tensorboard.yaml`, selected by default via `experiment/base.yaml`'s `logging: tensorboard` default and `configs/experiment_factor.yaml`'s deprecated equivalent). Writes to `${log_dir}/tb_logs`; paired with the Redis metrics sink through `gigaevo.utils.trackers.init_tb_redis`.
-- Weights & Biases (`wandb`) — alternate opt-in backend (`src/gigaevo_core/config/logging/wandb.yaml`, activate via `logging=wandb` on the CLI), project name `evo`, run name `${tag}`, via `gigaevo.utils.trackers.init_wandb_redis`. Not used in any of the launch scripts inspected (`scripts/launch_exp*.sh` all use the tensorboard default).
+- Weights & Biases (`wandb`) — alternate opt-in backend (`src/gigaevo_core/config/logging/wandb.yaml`, activate via `logging=wandb` on the CLI), project name `evo`, run name `${tag}`, via `gigaevo.utils.trackers.init_wandb_redis`. Not used by `scripts/run_alpha.sh`, which keeps the tensorboard default.
 - Both backends implement a common `LogWriter`/tracker interface (`src/gigaevo_core/gigaevo/utils/trackers/base.py`, `composite.py`, `core.py`) and can, in principle, be composed.
 
 **Logs:**
 - `loguru`-based structured logging throughout `gigaevo_core` and the research code (level/rotation/retention configured in `src/gigaevo_core/config/constants/logging.yaml`; consumed by `src/gigaevo_core/run.py`, `src/foundation/pop_stats.py`, the `memory`/`ideas_tracker` subsystem).
-- Process stdout/stderr is redirected by hand in every launch script to `experiments/logs/exp_N_run.log` (e.g. `> experiments/logs/exp_14_run.log 2>&1 &` in `scripts/launch_exp14.sh`), tailed by matching `scripts/watch_exp*.sh` / `scripts/watchdog_exp*.sh` scripts. There is no centralized log aggregation service.
+- Process stdout/stderr is redirected by `scripts/run_alpha.sh` to `experiments/logs/<name>_run.log`, and the launcher's own step log goes to `experiments/logs/<name>_launch.log`. There is no centralized log aggregation service.
 
 ## CI/CD & Deployment
 

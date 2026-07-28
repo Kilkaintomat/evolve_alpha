@@ -186,7 +186,7 @@
 **Orchestration (`scripts/`):**
 - Purpose: everything that runs *outside* the live evolution loop — data prep, archive extraction, the two offline pipeline stages, and per-experiment operational glue.
 - Location: `scripts/`.
-- Contains: `build_panel.py`, `fetch_ohlcv.py`/`fetch_market_indices.py`, `build_experiment.py`, `run_stage2.py`, `run_stage3.py`, plus diagnostics (`diagnose_experiment.py`, `smoke_eval.py`, `dump_factor_series.py`, `export_library.py`, `calibrate_fitness_exp9.py`, `preflight_*.py`) and per-experiment shell scripts (`launch_exp*.sh`, `watch_exp*.sh`, `postrun_exp*.sh`, `resume_exp*.sh`, `watchdog_exp*.sh`).
+- Contains: `build_panel.py`, `fetch_ohlcv.py`/`fetch_market_indices.py`, `build_experiment.py`, `run_stage2.py`, `run_stage3.py`, plus diagnostics (`diagnose_experiment.py`, `smoke_eval.py`, `dump_factor_series.py`, `export_library.py`, `calibrate_fitness_exp9.py`, `preflight_*.py`) and the three operational shell scripts (`run_alpha.sh`, `postrun_alpha.sh`, `stop_alpha.sh`).
 - Depends on: `src/foundation/`, `src/factor_research/`, `src/factor_portfolio/`, `experiments/`, `data/`.
 - Used by: humans/CI running the pipeline stage by stage; not imported by the engine.
 
