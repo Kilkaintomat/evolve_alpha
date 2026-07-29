@@ -29,6 +29,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXP
 import argparse
 import importlib.util
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -153,6 +154,22 @@ def _parsimonious(values: dict[str, float], se: dict[str, float]) -> float:
     band = float(values[best_key]) - float(se.get(best_key, 0.0) or 0.0)
     ok = [float(k) for k, v in values.items() if float(v) >= band]
     return min(ok) if ok else float(best_key)
+
+
+def _registered_constants() -> dict[str, float]:
+    """Значения, фактически стоящие в validate.py (умолчания переменных окружения).
+
+    Читается исходник, а не импортируется модуль: переменная окружения в текущем процессе
+    подменила бы умолчание, и в протокол попало бы не то, с чем пойдёт прогон.
+    """
+    src = (ROOT / "src" / "alpha_factors" / "validate.py").read_text()
+    out: dict[str, float] = {}
+    for name in ("ALPHA_TURNOVER_PENALTY", "ALPHA_MARTIN_LAMBDA_D"):
+        m = re.search(rf'os\.environ\.get\("{name}",\s*"([-0-9.eE]+)"\)', src)
+        if m is None:
+            raise ValueError(f"в validate.py не найдено умолчание {name}")
+        out[name] = float(m.group(1))
+    return out
 
 
 def main() -> None:
@@ -301,9 +318,27 @@ def main() -> None:
     print("доля регуляризатора в приспособленности (медиана по факторам):")
     for core, s in share.items():
         print(f"  {core:12s} {s:.0%}")
+    # Регистрация: что фактически стоит в validate.py. Вывод правила и зарегистрированное
+    # значение могут расходиться (П-18: штраф за оборот входит во все варианты одинаково и
+    # держится конструктивным), но тогда расхождение обязано быть объяснено. Причина
+    # переносится из прежнего файла, пока зарегистрированные значения не изменились; иначе
+    # печатается требование записать новую. Без этого пересчёт молча стирал регистрацию.
+    registered = _registered_constants()
+    result["registered"] = registered
+    prev = json.loads(OUT.read_text()) if OUT.exists() else {}
+    if prev.get("registered") == registered and prev.get("registered_reason"):
+        result["registered_reason"] = prev["registered_reason"]
+    elif registered == result["chosen"]:
+        result["registered_reason"] = "Совпадает с выводом правила бережливости."
+    else:
+        result["registered_reason"] = ""
+        print("ВНИМАНИЕ: значения в validate.py расходятся с выводом правила и причина не "
+              "записана. Впишите registered_reason в docs/protocol/p16_calibration.json "
+              "или приведите константы к выводу правила.")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(result, indent=2, ensure_ascii=False))
     print(f"записано в {OUT}")
+    print(f"зарегистрировано в validate.py: {registered}")
 
 
 if __name__ == "__main__":

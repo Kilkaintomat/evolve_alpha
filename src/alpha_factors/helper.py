@@ -132,13 +132,33 @@ def REGBETA(y, x, window: int):
 
     With *y* a wide (begin, secid) frame and *x* the market return (a Series or a broadcast
     frame), returns each name's rolling beta versus the market.
+
+    Numerator and denominator are computed over THE SAME bars: a name with a gap (halt, a
+    day without trades, the bars before it was listed) would otherwise divide a covariance
+    taken over the common bars by a variance taken over every bar of *x* in the window, and
+    the slope is scaled by (n_x - 1) / (n_common - 1). One missing bar out of ten shifts the
+    estimate by 10%.
+
+    The moments are accumulated as rolling sums (past-only, no centring by a full-sample
+    mean, which would make the result depend on future bars). That form is meant for return
+    series; on raw price levels the subtraction of near-equal large numbers costs precision.
     """
     mp = max(5, _mp(window))
-    cov = y.rolling(window, min_periods=mp).cov(x)
-    var = x.rolling(window, min_periods=mp).var()
-    if isinstance(cov, pd.DataFrame) and isinstance(var, pd.Series):
-        return cov.div(var, axis=0)
-    return cov / var
+    yy = y if isinstance(y, pd.DataFrame) else y.to_frame()
+    xx = (pd.DataFrame({c: x for c in yy.columns}, index=yy.index)
+          if isinstance(x, pd.Series) else x.reindex(index=yy.index, columns=yy.columns))
+    both = yy.notna() & xx.notna()
+    ym, xm = yy.where(both), xx.where(both)
+    n = both.rolling(window, min_periods=1).sum()
+    sx = xm.rolling(window, min_periods=1).sum()
+    sy = ym.rolling(window, min_periods=1).sum()
+    sxy = (xm * ym).rolling(window, min_periods=1).sum()
+    sxx = (xm * xm).rolling(window, min_periods=1).sum()
+    nz = n.where(n > 0)
+    cov = sxy - sx * sy / nz
+    var = sxx - sx * sx / nz
+    out = (cov / var.where(var > 0)).where(n >= mp)
+    return out if isinstance(y, pd.DataFrame) else out.iloc[:, 0]
 
 
 def CORR(y, x, window: int):

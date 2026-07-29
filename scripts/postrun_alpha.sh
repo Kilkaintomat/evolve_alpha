@@ -38,6 +38,8 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
 
   --exp N             номер эксперимента (целое): experiments/exp_<N>
   --fitness metric    фитнес прогона (ALPHA_FITNESS_METRIC для стадий)
+  --fitness-book B    книга приспособленности прогона, b1 или b2: стадии обязаны
+                      считать её так же, как считала эволюция (ALPHA_FITNESS_BOOK)
   --redis-port port   порт redis, где лежит архив прогона (db0)
   --contract-dir path контракт прогона (PYTHONPATH и ALPHA_HELPER_DIR стадий)
   --run-log path      лог эволюции для plot_evo_children
@@ -66,12 +68,13 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
 EOF
 }
 
-EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0
+EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0; FITBOOK="b1"
 BLOCK_CONSISTENCY=0; WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
     --fitness)       FIT="${2:-}"; shift 2 ;;
+    --fitness-book)  FITBOOK="${2:-}"; shift 2 ;;
     --redis-port)    PORT="${2:-}"; shift 2 ;;
     --contract-dir)  CONTRACT="${2:-}"; shift 2 ;;
     --run-log)       RUN_LOG="${2:-}"; shift 2 ;;
@@ -91,6 +94,7 @@ done
 [ -n "$PORT" ]     || { echo "нужен --redis-port <port>" >&2; usage >&2; exit 2; }
 [ -n "$CONTRACT" ] || { echo "нужен --contract-dir <path>" >&2; usage >&2; exit 2; }
 case "$EXP" in  ''|*[!0-9]*) echo "--exp: нужно целое, получено '$EXP'" >&2; exit 2 ;; esac
+case "$FITBOOK" in b1|b2) : ;; *) echo "--fitness-book: допустимы b1 и b2, получено '$FITBOOK'" >&2; exit 2 ;; esac
 case "$PORT" in ''|*[!0-9]*) echo "--redis-port: нужно целое, получено '$PORT'" >&2; exit 2 ;; esac
 [ -n "$RUN_LOG" ] || RUN_LOG="experiments/logs/exp_${EXP}_run.log"
 [ "$DRY" = 1 ] || mkdir -p experiments/logs
@@ -126,6 +130,9 @@ COMMON_ENV=(
   # эволюции: иначе гейты судили бы фактор по другой цели предсказания.
   ALPHA_MARKET_PROVIDER=imoex
   ALPHA_BOOK=long
+  # Книга приспособленности прогона. Без неё стадии взяли бы значение по умолчанию b1 и
+  # пересчитали бы приспособленность не по той книге, на которой шла эволюция.
+  "ALPHA_FITNESS_BOOK=$FITBOOK"
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   "PYTHONPATH=src:$CONTRACT"
   "ALPHA_HELPER_DIR=$CONTRACT"
@@ -222,12 +229,12 @@ postrun_one(){
   if [ "$OPEN_HOLDOUT" = 1 ]; then
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер + ОДНОКРАТНОЕ вскрытие TEST 2025+"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
-        "$PY" scripts/run_stage3.py --exp "$EXP" --no-cluster --combiner equal_rank --book long_only \
+        "$PY" scripts/run_stage3.py --exp "$EXP" --library all --combiner equal_rank --book long_only \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   else
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер, холдаут 2025+ закрыт (--skip-holdout)"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
-        "$PY" scripts/run_stage3.py --exp "$EXP" --no-cluster --combiner equal_rank --book long_only \
+        "$PY" scripts/run_stage3.py --exp "$EXP" --library all --combiner equal_rank --book long_only \
         --skip-holdout \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   fi
@@ -263,6 +270,14 @@ else:
     print("selection: пусто — графики пойдут по фолбэку топ-5 архива по фитнесу")
 PY
   fi
+
+  # Досье на каждый отобранный фактор: код, объединённая карта метрик, вердикты гейтов,
+  # обоснование мутации, цепочка предков с их кодом, диф от родителя. Redis прогона ещё
+  # поднят, поэтому предки, вытесненные из архива, тоже попадают в дифы.
+  logt "exp_$EXP: досье отобранных факторов -> experiments/exp_$EXP/selected"
+  run env "${COMMON_ENV[@]}" "$PY" scripts/export_selected.py --exp "$EXP" \
+      --redis-port "$PORT" --redis-db 0 --prefix alpha_factors \
+    || log "exp_$EXP: export_selected WARN (продолжаю)"
 
   # Growth-графики: на val (и на test при --open-holdout) топ-5 допущенных факторов ярко,
   # смесь всех допущенных жирно, остальные бледно; плюс RUONIA/IMOEX. То же для full.

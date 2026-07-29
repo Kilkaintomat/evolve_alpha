@@ -251,6 +251,62 @@ def effective_trials(series_matrix: np.ndarray) -> float:
     return float(s1 * s1 / s2) if s2 > 1e-12 else float(mat.shape[1])
 
 
+def cluster_labels(series: dict[str, np.ndarray], *, corr_cut: float = 0.70,
+                   ) -> dict[str, int]:
+    """Метки корреляционных семей: среднее связывание на расстоянии 1-|corr|, срез corr_cut.
+
+    Семья это множество факторов, чьи ряды на окне допуска похожи по модулю корреляции.
+    Метки используются двумя способами: выбором представителя (старый режим библиотеки) и
+    весом 1/размер семьи (режим по умолчанию, см. crowd_weights).
+    """
+    from scipy.cluster.hierarchy import fcluster, linkage
+    from scipy.spatial.distance import squareform
+    ids = [k for k in series if np.isfinite(series[k]).any()]
+    if not ids:
+        return {}
+    if len(ids) == 1:
+        return {ids[0]: 1}
+    mat = np.column_stack([np.where(np.isfinite(series[k]), series[k], 0.0) for k in ids])
+    sd = mat.std(axis=0, ddof=1)
+    sd[sd < 1e-12] = 1.0
+    corr = np.corrcoef(((mat - mat.mean(axis=0)) / sd).T)
+    corr = np.where(np.isfinite(corr), corr, 0.0)
+    np.fill_diagonal(corr, 1.0)
+    dist = np.clip(1.0 - np.abs(corr), 0.0, 2.0)
+    Z = linkage(squareform(dist, checks=False), method="average")
+    labels = fcluster(Z, t=1.0 - corr_cut, criterion="distance")
+    return {fid: int(lab) for fid, lab in zip(ids, labels)}
+
+
+def crowd_weights(series: dict[str, np.ndarray], *, corr_cut: float = 0.70,
+                  ) -> tuple[dict[str, float], dict[str, int]]:
+    """Вес фактора в смеси = 1 / размер его корреляционной семьи, сумма весов равна единице.
+
+    Зачем. Отбор пропускает всё, что прошло критерии допуска, и среди прошедшего обычно
+    есть несколько почти одинаковых механизмов: пул сидов содержит 2159 пар со структурным
+    сходством от 0.8. Равный вес по ВСЕМ прошедшим отдаёт смесь той семье, которой в архиве
+    оказалось больше копий, и композит становится переименованным моментумом. Прежнее
+    лечение отбрасывало всю семью, кроме одного представителя, и вместе с копиями теряло
+    усреднение внутри семьи, которое шум как раз гасит.
+
+    Здесь не выбрасывается никто: каждый допущенный фактор входит в смесь, но семья целиком
+    весит столько же, сколько одиночный фактор. Внутри семьи веса равные, поэтому её вклад
+    это среднее по членам, то есть та же семья, но с меньшей дисперсией оценки.
+
+    Возвращает (веса, метки семей). Веса неотрицательные и суммируются в единицу; знак
+    фактора берётся отдельно, на окне допуска (П-21).
+    """
+    labels = cluster_labels(series, corr_cut=corr_cut)
+    if not labels:
+        return {}, {}
+    size: dict[int, int] = {}
+    for lab in labels.values():
+        size[lab] = size.get(lab, 0) + 1
+    raw = {fid: 1.0 / float(size[lab]) for fid, lab in labels.items()}
+    total = sum(raw.values()) or 1.0
+    return {fid: w / total for fid, w in raw.items()}, labels
+
+
 def cluster_library(series: dict[str, np.ndarray], scores: dict[str, float],
                     *, corr_cut: float = 0.70, max_clusters: int = 15,
                     ) -> tuple[list[str], dict[str, int]]:
@@ -263,23 +319,9 @@ def cluster_library(series: dict[str, np.ndarray], scores: dict[str, float],
     chains out moderate relatives; at 0.90 family members enter in noise order).
     Same 0.70 orthogonality notion as the report, different aggregation.
     """
-    from scipy.cluster.hierarchy import fcluster, linkage
-    from scipy.spatial.distance import squareform
-    ids = [k for k in series if np.isfinite(series[k]).any()]
-    if not ids:
+    assign = cluster_labels(series, corr_cut=corr_cut)
+    if not assign:
         return [], {}
-    if len(ids) == 1:
-        return ids, {ids[0]: 1}
-    mat = np.column_stack([np.where(np.isfinite(series[k]), series[k], 0.0) for k in ids])
-    sd = mat.std(axis=0, ddof=1)
-    sd[sd < 1e-12] = 1.0
-    corr = np.corrcoef(((mat - mat.mean(axis=0)) / sd).T)
-    corr = np.where(np.isfinite(corr), corr, 0.0)
-    np.fill_diagonal(corr, 1.0)
-    dist = np.clip(1.0 - np.abs(corr), 0.0, 2.0)
-    Z = linkage(squareform(dist, checks=False), method="average")
-    labels = fcluster(Z, t=1.0 - corr_cut, criterion="distance")
-    assign = {fid: int(lab) for fid, lab in zip(ids, labels)}
     reps: dict[int, str] = {}
     for fid, lab in assign.items():
         if lab not in reps or scores.get(fid, -1e18) > scores.get(reps[lab], -1e18):

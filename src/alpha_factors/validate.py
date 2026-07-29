@@ -43,7 +43,8 @@ from foundation.behavior_axes import to_uniform
 # from foundation.tz_walkforward import run_walkforward
 from factor_portfolio.topk_sim import simulate_topk_dropout
 from factor_portfolio.beta_neutral import simulate_beta_neutral
-from factor_research.ic_metrics import residualize_returns, ic_report, ic_series, _xs_corr
+from factor_research.ic_metrics import (residualize_returns, ic_report, ic_series, _xs_corr,
+                                        rolling_beta as _rolling_beta)
 
 COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
 # Point-in-time universe (2026-07-24 leak fix). A causal factor ABSTAINS (NaN) on a name
@@ -76,6 +77,24 @@ _FITNESS_ALIASES = {
 }
 FITNESS_METRIC = os.environ.get("ALPHA_FITNESS_METRIC", "f4_ricir").strip().lower() or "f4_ricir"
 FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)
+# Книга, с которой приспособленность берёт числа (Э-4, второй вопрос: дала бы эволюция,
+# оптимизирующая на бета-нейтральной книге, лучшие факторы). Меняет ровно два варианта:
+# f1 берёт накопленную доходность выбранной книги, f5 берёт Martin её дневного ряда.
+# f2, f3 и f4 книжной величины не содержат вовсе, поэтому для них ключ бессмысленен и
+# сборка контракта его отклоняет: прогон, помеченный «F2 на B2», был бы побитовой копией
+# «F2 на B1» и засорял бы сравнение.
+#
+# У B1 ряд для f5 это СЕЛЕКЦИОННЫЙ ряд, то есть путь книги за вычетом рыночной части
+# (П-2): книга инвестирована почти всё время, и без вычитания в приспособленности
+# доминировала бы общая для всех кандидатов бета. У B2 вычитать нечего, она нейтральна по
+# построению, поэтому берётся её собственный дневной ряд в консервативной конвенции
+# (выручка от продажи в короткую не возвращается).
+#
+# Поставляемая книга и таблица метрик от ключа НЕ зависят: обе книги считаются для каждого
+# кандидата на каждом окне (П-13), меняется только источник числа для f1 и f5.
+FITNESS_BOOK = os.environ.get("ALPHA_FITNESS_BOOK", "b1").strip().lower() or "b1"
+if FITNESS_BOOK not in ("b1", "b2"):
+    raise ValueError(f"ALPHA_FITNESS_BOOK={FITNESS_BOOK!r}: допустимы 'b1' и 'b2'")
 TK_TOPK = int(os.environ.get("ALPHA_TK_TOPK", "10"))
 TK_NDROP = int(os.environ.get("ALPHA_TK_NDROP", "1"))
 TK_FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0
@@ -102,10 +121,10 @@ CLONE_SIG_BARS = int(os.environ.get("ALPHA_CLONE_SIG_BARS", "252"))
 # вычитание из отношения имело бы неопределённую размерность. Значение калибруется ВНУТРИ
 # окна обучения (П-16, scripts/calibrate_fitness_window.py), а не по качеству на окне
 # допуска, как это делал прежний scripts/calibrate_fitness_exp9.py.
-# Значение 0.0025 КОНСТРУКТИВНОЕ, а не откалиброванное. На пересобранной панели кривая
-# переноса плоская: 0.246 при нуле, 0.264 при 0.0025, 0.270 при 0.005 при стандартной
-# ошибке бутстрапа 0.032, то есть данные этих значений не различают, и правило бережливости
-# выбирает ноль. Ноль снимает единственное давление на оборот у F2, F3 и F4: книжной
+# Значение 0.0025 КОНСТРУКТИВНОЕ, а не откалиброванное. При капитале книги 1 млн руб кривая
+# переноса плоская: 0.332 при нуле, 0.349 при 0.0025, 0.352 при 0.005, 0.330 при 0.01 при
+# стандартной ошибке бутстрапа 0.029, то есть данные этих значений не различают, и правило
+# бережливости выбирает ноль. Ноль снимает единственное давление на оборот у F2, F3 и F4: книжной
 # величины они не содержат, комиссия симулятора их не касается, и выиграть могло бы
 # ранжирование с полной переборкой книги каждый день. Поэтому член оставлен и входит во все
 # пять вариантов одинаково (П-18), а в отчёте о результатах называется величиной, не
@@ -116,15 +135,30 @@ SIGNAL_TAIL = float(os.environ.get("ALPHA_SIGNAL_TAIL", "1.0"))
 # dispersion penalty (пересчитывается внутри окна обучения, П-16)
 MARTIN_BLOCK = int(os.environ.get("ALPHA_MARTIN_BLOCK", "126"))
 MARTIN_HALFLIFE_BLOCKS = float(os.environ.get("ALPHA_MARTIN_HALFLIFE_BLOCKS", "2.0"))
-# 0.5 по правилу бережливости на пересобранной панели: перенос равен 0.055 при нуле, 0.105
-# при 0.5, 0.148 при 1.0, 0.121 при 1.5 при стандартной ошибке бутстрапа 0.046, то есть
-# 0.5 это наименьшее значение в пределах одной ошибки от лучшего. Голый аргмаксимум дал бы
-# 1.0, но разница внутри шума. Просмотрено 7 значений, отчёт
-# docs/protocol/p16_calibration.json.
-MARTIN_LAMBDA_D = float(os.environ.get("ALPHA_MARTIN_LAMBDA_D", "0.5"))
+# Значение выбрано правилом бережливости, записанным до взгляда на кривую: наименьшее
+# значение сетки, чей перенос не ниже максимума минус одна стандартная ошибка бутстрапа по
+# факторам. Подбор на 2014-2019, проверка на 2020-2022, пул alpha_448 (443 фактора), капитал
+# книги 1 млн руб. Перенос порядка кандидатов по f5:
+#
+#     lambda_d    0      0.25    0.5     1.0     1.5     2.0     3.0
+#     перенос   +0.007  +0.008  +0.009  +0.051  +0.101  +0.111  +0.094
+#     ошибка     0.044   0.044   0.044   0.045   0.047   0.046   0.044
+#
+# Максимум 0.111 при 2.0, порог 0.111 - 0.046 = 0.065, поэтому правило берёт 1.5. Голый
+# аргмаксимум дал бы 2.0, разница между ними внутри одной ошибки. Просмотрено 7 значений,
+# отчёт docs/protocol/p16_calibration.json.
+#
+# Величина пересчитана после перехода на капитал книги 1 млн руб: штраф за разброс считается
+# по селекционному ряду, то есть по книге, и при прежних 50 млн потолок веса по обороту
+# держал 9% капитала вне бумаг, из-за чего кривая переноса шла иначе (правило выбирало 0.5,
+# затем 1.0).
+MARTIN_LAMBDA_D = float(os.environ.get("ALPHA_MARTIN_LAMBDA_D", "1.5"))
 SENTINEL = -10.0
 _RATIO_KEYS = ("fitness", "fitness_core", "sharpe", "calmar", "sortino", "rank_ic", "ic",
-               "icir", "rank_icir", "rank_icir_recency", "martin_recency", "b2_sharpe")
+               "icir", "rank_icir", "rank_icir_recency", "martin_recency", "b2_sharpe",
+               # Величины книги B2 тоже служебные при провале: ноль читался бы как
+               # «книга вышла в ноль», тогда как её просто нет.
+               "b2_net_pnl", "b2_martin_recency")
 _MISSING = object()
 
 
@@ -137,8 +171,12 @@ def _sentinels() -> dict[str, float]:
         "style_max_corr": 1.0, "clone_rejected": 0.0, "pit_fill_frac": 0.0,
         "selection_pnl": -1.0, "ulcer": 1.0, "turnover_ann": 0.0, "turnover_reg": 0.0,
         "ic_decay_horizon_raw": 1.0, "factor_autocorr_raw": 0.0, "style_max_corr_raw": 1.0,
-        "b2_net_pnl": -1.0, "b2_mdd": 1.0, "b2_realized_beta": 0.0, "b2_turnover_ann": 0.0,
-        "b2_realized_beta_tstat": 0.0,
+        # Карта невалидного кандидата: числа книг служебные, а не правдоподобные. b2_ok = 0
+        # означает, что бета-нейтральной книги у этого кандидата нет вовсе.
+        "b2_net_pnl": SENTINEL, "b2_mdd": 1.0, "b2_realized_beta": SENTINEL,
+        "b2_turnover_ann": 0.0, "b2_realized_beta_tstat": SENTINEL,
+        "b2_martin_recency": SENTINEL, "b2_ok": 0.0,
+        "fitness_book": 2.0 if FITNESS_BOOK == "b2" else 1.0,
     })
     return out
 
@@ -201,8 +239,7 @@ def _style_max_corr(factor: pd.DataFrame, panel: pd.DataFrame,
             "momentum": px.shift(21) / px.shift(252) - 1.0,
             "reversal": -(px / px.shift(21) - 1.0),
             "volatility": ret_wide.rolling(21, min_periods=10).std(),
-            "beta": ret_wide.rolling(250, min_periods=125).cov(mkt)
-                    .div(mkt.rolling(250, min_periods=125).var(), axis=0),
+            "beta": _rolling_beta(ret_wide, mkt, 250, 125),
             "liquidity": (ret_wide.abs() / value.where(value > 0))
                          .rolling(21, min_periods=10).mean(),
         }
@@ -443,8 +480,14 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # тому же сигналу. Приспособленность остаётся на B1 и объявлена до запуска, но
         # фактор, выигравший на B1, мог выиграть бетой, и без B2 это неразличимо.
         # Стоимость: около 0.5 с на кандидата против 0.3 с у B1.
+        b2_martin = SENTINEL
         try:
             b2 = simulate_beta_neutral(factor, panel, sim_start=SIM_START)
+            # Martin дневного ряда B2 в консервативной конвенции. Вычитать рыночную часть
+            # не нужно: книга нейтральна по построению, поэтому её путь это уже вклад
+            # отбора. Число нужно и карте метрик, и приспособленности при
+            # ALPHA_FITNESS_BOOK=b2.
+            b2_martin = float(_recency_martin(b2.net))
             b2_card = {
                 "b2_net_pnl": float(b2.metrics["net_pnl"]),
                 "b2_sharpe": float(b2.metrics["sharpe"]),
@@ -454,11 +497,27 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                 # поэтому рядом идёт t-статистика реализованной беты книги
                 "b2_realized_beta_tstat": float(b2.metrics["realized_beta_tstat"]),
                 "b2_turnover_ann": float(b2.metrics["turnover_ann"]),
+                "b2_martin_recency": b2_martin,
+                "b2_ok": 1.0,
             }
         except Exception:  # noqa: BLE001 - вторая книга не должна ронять кандидата
-            b2_card = {"b2_net_pnl": -1.0, "b2_sharpe": SENTINEL, "b2_mdd": 1.0,
-                       "b2_realized_beta": 0.0, "b2_realized_beta_tstat": 0.0,
-                       "b2_turnover_ann": 0.0}
+            # Прежний откат ставил b2_net_pnl = -1.0 и b2_mdd = 1.0, то есть выдавал
+            # упавшую книгу за посчитанную и худшую возможную. Для карты метрик это ложь:
+            # кандидат, у которого B2 не построилась, неотличим от честно убыточного, а
+            # сравнение книг (Э-4) считает его наравне с остальными. Теперь провал виден
+            # полем b2_ok и служебными значениями-заглушками.
+            b2_card = {"b2_net_pnl": SENTINEL, "b2_sharpe": SENTINEL, "b2_mdd": 1.0,
+                       "b2_realized_beta": SENTINEL, "b2_realized_beta_tstat": SENTINEL,
+                       "b2_turnover_ann": 0.0, "b2_martin_recency": SENTINEL,
+                       "b2_ok": 0.0}
+            # Если приспособленность берёт числа именно из этой книги, посчитать её нечем.
+            # Возвращать заглушку по одному полю и валидную оценку по остальным значило бы
+            # пустить кандидата в архив с приспособленностью, которой не существует.
+            if FITNESS_BOOK == "b2":
+                out = _sentinels()
+                out.update({"coverage": coverage, "rank_ic": float(rep["rank_ic"]),
+                            "signal_turnover_ann": signal_turnover_ann, "b2_ok": 0.0})
+                return out
         # ТЗ п.7 metric card, computed inside the evolution loop for every candidate:
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))
@@ -509,14 +568,26 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # f3 берётся АННУАЛИЗИРОВАННЫМ (x sqrt(252)), как и f4: иначе соседние ступеньки
         # лестницы различались бы двумя решениями сразу, взвешиванием по свежести и
         # масштабом, и разницу между ними не к чему было бы отнести.
+        # Книжные величины берутся из той книги, которая объявлена до запуска
+        # (ALPHA_FITNESS_BOOK). У B1 для f5 берётся селекционный ряд, у B2 её собственный:
+        # она нейтральна по построению, вычитать рыночную часть не из чего.
+        if FITNESS_BOOK == "b2":
+            book_net_pnl = float(b2_card["b2_net_pnl"])
+            book_martin = float(b2_martin)
+        else:
+            book_net_pnl = float(m["net_pnl"])
+            book_martin = float(martin_recency)
         fitness_core = {
-            "f1_net_pnl": float(m["net_pnl"]),
+            "f1_net_pnl": book_net_pnl,
             "f2_ic": float(rep["rank_ic"]) * 100.0,
             "f3_icir": float(rep["rank_icir"]) * np.sqrt(252.0),
             "f4_ricir": float(rank_icir_recency),
-            "f5_martin": float(martin_recency),
+            "f5_martin": book_martin,
         }[FITNESS_METRIC]
         out["fitness"] = float(fitness_core - turnover_reg)
+        # Из какой книги взято число: 1 это B1, 2 это B2. Пишется в карту, чтобы архив сам
+        # себя описывал и прогоны Э-4 нельзя было спутать с прогонами Э-3.
+        out["fitness_book"] = 2.0 if FITNESS_BOOK == "b2" else 1.0
         out["fitness_core"] = float(fitness_core)
         out["turnover_reg"] = float(turnover_reg)
 

@@ -175,7 +175,37 @@ class TestMetricsCard:
             body = _fitness_body(_build(tmp_path, fitness=fitness, name=f"r_{fitness}")
                                  / "task_description.txt")
             assert "turnover regularizer" in body
-            assert "0.005 x the annual gross turnover" in body
+            assert f"{brc._module_const(SRC / 'validate.py', 'TURNOVER_PENALTY'):g} " \
+                   f"x the annual gross turnover" in body
+
+    def test_prose_numbers_come_from_the_code(self, tmp_path):
+        """Числа книги и вселенной в тексте для LLM берутся из модулей, а не дублируются.
+
+        Расхождение уже случалось: текст называл штраф за оборот 0.005 при фактическом
+        0.0025 и порог ликвидности 10 млн руб при фактическом 1 млн. Одинаковое у всех
+        пяти вариантов, оно не ломало сравнение, но модель получала неверную цену оборота
+        и неверную вселенную. Тест сверяет отрендеренный текст с константами модулей.
+        """
+        body = _fitness_body(_build(tmp_path, fitness="f4_ricir", name="c_const")
+                             / "task_description.txt")
+        checks = {
+            (SRC / "validate.py", "TURNOVER_PENALTY"): "{:g} x the annual gross turnover",
+            (SRC / "validate.py", "TK_TOPK"): "holds the {:.0f} top-ranked names",
+            (brc.UNIVERSE_PY, "MAX_NAMES"): "the {:.0f} names with the highest turnover",
+            (brc.UNIVERSE_PY, "PARTICIPATION"): "0.2, {:g} x ADV / C",
+        }
+        for (path, name), template in checks.items():
+            value = brc._module_const(path, name)
+            assert template.format(value) in body, (name, value)
+        capital = brc._module_const(brc.UNIVERSE_PY, "BOOK_CAPITAL_RUB")
+        assert f"the book capital, {brc._rubles(capital)} rubles" in body
+        min_adv = brc._module_const(brc.UNIVERSE_PY, "MIN_ADV_RUB")
+        assert f"at least {brc._rubles(min_adv)} rubles" in body
+
+    def test_module_const_rejects_a_missing_constant(self):
+        """Переименованная константа это отказ сборки, а не текст со старым числом."""
+        with pytest.raises(SystemExit):
+            brc._module_const(SRC / "validate.py", "NO_SUCH_CONSTANT")
 
     def test_prose_carries_no_gate_window_measurement(self, tmp_path):
         """П-15: в описании задачи нет ничего, измеренного на окне допуска и позже."""

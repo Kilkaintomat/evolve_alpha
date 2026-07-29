@@ -82,22 +82,72 @@ HELPERS_LINE_NEW = ("  elementwise:               SIGN, LOG\n"
 # из пяти вариантов Э-3. Тексты не содержат ничего, измеренного на окне допуска и позже
 # (П-15): ни имён выживших механизмов, ни полосы параметров, ни границы окна.
 
+# --- Константы контура, прочитанные из кода ----------------------------------------
+# Числа книги и вселенной раньше стояли в тексте вручную и разошлись с кодом: описание
+# задачи называло LLM штраф за оборот 0.005 при фактическом 0.0025 и порог ликвидности
+# 10 млн руб при фактическом 1 млн. Расхождение одинаково у всех пяти вариантов, поэтому
+# сравнение оно не ломало, но модель получала неверную цену оборота и неверную вселенную.
+# Теперь каждая величина читается из своего модуля тем же приёмом, что и _VALID_FITNESS:
+# регулярным выражением по исходнику, без импорта (сборка контракта идёт без PYTHONPATH=src,
+# а импорт validate.py требует корректного ALPHA_FITNESS_METRIC в окружении).
+UNIVERSE_PY = REPO / "src" / "foundation" / "universe.py"
+
+
+def _module_const(path: Path, name: str) -> float:
+    """Значение по умолчанию модульной константы вида NAME = float(os.environ.get(..., "x"))."""
+    src = path.read_text()
+    m = re.search(rf'(?m)^{re.escape(name)}\s*=\s*(?:float|int)\(os\.environ\.get\('
+                  rf'\s*"[^"]+"\s*,\s*"([^"]+)"\s*\)\)', src)
+    if not m:
+        raise SystemExit(f"{path.name}: не нашёл значение по умолчанию константы {name}")
+    return float(m.group(1))
+
+
+def _rubles(x: float) -> str:
+    """1000000.0 -> '1 million', 50000000.0 -> '50 million'."""
+    if x >= 1e9:
+        return f"{x / 1e9:g} billion"
+    if x >= 1e6:
+        return f"{x / 1e6:g} million"
+    return f"{x:,.0f}"
+
+
 # --- Общая часть текста: книга, вселенная, исполнение -------------------------------
 # Один и тот же абзац у всех пяти вариантов: между ними различается ровно одна величина,
 # та, что стоит в `fitness`, и текст обязан это отражать (ограничение 7 отчёта).
-_BOOK_TEXT = """The book your ranking drives is long-only: it holds the 10 top-ranked names, swaps at most
-one name per bar (sell the worst held once it leaves the top ten, buy the best not-held),
-enters each position with an equal share that then drifts with prices, and pays 3 basis
-points on both sides of every trade. A position is additionally capped at 5% of the name's
-daily ruble turnover, so an illiquid name earns its place in the ranking but not the size.
-A name enters the cross-section only while it is liquid: median turnover of the last 60 bars
-at least 10 million rubles, at least 250 bars of history, trading on at least 90% of the last
-60 bars. Execution is T+1: the weight decided on bar t fills at the t+1 close and first earns
-the t+1->t+2 return, so a signal that dies within a day earns nothing.
+def _book_text(src: Path = DEFAULT_SRC) -> str:
+    turnover_penalty = _module_const(src / "validate.py", "TURNOVER_PENALTY")
+    # TK_FEE записан как float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0, поэтому
+    # из строки читается значение В БАЗИСНЫХ ПУНКТАХ, оно и стоит в тексте.
+    fee_bps = _module_const(src / "validate.py", "TK_FEE")
+    top_k = int(_module_const(src / "validate.py", "TK_TOPK"))
+    n_drop = int(_module_const(src / "validate.py", "TK_NDROP"))
+    min_adv = _module_const(UNIVERSE_PY, "MIN_ADV_RUB")
+    adv_window = int(_module_const(UNIVERSE_PY, "ADV_WINDOW"))
+    min_history = int(_module_const(UNIVERSE_PY, "MIN_HISTORY_BARS"))
+    min_traded = _module_const(UNIVERSE_PY, "MIN_TRADED_FRAC")
+    max_names = int(_module_const(UNIVERSE_PY, "MAX_NAMES"))
+    participation = _module_const(UNIVERSE_PY, "PARTICIPATION")
+    max_weight = _module_const(UNIVERSE_PY, "MAX_WEIGHT")
+    capital = _module_const(UNIVERSE_PY, "BOOK_CAPITAL_RUB")
+    return f"""The book your ranking drives is long-only: it holds the {top_k} top-ranked names, swaps at most
+{n_drop} name per bar (sell the worst held once it leaves the top ten, buy the best not-held),
+enters each position with an equal share that then drifts with prices, and pays {fee_bps:g} basis
+points on both sides of every trade. A position is additionally capped at
+min({max_weight:g}, {participation:g} x ADV / C) of the book, where ADV is the name's median daily ruble turnover
+and C is the book capital, {_rubles(capital)} rubles. An illiquid name therefore earns its place in the
+ranking but not the size, and what the cap holds back stays in cash earning nothing rather
+than moving to another name.
+A name enters the cross-section only while it is liquid: median turnover of the last {adv_window} bars
+at least {_rubles(min_adv)} rubles, at least {min_history} bars of history, trading on at least {min_traded:.0%} of the last
+{adv_window} bars; of those the {max_names} names with the highest turnover are kept, so the cross-section is
+{max_names} names wide once the market is deep enough to fill it. Execution is T+1: the weight decided on
+bar t fills at the t+1 close and first earns the t+1->t+2 return, so a signal that dies within
+a day earns nothing.
 
-Every variant subtracts the SAME turnover regularizer, 0.005 x the annual gross turnover of
-the book built from your ranking: a ranking that reshuffles daily burns ~0.3-0.6, a slow one
-(rank autocorrelation >= 0.9) loses ~0.05. It is identical across variants, so it never
+Every variant subtracts the SAME turnover regularizer, {turnover_penalty:g} x the annual gross turnover of
+the book built from your ranking: a ranking that reshuffles daily burns ~0.15-0.3, a slow one
+(rank autocorrelation >= 0.9) loses ~0.025. It is identical across variants, so it never
 decides which variant wins. Costs themselves are charged inside the simulator, once.
 
 The target you are graded against is the BETA-RESIDUAL return: the stock's return minus its
@@ -107,6 +157,9 @@ The full metric card (rank_ic, rank_icir, rank_icir_recency, martin_recency,
 signal_turnover_ann, plus the book's net_pnl / sharpe / calmar / mdd and the decay and
 autocorrelation axes) is reported per candidate.
 """
+
+
+_BOOK_TEXT = _book_text()
 
 FITNESS_F1 = ("Primary key is `fitness` = the NET PnL of the long-only top-10 book driven by your ranking,\n"
               "minus the turnover regularizer: the cumulative compounded net return over the whole fitness\n"
@@ -155,6 +208,62 @@ FITNESS_TEXT = {
     "f4_ricir": FITNESS_F4,
     "f5_martin": FITNESS_F5,
 }
+
+# --- вариант приспособленности на бета-нейтральной книге (Э-4, второй вопрос) --------
+# Ключ ALPHA_FITNESS_BOOK=b2 переводит f1 и f5 на книгу B2. Осмыслен он только для этих
+# двух: f2, f3 и f4 считаются по рангам и книжной величины не содержат вовсе, поэтому
+# прогон «F2 на B2» был бы побитовой копией «F2 на B1». Сборка контракта такую пару
+# отклоняет, чтобы в сравнении не появилось двух одинаковых прогонов под разными именами.
+BOOK_B2_ONLY = ("f1_net_pnl", "f5_martin")
+
+_B2_TEXT = """
+THIS RUN SCORES YOU ON THE BETA-NEUTRAL BOOK, NOT ON THE LONG-ONLY ONE. The long-only book
+above is still built and reported, but the fitness reads the second construction: your
+ranking is turned into a cross-sectional rank, centred, projected onto the complement of
+the plane spanned by the ones vector and the vector of betas (so both the dollar exposure
+and the beta exposure of the book are zero), normalised to a gross of 1, capped at 20% per
+name, and iterated until the projection and the cap agree. The short leg pays the RUONIA
+rate plus a 2% annual spread on its market value and hands the full dividend to the lender,
+while the long leg keeps the dividend net of tax; the result is stated in the conservative
+convention, where the proceeds of the short sale do not earn anything.
+What this changes for you: market exposure earns nothing here, in either direction. A
+factor that ranks high-beta names on top wins nothing when the market rises, because the
+projection removes exactly that part of the book. BOTH tails must be informative, since the
+bottom of your ranking is sold short and pays the borrow cost; a ranking that only
+identifies winners leaves the short leg to lose money on its own.
+"""
+
+FITNESS_F1_B2 = ("Primary key is `fitness` = the NET PnL of the BETA-NEUTRAL long-short book driven by your\n"
+                 "ranking, minus the turnover regularizer: the cumulative compounded net return over the whole\n"
+                 "fitness span, after fees, borrow cost and dividends paid to the lender. Nothing in this\n"
+                 "variant charges for volatility or drawdown, so a factor that earned everything in one episode\n"
+                 "scores as high as one that earned it steadily; the consistency gates at selection are what\n"
+                 "decide whether a spike counts.\n"
+                 + _BOOK_TEXT + _B2_TEXT)
+
+FITNESS_F5_B2 = ("Primary key is `fitness` = the recency-weighted MARTIN RATIO of the BETA-NEUTRAL book's daily\n"
+                 "path, minus a dispersion penalty and the turnover regularizer. No market part is subtracted\n"
+                 "here: the book is neutral by construction, so its path is already the contribution of your\n"
+                 "RANKING. That path is cut into 126-bar half-year blocks; the Martin ratio of each block\n"
+                 "(annualized return over the Ulcer index of that block) is averaged with exponential recency\n"
+                 "weights (half-life 2 blocks), and the recency-weighted dispersion of the block ratios is\n"
+                 "subtracted. High return delivered through SHALLOW drawdowns, repeated across blocks, wins;\n"
+                 "a score that sits in one lucky half-year is given back through the dispersion term.\n"
+                 + _BOOK_TEXT + _B2_TEXT)
+
+FITNESS_TEXT_B2 = {"f1_net_pnl": FITNESS_F1_B2, "f5_martin": FITNESS_F5_B2}
+
+
+def fitness_text(fitness: str, fitness_book: str = "b1") -> str:
+    """Секция FITNESS выбранного варианта под объявленную книгу приспособленности."""
+    if fitness_book == "b2":
+        if fitness not in FITNESS_TEXT_B2:
+            raise SystemExit(
+                f"--fitness-book b2 бессмыслен для {fitness!r}: эта формула считается по "
+                f"рангам и книжной величины не содержит, поэтому прогон был бы копией "
+                f"прогона на b1. Допустимы {sorted(FITNESS_TEXT_B2)}")
+        return FITNESS_TEXT_B2[fitness]
+    return FITNESS_TEXT[fitness]
 
 # --- metrics.yaml fitness descriptions ---------------------------------------------
 METRICS_FIT = {
@@ -243,7 +352,8 @@ def _wipe(out: Path, src: Path) -> None:
         out.unlink()
 
 
-def build_contract(*, fitness: str, pool: str, out: Path, src: Path) -> dict:
+def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
+                   fitness_book: str = "b1") -> dict:
     """Build the problem directory and return its manifest (also written as BUILD_INFO.json)."""
     src, out = Path(src), Path(out)
 
@@ -309,7 +419,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path) -> dict:
     m = re.search(r"(?ms)^FITNESS\n(.*?)(?=^Selection later applies)", t)
     if not m:
         raise SystemExit("task_description.txt: FITNESS anchor missing")
-    body = FITNESS_TEXT[fitness]
+    body = fitness_text(fitness, fitness_book)
     t = t[:m.start(1)] + body + t[m.end(1):]
     if HELPERS_LINE_OLD not in t:
         raise SystemExit("task_description.txt: HELPERS anchor missing "
@@ -342,6 +452,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path) -> dict:
         "builder": "scripts/build_run_contract.py",
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "fitness": fitness,
+        "fitness_book": fitness_book,
         "pool": pool,
         "n_seeds": n_seeds,
         "src": str(src),
@@ -367,11 +478,16 @@ def main() -> int:
                     help=f"output problem directory (default: {DEFAULT_OUT})")
     ap.add_argument("--src", default=str(DEFAULT_SRC),
                     help=f"source contract directory (default: {DEFAULT_SRC})")
+    ap.add_argument("--fitness-book", choices=["b1", "b2"], default="b1",
+                    help="книга, с которой приспособленность берёт числа: b1 (по умолчанию, "
+                         "long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Осмыслен "
+                         f"только для {', '.join(BOOK_B2_ONLY)}: остальные формулы считаются "
+                         "по рангам и книжной величины не содержат")
     a = ap.parse_args()
     man = build_contract(fitness=a.fitness, pool=a.seeds, out=Path(a.out),
-                         src=Path(a.src))
-    print(f"OK: {a.out} (fitness={man['fitness']}, pool={man['pool']}, "
-          f"{man['n_seeds']} seeds symlinked, ops embedded)")
+                         src=Path(a.src), fitness_book=a.fitness_book)
+    print(f"OK: {a.out} (fitness={man['fitness']} на книге {man['fitness_book']}, "
+          f"pool={man['pool']}, {man['n_seeds']} seeds symlinked, ops embedded)")
     return 0
 
 

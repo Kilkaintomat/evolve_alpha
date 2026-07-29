@@ -51,7 +51,12 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --parallel N      engine_config.max_in_flight
   --fitness metric  фитнес прогона (набор берётся из src/alpha_factors/validate.py)
   --seeds pool      пул альфа-факторов под src/seed_pools (по умолчанию alpha_448)
+  --fitness-book B  книга, с которой приспособленность берёт числа: b1 (по умолчанию,
+                    long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
+                    f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
   --dags N          max_concurrent_dags (по умолчанию nproc/4)
+  --redis-port N    служебный: порт уже выбран и забронирован внешним вызовом, взять
+                    именно его. Руками задавать не нужно, лончер проставляет сам
   --open-holdout    вскрыть выборку 2025+ (один раз на номер эксперимента)
   --resume          продолжить прогон: тот же redis и тот же номер эксперимента
   --dry-run         напечатать план и выйти, ничего не запуская
@@ -60,7 +65,8 @@ EOF
 
 NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""
 SEEDS="alpha_448"   # WF/WF_LOOKBACK/WF_TEST убраны вместе с ключом --walkforward
-OPEN_HOLDOUT=0; RESUME=0; DRY=0
+FITBOOK="b1"        # книга приспособленности: b1 (Э-3) или b2 (Э-4, только f1 и f5)
+OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --name)         NAME="${2:-}"; shift 2 ;;
@@ -71,6 +77,11 @@ while [ $# -gt 0 ]; do
     --dags)         DAGS="${2:-}"; shift 2 ;;
     --fitness)      FIT="${2:-}"; shift 2 ;;
     --seeds)        SEEDS="${2:-}"; shift 2 ;;
+    --fitness-book) FITBOOK="${2:-}"; shift 2 ;;
+    # Служебный ключ: внешний вызов уже выбрал и ЗАБРОНИРОВАЛ порт, внутренний обязан взять
+    # тот же самый. Без него порт выбирался дважды, и два прогона, запущенные подряд, могли
+    # выбрать один и тот же (см. блок бронирования ниже).
+    --redis-port)   PORT_ARG="${2:-}"; shift 2 ;;
     # Ключи walk-forward отключены 2026-07-28 по итогам замера (см. блок ниже и раздел
     # Окна walk-forward в README). Оставлены с явной ошибкой, чтобы старые команды из
     # логов не запускались молча с другим смыслом.
@@ -211,6 +222,16 @@ else
 fi
 
 [ -d "src/seed_pools/$SEEDS" ] || die "--seeds '$SEEDS': нет пула src/seed_pools/$SEEDS (есть: $(pools_list))"
+case "$FITBOOK" in b1|b2) : ;; *) die "--fitness-book '$FITBOOK': допустимы b1 и b2" ;; esac
+# Прогон «F2 на B2» был бы побитовой копией «F2 на B1»: эти три формулы считаются по
+# рангам и книжной величины не содержат. Отклоняем здесь, а не в сборке контракта, чтобы
+# ошибка вылезла в терминале пользователя до создания папки эксперимента.
+if [ "$FITBOOK" = b2 ]; then
+  case "$FIT" in
+    f1_net_pnl|f5_martin|net_pnl|pnl|f1|martin|martin_recency|upi|f5) : ;;
+    *) die "--fitness-book b2 бессмыслен для --fitness '$FIT': формула считается по рангам и книгу не читает, прогон был бы копией прогона на b1" ;;
+  esac
+fi
 in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; допустимы: $FITSET"
 
 # Настраиваемая геометрия walk-forward отключена 2026-07-28. Замеры на архиве exp_20
@@ -242,7 +263,10 @@ in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; 
 # он уходит во вложенный запуск внутри tmux, поэтому там ничего спрашивать не нужно, а в
 # логе запуска остаётся строка, которую можно повторить руками.
 FINAL_ARGS=(--name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CANDIDATES"
-            --parallel "$PARALLEL" --fitness "$FIT" --seeds "$SEEDS" --dags "$DAGS")
+            --parallel "$PARALLEL" --fitness "$FIT" --seeds "$SEEDS" --dags "$DAGS"
+            --fitness-book "$FITBOOK")
+# --redis-port дописывается ниже, после выбора и брони порта: внутренний вызов обязан взять
+# тот же порт, иначе выбор пошёл бы заново и мог совпасть с портом соседнего прогона.
 # [ "$WF" = 1 ] && FINAL_ARGS+=(--walkforward --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
 [ "$OPEN_HOLDOUT" = 1 ] && FINAL_ARGS+=(--open-holdout)
 [ "$RESUME" = 1 ] && FINAL_ARGS+=(--resume)
@@ -298,7 +322,7 @@ PY
 
 # --- сухой прогон ------------------------------------------------------------------
 if [ "$DRY" = 1 ]; then
-  echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT seeds=$SEEDS model=$MODEL"
+  echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена" 
   [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
@@ -308,7 +332,7 @@ fi
 
 # --- контракт ----------------------------------------------------------------------
 BUILD_CMD=("$PYBIN" scripts/build_run_contract.py --fitness "$FIT" --seeds "$SEEDS"
-           --out "$CONTRACT")
+           --fitness-book "$FITBOOK" --out "$CONTRACT")
 
 # --- свободный порт redis ----------------------------------------------------------
 pick_port(){ # печатает первый свободный порт 6400..6499
@@ -333,14 +357,68 @@ sys.exit("нет свободного порта в диапазоне 6400..649
 PY
 }
 
-if [ "$RESUME" = 1 ] && [ -f "$RUNTIME/redis.conf" ]; then
+write_redis_conf(){ # $1=port; конфиг СРАЗУ занимает порт для конкурирующих лончеров
+  mkdir -p "$RUNTIME"
+  cat > "$RUNTIME/redis.conf" <<EOF
+port $1
+bind 127.0.0.1
+dir $RUNTIME
+dbfilename $NAME.rdb
+# Периодические снимки. С save "" архив жил только в памяти: падение узла или kill -9
+# уносило прогон целиком, и --resume было нечего поднимать. Файлы .rdb в
+# .redis_runtime_exp1* датированы 23 июля, то есть архивы прогонов 24 июля на диск не
+# попали ни разу. 300/100 и 60/10000 дают снимок раз в несколько минут под нагрузкой;
+# программа после обрезки весит ~0.9 МБ, поэтому форк BGSAVE недорогой.
+save 300 100
+save 60 10000
+rdbcompression yes
+rdbchecksum yes
+# Иначе первая же неудачная фоновая запись переводит redis в режим отказа от записей и
+# роняет прогон. Потеря снимка не повод останавливать эволюцию.
+stop-writes-on-bgsave-error no
+appendonly no
+maxmemory-policy noeviction
+daemonize no
+timeout 0
+tcp-keepalive 60
+pidfile $RUNTIME/redis.pid
+logfile $RUNTIME/redis.log
+EOF
+}
+
+# Порт берётся ровно один раз за прогон и бронируется записью redis.conf, потому что
+# pick_port считает порт занятым по существующим конфигам и по открытому сокету. Раньше
+# выбор шёл дважды, во внешнем вызове и заново внутри tmux, а конфиг писался только внутри,
+# уже после сборки контракта: между стартом первого прогона и подъёмом его redis проходили
+# десятки секунд, и второй прогон, запущенный в этом окне, выбирал тот же порт. Дальше
+# start_redis видел «уже отвечает», проверка пустоты db0 в этот момент проходила, и два
+# варианта Э-3 молча делили один архив. Теперь выбор и бронь идут под flock, поэтому даже
+# одновременный запуск пяти прогонов сериализуется на этом участке.
+if [ -n "$PORT_ARG" ]; then          # внутренний вызов: порт уже забронирован внешним
+  is_pos_int "$PORT_ARG" || die "--redis-port '$PORT_ARG': нужно целое >= 1"
+  PORT="$PORT_ARG"
+elif [ "$RESUME" = 1 ] && [ -f "$RUNTIME/redis.conf" ]; then
   PORT=$(awk '$1=="port"{print $2; exit}' "$RUNTIME/redis.conf")
   [ -n "$PORT" ] || die "$RUNTIME/redis.conf: не нашёл директиву port"
 elif [ "$RESUME" = 1 ]; then
   die "--resume: нет $RUNTIME/redis.conf, продолжать нечего"
-else
+elif [ "$DRY" = 1 ]; then            # сухой прогон не создаёт ни одного файла
   PORT=$(pick_port) || die "не смог выбрать порт redis"
+else
+  # Проверки идут ДО брони: иначе отказ preflight (занятый номер эксперимента, разошедшиеся
+  # с протоколом константы) оставил бы конфиг, вечно держащий порт занятым для соседей.
+  preflight
+  LOCK="$B/.redis_port.lock"
+  exec 9>"$LOCK" || die "не смог открыть $LOCK"
+  flock 9 || die "не смог взять блокировку $LOCK"
+  PORT=$(pick_port) || die "не смог выбрать порт redis"
+  write_redis_conf "$PORT"
+  flock -u 9
+  exec 9>&-
+  log "redis :$PORT забронирован ($RUNTIME/redis.conf)"
 fi
+# Внутренний вызов внутри tmux получает готовый порт и заново его не выбирает.
+[ -n "$PORT_ARG" ] || FINAL_ARGS+=(--redis-port "$PORT")
 
 # --- argv эволюции -----------------------------------------------------------------
 [ "$RESUME" = 1 ] && RESUME_FLAG=true || RESUME_FLAG=false
@@ -358,6 +436,9 @@ RUN_ENV=(
   # передаётся явно, чтобы выбор не держался на значении по умолчанию в коде.
   ALPHA_MARKET_PROVIDER=imoex
   ALPHA_BOOK=long
+  # Книга, с которой приспособленность берёт числа (Э-4). b1 это Э-3, b2 переводит f1 и
+  # f5 на бета-нейтральную книгу; поставляемая книга и таблица метрик не меняются.
+  "ALPHA_FITNESS_BOOK=$FITBOOK"
   "ALPHA_LLM_MODEL=$MODEL"
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   PYTHONPATH=src
@@ -377,7 +458,7 @@ RUN_ARGV=(
 # прогонах. Другой набор берётся только ручным вызовом постобработки с ключом --gates, и
 # тогда его нужно повторить для каждого варианта приспособленности.
 POSTRUN_ARGV=(
-  bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT"
+  bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT" --fitness-book "$FITBOOK"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
 )
 # Автоподключение гейта устойчивости по тест-окнам снято вместе с ключом --walkforward
@@ -421,27 +502,29 @@ fi
 
 # --- тело прогона (внутри сессии) --------------------------------------------------
 preflight
-log "===== $NAME: fitness=$FIT, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
+log "===== $NAME: fitness=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
 
 # Продолжение прогона пересобирает контракт, поэтому сверяем его с тем, под которым
 # считался архив.
 # Иначе --resume с другим --fitness или --seeds молча подменил бы задачу под уже
 # посчитанными метриками, и половина архива оказалась бы оценена по одной цели, половина
 # по другой.
+# Коэффициент Ulcer из сверки убран вместе с самим членом (П-1): переменная $LAMBDA в
+# лончере не задавалась вовсе, и при set -u продолжение прогона падало здесь с
+# «LAMBDA: unbound variable» (rc=127), то есть --resume не работал ни разу с момента
+# перехода на пять формул. Сверяются те два ключа, которые контракт действительно несёт.
 if [ "$RESUME" = 1 ] && [ -f "$CONTRACT/BUILD_INFO.json" ]; then
-  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$LAMBDA" <<'PY' || die "контракт продолжения не совпадает с прошлым"
+  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$FITBOOK" <<'PY' || die "контракт продолжения не совпадает с прошлым"
 import json, sys
 info = json.load(open(sys.argv[1]))
-want = {"fitness": sys.argv[2], "pool": sys.argv[3]}
+want = {"fitness": sys.argv[2], "pool": sys.argv[3], "fitness_book": sys.argv[4]}
 bad = [(k, info.get(k), v) for k, v in want.items() if str(info.get(k)) != v]
-if abs(float(info.get("ulcer_lambda", 0)) - float(sys.argv[4])) > 1e-9:
-    bad.append(("ulcer_lambda", info.get("ulcer_lambda"), sys.argv[4]))
 for key, was, now in bad:
     print(f"FATAL: --resume меняет {key}: архив считался при {was!r}, запрошено {now!r}",
           file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
-  log "продолжение: контракт совпадает с прошлым (fitness=$FIT, seeds=$SEEDS, lambda=$LAMBDA)"
+  log "продолжение: контракт совпадает с прошлым (fitness=$FIT на книге $FITBOOK, seeds=$SEEDS)"
 fi
 
 log "контракт: $CONTRACT"
@@ -457,11 +540,13 @@ import json, sys, time, pathlib
 sys.path.insert(0, "scripts")
 from panel_fingerprint import run_stamp
 import alpha_factors.validate as v
+import foundation.universe as u
 
 root = pathlib.Path(".").resolve()
 stamp = run_stamp(root, "$PANEL_DIR")
 meta = {
-    "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "seed_pool": "$SEEDS",
+    "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "fitness_book": "$FITBOOK",
+    "seed_pool": "$SEEDS",
     "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
     "max_in_flight": $PARALLEL, "max_concurrent_dags": $DAGS,
     "redis_port": $PORT, "redis_runtime": "$RUNTIME", "contract_dir": "$CONTRACT",
@@ -475,8 +560,22 @@ meta = {
     # котором считался архив.
     "repo": stamp["repo"],
     "panel": stamp["panel"],
+    # Вселенная и капитал книги входят в приспособленность через потолок веса по обороту
+    # (П-23, пункт 2): недоразмещённое остаётся деньгами без ставки, поэтому величина
+    # капитала двигает F1 и F5. Без записи в паспорт прогон задним числом не связать с той
+    # вселенной, на которой считался архив.
     "constants": {"ALPHA_TURNOVER_PENALTY": v.TURNOVER_PENALTY,
                   "ALPHA_MARTIN_LAMBDA_D": v.MARTIN_LAMBDA_D,
+                  "ALPHA_BOOK_CAPITAL": u.BOOK_CAPITAL_RUB,
+                  "ALPHA_ADV_PARTICIPATION": u.PARTICIPATION,
+                  "ALPHA_MAX_WEIGHT": u.MAX_WEIGHT,
+                  "ALPHA_UNIVERSE_MAX_NAMES": u.MAX_NAMES,
+                  "ALPHA_UNIVERSE_MIN_ADV": u.MIN_ADV_RUB,
+                  "ALPHA_UNIVERSE_ADV_WINDOW": u.ADV_WINDOW,
+                  "ALPHA_UNIVERSE_MIN_HISTORY": u.MIN_HISTORY_BARS,
+                  "ALPHA_UNIVERSE_MIN_TRADED": u.MIN_TRADED_FRAC,
+                  "ALPHA_TK_TOPK": v.TK_TOPK, "ALPHA_TK_NDROP": v.TK_NDROP,
+                  "ALPHA_TK_FEE": v.TK_FEE,
                   "eval_protocol": v.EVAL_PROTOCOL.fingerprint()},
 }
 p = pathlib.Path(sys.argv[1])
@@ -515,34 +614,13 @@ start_redis(){ # $1=port $2=runtime_dir
   log "FATAL: redis :$P не поднялся"; return 1
 }
 
+# Конфиг уже написан внешним вызовом под блокировкой (бронь порта), поэтому здесь его
+# только проверяем: отсутствие означает, что внутренний вызов запустили руками в обход
+# лончера, и тогда порт никем не забронирован.
 mkdir -p "$RUNTIME"
-if [ "$RESUME" != 1 ]; then
-  cat > "$RUNTIME/redis.conf" <<EOF
-port $PORT
-bind 127.0.0.1
-dir $RUNTIME
-dbfilename $NAME.rdb
-# Периодические снимки. С save "" архив жил только в памяти: падение узла или kill -9
-# уносило прогон целиком, и --resume было нечего поднимать. Файлы .rdb в
-# .redis_runtime_exp1* датированы 23 июля, то есть архивы прогонов 24 июля на диск не
-# попали ни разу. 300/100 и 60/10000 дают снимок раз в несколько минут под нагрузкой;
-# программа после обрезки весит ~0.9 МБ, поэтому форк BGSAVE недорогой.
-save 300 100
-save 60 10000
-rdbcompression yes
-rdbchecksum yes
-# Иначе первая же неудачная фоновая запись переводит redis в режим отказа от записей и
-# роняет прогон. Потеря снимка не повод останавливать эволюцию.
-stop-writes-on-bgsave-error no
-appendonly no
-maxmemory-policy noeviction
-daemonize no
-timeout 0
-tcp-keepalive 60
-pidfile $RUNTIME/redis.pid
-logfile $RUNTIME/redis.log
-EOF
-fi
+[ -f "$RUNTIME/redis.conf" ] || write_redis_conf "$PORT"
+CONF_PORT=$(awk '$1=="port"{print $2; exit}' "$RUNTIME/redis.conf")
+[ "$CONF_PORT" = "$PORT" ] || die "$RUNTIME/redis.conf: порт $CONF_PORT, а прогон идёт на $PORT"
 start_redis "$PORT" "$RUNTIME" || die "redis :$PORT не поднялся"
 
 if [ "$RESUME" != 1 ]; then

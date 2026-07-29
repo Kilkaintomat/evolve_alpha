@@ -28,9 +28,10 @@ a column to a wide (begin x secid) frame, transform it, and return the wide fact
   usdrub, ruonia, brent   exogenous context (FX, risk-free rate, oil), same value across names
 
 A name enters the cross-section on a bar only if it is liquid there: median ruble turnover of
-the last 60 bars at least 10 million, at least 250 bars of history, and trading on at least 90%
-of the last 60 bars. Membership is recomputed every bar, so names enter and leave; your factor
-may return NaN for a name and abstain.
+the last 60 bars at least 1 million, at least 250 bars of history, and trading on at least 90%
+of the last 60 bars; of the names that pass, the 50 with the highest turnover are kept.
+Membership is recomputed every bar, so names enter and leave; your factor may return NaN for a
+name and abstain.
 
 OUTPUT
 A wide pandas DataFrame indexed by begin with secid columns (or a (begin, secid) Series): the
@@ -43,9 +44,9 @@ Mechanics: every bar the cross-sectional Spearman correlation (RankIC) between y
 and the beta-residual return of bar t+2 is computed; the daily ICs are averaged with
 exponential recency weights (half-life 252 bars: the last year dominates, the first years
 barely count), divided by their weighted std and annualized (x sqrt(252)). From that skill
-score the harness subtracts 0.005 x the annual gross turnover of the book built from your
-ranking: a ranking that reshuffles daily burns ~0.3-0.6 of fitness, a slow one (rank
-autocorrelation >= 0.9) loses ~0.05. The same regularizer enters every fitness variant, so it
+score the harness subtracts 0.0025 x the annual gross turnover of the book built from your
+ranking: a ranking that reshuffles daily burns ~0.15-0.3 of fitness, a slow one (rank
+autocorrelation >= 0.9) loses ~0.025. The same regularizer enters every fitness variant, so it
 never decides which variant wins.
 
 The target you are graded against is the BETA-RESIDUAL return: the stock's return minus its own
@@ -55,27 +56,35 @@ a one-bar lag. Index exposure earns nothing; stock-specific skill does.
 The book your ranking drives is long-only: it holds the 10 top-ranked names, swaps at most one
 name per bar (sell the worst held once it leaves the top ten, buy the best not-held), enters
 each position with an equal share that then drifts with prices, and pays 3 basis points on
-both sides of every trade. A position is additionally capped at 5% of the name's daily ruble
-turnover, so an illiquid name earns its place in the ranking but not the size. Execution
-follows the ТЗ: the weight decided on bar t is filled at the t+1 close, so the first bar the
-book earns is t+2 -- a signal that dies within a day earns nothing.
+both sides of every trade. A position is additionally capped at min(0.20, 0.05 x ADV / C) of
+the book, where ADV is the name's median daily ruble turnover and C is the book capital,
+1 million rubles: an illiquid name earns its place in the ranking but not the size, and what
+the cap holds back stays in cash earning nothing rather than moving to another name.
+Execution follows the ТЗ: the weight decided on bar t is filled at the t+1 close, so the first
+bar the book earns is t+2 -- a signal that dies within a day earns nothing.
 
 The full metric card (rank_ic, rank_icir, rank_icir_recency, martin_recency,
 signal_turnover_ann, plus the book's net_pnl / sharpe / calmar / mdd and the decay and
 autocorrelation axes) is reported per candidate.
 
-Selection later applies Newey-West t-stat gates on data the fitness never saw, collapses AST
-near-clones, and admits at most ONE member of any correlated family into the final
-library: a copy may sit in today's archive, but it cannot add a second slot at the end.
-Change the mechanism, not the spelling.
+Selection later applies Newey-West t-stat gates on data the fitness never saw and collapses
+AST near-clones before anything is admitted. Every survivor then enters the final library
+with an EQUAL weight, so a family of near-identical formulas does not gain influence by
+being numerous: it dilutes the weight of every genuine mechanism next to it, and the
+crowding is measured and reported. A copy that survives the clone filter therefore costs
+the library rather than helping it. Change the mechanism, not the spelling.
 
-Admission also demands consistency ACROSS TIME: the candidate must not lose money over the
-fitness span as a whole, and the sign of its predictive relation must hold in most calendar
-years. A factor whose whole PnL sits in one episode or one rate regime is rejected at
-selection, however spectacular its headline fitness. Prefer mechanisms with a behavioral or
-structural reason to persist (investor habits, slow information diffusion, microstructure
-frictions) over patterns mined from one market phase; ask of every candidate "why would this
-still work in a year nothing like the last one?".
+Admission reads the ABSOLUTE t-statistic of your daily IC series, corrected for the number of
+programs the run tried, so a steadily inverted relation is admitted and flipped downstream
+exactly like a direct one. What admission does not forgive is a sign that does not hold:
+two conditions carry that, the share of rolling sub-windows whose mean IC keeps the majority
+sign inside the unseen window, and the agreement of the yearly IC sign across the whole span,
+fitted years and unseen years together. A factor whose edge sits in one episode or one rate
+regime fails the second, however spectacular its headline fitness. Book drawdown is measured
+and reported but gates nothing. Prefer mechanisms with a behavioral or structural reason to
+persist (investor habits, slow information diffusion, microstructure frictions) over patterns
+mined from one market phase; ask of every candidate "why would this still work in a year
+nothing like the last one?".
 
 DEPRECATED (saturated families — do not add more)
 These mechanism families already have hundreds of evaluated members; the archive keeps at
@@ -92,10 +101,11 @@ new weights, or a new spelling of ranks over past returns.
 
 DIVERSITY (read this before mutating)
 The archive already overflows with residual-momentum variants; renamed or re-weighted copies
-of the same formula are collapsed at selection by an AST clone filter and correlation
-clustering: whatever fitness a copy shows here, at most one member of its family reaches the
-final library. The selection stage builds a portfolio from mutually independent factors:
-a mediocre factor with a NEW mechanism is worth more than another top-fitness momentum clone.
+of the same formula are collapsed at selection by an AST clone filter, and whatever survives
+it enters the library at an equal weight alongside everything else. A crowded family
+therefore spends the portfolio's budget on one repeated bet instead of adding an
+independent one, and the correlation crowding of the library is measured and reported.
+A mediocre factor with a NEW mechanism is worth more than another top-fitness momentum clone.
 Underexplored directions, pick one and commit to its mechanism:
   * price-volume interplay: OBV-style flow, volume-price correlation, abnormal volume,
     volume-conditioned reversal, VWAP pressure (close vs vwap);
