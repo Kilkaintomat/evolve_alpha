@@ -36,8 +36,9 @@ def stream_metrics(pnl: pd.Series, ruonia_daily: pd.Series | None = None) -> dic
     n = int(len(pnl))
     if n == 0:
         return {k: float("nan") for k in
-                ("net_pnl", "pnl_sum", "cagr", "calmar", "sharpe", "sortino",
-                 "max_drawdown", "ulcer")} | {"days": 0}
+                ("net_pnl", "pnl_sum", "cagr", "calmar", "sharpe", "sharpe_raw",
+                 "sortino", "max_drawdown", "ulcer", "active_frac")} | \
+               {"days": 0, "active_days": 0}
     path = np.concatenate([[1.0], np.cumprod(1.0 + pnl.values)])
     peak = np.maximum.accumulate(path)
     mdd = float((1.0 - path / peak).max())
@@ -53,11 +54,17 @@ def stream_metrics(pnl: pd.Series, ruonia_daily: pd.Series | None = None) -> dic
         "pnl_sum": float(pnl.sum()),
         "cagr": float(path[-1] ** (252.0 / max(len(path), 1)) - 1.0),
         "calmar": float(calmar_from_path(path)),
+        # sharpe: house convention (excess over RUONIA). For mostly-flat
+        # streams it measures cash drag (idle cash earns nothing by project
+        # decision), so sharpe_raw on raw pnl is reported alongside.
         "sharpe": float(sharpe_from_returns(excess.values)),
+        "sharpe_raw": float(sharpe_from_returns(pnl.values)),
         "sortino": sortino,
         "max_drawdown": mdd,
         "ulcer": float(np.sqrt(np.mean(dd ** 2))),
         "days": n,
+        "active_days": int((pnl != 0).sum()),
+        "active_frac": float((pnl != 0).mean()),
     }
 
 

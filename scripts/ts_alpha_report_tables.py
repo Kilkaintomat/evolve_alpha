@@ -76,8 +76,8 @@ def tab_accuracy(run: Path, dst: Path) -> None:
         "значимых биномиальных тестов против 50\\,\\% до и после BH-FDR.}",
         "\\begin{tabular}{llrrrrrr}",
         "\\toprule",
-        "Срез & Сторона & Акций & Медиана acc, \\% & Доля acc$>$50\\,\\% & "
-        "$p<5\\%$ & $p<1\\%$ & FDR-отвергнуто \\\\",
+        "Срез & Сторона & $n$ & acc мед., \\% & acc$>$50\\% & "
+        "$p{<}5\\%$ & $p{<}1\\%$ & FDR \\\\",
         "\\midrule",
     ]
     for which in ("full", "val", "test"):
@@ -102,14 +102,14 @@ def tab_accuracy(run: Path, dst: Path) -> None:
 
 
 def _stock_table(m: pd.DataFrame, which: str) -> str:
-    cols = ["net_pnl", "sharpe", "calmar", "max_drawdown", "sortino", "cagr"]
+    cols = ["net_pnl", "sharpe_raw", "calmar", "max_drawdown", "sortino", "cagr"]
     head = ("PnL & Sh & Cal & MDD & Sor & CAGR")
     lines = [
         "\\begin{small}",
         f"\\begin{{longtable}}{{l rrrrrr rrrrrr}}",
         f"\\caption{{Метрики по акциям, срез: {SLICE_RU[which]}. Слева режим A, "
-        "справа режим B. PnL: конечная точка компаунд-пути; MDD и CAGR в долях; "
-        "Sharpe и Sortino по избытку над RUONIA.}\\\\",
+        "справа режим B. Акции без активности в срезе опущены. PnL: конечная точка компаунд-пути; MDD и CAGR в долях; "
+        "Sharpe здесь сырой (без вычета ставки: поток большую часть времени вне рынка); Sortino по избытку над RUONIA.}\\\\",
         "\\toprule",
         f" & \\multicolumn{{6}}{{c}}{{Режим A}} & \\multicolumn{{6}}{{c}}{{Режим B}} \\\\",
         "\\cmidrule(lr){2-7}\\cmidrule(lr){8-13}",
@@ -123,7 +123,9 @@ def _stock_table(m: pd.DataFrame, which: str) -> str:
     sub = m[m["slice"] == which]
     a = sub[sub["mode"] == "A"].set_index("secid")
     b = sub[sub["mode"] == "B"].set_index("secid")
-    order = a["sharpe"].sort_values(ascending=False).index
+    if "active_days" in a:                      # skip names inactive in the slice
+        a = a[a["active_days"] >= 5]
+    order = a["sharpe_raw"].sort_values(ascending=False).index
     for sid in order:
         ra = a.loc[sid]
         row = [_esc(sid)]
@@ -151,13 +153,12 @@ def tab_degradation(run: Path, dst: Path) -> None:
     m = pd.read_csv(run / "backtest" / "per_stock_metrics.csv")
     lines = [
         "\\begin{table}[H]\\centering\\small",
-        "\\caption{Медианы метрик по акциям: срезы и сравнение per-stock "
-        "против pooled (режим A). Деградация от полного среза к VAL/TEST "
+        "\\caption{Медианы метрик по акциям (режим A, сырой Sharpe): срезы и "
+        "per-stock против pooled. Деградация от полного среза к VAL/TEST "
         "показывает величину переобучения.}",
         "\\begin{tabular}{llrrrrr}",
         "\\toprule",
-        "Вариант & Срез & Медиана Sharpe & Медиана PnL & Медиана MDD & "
-        "Медиана CAGR & Акций \\\\",
+        "Вариант & Срез & Sharpe & PnL & MDD & CAGR & Акций \\\\",
         "\\midrule",
     ]
     for variant in ("per_stock", "pooled"):
@@ -169,7 +170,7 @@ def tab_degradation(run: Path, dst: Path) -> None:
                 continue
             lines.append(
                 f"{_esc(variant)} & {SLICE_RU[which]} & "
-                f"{_fmt(sub['sharpe'].median())} & {_fmt(sub['net_pnl'].median())} & "
+                f"{_fmt(sub['sharpe_raw'].median())} & {_fmt(sub['net_pnl'].median())} & "
                 f"{_fmt(sub['max_drawdown'].median())} & {_fmt(sub['cagr'].median())} & "
                 f"{len(sub)} \\\\")
         lines.append("\\addlinespace")
@@ -185,9 +186,9 @@ def tab_portfolio(run: Path, dst: Path) -> None:
         "(компаунд), Sharpe (избыток над RUONIA), MDD, Calmar. mddew: "
         "основной вариант статьи (ранжирование по минимальной просадке "
         "рукава, фильтр $\\beta>1$, топ-10 на сторону).}",
-        "\\begin{tabular}{llrrrr}",
+        "\\begin{tabular}{llrrrrrr}",
         "\\toprule",
-        "Вариант & Срез & PnL & Sharpe & MDD & Calmar \\\\",
+        "Вариант & Срез & PnL & Sharpe & Sharpe$_{\\text{изб}}$ & MDD & Calmar & Актив \\\\",
         "\\midrule",
     ]
     order = ["mddew", "sharpe_ranked", "no_beta_filter", "both_directions"]
@@ -200,18 +201,25 @@ def tab_portfolio(run: Path, dst: Path) -> None:
                 continue
             lines.append(
                 f"{_esc(name)} & {SLICE_RU[which]} & {_fmt(card['net_pnl'])} & "
-                f"{_fmt(card['sharpe'])} & {_fmt(card['max_drawdown'])} & "
-                f"{_fmt(card['calmar'])} \\\\")
+                f"{_fmt(card.get('sharpe_raw'))} & {_fmt(card['sharpe'])} & "
+                f"{_fmt(card['max_drawdown'])} & "
+                f"{_fmt(card['calmar'])} & {_fmt(card.get('active_frac'), pct=True, digits=0)}\\,\\% \\\\")
         lines.append("\\addlinespace")
     for bench in ("mcftrr", "universe_ew", "ruonia"):
         for which in ("full", "val", "test"):
             card = cards.get("benchmarks", {}).get(which, {}).get(bench, {})
             if not card:
                 continue
+            if bench == "ruonia":           # a rate path, not a strategy
+                lines.append(
+                    f"{_esc(bench)} & {SLICE_RU[which]} & {_fmt(card['net_pnl'])} & "
+                    f"-- & -- & {_fmt(card['max_drawdown'])} & -- & -- \\\\")
+                continue
             lines.append(
                 f"{_esc(bench)} & {SLICE_RU[which]} & {_fmt(card['net_pnl'])} & "
-                f"{_fmt(card['sharpe'])} & {_fmt(card['max_drawdown'])} & "
-                f"{_fmt(card['calmar'])} \\\\")
+                f"{_fmt(card.get('sharpe_raw'))} & {_fmt(card['sharpe'])} & "
+                f"{_fmt(card['max_drawdown'])} & "
+                f"{_fmt(card['calmar'])} & -- \\\\")
         lines.append("\\addlinespace")
     lines += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
 
@@ -219,9 +227,9 @@ def tab_portfolio(run: Path, dst: Path) -> None:
     lines += [
         "\\begin{table}[H]\\centering\\small",
         "\\caption{Декомпозиция портфеля mddew на ноги (весь период).}",
-        "\\begin{tabular}{lrrrr}",
+        "\\begin{tabular}{lrrrrr}",
         "\\toprule",
-        "Нога & PnL & Sharpe & MDD & Calmar \\\\",
+        "Нога & PnL & Sharpe & Sharpe$_{\\text{изб}}$ & MDD & Calmar \\\\",
         "\\midrule",
     ]
     for leg, leg_ru in (("combined", "портфель"), ("long", "лонг"),
@@ -229,7 +237,8 @@ def tab_portfolio(run: Path, dst: Path) -> None:
         card = cards.get("mddew", {}).get("full", {}).get(leg, {})
         if card:
             lines.append(
-                f"{leg_ru} & {_fmt(card['net_pnl'])} & {_fmt(card['sharpe'])} & "
+                f"{leg_ru} & {_fmt(card['net_pnl'])} & {_fmt(card.get('sharpe_raw'))} & "
+                f"{_fmt(card['sharpe'])} & "
                 f"{_fmt(card['max_drawdown'])} & {_fmt(card['calmar'])} \\\\")
     lines += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
     (dst / "gen" / "tab_portfolio.tex").write_text("\n".join(lines))

@@ -1,0 +1,17 @@
+\begin{table}[H]\centering\small
+\caption{Медианы метрик по акциям (режим A, сырой Sharpe): срезы и per-stock против pooled. Деградация от полного среза к VAL/TEST показывает величину переобучения.}
+\begin{tabular}{llrrrrr}
+\toprule
+Вариант & Срез & Sharpe & PnL & MDD & CAGR & Акций \\
+\midrule
+per\_stock & весь период & 0.12 & 0.03 & 0.55 & 0.00 & 69 \\
+per\_stock & VAL 2023--2024 & -0.46 & 0.00 & 0.30 & 0.00 & 69 \\
+per\_stock & TEST 2025--2026 & -0.28 & 0.00 & 0.22 & 0.00 & 69 \\
+\addlinespace
+pooled & весь период & -0.02 & -0.34 & 0.68 & -0.03 & 67 \\
+pooled & VAL 2023--2024 & 0.06 & 0.00 & 0.30 & 0.00 & 67 \\
+pooled & TEST 2025--2026 & -0.37 & -0.01 & 0.24 & -0.01 & 67 \\
+\addlinespace
+\bottomrule
+\end{tabular}
+\end{table}
