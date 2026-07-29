@@ -1,0 +1,13 @@
+\begin{table}[H]\centering\small
+\caption{Deflated Sharpe Ratio лучшей конфигурации на срезе при $N$ испытаний = все конфигурации бенча (Bailey--Lopez de Prado). DSR $< 0.95$: Sharpe не отличим от нуля после поправки на отбор.}
+\label{tab:bench-dsr}
+\begin{tabular}{llrrr}
+\toprule
+Срез & Лучшая конфигурация & Sharpe & $N$ & DSR \\
+\midrule
+весь период & \code{lgbm\_w504} & 0.93 & 36 & 0.925 \\
+VAL 2023--2024 & \code{catboost\_w756} & -0.45 & 36 & 0.003 \\
+TEST 2025--2026 & \code{gru\_w756} & 1.04 & 36 & 0.189 \\
+\bottomrule
+\end{tabular}
+\end{table}

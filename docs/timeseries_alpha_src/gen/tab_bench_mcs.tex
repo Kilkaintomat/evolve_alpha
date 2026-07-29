@@ -1,0 +1,20 @@
+\begin{table}[H]\centering\small
+\caption{Model Confidence Set (Hansen--Lunde--Nason, t-max, блочный бутстрап 21 бар, 1000 репликаций) по равновзвешенным дневным pnl-потокам конфигураций: верх рейтинга по MCS p-value. В множество уровня 75\,\% входят конфигурации с $p \ge 0.25$.}
+\label{tab:bench-mcs}
+\begin{tabular}{lrlr}
+\toprule
+конфигурация (VAL 2023--2024) & $p$ & конфигурация (TEST 2025--2026) & $p$ \\
+\midrule
+\code{catboost\_w756} & 1.00 & \code{gru\_w756} & 1.00 \\
+\code{catboost\_w252} & 1.00 & \code{rf\_w252} & 1.00 \\
+\code{catboost\_w1008} & 1.00 & \code{logreg\_w504} & 1.00 \\
+\code{lgbm\_w252} & 1.00 & \code{lgbm\_w252} & 1.00 \\
+\code{logreg\_expanding} & 1.00 & \code{gru\_w504} & 1.00 \\
+\code{logreg\_w504} & 1.00 & \code{logreg\_w252} & 1.00 \\
+\code{logreg\_w252} & 1.00 & \code{xgb\_w252} & 1.00 \\
+\code{lgbm\_w1008} & 1.00 & \code{logreg\_expanding} & 1.00 \\
+\code{rf\_w504} & 1.00 & \code{alstm\_w504} & 1.00 \\
+\code{alstm\_w504} & 1.00 & \code{gru\_w252} & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
