@@ -41,6 +41,7 @@ from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.market_series import market_return
 from foundation.universe import liquid_mask
 from factor_portfolio import ls_frictions as fr
+from factor_research.ic_metrics import rolling_beta
 
 CAP = float(os.environ.get("ALPHA_B2_CAP", "0.20"))            # потолок веса на имя
 FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 1e4     # комиссия за сторону
@@ -74,8 +75,9 @@ def shrink_beta(ret: pd.DataFrame, mkt: pd.Series, *,
     """
     mkt = mkt.reindex(ret.index).fillna(0.0)
     var_m = mkt.rolling(window, min_periods=min_periods).var()
-    cov = ret.rolling(window, min_periods=min_periods).cov(mkt)
-    beta_hat = cov.div(var_m.where(var_m > 0), axis=0)
+    # Бета по общим барам: у имени с пропуском ковариация и дисперсия иначе считались бы по
+    # разным подвыборкам и оценка смещалась бы на (n_рынок - 1) / (n_общих - 1).
+    beta_hat = rolling_beta(ret, mkt, window, min_periods)
 
     # Дисперсия оценки МНК: sigma2_resid / (T * var(mkt)). Остаточную дисперсию берём как
     # var(ret) * (1 - rho^2) на том же окне.

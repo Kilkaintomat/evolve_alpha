@@ -40,15 +40,38 @@ def residualize_returns(returns: pd.DataFrame, market: pd.Series, *, window_bars
 
     Raw returns are clipped to +-ret_cap first so a corporate-action data glitch (e.g. a
     mishandled reverse split) cannot blow up the rolling beta and the residual.
+
+    The beta of a name is estimated on the bars where the name itself traded: taking the
+    covariance over the common bars and the variance over every bar of the market scales the
+    slope by (n_market - 1) / (n_common - 1), so a halted or newly listed name would get a
+    residual target that is not its own.
     """
     if ret_cap is not None:
         returns = returns.clip(-ret_cap, ret_cap)
     market = market.reindex(returns.index)
     mp = max(20, window_bars // 2)
-    cov = returns.rolling(window_bars, min_periods=mp).cov(market)
-    var = market.rolling(window_bars, min_periods=mp).var()
-    beta = cov.div(var, axis=0)
+    beta = rolling_beta(returns, market, window_bars, mp)
     return returns.sub(beta.shift(1).mul(market, axis=0))
+
+
+def rolling_beta(returns: pd.DataFrame, market: pd.Series, window_bars: int,
+                 min_periods: int) -> pd.DataFrame:
+    """Скользящая бета имени к рынку по барам, где имя торговало.
+
+    Моменты считаются суммами по общей маске, поэтому числитель и знаменатель берут одно и
+    то же подмножество баров. Возвращается величина БЕЗ лага: сдвиг на бар делает вызывающая
+    сторона, потому что резидуализация и книга применяют его в разных местах.
+    """
+    mkt = pd.DataFrame({c: market for c in returns.columns}, index=returns.index)
+    both = returns.notna() & mkt.notna()
+    ym, xm = returns.where(both), mkt.where(both)
+    n = both.rolling(window_bars, min_periods=1).sum()
+    nz = n.where(n > 0)
+    sx = xm.rolling(window_bars, min_periods=1).sum()
+    sy = ym.rolling(window_bars, min_periods=1).sum()
+    cov = (xm * ym).rolling(window_bars, min_periods=1).sum() - sx * sy / nz
+    var = (xm * xm).rolling(window_bars, min_periods=1).sum() - sx * sx / nz
+    return (cov / var.where(var > 0)).where(n >= min_periods)
 
 
 def ic_series(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *, method: str = "spearman") -> pd.Series:
