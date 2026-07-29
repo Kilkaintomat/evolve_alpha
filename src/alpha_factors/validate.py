@@ -44,7 +44,7 @@ from foundation.behavior_axes import to_uniform
 from factor_portfolio.topk_sim import simulate_topk_dropout
 from factor_portfolio.beta_neutral import simulate_beta_neutral
 from factor_research.ic_metrics import (residualize_returns, ic_report, ic_series, _xs_corr,
-                                        rolling_beta as _rolling_beta)
+                                        shrunk_beta as _shrunk_beta)
 
 COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
 # Point-in-time universe (2026-07-24 leak fix). A causal factor ABSTAINS (NaN) on a name
@@ -176,6 +176,8 @@ def _sentinels() -> dict[str, float]:
         "b2_net_pnl": SENTINEL, "b2_mdd": 1.0, "b2_realized_beta": SENTINEL,
         "b2_turnover_ann": 0.0, "b2_realized_beta_tstat": SENTINEL,
         "b2_martin_recency": SENTINEL, "b2_ok": 0.0,
+        "b2_long_excess": SENTINEL, "b2_short_excess": SENTINEL,
+        "b2_signal_retention": 0.0,
         "fitness_book": 2.0 if FITNESS_BOOK == "b2" else 1.0,
     })
     return out
@@ -239,7 +241,9 @@ def _style_max_corr(factor: pd.DataFrame, panel: pd.DataFrame,
             "momentum": px.shift(21) / px.shift(252) - 1.0,
             "reversal": -(px / px.shift(21) - 1.0),
             "volatility": ret_wide.rolling(21, min_periods=10).std(),
-            "beta": _rolling_beta(ret_wide, mkt, 250, 125),
+            # та же оценка беты, что у цели предсказания и у книги B2: стилевой якорь
+            # обязан быть той же величиной, иначе ось ниш меряет не то
+            "beta": _shrunk_beta(ret_wide, mkt, window_bars=250, min_periods=125),
             "liquidity": (ret_wide.abs() / value.where(value > 0))
                          .rolling(21, min_periods=10).mean(),
         }
@@ -498,6 +502,11 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                 "b2_realized_beta_tstat": float(b2.metrics["realized_beta_tstat"]),
                 "b2_turnover_ann": float(b2.metrics["turnover_ann"]),
                 "b2_martin_recency": b2_martin,
+                # вклад ног за вычетом их рыночной части: односторонняя альфа видна
+                # расхождением знаков, а симметричный гросс книги навязан конструкцией
+                "b2_long_excess": float(b2.metrics["long_excess_ann"]),
+                "b2_short_excess": float(b2.metrics["short_excess_ann"]),
+                "b2_signal_retention": float(b2.metrics["signal_retention"]),
                 "b2_ok": 1.0,
             }
         except Exception:  # noqa: BLE001 - вторая книга не должна ронять кандидата
@@ -509,7 +518,8 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             b2_card = {"b2_net_pnl": SENTINEL, "b2_sharpe": SENTINEL, "b2_mdd": 1.0,
                        "b2_realized_beta": SENTINEL, "b2_realized_beta_tstat": SENTINEL,
                        "b2_turnover_ann": 0.0, "b2_martin_recency": SENTINEL,
-                       "b2_ok": 0.0}
+                       "b2_long_excess": SENTINEL, "b2_short_excess": SENTINEL,
+                       "b2_signal_retention": 0.0, "b2_ok": 0.0}
             # Если приспособленность берёт числа именно из этой книги, посчитать её нечем.
             # Возвращать заглушку по одному полю и валидную оценку по остальным значило бы
             # пустить кандидата в архив с приспособленностью, которой не существует.

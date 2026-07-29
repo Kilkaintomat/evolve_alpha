@@ -49,9 +49,57 @@ def residualize_returns(returns: pd.DataFrame, market: pd.Series, *, window_bars
     if ret_cap is not None:
         returns = returns.clip(-ret_cap, ret_cap)
     market = market.reindex(returns.index)
-    mp = max(20, window_bars // 2)
-    beta = rolling_beta(returns, market, window_bars, mp)
+    beta = shrunk_beta(returns, market, window_bars=window_bars, ret_cap=None)
     return returns.sub(beta.shift(1).mul(market, axis=0))
+
+
+def shrunk_beta(returns: pd.DataFrame, market: pd.Series, *, window_bars: int = 250,
+                min_periods: int | None = None, ret_cap: float | None = 1.0,
+                shrink: bool = True) -> pd.DataFrame:
+    """ЕДИНСТВЕННАЯ оценка беты в контуре. Возвращается БЕЗ лага.
+
+    До 2026-07-29 бет было две. Цель предсказания резидуализировалась сырой оценкой МНК на
+    обрезанных доходностях, а книга B2 нейтрализовалась оценкой со сжатием Вашичека на
+    необрезанных. Книга гасила не ту бету, против которой оценивался фактор: в резидуале
+    цели оставалась рыночная часть, которую книга не хеджировала, и наоборот. Обе меры
+    гигиены нужны и обе теперь применяются в одном месте:
+
+      обрезка доходностей до +-ret_cap  одна ошибка корпоративного действия иначе портит
+                                        окно на 250 баров (приложение А.2);
+      сжатие Вашичека к среднему по     оценка по 250 барам на полусотне имён шумная, а
+      кросс-секции                      ошибка нейтрализации пропорциональна ошибке беты
+                                        (приложение А.3, шаг 0').
+
+    Вес оценки w_i = sigma2_cs / (sigma2_cs + sigma2_i), где sigma2_i выборочная дисперсия
+    самой оценки для имени i, а sigma2_cs дисперсия оценок по кросс-секции: чем шумнее
+    оценка отдельного имени, тем сильнее она притягивается к среднему.
+
+    Лаг ставит вызывающая сторона: резидуализация применяет бету к доходности следующего
+    бара, книга к весам того же бара, и совмещать эти два места нельзя.
+    """
+    if ret_cap is not None:
+        returns = returns.clip(-ret_cap, ret_cap)
+    market = market.reindex(returns.index)
+    mp = min_periods if min_periods is not None else max(20, window_bars // 2)
+    beta_hat = rolling_beta(returns, market, window_bars, mp)
+    if not shrink:
+        return beta_hat
+
+    # Дисперсия оценки МНК: sigma2_resid / (T * var(mkt)). Остаточную дисперсию берём как
+    # var(ret) * (1 - rho^2) на том же окне.
+    var_m = market.rolling(window_bars, min_periods=mp).var()
+    var_r = returns.rolling(window_bars, min_periods=mp).var()
+    corr = returns.rolling(window_bars, min_periods=mp).corr(market)
+    resid_var = var_r * (1.0 - corr.pow(2)).clip(lower=0.0)
+    var_beta = resid_var.div((var_m * float(window_bars)).where(var_m > 0), axis=0)
+
+    mean_cs = beta_hat.mean(axis=1)
+    var_cs = beta_hat.var(axis=1)
+    w = var_cs.to_numpy()[:, None] / (var_cs.to_numpy()[:, None] + var_beta.to_numpy())
+    w = np.clip(np.nan_to_num(w, nan=0.0), 0.0, 1.0)
+    shrunk = w * beta_hat.to_numpy() + (1.0 - w) * mean_cs.to_numpy()[:, None]
+    return pd.DataFrame(shrunk, index=returns.index,
+                        columns=returns.columns).where(beta_hat.notna())
 
 
 def rolling_beta(returns: pd.DataFrame, market: pd.Series, window_bars: int,

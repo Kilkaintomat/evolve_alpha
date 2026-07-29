@@ -266,6 +266,24 @@ specs:
     is_primary: false
     higher_is_better: true
     include_in_prompts: false
+  b2_long_excess:
+    description: "Annualized return of the B2 long leg net of its own market exposure. Paired with b2_short_excess it shows whether the factor's edge is one-sided: the book holds a symmetric 0.5/0.5 gross by construction, so a factor with no view on its bottom tail is forced into a leg it cannot inform"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: false
+  b2_short_excess:
+    description: "Annualized return of the B2 short leg net of its own market exposure; see b2_long_excess"
+    decimals: 4
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: false
+  b2_signal_retention:
+    description: "Share of the ranking's conviction vector surviving the projection onto beta-neutrality (norm ratio). Low values mean the factor was mostly a bet on beta and the book is trading the noise that remained"
+    decimals: 3
+    is_primary: false
+    higher_is_better: true
+    include_in_prompts: false
   b2_ok:
     description: "1 when the beta-neutral book B2 was actually built for this candidate, 0 when its construction failed. A failed B2 gets sentinel values rather than plausible ones, so a broken candidate is never counted alongside an honestly losing one"
     decimals: 0

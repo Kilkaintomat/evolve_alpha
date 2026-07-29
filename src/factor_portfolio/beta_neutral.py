@@ -24,10 +24,19 @@
   7.  проверка постфактум: реализованная бета книги измеряется регрессией её дневной
       доходности на рыночную и должна быть статистически неотличима от нуля;
   8.  исполнение и издержки: решение по закрытию t, исполнение по закрытию t+1, комиссия
-      3 базисных пункта с оборота обеих сторон, короткая позиция платит RUONIA плюс спред
-      2% годовых на свою рыночную стоимость и полный дивиденд кредитору. Результат
-      приводится в двух конвенциях возврата выручки от продажи в короткую: разница между
-      ними превышала единицу по Sharpe, поэтому решение принимается по консервативной.
+      3 базисных пункта с оборота обеих сторон и БОЛЬШЕ НИЧЕГО (решение пользователя
+      2026-07-29). Заём короткой ноги по RUONIA плюс спред и разница дивиденда в пользу
+      кредитора из ряда убраны, поэтому конвенция возврата выручки от продажи в короткую
+      больше ни на что не влияет и net_rebate равен net. Отклонение от приложения А.3
+      постановки задачи осознанное.
+
+Замер 2026-07-29, окно обучения, 60 факторов пула, медиана годовых ставок: валовой ряд
++0.47%, комиссия -6.09%, дивиденд -0.40%, заём -1.01% (оверлей) или -5.26% (против
+депозита). Комиссия доминирует, потому что оборот книги 195-203 в год: веса решаются
+заново каждый бар из полного вектора рангов, и торгуется вся разница. У книги B1 тормоз
+встроен в механику (не более n_drop смен состава за бар), у B2 его нет вовсе, поэтому
+книги различаются не только нейтрализацией. Отношение решает всё: книга зарабатывает
+0.33 базисного пункта на единицу оборота и платит 3.0.
 """
 from __future__ import annotations
 
@@ -40,14 +49,18 @@ import pandas as pd
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.market_series import market_return
 from foundation.universe import liquid_mask
-from factor_portfolio import ls_frictions as fr
-from factor_research.ic_metrics import rolling_beta
+from factor_research.ic_metrics import shrunk_beta
 
 CAP = float(os.environ.get("ALPHA_B2_CAP", "0.20"))            # потолок веса на имя
 FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 1e4     # комиссия за сторону
 MAX_PASSES = int(os.environ.get("ALPHA_B2_MAX_PASSES", "10"))
 TOL = float(os.environ.get("ALPHA_B2_TOL", "1e-6"))
 MIN_BETA_BARS = int(os.environ.get("ALPHA_B2_MIN_BETA_BARS", "125"))
+# Состав книги: k имён с каждой стороны, за бар меняется не более n_drop с каждой.
+# Та же механика, что у B1 (k=10, n_drop=1), поэтому книги различаются ровно одним:
+# короткой ногой и нейтрализацией. Значения объявлены до прогонов и пишутся в паспорт.
+TOP_K = int(os.environ.get("ALPHA_B2_TOPK", "10"))
+N_DROP = int(os.environ.get("ALPHA_B2_NDROP", "1"))
 
 
 @dataclass
@@ -64,35 +77,14 @@ class BetaNeutralResult:
 def shrink_beta(ret: pd.DataFrame, mkt: pd.Series, *,
                 window: int = EVAL_PROTOCOL.beta_window_bars,
                 min_periods: int = MIN_BETA_BARS) -> pd.DataFrame:
-    """Шаг 0': оценка беты по 250 барам со сжатием к среднему по кросс-секции (Вашичек).
+    """Шаг 0': та же оценка беты, что и у цели предсказания, с лагом в один бар.
 
-    Вес оценки w_i = sigma2_cs / (sigma2_cs + sigma2_i), где sigma2_i выборочная дисперсия
-    самой оценки для имени i, а sigma2_cs дисперсия оценок по кросс-секции. Чем шумнее
-    оценка отдельного имени, тем сильнее она притягивается к среднему.
-
-    Бета применяется с лагом в один бар (как в резидуализации), поэтому в момент решения
-    она уже известна.
+    Тонкая обёртка над ic_metrics.shrunk_beta. Собственной реализации здесь больше нет:
+    книга обязана гасить ровно ту бету, против которой оценивается фактор, иначе в
+    резидуале цели остаётся рыночная часть, которую книга не хеджирует. Обрезка доходностей
+    и сжатие Вашичека живут внутри общей функции.
     """
-    mkt = mkt.reindex(ret.index).fillna(0.0)
-    var_m = mkt.rolling(window, min_periods=min_periods).var()
-    # Бета по общим барам: у имени с пропуском ковариация и дисперсия иначе считались бы по
-    # разным подвыборкам и оценка смещалась бы на (n_рынок - 1) / (n_общих - 1).
-    beta_hat = rolling_beta(ret, mkt, window, min_periods)
-
-    # Дисперсия оценки МНК: sigma2_resid / (T * var(mkt)). Остаточную дисперсию берём как
-    # var(ret) * (1 - rho^2) на том же окне.
-    var_r = ret.rolling(window, min_periods=min_periods).var()
-    corr = ret.rolling(window, min_periods=min_periods).corr(mkt)
-    resid_var = var_r * (1.0 - corr.pow(2)).clip(lower=0.0)
-    var_beta = resid_var.div((var_m * float(window)).where(var_m > 0), axis=0)
-
-    mean_cs = beta_hat.mean(axis=1)
-    var_cs = beta_hat.var(axis=1)
-    w = var_cs.to_numpy()[:, None] / (var_cs.to_numpy()[:, None] + var_beta.to_numpy())
-    w = np.clip(np.nan_to_num(w, nan=0.0), 0.0, 1.0)
-    shrunk = w * beta_hat.to_numpy() + (1.0 - w) * mean_cs.to_numpy()[:, None]
-    out = pd.DataFrame(shrunk, index=ret.index, columns=ret.columns)
-    return out.where(beta_hat.notna()).shift(1)
+    return shrunk_beta(ret, mkt, window_bars=window, min_periods=min_periods).shift(1)
 
 
 def _project(s: np.ndarray, beta: np.ndarray) -> np.ndarray:
@@ -142,10 +134,85 @@ def target_weights(factor_row: np.ndarray, beta_row: np.ndarray) -> tuple[np.nda
     return w, ok
 
 
+def membership_weights(longs, shorts, beta_row: np.ndarray,
+                       n_names: int) -> tuple[np.ndarray, bool, float]:
+    """Веса ВНУТРИ выбранного состава: (веса, сошлось ли, доля выжившего сигнала).
+
+    Состав уже отобран хвостами ранжирования, поэтому мнение выражается знаком: +1 у
+    длинных, -1 у коротких. Дальше те же шаги 2-6 приложения А.3, что и у полного ранга.
+
+    Доля выжившего сигнала это отношение нормы вектора после проекции к норме до неё.
+    Величина нужна отдельным полем: книга нормируется на гросс 1 независимо от того,
+    сколько мнения пережило нейтрализацию, поэтому фактор, который был в основном ставкой
+    на бету, получает полный размер на шумовом остатке. Гросс мы не масштабируем, иначе
+    факторы стали бы несопоставимы по риску, но доля записывается и попадает в отчёт.
+    """
+    idx = np.fromiter(sorted(set(longs) | set(shorts)), dtype=int)
+    w = np.zeros(n_names, dtype=float)
+    if idx.size < 4 or not np.isfinite(beta_row[idx]).all():
+        return w, False, 0.0
+    s = np.where(np.isin(idx, np.fromiter(longs, dtype=int, count=len(longs))), 1.0, -1.0)
+    s = s - s.mean()
+    n0 = float(np.linalg.norm(s))
+    b = beta_row[idx]
+    retention = float(np.linalg.norm(_project(s, b)) / n0) if n0 > 0 else 0.0
+
+    # Порядок шагов: проекция, потолок, нормировка. Прежний порядок (проекция, нормировка,
+    # потолок) зацикливался: нормировка на гросс 1 после обрезки поднимала веса обратно и
+    # снова упиралась в потолок, поэтому 26% ребалансов не сходились за десять проходов. А
+    # несошедшийся ребаланс означал, что состав книги уже обновлён, а веса нет, то есть
+    # позиции переставали соответствовать составу. Теперь нормировка идёт последней, и
+    # завершающая проекция ставит нейтральность точно; потолок при 20 именах и гроссе 1
+    # (средний вес 0.05 против потолка 0.20) связывает редко, а его остаточное нарушение
+    # записывается полем cap_violation.
+    x = s
+    for _ in range(MAX_PASSES):
+        x = _project(x, b)
+        if np.abs(x).sum() < 1e-12:
+            break
+        capped = np.clip(x, -CAP * np.abs(x).sum(), CAP * np.abs(x).sum())
+        if np.allclose(capped, x, atol=1e-15):
+            break
+        x = capped
+    x = _project(x, b)
+    gross = np.abs(x).sum()
+    if gross < 1e-12:
+        return w, False, retention
+    x = x / gross
+    ok = abs(float(b @ x)) < TOL and abs(float(x.sum())) < TOL
+    w[idx] = x
+    return w, ok, retention
+
+
 def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
                           sim_start=None, sim_stop=None,
-                          borrow_spread: float = fr.BORROW_SPREAD) -> BetaNeutralResult:
-    """Книга B2 по приложению А.3, обе конвенции возврата выручки от шорта."""
+                          top_k: int = TOP_K, n_drop: int = N_DROP) -> BetaNeutralResult:
+    """Книга B2: хвосты top-k/bottom-k с drop-n, ребаланс только при смене состава.
+
+    До 2026-07-29 книга решала веса заново КАЖДЫЙ бар из полного вектора центрированных
+    рангов и торговала всю разницу. Оборот выходил 195-203 в год при гроссе 1.0, то есть
+    каждый бар переставлялось 80% книги по модулю, и комиссия съедала валовой ряд в
+    тринадцать раз. Замер на 40 факторах пула, окно обучения, годовые ставки:
+
+        конструкция              оборот  валовой  комиссия  чистый  в плюсе  лучший
+        полный ранг каждый бар    195    +0.79%    5.86%    -5.66%    10%    +4.85%
+        хвосты 10/10 + drop-1      57    -0.75%    1.70%    -2.20%    25%    +8.84%
+        хвосты 5/5  + drop-1      139    +0.05%    4.16%    -4.30%    10%    +4.30%
+
+    Хвосты 5/5 проигрывают десятке: одно имя это 20% ноги против 10%, а состав верхней
+    пятёрки нестабильнее, поэтому смена идёт почти каждый бар и оборот вырастает вдвое.
+    У лучшего фактора пула при 10/10 годовой Sharpe 1.19 и +115% за окно обучения, то есть
+    на спреде книга зарабатывает, когда оборот под контролем.
+
+    Механика теперь та же, что у книги B1, и различие между книгами сведено к одному:
+    короткая нога плюс нейтрализация. Держим k имён с каждой стороны, за бар меняем не
+    более n_drop с каждой, веса пересчитываем ТОЛЬКО при смене состава, между сменами
+    книга дрейфует вместе с ценами. Оборот считается против дрейфующей книги, а не против
+    прошлой цели, поэтому комиссия не завышается движением цен.
+
+    Лаг тот же, что у B1: решение принимается по закрытию бара t, сделка проходит по
+    закрытию t+1, первая заработанная доходность приходится на t+2.
+    """
     ret = panel["ret"].unstack("secid")
     mkt = market_return(panel).reindex(ret.index).fillna(0.0)
     universe = liquid_mask(panel).reindex(index=ret.index, columns=ret.columns,
@@ -153,37 +220,132 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     factor = factor.reindex(index=ret.index, columns=ret.columns).where(universe)
     beta = shrink_beta(ret, mkt).where(universe)
 
-    rows, unconverged = [], 0
-    f_a, b_a = factor.to_numpy(dtype=float), beta.to_numpy(dtype=float)
-    for i in range(len(ret.index)):
-        w, ok = target_weights(f_a[i], b_a[i])
-        if not ok:
-            # шаг 6: бар помечается, книга на нём не перестраивается
-            unconverged += 1
-            w = rows[-1] if rows else np.zeros(ret.shape[1])
-        rows.append(w)
+    f_a = factor.to_numpy(dtype=float)
+    b_a = beta.to_numpy(dtype=float)
+    r_a = np.nan_to_num(ret.to_numpy(dtype=float), nan=0.0)
+    n_bars, n_names = ret.shape
+    # Счёт бара t торгуется на баре t+1: тот же сдвиг, что score_wide = factor.shift(1)
+    # в книге B1. Первая заработанная доходность приходится на t+2.
+    lag = max(EVAL_PROTOCOL.exec_lag_bars - 1, 1)
+
+    held_l: set[int] = set()
+    held_s: set[int] = set()
+    cur = np.zeros(n_names, dtype=float)
+    rows = np.zeros((n_bars, n_names), dtype=float)
+    gross_path = np.zeros(n_bars)
+    turn_path = np.zeros(n_bars)
+    # Вклад каждой ноги отдельно. Книга держит гросс 0.5 в каждую сторону НАВЯЗАННО, а не
+    # по измеренному спреду, поэтому фактор с односторонней альфой обязан взять ногу, у
+    # которой мнения нет. Замер на пуле: длинная нога даёт +3.98% годовых сверх своей
+    # рыночной части у 98% факторов, короткая -4.82% у 98%, то есть нижний дециль по этим
+    # формулам на МосБирже обгонял рынок. Без разложения по ногам это неразличимо.
+    long_path = np.zeros(n_bars)
+    short_path = np.zeros(n_bars)
+    gl_path = np.zeros(n_bars)
+    gs_path = np.zeros(n_bars)
+    retentions: list[float] = []
+    unconverged = 0
+    n_rebalances = 0
+    cap_hit = 0
+    purged = 0
+
+    for i in range(n_bars):
+        if i:
+            # дрейф: позиции едут вместе с ценами, капитал меняется на PnL книги
+            w_long = np.where(cur > 0.0, cur, 0.0)
+            w_short = np.where(cur < 0.0, cur, 0.0)
+            long_path[i] = float((w_long * r_a[i]).sum())
+            short_path[i] = float((w_short * r_a[i]).sum())
+            gl_path[i] = float(w_long.sum())
+            gs_path[i] = float(-w_short.sum())
+            pnl = long_path[i] + short_path[i]
+            gross_path[i] = pnl
+            equity = 1.0 + pnl
+            cur = (cur * (1.0 + r_a[i]) / equity) if abs(equity) > 1e-9 else cur
+
+        j = i - lag
+        if j >= 0:
+            s = f_a[j]
+            live = np.isfinite(s) & np.isfinite(b_a[i])
+            # Шаг 0 приложения А.3: имя остаётся в книге, только пока у него ЕСТЬ оценка
+            # беты и оно живо во вселенной. Потеря оценки это принудительный выход, а не
+            # повод пропустить ребаланс: раньше такой бар возвращал отказ, состав уже был
+            # обновлён, а веса нет, и позиции переставали соответствовать составу (26%
+            # ребалансов на пуле). Позиция без беты не может быть нейтрализована, поэтому
+            # она закрывается.
+            forced = [x for x in (held_l | held_s) if not np.isfinite(b_a[i][x])]
+            if forced:
+                held_l.difference_update(forced)
+                held_s.difference_update(forced)
+                purged += len(forced)
+            cand = np.flatnonzero(live)
+            if cand.size >= 2 * top_k + 2:
+                order = cand[np.argsort(-s[cand])]
+                top = set(order[:top_k].tolist())
+                bot = set(order[-top_k:].tolist())
+                # имя держим, пока оно не покинуло свой хвост; за бар выводим не более
+                # n_drop с каждой стороны, худшее из выпавших первым
+                out_l = sorted((x for x in held_l if x not in top), key=lambda x: s[x])[:n_drop]
+                out_s = sorted((x for x in held_s if x not in bot), key=lambda x: -s[x])[:n_drop]
+                held_l.difference_update(out_l)
+                held_s.difference_update(out_s)
+                before = (len(held_l), len(held_s))
+                for x in order:
+                    if len(held_l) >= top_k:
+                        break
+                    if x in top and x not in held_l and x not in held_s:
+                        held_l.add(int(x))
+                for x in order[::-1]:
+                    if len(held_s) >= top_k:
+                        break
+                    if x in bot and x not in held_s and x not in held_l:
+                        held_s.add(int(x))
+                changed = (bool(out_l or out_s) or bool(forced)
+                           or (len(held_l), len(held_s)) != before)
+                if changed and held_l and held_s:
+                    tgt, ok, retention = membership_weights(held_l, held_s, b_a[i], n_names)
+                    if np.abs(tgt).sum() > 1e-12:
+                        # Ребаланс применяется всегда: состав уже обновлён, и пропуск
+                        # перестановки оставил бы позиции не соответствующими составу.
+                        # Шаг 6 приложения А.3 (бар помечается) реализован как СЧЁТЧИК:
+                        # нейтральность проверяется постфактум шагом 7.
+                        turn_path[i] = float(np.abs(tgt - cur).sum())
+                        cur = tgt
+                        retentions.append(retention)
+                        n_rebalances += 1
+                        cap_hit += int(np.abs(tgt).max() > CAP + 1e-9)
+                    if not ok:
+                        unconverged += 1
+        rows[i] = cur
+
     weights = pd.DataFrame(rows, index=ret.index, columns=ret.columns)
+    gross_ret = pd.Series(gross_path, index=ret.index)
+    dw = pd.Series(turn_path, index=ret.index)
+    leg = pd.DataFrame({"long": long_path, "short": short_path,
+                        "gl": gl_path, "gs": gs_path}, index=ret.index)
 
-    # шаг 8: решение по закрытию t исполняется по закрытию t+1, первая заработанная
-    # доходность приходится на t+2 (та же дисциплина, что у книги B1)
-    exec_w = weights.shift(EVAL_PROTOCOL.exec_lag_bars).fillna(0.0)
-    gross_ret = (exec_w * ret.fillna(0.0)).sum(axis=1)
-    dw = (exec_w - exec_w.shift(1).fillna(0.0)).abs().sum(axis=1)
-    fees = FEE * dw
-    div_pen = fr.short_div_penalty(exec_w, panel).reindex(gross_ret.index).fillna(0.0)
-    carry_full = fr.short_carry_cost(exec_w, panel, borrow_spread=borrow_spread,
-                                     rebate_proceeds=False).reindex(gross_ret.index).fillna(0.0)
-    carry_rebate = fr.short_carry_cost(exec_w, panel, borrow_spread=borrow_spread,
-                                       rebate_proceeds=True).reindex(gross_ret.index).fillna(0.0)
-
-    net = gross_ret - fees - div_pen - carry_full
-    net_rebate = gross_ret - fees - div_pen - carry_rebate
+    # Издержки книги это ТОЛЬКО комиссия 3 базисных пункта с каждой стороны (решение
+    # пользователя 2026-07-29). Прежде поверх неё вычитались заём короткой ноги (RUONIA
+    # плюс спред 2%) и разница дивиденда 0.13 в пользу кредитора; в конвенции против
+    # депозита это давало 5.3% годовых, в конвенции оверлея 1.4%. Отклонение от
+    # приложения А.3 постановки задачи осознанное и записано здесь.
+    #
+    # Побочный эффект правки важнее самой ставки: прежний заголовочный ряд net вычитал
+    # RUONIA на короткий гросс, то есть был превышением над ставкой, тогда как net_pnl
+    # книги B1 это полная доходность. Сравнение двух книг шло между разными величинами.
+    # Теперь обе книги отчитываются полной доходностью за вычетом одной и той же комиссии.
+    net = gross_ret - FEE * dw
+    net_rebate = net
     if sim_start is not None:
         keep = net.index >= pd.Timestamp(sim_start)
-        net, net_rebate, exec_w = net[keep], net_rebate[keep], exec_w[keep]
+        net, net_rebate, dw = net[keep], net_rebate[keep], dw[keep]
+        weights_w, leg = weights[keep], leg[keep]
+    else:
+        weights_w = weights
     if sim_stop is not None:
         keep = net.index <= pd.Timestamp(sim_stop)
-        net, net_rebate, exec_w = net[keep], net_rebate[keep], exec_w[keep]
+        net, net_rebate, dw = net[keep], net_rebate[keep], dw[keep]
+        weights_w, leg = weights_w.loc[net.index], leg.loc[net.index]
 
     # шаг 7: реализованная бета книги, проверка постфактум
     m = mkt.reindex(net.index).fillna(0.0)
@@ -197,11 +359,23 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
         "sharpe": float(net.mean() / net.std(ddof=1) * np.sqrt(252.0))
         if len(net) > 2 and float(net.std(ddof=1)) > 1e-12 else float("nan"),
         "net_pnl_rebate": float((1.0 + net_rebate).prod() - 1.0) if len(net_rebate) else 0.0,
-        "gross_mean": float(exec_w.abs().sum(axis=1).mean()) if len(exec_w) else 0.0,
-        "turnover_ann": float(dw.reindex(net.index).mean() * 252.0) if len(net) else 0.0,
+        "gross_mean": float(weights_w.abs().sum(axis=1).mean()) if len(weights_w) else 0.0,
+        "turnover_ann": float(dw.mean() * 252.0) if len(dw) else 0.0,
         "realized_beta": realized_beta,
         "realized_beta_tstat": tstat,
         "unconverged_bars": int(unconverged),
+        "n_rebalances": float(n_rebalances),
+        "cap_violation_frac": float(cap_hit / n_rebalances) if n_rebalances else 0.0,
+        "forced_exits": float(purged),
+        # доля мнения, пережившего нейтрализацию: см. membership_weights
+        "signal_retention": float(np.mean(retentions)) if retentions else 0.0,
+        "top_k": float(top_k), "n_drop": float(n_drop),
+        # Годовые ставки каждой ноги: сырая и за вычетом СВОЕЙ рыночной части (гросс ноги
+        # умножить на доходность рынка). Односторонний фактор виден расхождением знаков.
+        "long_ann": float(leg["long"].mean() * 252.0) if len(leg) else 0.0,
+        "short_ann": float(leg["short"].mean() * 252.0) if len(leg) else 0.0,
+        "long_excess_ann": float((leg["long"] - leg["gl"] * m).mean() * 252.0) if len(leg) else 0.0,
+        "short_excess_ann": float((leg["short"] + leg["gs"] * m).mean() * 252.0) if len(leg) else 0.0,
     }
     return BetaNeutralResult(weights=weights, net=net, net_rebate=net_rebate,
                              realized_beta=realized_beta, realized_beta_tstat=tstat,

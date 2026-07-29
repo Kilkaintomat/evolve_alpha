@@ -151,3 +151,6 @@ docs/report_src3/*.log
 
 # Планирование задач не публикуется, настройки GitHub публикуются
 /.planning/
+
+# файл блокировки выбора порта redis (scripts/run_alpha.sh)
+.redis_port.lock

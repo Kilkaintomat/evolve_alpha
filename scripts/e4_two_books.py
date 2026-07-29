@@ -71,8 +71,10 @@ TK_FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 1e4
 # Поля на фактор и окно. b1_* из simulate_topk_dropout, b2_* из simulate_beta_neutral.
 B1_KEYS = ("net_pnl", "sharpe", "max_drawdown", "calmar", "martin", "ulcer",
            "turnover_ann", "mean_n_held")
-B2_KEYS = ("net_pnl", "net_pnl_rebate", "sharpe", "max_drawdown", "realized_beta",
-           "realized_beta_tstat", "turnover_ann", "gross_mean", "unconverged_bars")
+B2_KEYS = ("net_pnl", "sharpe", "max_drawdown", "realized_beta",
+           "realized_beta_tstat", "turnover_ann", "gross_mean", "unconverged_bars",
+           "long_ann", "short_ann", "long_excess_ann", "short_excess_ann",
+           "signal_retention", "n_rebalances", "forced_exits", "top_k")
 
 
 def _entrypoint(path: Path):
@@ -134,7 +136,8 @@ def summarize(rows: list[dict], window: str) -> dict:
     sub = [r for r in rows if r["window"] == window]
     out: dict = {"n_factors": len(sub)}
     for key in ("b1_net_pnl", "b1_sharpe", "b1_max_drawdown", "b1_invested_mean",
-                "b2_net_pnl", "b2_net_pnl_rebate", "b2_sharpe", "b2_max_drawdown",
+                "b2_net_pnl", "b2_sharpe", "b2_max_drawdown", "b2_long_excess_ann",
+                "b2_short_excess_ann", "b2_signal_retention",
                 "b2_realized_beta", "b2_turnover_ann", "b1_turnover_ann"):
         out[key] = _quartiles([r[key] for r in sub])
 
@@ -244,9 +247,11 @@ def main() -> None:
         "b1": {"k": TK_K, "n_drop": TK_NDROP, "fee": TK_FEE,
                "note": "long-only top-k/drop-n, потолок веса по обороту, "
                        "недоразмещённое лежит деньгами без ставки"},
-        "b2": {"note": "бета-нейтральный по приложению А.3, гросс 1.0, потолок 20% на имя, "
-                       "заём по RUONIA плюс спред, полный дивиденд кредитору; "
-                       "net_pnl консервативная конвенция, net_pnl_rebate с возвратом выручки"},
+        "b2": {"top_k": TK_K, "n_drop": TK_NDROP,
+               "note": "бета-нейтральный по приложению А.3: состав top-k/bottom-k с drop-n "
+                       "(та же механика, что у B1), ребаланс только при смене состава, "
+                       "гросс 1.0, потолок 20% на имя; "
+                       "издержки только комиссия 3 бп с каждой стороны, заём и дивиденд кредитору убраны"},
         "windows": {
             "fit": {"span": [str(SIM_START.date()), str(TRAIN_END.date())],
                     "market": _market_stats(panel_fit, SIM_START, TRAIN_END)},
@@ -274,10 +279,13 @@ def main() -> None:
               f"sharpe {s['b1_sharpe']['median']:+.3f}, "
               f"MDD {s['b1_max_drawdown']['median']:.3f}, "
               f"в бумагах {s['b1_invested_mean']['median']:.3f}")
-        print(f"  B2 net_pnl медиана {s['b2_net_pnl']['median']:+.3f} "
-              f"(с возвратом выручки {s['b2_net_pnl_rebate']['median']:+.3f}), "
+        print(f"  B2 net_pnl медиана {s['b2_net_pnl']['median']:+.3f}, "
               f"sharpe {s['b2_sharpe']['median']:+.3f}, "
-              f"MDD {s['b2_max_drawdown']['median']:.3f}")
+              f"MDD {s['b2_max_drawdown']['median']:.3f}, "
+              f"оборот {s['b2_turnover_ann']['median']:.0f}")
+        print(f"  B2 ноги за вычетом рынка: длинная {s['b2_long_excess_ann']['median']:+.4f}, "
+              f"короткая {s['b2_short_excess_ann']['median']:+.4f}; "
+              f"выживший сигнал {s['b2_signal_retention']['median']:.3f}")
         print(f"  разрыв B1-B2: net_pnl {s['gap_net_pnl']['median']:+.3f}, "
               f"sharpe {s['gap_sharpe']['median']:+.3f}")
         print(f"  согласие порядков: net_pnl {s['rank_agreement']['net_pnl']:+.3f}, "
