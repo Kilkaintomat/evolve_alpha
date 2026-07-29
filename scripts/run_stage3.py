@@ -632,7 +632,7 @@ def main() -> None:
         return card
 
     def _b2_card(panel: pd.DataFrame, start, tag: str, stop=None,
-                 signal: pd.DataFrame | None = None) -> dict:
+                 signal: pd.DataFrame | None = None, save_daily: bool = True) -> dict:
         """Карта бета-нейтральной книги B2 (приложение А.3) по композиту библиотеки.
 
         Под --fitness-book b2 это ЗАГОЛОВОЧНАЯ карта прогона: эволюция оптимизировала
@@ -651,6 +651,13 @@ def main() -> None:
         print(f"{tag:28s} sharpe={card['sharpe']:+.2f} pnl={card['net_pnl']:+.1%} "
               f"mdd={card['max_drawdown']:.1%} beta={card['realized_beta']:+.3f} "
               f"(t={card['realized_beta_tstat']:+.1f}) оборот={card['turnover_ann']:.0f}")
+        if save_daily:
+            # Дневной ряд книги B2 рядом с рядами книги B1: без него кривую капитала
+            # рыночно-нейтрального бэктеста нечем рисовать, а сравнение книг сводится к
+            # четырём числам вместо путей.
+            path = (1.0 + b2.net).cumprod()
+            pd.DataFrame({"net": b2.net, "equity": path}).to_csv(
+                champ_dir / f"daily_{tag}.csv")
         return card
 
     out: dict = {
