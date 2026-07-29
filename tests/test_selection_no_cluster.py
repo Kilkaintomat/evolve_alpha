@@ -49,15 +49,42 @@ def test_no_cluster_library_no_cap():
     assert len(assign) == 5
 
 
-def test_help_shows_no_cluster_flag():
+def test_help_shows_library_modes():
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     out = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "run_stage3.py"), "--help"],
         capture_output=True, text=True, env=env, timeout=600)
     assert out.returncode == 0, out.stderr[-500:]
-    assert "--no-cluster" in out.stdout
-    assert "bypass" in out.stdout.lower()
+    assert "--library" in out.stdout
+    assert "clustered" in out.stdout
+
+
+def test_library_defaults_to_all_admitted():
+    """Умолчание с 2026-07-29: в смесь идут все допущенные факторы, без представителей."""
+    mod = _load_run_stage3()
+    ap = mod.argparse.ArgumentParser()
+    # парсер собирается внутри main(); проверяем через --help разобранное значение
+    import subprocess as sp
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    out = sp.run([sys.executable, str(ROOT / "scripts" / "run_stage3.py"), "--help"],
+                 capture_output=True, text=True, env=env, timeout=600)
+    assert "default: all" in out.stdout or "'all'" in out.stdout
+
+
+def test_crowding_report_counts_families():
+    """Кластеры больше не отбрасывают факторы, но скученность обязана быть измерена."""
+    mod = _load_run_stage3()
+    rng = np.random.default_rng(0)
+    base = rng.normal(size=400)
+    series = {f"dup{i}": base + 0.01 * rng.normal(size=400) for i in range(4)}
+    series["uniq"] = rng.normal(size=400)
+    rep = mod._crowding_report(series, corr_cut=0.70)
+    assert rep["n_factors"] == 5
+    assert rep["n_families"] == 2
+    assert rep["largest_family"] == 4
+    assert rep["largest_share"] == 0.8
 
 
 def test_default_cluster_path_preserved():

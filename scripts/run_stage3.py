@@ -1,8 +1,8 @@
 """Stage 3: combine the admitted factors and run the ТЗ champion.
 
 Consumes the Stage-2 admitted list, orders candidates by their gate-window criterion, forms a
-diversified library by correlation clustering at 0.70 on book-aware gate-window series (one
-representative per cluster), combines the library into one composite score per stock, and
+library from ALL admitted candidates (correlation clustering is a diagnostic only since
+2026-07-29), combines the library into one composite score per stock, and
 evaluates the champion through the full ТЗ protocol:
 
   * research card: walk-forward over 2014-01-01 .. gate-window end, long-only top-K book
@@ -12,8 +12,8 @@ evaluates the champion through the full ТЗ protocol:
   * both execution bases: close prices and vwap (ТЗ п.14 — 2 оценки, а не одна);
   * metric card per ТЗ п.7: Calmar (main), Sharpe over RUONIA, PnL, drawdown.
 
-Combiner (П-21 of the audit): FIXED BEFORE THE RUNS, no race. equal_rank gives every cluster
-representative the same weight and takes only its SIGN from the gate window, so stage 3 holds
+Combiner (П-21 of the audit): FIXED BEFORE THE RUNS, no race. equal_rank gives every library
+factor the same weight and takes only its SIGN from the gate window, so stage 3 holds
 no argmax at all. The race it replaced ran on a single year, where the standard error of a
 Sharpe difference is about 1.7: it selected noise and spent a window on it. The ic_blend /
 ic_blend_rolling / ridge / elasticnet / lightgbm / lambdarank modes stay callable for
@@ -132,7 +132,7 @@ def _composite_on_panel(mode: str, panel: pd.DataFrame, code_by_id: dict[str, st
         wides = {fid: _factor_wide(code, panel) for fid, code in code_by_id.items()}
     if mode == "equal_rank":
         # П-21: the pre-registered combiner. F_comb = sum_f a_f * rank(F_f) with EQUAL
-        # a_f over cluster representatives; `weights` carries only the direction of the
+        # a_f over ALL library factors; `weights` carries only the direction of the
         # factor on the gate window, so its magnitude never enters. Ranks put factors of
         # different scales on one axis; centering keeps the composite cross-sectionally
         # neutral, exactly as the rank of a sum of ranks requires.
@@ -224,6 +224,30 @@ def _finite(x: object, default: float = 0.0) -> float:
     return v if np.isfinite(v) else default
 
 
+def _crowding_report(series: dict[str, "np.ndarray"], *, corr_cut: float) -> dict:
+    """Скученность библиотеки: сколько корреляционных семей и какова доля крупнейшей.
+
+    Отбрасывать копии перестали (решение 2026-07-29: в смесь идут все допущенные факторы),
+    поэтому риск обратный: одна многочисленная семья может занять смесь целиком, и композит
+    станет её переименованием. Здесь этот риск измеряется, а не лечится: число семей при
+    пороге corr_cut и доля крупнейшей семьи в равновзвешенной смеси.
+    """
+    if len(series) < 2:
+        return {}
+    labels = pool.cluster_labels(series, corr_cut=corr_cut)
+    if not labels:
+        return {}
+    sizes: dict[int, int] = {}
+    for lab in labels.values():
+        sizes[lab] = sizes.get(lab, 0) + 1
+    n = sum(sizes.values())
+    biggest = max(sizes.values())
+    return {"n_factors": int(n), "n_families": int(len(sizes)),
+            "largest_family": int(biggest), "largest_share": float(biggest / n),
+            "corr_cut": float(corr_cut),
+            "family_sizes": sorted(sizes.values(), reverse=True)}
+
+
 def _no_cluster_library(series: dict[str, "np.ndarray"], scores: dict[str, float],
                         max_lib: int) -> tuple[list[str], dict[str, int]]:
     """--no-cluster library (POST-02): every candidate is its own cluster.
@@ -300,20 +324,25 @@ def main() -> None:
                          "the gate-window book PnL. calmar/sharpe rank by that single "
                          "gate-window metric.")
     ap.add_argument("--corr-gate", type=float, default=0.70,
-                    help="clustering cut on book-aware V1 series: candidates with "
-                         "|corr| >= cut share a cluster and send ONE representative "
-                         "(the report's 0.70 notion, minus the greedy path-dependence)")
+                    help="порог |corr| для ДИАГНОСТИКИ скученности библиотеки: по нему "
+                         "считаются корреляционные семьи и доля крупнейшей из них в смеси. "
+                         "На состав библиотеки не влияет, если не задан --library clustered")
     ap.add_argument("--max-lib", type=int, default=100,
-                    help="cap the orthogonal library at this many factors (portfolio width)")
+                    help="cap the library at this many factors (portfolio width)")
+    ap.add_argument("--library", choices=["all", "clustered"], default="all",
+                    help="'all' (по умолчанию): в смесь идут ВСЕ допущенные факторы, "
+                         "упорядоченные по критерию отбора и обрезанные по --max-lib. "
+                         "'clustered': прежний режим, один представитель на корреляционную "
+                         "семью (оставлен для сравнения, отбор от него становится "
+                         "зависимым от порога)")
     ap.add_argument("--no-cluster", action="store_true",
-                    help="bypass correlation clustering: every candidate is its own "
-                         "cluster (admission gates and dedup upstream remain)")
+                    help="устаревший псевдоним --library all (это и есть умолчание)")
     ap.add_argument("--combiner", default="equal_rank",
                     choices=["equal_rank", "ic_blend", "ic_blend_rolling", "ridge",
                              "elasticnet", "lightgbm", "lambdarank"],
                     help="pre-registered default equal_rank (П-21): equal weights over "
-                         "cluster representatives, sign from the gate window, no race and "
-                         "no argmax. The other modes are research alternatives; picking one "
+                         "ALL admitted library factors, sign from the gate window, no race "
+                         "and no argmax. The other modes are research alternatives; picking one "
                          "is a deliberate, reportable deviation")
     ap.add_argument("--book", choices=["long_only", "long_short"], default="long_only",
                     help="ТЗ п.10 book for the champion: 'лонги' (default) or 'шорты' "
@@ -425,17 +454,26 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001 - archived code is untrusted; skip failures
             print(f"  skip {fid[:8]}: {exc!r:.80}")
 
-    # 3) diversified library: correlation clustering at 0.70, one representative per
-    # cluster picked by NW t-stat (more stable than a val-Calmar argmax), clusters
-    # ordered by the representative's V1 criterion. Replaces the greedy admit walk.
-    # --no-cluster (POST-02) keeps every admitted candidate as its own cluster.
-    if args.no_cluster:
-        reps, cluster_assign = _no_cluster_library(series, scores, args.max_lib)
-        print(f"clustering BYPASSED (--no-cluster): {len(reps)} candidates admitted as-is")
-    else:
+    # 3) Библиотека: в смесь идут ВСЕ допущенные факторы (решение 2026-07-29, режим по
+    # умолчанию --library all). Прежний режим отбирал по одному представителю на
+    # корреляционную семью, и это давало две беды разом: состав библиотеки зависел от
+    # порога 0.70, выбранного вручную, а внутрисемейное усреднение, которое как раз гасит
+    # шум отдельной оценки, терялось вместе с отброшенными копиями. Критерии допуска,
+    # дедупликация по AST и счётчики множественности stage-2 стоят выше по потоку и
+    # остаются: здесь меняется только формирование библиотеки.
+    #
+    # Корреляционные семьи всё равно считаются, но теперь как ДИАГНОСТИКА: в отчёт идёт
+    # число семей и доля крупнейшей из них, чтобы скученная смесь была видна числом, а не
+    # обнаруживалась постфактум по поведению композита.
+    if args.library == "clustered":
         reps, cluster_assign = pool.cluster_library(series, tstats,
                                                     corr_cut=args.corr_gate,
                                                     max_clusters=args.max_lib)
+        print(f"библиотека: режим clustered, {len(reps)} представителей семей")
+    else:
+        reps, cluster_assign = _no_cluster_library(series, scores, args.max_lib)
+        print(f"библиотека: все допущенные факторы, {len(reps)} из {len(series)} "
+              f"(порядок по критерию, потолок --max-lib {args.max_lib})")
     if crit == "stability":
         # primary: stability (block positivity + cross-span sign); tie-break: the
         # V1 net_pnl - lambda*Ulcer. Both computed above from the V1 walk-forward.
@@ -443,11 +481,21 @@ def main() -> None:
                          reverse=True)
     else:
         library = sorted(reps, key=lambda f: scores.get(f, -1e18), reverse=True)
-    print(f"factor_library ({len(library)} cluster reps of {len(series)} candidates, "
-          f"corr_cut={args.corr_gate}, book={book}): {[l[:8] for l in library]}")
+    print(f"factor_library ({len(library)} факторов из {len(series)} допущенных, "
+          f"режим {args.library}, book={book}): {[l[:8] for l in library]}")
     if not library:
         print("no factors survived; nothing to evaluate")
         return
+    # Диагностика скученности: сколько корреляционных семей образуют факторы библиотеки и
+    # какую долю смеси занимает крупнейшая. Ничего не отбрасывается, но если одна семья
+    # держит половину смеси, композит это она и есть, и в отчёте это должно стоять числом.
+    crowding = _crowding_report({fid: series[fid] for fid in library if fid in series},
+                                corr_cut=args.corr_gate)
+    if crowding:
+        print(f"скученность библиотеки: {crowding['n_families']} семей на "
+              f"{crowding['n_factors']} факторов, крупнейшая семья "
+              f"{crowding['largest_family']} факторов "
+              f"({crowding['largest_share']:.0%} смеси)")
     code_by_id = {fid: facs[fid]["code"] for fid in library}
     # Weights of the pre-registered combiner: equal in magnitude, direction taken from the
     # factor's RankIC on the gate window (П-21). ic_blend/ladder arms of the descriptive
@@ -561,11 +609,11 @@ def main() -> None:
         "n_trials": n_trials,
         "stage2_mode": (stage2 or {}).get("mode", "absent"), "pool_pbo": pool_pbo,
         "library": library,
+        "library_mode": args.library,
+        "library_crowding": crowding,
         "library_val_criterion": {fid: scores.get(fid) for fid in library},
         "library_val_icir": {fid: icir_val.get(fid) for fid in library},
     }
-    if args.no_cluster:  # stamped only when set: default report stays byte-identical
-        out["no_cluster"] = True
 
     # 3b) combiner comparison — descriptive only. The arms are scored on the gate-window
     # book so the report shows what the alternatives would have produced; the chosen
