@@ -90,6 +90,9 @@ def build_feature_cache(panel: pd.DataFrame, out_dir: Path, *,
         for stem, status, coverage in rows:
             results[stem] = {"status": status, "coverage": coverage}
 
+    for f in files:                       # register cache files from earlier runs
+        if f.stem not in results and (out_dir / f"{f.stem}.parquet").exists():
+            results[f.stem] = {"status": "ok", "coverage": None}
     manifest = {
         "pool": pool,
         "n_files": len(files),

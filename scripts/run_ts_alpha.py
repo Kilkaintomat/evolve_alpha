@@ -116,14 +116,9 @@ def stage_tune(paths: RunPaths, procs: int, stocks: list[str] | None) -> None:
     _G.update(features=load_features(paths.features, _top_seeds(paths)),
               ret_wide=ret_wide, tune_windows=tw)
 
-    pooled_path = paths.tuning / "pooled_params.json"
-    if not pooled_path.exists():
-        _log("tune: pooled study")
-        pooled = tune_pooled(_G["features"], ret_wide, tw, CFG, secids)
-        pooled_path.parent.mkdir(parents=True, exist_ok=True)
-        pooled_path.write_text(json.dumps(pooled, indent=1))
-        _log(f"tune: pooled sharpe {pooled['value']:.2f}")
-
+    # per-stock studies fork worker processes: run them BEFORE the pooled
+    # study so the fork happens before LightGBM initializes OpenMP in the
+    # parent (fork-after-omp can deadlock on some setups)
     todo = [s for s in secids if not (paths.tuning / f"params_{s}.json").exists()]
     _log(f"tune: per-stock todo {len(todo)}")
     if todo:
@@ -136,6 +131,14 @@ def stage_tune(paths: RunPaths, procs: int, stocks: list[str] | None) -> None:
             save_params(paths.tuning, rec["secid"], rec)
         n_fb = sum(r.get("fallback_pooled", False) for r in results)
         _log(f"tune: done, fallback_pooled {n_fb}/{len(results)}")
+
+    pooled_path = paths.tuning / "pooled_params.json"
+    if not pooled_path.exists():
+        _log("tune: pooled study")
+        pooled = tune_pooled(_G["features"], ret_wide, tw, CFG, secids)
+        pooled_path.parent.mkdir(parents=True, exist_ok=True)
+        pooled_path.write_text(json.dumps(pooled, indent=1))
+        _log(f"tune: pooled sharpe {pooled['value']:.2f}")
 
 
 # -------------------------------------------------------------- walkforward

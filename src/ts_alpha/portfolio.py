@@ -154,11 +154,17 @@ def run_portfolio(sleeves: dict[str, dict[str, pd.Series]], panel: pd.DataFrame,
 
 
 def benchmarks(panel: pd.DataFrame, dates: pd.DatetimeIndex) -> pd.DataFrame:
-    """mcftrr buy-and-hold, RUONIA cash and equal-weight universe daily returns."""
+    """mcftrr buy-and-hold, RUONIA cash and equal-weight universe daily returns.
+
+    mcftrr is not in the panel's exposed columns (candidate code must not see
+    the benchmark), so it comes from panel_loader.load_benchmark.
+    """
+    from foundation.panel_loader import load_benchmark
+
     ret_wide = panel["ret"].unstack("secid").reindex(dates)
     mask = liquid_mask(panel).reindex(dates).fillna(False)
     ew = ret_wide.where(mask).mean(axis=1).fillna(0.0)
     ruonia = ruonia_daily_rate(panel).reindex(dates).fillna(0.0)
-    mcftrr = panel["mcftrr"].groupby(level="begin").first().sort_index()
-    bench = mcftrr.reindex(dates).ffill().pct_change().fillna(0.0)
+    level = load_benchmark("train_val_test").reindex(dates).ffill()
+    bench = level.pct_change().fillna(0.0)
     return pd.DataFrame({"mcftrr": bench, "ruonia": ruonia, "universe_ew": ew})
