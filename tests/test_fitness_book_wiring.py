@@ -211,3 +211,24 @@ class TestRedisSnapshotWaitsForBgsave:
         assert "rdb_bgsave_in_progress" in snap
         assert snap.index("rdb_bgsave_in_progress") < snap.index("r.save()")
         assert "TimeoutError" in snap   # ожидание ограничено, а не бесконечно
+
+
+class TestRunLogIsNotSharedBetweenRuns:
+    """Лог прогона дописывается ради резюма, поэтому новый прогон под тем же именем
+    обязан отодвинуть чужую историю: иначе графики эволюции и счётчик эпох читают два
+    прогона как один (серия 21-27, перезапуск 2026-07-29)."""
+
+    def test_fresh_run_rotates_the_previous_log(self):
+        src = (ROOT / "scripts" / "run_alpha.sh").read_text()
+        block = src[src.index('log "эволюция: лог $RUN_LOG"') - 900:
+                    src.index('env "${RUN_ENV[@]}" "${RUN_ARGV[@]}" >> "$RUN_LOG"')]
+        assert '[ "$RESUME" != 1 ]' in block
+        assert 'mv "$RUN_LOG"' in block
+
+    def test_resume_keeps_appending(self):
+        """Резюм обязан продолжать один файл, иначе постобработка потеряет ранние эпохи."""
+        src = (ROOT / "scripts" / "run_alpha.sh").read_text()
+        assert '>> "$RUN_LOG"' in src
+        # ротация висит на условии не-резюма, а не выполняется всегда
+        i = src.index('mv "$RUN_LOG"')
+        assert '[ "$RESUME" != 1 ]' in src[i - 300:i]
