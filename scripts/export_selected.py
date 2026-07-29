@@ -214,8 +214,9 @@ def _dossier_md(fid: str, arc: Archive, merged: dict, s2: dict, chain: list[dict
     meta = arc.metadata(fid)
     is_seed = meta.get("source") == "initial_program"
     L = [f"# Фактор `{fid}` — эксперимент exp_{exp_id}", ""]
-    L += [f"- прогон: приспособленность `{run.get('fitness_metric', '?')}`, "
-          f"книга `{run.get('book', '?')}`, пороги допуска `{run.get('stage2_gates', '?')}`",
+    L += [f"- прогон: приспособленность `{run.get('fitness_metric', '?')}` на книге "
+          f"`{run.get('fitness_book') or 'не записана'}`, книга чемпиона "
+          f"`{run.get('book', '?')}`, пороги допуска `{run.get('stage2_gates', '?')}`",
           f"- происхождение: {'сид пула опубликованных альф' if is_seed else 'выведен LLM'}"
           + (f" (`{meta.get('strategy_name')}`)" if meta.get("strategy_name") else ""),
           f"- поколение: {chain[0].get('generation') if chain else '—'}",
@@ -299,7 +300,11 @@ def export(exp_id: int | str, *, redis_port: int | None = None, redis_db: int = 
             child.unlink() if child.is_file() else child.rmdir()
     out.mkdir(parents=True, exist_ok=True)
 
-    run = {"fitness_metric": sel.get("fitness_metric"), "book": sel.get("book"),
+    # Книга приспособленности появилась в подписи прогона 2026-07-29. У прогонов до неё
+    # поля нет, и подставлять b1 молча нельзя: досье утверждало бы книгу, которой в
+    # метаданных не было. Отсутствие показывается отсутствием.
+    run = {"fitness_metric": sel.get("fitness_metric"),
+           "fitness_book": sel.get("fitness_book"), "book": sel.get("book"),
            "stage2_gates": sel.get("stage2_gates"), "stage2_book": sel.get("stage2_book"),
            "target_mode": sel.get("target_mode")}
     index_rows, machine = [], []
@@ -374,7 +379,8 @@ def export(exp_id: int | str, *, redis_port: int | None = None, redis_db: int = 
          "library": sorted(library), "factors": machine}, indent=2, ensure_ascii=False))
 
     L = [f"# exp_{exp_id}: отобранные факторы ({len(machine)})", "",
-         f"Приспособленность прогона: `{run.get('fitness_metric')}`, книга "
+         f"Приспособленность прогона: `{run.get('fitness_metric')}` на книге "
+         f"`{run.get('fitness_book') or 'не записана'}`, книга чемпиона "
          f"`{run.get('book')}`, пороги допуска `{run.get('stage2_gates')}`.", "",
          "На каждый фактор папка с кодом (`factor.py`), досье (`dossier.md`), полной "
          "картой метрик (`metrics.json`), цепочкой предков (`lineage.json`, "

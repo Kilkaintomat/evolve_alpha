@@ -34,6 +34,7 @@ import numpy as np
 import pandas as pd
 
 from foundation.eval_protocol import EVAL_PROTOCOL
+from foundation.fitness_book import fitness_book
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.splits import SIM_START
 from foundation.universe import liquid_mask
@@ -92,9 +93,9 @@ FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)
 #
 # Поставляемая книга и таблица метрик от ключа НЕ зависят: обе книги считаются для каждого
 # кандидата на каждом окне (П-13), меняется только источник числа для f1 и f5.
-FITNESS_BOOK = os.environ.get("ALPHA_FITNESS_BOOK", "b1").strip().lower() or "b1"
-if FITNESS_BOOK not in ("b1", "b2"):
-    raise ValueError(f"ALPHA_FITNESS_BOOK={FITNESS_BOOK!r}: допустимы 'b1' и 'b2'")
+# Разбор ключа живёт в foundation.fitness_book: стадии 2 и 3 обязаны понимать его ровно
+# так же, как эволюция, иначе прогон, помеченный b2, будет отобран по книге B1.
+FITNESS_BOOK = fitness_book()
 TK_TOPK = int(os.environ.get("ALPHA_TK_TOPK", "10"))
 TK_NDROP = int(os.environ.get("ALPHA_TK_NDROP", "1"))
 TK_FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0

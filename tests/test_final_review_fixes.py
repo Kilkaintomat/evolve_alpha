@@ -95,8 +95,19 @@ def test_stage2_criterion_default_wired_to_alias_map():
 
 
 def test_stage3_criterion_wired_to_alias_map():
+    """Имя фитнеса обязано проходить через отображение, а не доезжать до ранжирования сырым.
+
+    С 2026-07-29 отображение вызывается через resolve_criterion, потому что у книжных
+    вариантов критерий зависит ещё и от книги прогона (foundation.fitness_book). Проверка
+    переведена с текста строки на поведение: у неизменных вариантов результат прежний.
+    """
+    mod = _load_run_stage3()
+    assert mod.resolve_criterion("ricir", "b1") == "rank_icir"
+    assert mod.resolve_criterion("tk_pnl_ulcer", "b1") == "wf_fitness"
+    assert mod.resolve_criterion("f4_ricir", "b1") == "rank_icir"
+    assert mod.resolve_criterion("calmar", "b1") == "calmar"
     src = (ROOT / "scripts" / "run_stage3.py").read_text()
-    assert "crit = _CRIT_ALIASES.get(args.criterion, args.criterion)" in src
+    assert "crit = resolve_criterion(args.criterion, fit_book)" in src
 
 
 # ---------------------------------------------------------------------------

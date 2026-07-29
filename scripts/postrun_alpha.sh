@@ -230,23 +230,24 @@ postrun_one(){
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер + ОДНОКРАТНОЕ вскрытие TEST 2025+"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
         "$PY" scripts/run_stage3.py --exp "$EXP" --library all --combiner equal_rank --book long_only \
+        --fitness-book "$FITBOOK" \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   else
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер, холдаут 2025+ закрыт (--skip-holdout)"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
         "$PY" scripts/run_stage3.py --exp "$EXP" --library all --combiner equal_rank --book long_only \
-        --skip-holdout \
+        --fitness-book "$FITBOOK" --skip-holdout \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   fi
 
   logt "exp_$EXP: selection_no_cluster.json (допущенные факторы, иначе топ архива)"
   if [ "$DRY" = 1 ]; then
-    printf '[dry-run]'; printf ' %q' env "${COMMON_ENV[@]}" "$PY" - "$EXP" "$FIT" "$GATES"
+    printf '[dry-run]'; printf ' %q' env "${COMMON_ENV[@]}" "$PY" - "$EXP" "$FIT" "$GATES" "$FITBOOK"
     printf ' <<selection_no_cluster.json>>\n'
   else
-    env "${COMMON_ENV[@]}" "$PY" - "$EXP" "$FIT" "$GATES" >>"$LOG" 2>&1 <<'PY'
+    env "${COMMON_ENV[@]}" "$PY" - "$EXP" "$FIT" "$GATES" "$FITBOOK" >>"$LOG" 2>&1 <<'PY'
 import json, sys, pathlib
-n, fit, gates = sys.argv[1], sys.argv[2], sys.argv[3]
+n, fit, gates, fitbook = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 d = pathlib.Path(f"experiments/exp_{n}")
 elites = {p.name for p in (d / "all_elites").glob("*/")}
 ids = []
@@ -261,10 +262,16 @@ if s2p.exists():
         if ids:
             break
 if ids:
+    # Подпись прогона. Поле book раньше было зашито строкой "long_only" независимо от
+    # ключей, поэтому прогон на бета-нейтральной книге получал метаданные, утверждающие
+    # обратное, и досье факторов (scripts/export_selected.py читает подпись отсюда)
+    # повторяли ошибку в каждом файле. Теперь книга приспособленности идёт отдельным полем,
+    # а book описывает книгу ЧЕМПИОНА стадии 3, которая от неё не зависит.
     (d / "selection_no_cluster.json").write_text(json.dumps(
-        {"exp": int(n), "fitness_metric": fit, "book": "long_only",
-         "target_mode": "market", "stage2_book": "topk", "stage2_gates": gates,
-         "no_cluster": True, "admitted": ids, "n_admitted": len(ids)}, indent=2))
+        {"exp": int(n), "fitness_metric": fit, "fitness_book": fitbook,
+         "book": "long_only", "target_mode": "market", "stage2_book": "topk",
+         "stage2_gates": gates, "no_cluster": True,
+         "admitted": ids, "n_admitted": len(ids)}, indent=2, ensure_ascii=False))
     print(f"selection: {len(ids)} допущенных факторов")
 else:
     print("selection: пусто — графики пойдут по фолбэку топ-5 архива по фитнесу")

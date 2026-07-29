@@ -667,9 +667,20 @@ fi
 # фиксирует финальное состояние.
 log "снимок архива на диск"
 "$PYBIN" - "$PORT" "$RUNTIME" <<'PY' || log "снимок не удался (архив остаётся в памяти redis)"
-import pathlib, sys, redis
+import pathlib, sys, time, redis
 port, runtime = int(sys.argv[1]), pathlib.Path(sys.argv[2])
 r = redis.Redis(host="127.0.0.1", port=port, socket_connect_timeout=5, socket_timeout=900)
+# Периодический снимок (save 300 100 / 60 10000 в конфиге выше) мог начаться за секунды до
+# конца прогона, и тогда синхронный SAVE отвечает "Background save already in progress" и
+# не делает НИЧЕГО: на exp_106 (2026-07-29) архив так и остался только в памяти. Уцелел он
+# лишь потому, что постобработка читает живой redis; при падении процесса эволюции до
+# постобработки прогон пропал бы целиком. Поэтому сначала дожидаемся форка, потом просим
+# снимок. Ожидание ограничено: висеть здесь дольше, чем шла эволюция, бессмысленно.
+deadline = time.monotonic() + 900
+while r.info("persistence").get("rdb_bgsave_in_progress"):
+    if time.monotonic() > deadline:
+        raise TimeoutError("фоновый снимок redis не завершился за 900 с")
+    time.sleep(2)
 r.save()
 rdb = next(iter(runtime.glob("*.rdb")), None)
 size = f"{rdb.stat().st_size / 2**20:.0f} МБ" if rdb else "файл не найден"

@@ -150,7 +150,12 @@ def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors",
     # Rewrite only the buckets this script owns: keep champion/ (run_stage3), stage2 reports,
     # any run/watcher logs a launcher placed next to the archive, and NFS silly-rename ghosts
     # (.nfs*: a deleted file some tail/process still holds open; unlink raises EBUSY).
-    _KEEP = ("champion", "REPORT.md")
+    # run_meta.json это ПАСПОРТ прогона: коммит, отпечаток панели и параметры запуска,
+    # записанные лончером ДО эволюции. Он не принадлежит этому скрипту, а до 2026-07-29
+    # попадал под очистку и удалялся первым же шагом постобработки: у exp_90 и exp_106
+    # паспорта на диске не осталось, хотя лончер их писал. Без него прогон нельзя привязать
+    # к состоянию кода и данных, то есть серия сравниваемых прогонов теряет смысл.
+    _KEEP = ("champion", "REPORT.md", "run_meta.json")
     for child in list(out.iterdir()):
         if (child.name in _KEEP or child.suffix in (".log", ".pid")
                 or child.name.startswith(("stage2_", ".nfs"))):

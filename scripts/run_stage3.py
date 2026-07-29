@@ -43,6 +43,8 @@ from foundation.panel_loader import load_panel
 from foundation.holdout_lock import unlock_flag_path, assert_unlockable, mark_unlocked
 from foundation.market_series import market_return, market_clean_enabled, ic_target
 from foundation.eval_protocol import EVAL_PROTOCOL, trim_window_tail
+from foundation.fitness_book import (BOOK_LABELS, book_scoped_criterion, fitness_book,
+                                     normalize_book)
 from foundation.splits import SIM_START, TRAIN_END, VAL_START, TEST_START, GATE_START, GATE_END
 from foundation.universe import apply_universe
 from foundation.tz_walkforward import (FULL_GRID, book_side, run_walkforward,
@@ -51,6 +53,7 @@ from factor_research.ic_metrics import residualize_returns, ic_series, icir, ran
 from factor_research import pool
 from factor_portfolio.combiner import Combiner, _xs_zscore
 from factor_portfolio.tz_sim import build_tz_data
+from factor_portfolio.beta_neutral import simulate_beta_neutral
 
 EXPERIMENTS = ROOT / "experiments"
 RECENCY_HALFLIFE = int(os.environ.get("ALPHA_RECENCY_HALFLIFE", "252"))
@@ -303,10 +306,27 @@ def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
 #   * Пять объявленных формул (Э-3): f1_net_pnl и f5_martin судят книгу, поэтому идут в
 #     calmar; f2_ic в rank_ic, f3_icir и f4_ricir в rank_icir. Без этих строк лончер,
 #     передающий ALPHA_FITNESS_METRIC=f4_ricir, ронял стадию на неизвестном критерии.
+#   * Книжные варианты (f1_net_pnl, f5_martin) зависят от КНИГИ прогона: значения ниже
+#     верны для книги B1, а для B2 их перекрывает foundation.fitness_book, потому что
+#     Calmar книги ТЗ описывает не ту книгу, на которой шла эволюция (см. resolve_criterion).
 _CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "wf_fitness", "tk_martin": "wf_fitness",
                  "f1_net_pnl": "calmar", "f2_ic": "rank_ic", "f3_icir": "rank_icir",
                  "f4_ricir": "rank_icir", "f5_martin": "calmar"}
-_CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic", "wf_fitness", "stability")
+_CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic", "wf_fitness", "stability",
+                 "b2_net_pnl", "b2_sharpe")
+# Критерии, которые читаются из карты книги B2 в отчёте стадии 2, а не считаются здесь
+# заново: стадия 2 уже строит B2 на окне допуска для каждого кандидата (П-13).
+_B2_CRITS = ("b2_net_pnl", "b2_sharpe")
+
+
+def resolve_criterion(raw: str, book: str) -> str:
+    """Критерий упорядочивания библиотеки для пары (значение --criterion, книга прогона).
+
+    Книга перекрывает псевдоним только у книжных вариантов приспособленности. Явно
+    названный критерий (`--criterion rank_icir`) книгой не трогается: он уже конкретен.
+    """
+    scoped = book_scoped_criterion(raw, book)
+    return scoped if scoped is not None else _CRIT_ALIASES.get(raw, raw)
 
 
 def main() -> None:
@@ -347,6 +367,11 @@ def main() -> None:
     ap.add_argument("--book", choices=["long_only", "long_short"], default="long_only",
                     help="ТЗ п.10 book for the champion: 'лонги' (default) or 'шорты' "
                          "(top-K long + bottom-K short, dollar-neutral, RUONIA+spread carry)")
+    ap.add_argument("--fitness-book", choices=["b1", "b2"], default=fitness_book(),
+                    help="книга, на которой шла ЭВОЛЮЦИЯ (ALPHA_FITNESS_BOOK). Под b2 "
+                         "библиотека упорядочивается величинами бета-нейтральной книги, а "
+                         "карта чемпиона получает её же заголовочной: иначе отбор шёл бы "
+                         "по одной книге, а результат показывался по другой")
     ap.add_argument("--skip-holdout", action="store_true",
                     help="research card only; keep the deferred 2025+ sample untouched")
     ap.add_argument("--allow-ungated", action="store_true",
@@ -356,7 +381,8 @@ def main() -> None:
     # The book mode seams through the env: tz_walkforward reads it per TZParams build.
     os.environ["ALPHA_BOOK"] = "long_short" if args.book == "long_short" else "long"
 
-    crit = _CRIT_ALIASES.get(args.criterion, args.criterion)
+    fit_book = normalize_book(args.fitness_book)
+    crit = resolve_criterion(args.criterion, fit_book)
     # argparse не проверяет значение по умолчанию против choices: незнакомый
     # ALPHA_FITNESS_METRIC доехал бы до ранжирования библиотеки по несуществующему ключу.
     if crit not in _CRIT_CHOICES:
@@ -364,6 +390,8 @@ def main() -> None:
             f"--criterion={args.criterion!r} не является критерием stage-3. "
             f"Допустимо: {', '.join(_CRIT_CHOICES)}; "
             f"псевдонимы фитнесов: {', '.join(sorted(_CRIT_ALIASES))}")
+    print(f"книга приспособленности прогона: {fit_book} ({BOOK_LABELS[fit_book]}); "
+          f"критерий библиотеки: {crit}")
     # walk-forward book metrics carry no rank_icir key: the descriptive comparison and the
     # metric-card fallbacks always read a book metric
     race_crit = crit if crit in ("calmar", "sharpe") else "calmar"
@@ -448,6 +476,16 @@ def main() -> None:
                 scores[fid] = stab[fid]
             elif crit == "rank_icir":
                 scores[fid] = icir_val[fid]
+            elif crit in _B2_CRITS:
+                # Карта бета-нейтральной книги на окне допуска считается стадией 2 для
+                # каждого кандидата (run_stage2._b2_card при ALPHA_STAGE2_B2=all). Кандидат
+                # без неё выбывает из упорядочивания вместо того, чтобы получить ноль и
+                # встать в середину списка: отсутствие числа это не средний результат.
+                if crit not in rec:
+                    raise KeyError(
+                        f"в отчёте стадии 2 нет {crit}: критерий книги B2 требует "
+                        f"ALPHA_STAGE2_B2=all (сейчас карта B2 не посчитана)")
+                scores[fid] = _finite(rec[crit], float("-inf"))
             else:
                 scores[fid] = float(rec.get(f"{crit}_val", wf.metrics[crit]))
             tstats[fid] = float(rec.get("ic_tstat_nw", scores[fid]))
@@ -593,9 +631,34 @@ def main() -> None:
               f"beta={beta:+.2f}")
         return card
 
+    def _b2_card(panel: pd.DataFrame, start, tag: str, stop=None,
+                 signal: pd.DataFrame | None = None) -> dict:
+        """Карта бета-нейтральной книги B2 (приложение А.3) по композиту библиотеки.
+
+        Под --fitness-book b2 это ЗАГОЛОВОЧНАЯ карта прогона: эволюция оптимизировала
+        именно эту книгу, и показывать вместо неё кривую long-only значило бы отчитываться
+        не тем портфелем, который отбирали. Под b1 карта остаётся диагностикой рядом с
+        _ls_card: она отвечает, сколько от результата даёт отбор, а сколько рыночная бета.
+
+        Отличие от _ls_card: там непрерывная долларо-нейтральная книга на всех именах, здесь
+        хвосты top-k/bottom-k с drop-n и веса, спроецированные на ортогональное дополнение
+        к {1, beta}, то есть нейтральность по построению, а не по конструкции долларов.
+        """
+        comp = signal if signal is not None else _composite_on_panel(
+            chosen_mode, panel, code_by_id, blend_w, cmb)
+        b2 = simulate_beta_neutral(comp, panel, sim_start=start, sim_stop=stop)
+        card = {k: float(v) for k, v in b2.metrics.items()}
+        print(f"{tag:28s} sharpe={card['sharpe']:+.2f} pnl={card['net_pnl']:+.1%} "
+              f"mdd={card['max_drawdown']:.1%} beta={card['realized_beta']:+.3f} "
+              f"(t={card['realized_beta_tstat']:+.1f}) оборот={card['turnover_ann']:.0f}")
+        return card
+
     out: dict = {
         "protocol": EVAL_PROTOCOL.fingerprint(),
         "book": args.book, "gates": (stage2 or {}).get("gates", "unknown"),
+        # Книга, на которой шла эволюция, и её расшифровка: по отчёту должно быть видно,
+        # что отбирали и что показано, без сверки с логом запуска.
+        "fitness_book": fit_book, "fitness_book_label": BOOK_LABELS[fit_book],
         "criterion": crit, "combiner": chosen, "combiner_mode": chosen_mode,
         "combiner_fixed_before_run": True, "combiner_signs": gate_signs,
         # П-20: поимённо факторы, у которых знак полного RankIC разошёлся со знаком
@@ -672,6 +735,14 @@ def main() -> None:
             signal=comp_tv, grid=grid_fee, save_daily=False)
     out["ls_diagnostic_research"] = _ls_card(tv_panel, SIM_START, "LS-diag research",
                                              signal=comp_tv)
+    # Карта книги B2 на том же отрезке. Считается всегда: под b2 она заголовочная, под b1
+    # отвечает, сколько результата даёт отбор без рыночной беты. Сбой книги не должен
+    # ронять стадию, у которой всё остальное уже посчитано.
+    try:
+        out["research_b2"] = _b2_card(tv_panel, SIM_START, "research[B2]", signal=comp_tv)
+    except Exception as exc:  # noqa: BLE001 - вторая книга это карта, а не гейт
+        print(f"research[B2] failed: {exc!r:.70}")
+        out["research_b2_error"] = f"{type(exc).__name__}: {exc}"
 
     # 5) deferred sample 2025+ (П-7), once, both bases
     if not args.skip_holdout:
@@ -693,6 +764,12 @@ def main() -> None:
                 signal=comp_te, grid=grid_fee, save_daily=False)
         out["ls_diagnostic_holdout"] = _ls_card(test_panel, TEST_START, "LS-diag holdout",
                                                 signal=comp_te)
+        try:
+            out["holdout_b2"] = _b2_card(test_panel, TEST_START, "holdout[B2]",
+                                         signal=comp_te)
+        except Exception as exc:  # noqa: BLE001 - см. research_b2
+            print(f"holdout[B2] failed: {exc!r:.70}")
+            out["holdout_b2_error"] = f"{type(exc).__name__}: {exc}"
         best_id = library[0]
         out["best_factor_id"] = best_id
         out["best_factor_holdout_close"] = _card(
