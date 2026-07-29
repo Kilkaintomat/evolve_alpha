@@ -266,7 +266,7 @@ FACTORS = [
     mfv = (((c - lo) - (h - c)) / (h - lo)) * v
     term1 = 1.5 * SCALE(INDNEUTRALIZE(INDNEUTRALIZE(RANK(mfv), sec), sec))
     adv20 = TS_MEAN(val, 20)
-    inner = TS_CORR(c, RANK(adv20), 5) - RANK(TS_ARGMIN(c, 30))
+    inner = TS_CORR(c, RANK(adv20), 5) - RANK(30 - TS_ARGMIN(c, 30))  # WorldQuant ts_argmin = индекс минимума от старшего бара
     term2 = SCALE(INDNEUTRALIZE(inner, sec))
     return -1.0 * ((term1 - term2) * (v / adv20))'''),
 ]

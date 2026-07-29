@@ -92,12 +92,12 @@ def audit_returns(panel: pd.DataFrame) -> None:
     bad = (d > 1e-9).sum().sum()
     check("ret = adj_close.pct_change с обрезкой", bad == 0, f"{bad} расхождений")
 
+    # Цена и дивиденд лежат в панели уже в непрерывных единицах (умножены на shares_factor,
+    # см. build_panel._to_continuous_units), поэтому формула полной доходности берёт их как
+    # есть: второй раз на коэффициент сплита умножать нечего.
     close = wide(panel, "close")
     div = wide(panel, "dividend").fillna(0.0)
-    sf = wide(panel, "shares_factor")
-    p_star = close * sf
-    div_star = div * sf
-    tot = (p_star + 0.87 * div_star) / p_star.shift(1) - 1.0
+    tot = (close + 0.87 * div) / close.shift(1) - 1.0
     d2 = (tot.clip(-RET_CAP, RET_CAP) - ret).abs()
     frac_bad = float((d2 > 1e-6).sum().sum()) / max(int(d2.notna().sum().sum()), 1)
     check("ret совпадает с формулой полной доходности", frac_bad < 0.005,
@@ -144,18 +144,21 @@ def audit_turnover(panel: pd.DataFrame) -> None:
     Число акций на баре считается как текущий ISSUESIZE, приведённый сплитами через
     отношение shares_factor_t / shares_factor_last. Последний множитель берётся по всей
     панели, а аудит читает один срез, поэтому сравнивать абсолютные значения нельзя.
-    Проверяется тождество, от нормировки не зависящее: turnover_t * sf_t / volume_t и
-    cap_t / (close_t * sf_t) обязаны быть постоянными внутри имени.
+
+    Цена и объём в штуках лежат в панели в непрерывных единицах (close* = close * sf,
+    volume* = volume / sf, см. build_panel._to_continuous_units), а turnover и cap считаны
+    по сырым котировкам и по числу акций на баре. Коэффициент сплита при подстановке
+    сокращается дважды, поэтому проверяемое тождество короткое: turnover_t / volume*_t и
+    cap_t / close*_t обязаны быть постоянными внутри имени.
     """
     print("\n5. Оборот и капитализация")
-    sf = pd.to_numeric(panel["shares_factor"], errors="coerce")
     vol = pd.to_numeric(panel["volume"], errors="coerce")
     to = pd.to_numeric(panel["turnover"], errors="coerce")
     close = pd.to_numeric(panel["close"], errors="coerce")
     cap = pd.to_numeric(panel["cap"], errors="coerce")
 
-    k_to = (to * sf / vol.where(vol > 0)).replace([np.inf, -np.inf], np.nan)
-    k_cap = (cap / (close * sf).where(close > 0)).replace([np.inf, -np.inf], np.nan)
+    k_to = (to / vol.where(vol > 0)).replace([np.inf, -np.inf], np.nan)
+    k_cap = (cap / close.where(close > 0)).replace([np.inf, -np.inf], np.nan)
     spread_to = k_to.groupby(level="secid").agg(lambda s: float(s.max() - s.min())
                                                 if s.notna().any() else 0.0)
     rel_to = (spread_to / k_to.groupby(level="secid").median().abs()).replace(
@@ -231,10 +234,8 @@ def audit_prefix_stability(panel: pd.DataFrame) -> None:
     sf_cut = sf.loc[idx]
     check("shares_factor на префиксе совпадает с записанным",
           bool((sf.loc[idx] - sf_cut).abs().max().max() < 1e-12))
-    p = close * sf
-    r = (p + 0.87 * div * sf) / p.shift(1) - 1.0
-    r_cut = ((close.loc[idx] * sf.loc[idx] + 0.87 * div.loc[idx] * sf.loc[idx])
-             / (close.loc[idx] * sf.loc[idx]).shift(1) - 1.0)
+    r = (close + 0.87 * div) / close.shift(1) - 1.0
+    r_cut = ((close.loc[idx] + 0.87 * div.loc[idx]) / close.loc[idx].shift(1) - 1.0)
     check("полная доходность на префиксе совпадает",
           float((r.loc[idx] - r_cut).abs().max().max() or 0) < 1e-12)
 

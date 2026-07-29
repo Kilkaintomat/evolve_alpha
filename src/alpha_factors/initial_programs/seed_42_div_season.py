@@ -15,7 +15,7 @@ from helper import RANK
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     div = panel["dividend"].unstack("secid")               # дивиденды на акцию по экс-датам (0 в торговые дни без выплаты; NaN у неторгуемых имён — point-in-time)
-    close = panel["close"].unstack("secid")                # сырые цены (одноденьные единицы с дивидендом)
+    close = panel["close"].unstack("secid")                # цены в тех же единицах, что и дивиденд (обе колонки на sf), поэтому div/close это доходность выплаты
     dy = div / close                                       # дневная дивдоходность в момент выплаты
     parts = []
     for m in range(1, 13):                                 # для каждого календарного месяца отдельно:

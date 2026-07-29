@@ -81,14 +81,24 @@ class TZData:
     tradeable: np.ndarray        # close present today (an order can be placed/filled)
 
 
-def build_tz_data(panel: pd.DataFrame, *, price_basis: str = "close") -> TZData:
-    """Extract simulator arrays from the long (begin, secid) panel."""
+def build_tz_data(panel: pd.DataFrame, *, price_basis: str = "close",
+                  continuous_prices: bool = True) -> TZData:
+    """Extract simulator arrays from the long (begin, secid) panel.
+
+    ``continuous_prices`` describes the units of the price columns. Since 2026-07-29
+    build_panel writes close/open/high/low/vwap and dividend already multiplied by
+    shares_factor (build_panel._to_continuous_units), so a split no longer rebases the
+    quote and the share count of a position must NOT be scaled on the rebase day: the
+    adjustment is already inside the price. Pass False for a raw-quote panel (synthetic
+    fixtures, historical slices) to get the old п.12 behaviour.
+    """
     close = panel["close"].unstack("secid").astype(float)
     dates, names = close.index, close.columns
     div = panel["dividend"].unstack("secid").reindex(index=dates, columns=names).fillna(0.0)
     sf = panel["shares_factor"].unstack("secid").reindex(index=dates, columns=names) \
         .ffill().fillna(1.0)
-    split_step = (sf / sf.shift(1)).fillna(1.0)
+    split_step = (pd.DataFrame(1.0, index=dates, columns=names) if continuous_prices
+                  else (sf / sf.shift(1)).fillna(1.0))
 
     if price_basis == "vwap" and "vwap" in panel.columns:
         exec_px = panel["vwap"].unstack("secid").reindex(index=dates, columns=names)
@@ -371,10 +381,12 @@ def simulate_span(panel: pd.DataFrame, factor_wide: pd.DataFrame, *,
                   params: TZParams | None = None, price_basis: str = "close",
                   capital: float = CAPITAL_RUB,
                   start: pd.Timestamp | None = None,
-                  stop: pd.Timestamp | None = None) -> pd.DataFrame:
+                  stop: pd.Timestamp | None = None,
+                  continuous_prices: bool = True) -> pd.DataFrame:
     """One-shot convenience: fresh book simulated over [start, stop] with fixed params."""
     p = params or TZParams()
-    data = build_tz_data(panel, price_basis=price_basis)
+    data = build_tz_data(panel, price_basis=price_basis,
+                         continuous_prices=continuous_prices)
     scores = factor_wide.reindex(index=data.dates, columns=data.names).values
     i0 = 0 if start is None else int(data.dates.searchsorted(start))
     i1 = len(data.dates) if stop is None else int(data.dates.searchsorted(stop, side="right"))

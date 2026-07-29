@@ -9,5 +9,5 @@ from seed_pools.ops import LESS
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
-    ret = c.pct_change()
+    ret = c.pct_change(fill_method=None)
     return LESS(RANK(RANK(LOG(TS_MIN(RANK(RANK(-1 * RANK(DELTA(c - 1, 5)))), 2)))), 5) + TS_RANK(SHIFT(-1 * ret, 6), 5)

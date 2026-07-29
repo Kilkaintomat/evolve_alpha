@@ -8,6 +8,6 @@ from helper import TS_MEAN, TS_SUM
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
-    ret = c.pct_change()
+    ret = c.pct_change(fill_method=None)
     bm = panel["imoex"].groupby(level="begin").first()
     return TS_SUM((ret - TS_MEAN(ret, 20)).sub((bm - TS_MEAN(bm, 20)) ** 2, axis=0), 20).div(TS_SUM((bm - TS_MEAN(bm, 20)) ** 3, 20), axis=0)

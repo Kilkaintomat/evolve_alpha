@@ -19,8 +19,9 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     down = mkt < 0                                         # маска дней падающего рынка
     ret_d = ret.where(down, other=float("nan"))            # доходности бумаг только в красные дни
     mkt_d = mkt.where(down)                                # рынок только в красные дни
-    cov = ret_d.rolling(250, min_periods=60).cov(mkt_d)    # ковариация с рынком по красным дням (мягкий min_periods)
-    var = mkt_d.rolling(250, min_periods=60).var()         # дисперсия рынка по красным дням
-    beta_down = cov.div(var, axis=0)                       # даунсайд-бета
+    mkt_b = pd.DataFrame({c: mkt_d for c in ret.columns}, index=ret.index).where(ret_d.notna())
+    cov = ret_d.rolling(250, min_periods=60).cov(mkt_b, pairwise=False)  # ковариация по красным дням, где бумага торговала
+    var = mkt_b.rolling(250, min_periods=60).var()         # дисперсия рынка по ТЕМ ЖЕ барам, иначе бета смещена
+    beta_down = cov / var                                  # даунсайд-бета (мягкий min_periods: красных дней вдвое меньше)
     beta_full = REGBETA(ret, mkt, 250)                     # обычная бета за тот же год
     return -RANK(beta_down - beta_full)                    # минус ранг асимметрии: кто не падает сверх беты — наверху

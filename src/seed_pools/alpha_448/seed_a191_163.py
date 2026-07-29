@@ -11,5 +11,5 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     h = panel["high"].unstack("secid")
     v = panel["volume"].unstack("secid")
     vw = panel["vwap"].unstack("secid")
-    ret = c.pct_change()
+    ret = c.pct_change(fill_method=None)
     return RANK(-1 * ret * TS_MEAN(v, 20) * vw * (h - c))

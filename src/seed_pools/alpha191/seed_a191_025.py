@@ -9,5 +9,5 @@ from helper import RANK, TS_MEAN, TS_SUM, DELTA, DECAYLINEAR
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
     v = panel["volume"].unstack("secid")
-    ret = c.pct_change()
+    ret = c.pct_change(fill_method=None)
     return -1 * RANK(DELTA(c, 7) * (1 - RANK(DECAYLINEAR(v / TS_MEAN(v, 20), 9)))) * (1 + RANK(TS_SUM(ret, 250)))

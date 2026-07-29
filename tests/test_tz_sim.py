@@ -117,7 +117,7 @@ class TestDividendsAndSplits:
         assert eq_gain == pytest.approx(pos_val * ret_px + shares * 10.0 * 0.87, rel=1e-3)
 
     def test_split_scales_shares_value_preserving(self):
-        """п.12: on the rebase day shares multiply by the factor; equity stays continuous."""
+        """п.12: на сырых котировках число акций умножается на коэффициент, счёт непрерывен."""
         pan, px = _mk_panel(n_bars=20, ruonia=0.0)
         d = px.index[12]
         # 10:1 split: price divides by 10 from day 12, shares_factor steps to 10
@@ -125,9 +125,22 @@ class TestDividendsAndSplits:
             pan.loc[pd.IndexSlice[d:, c], "close"] /= 10.0
             pan.loc[pd.IndexSlice[d:, c], "shares_factor"] = 10.0
         f = _flat_factor(px, 1)
-        out = simulate_span(pan, f, params=TZParams(top_k=1))
+        out = simulate_span(pan, f, params=TZParams(top_k=1), continuous_prices=False)
         rets = out["equity"].pct_change().abs()
         assert rets.iloc[12] < 0.05               # no 10x jump or -90% crash in equity
+
+    def test_continuous_panel_needs_no_share_rescaling(self):
+        """Панель build_panel уже в непрерывных единицах: сплит не двигает ни цену, ни счёт.
+
+        Коэффициент сплита в такой панели стоит, а котировка не перебазируется. Если
+        симулятор всё равно умножит число акций, счёт подскочит в десять раз.
+        """
+        pan, px = _mk_panel(n_bars=20, ruonia=0.0)
+        d = px.index[12]
+        pan.loc[pd.IndexSlice[d:, "S0"], "shares_factor"] = 10.0   # цена НЕ делится
+        f = _flat_factor(px, 1)
+        out = simulate_span(pan, f, params=TZParams(top_k=1))
+        assert float(out["equity"].pct_change().abs().iloc[12]) < 0.05
 
 
 class TestTargetWeights:

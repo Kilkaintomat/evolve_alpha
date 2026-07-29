@@ -10,5 +10,5 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
     o = panel["open"].unstack("secid")
     v = panel["volume"].unstack("secid")
-    ret = c.pct_change()
+    ret = c.pct_change(fill_method=None)
     return -1 * RANK(DELTA(ret, 3)) * TS_CORR(o, v, 10)

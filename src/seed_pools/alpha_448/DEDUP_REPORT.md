@@ -1,6 +1,6 @@
 # DEDUP_REPORT — alpha_448
 
-Generated: 2026-07-23T10:03:00
+Generated: 2026-07-29T01:27:54
 
 Structural dedup (exact canonical-AST signature of `entrypoint` + referenced helpers; locals renamed positionally; constants/operators literal). alpha158 is the base (priority 1) and kept in full; only alpha101/alpha191 factors that structurally duplicate an already-kept factor are removed.
 
@@ -36,6 +36,8 @@ Jaccard similarity over canonical-AST node/name/const features. Candidates for m
 |---|---|---|---|
 | 0.969 | seed_a101_020.py [alpha101] | seed_a191_107.py [alpha191] | yes |
 | 0.968 | seed_a101_011.py [alpha101] | seed_a191_007.py [alpha191] | yes |
+| 0.943 | seed_a101_014.py [alpha101] | seed_a191_136.py [alpha191] | yes |
+| 0.943 | seed_a101_035.py [alpha101] | seed_a191_117.py [alpha191] | yes |
 | 0.939 | seed_a101_022.py [alpha101] | seed_a191_104.py [alpha191] | yes |
 | 0.933 | seed_a101_026.py [alpha101] | seed_a191_005.py [alpha191] | yes |
 | 0.933 | seed_a101_033.py [alpha101] | seed_a191_185.py [alpha191] | yes |
@@ -48,6 +50,7 @@ Jaccard similarity over canonical-AST node/name/const features. Candidates for m
 | 0.929 | seed_a101_044.py [alpha101] | seed_a191_062.py [alpha191] | yes |
 | 0.926 | seed_a101_006.py [alpha101] | seed_a191_139.py [alpha191] | yes |
 | 0.917 | seed_a158_kmid.py [alpha158] | seed_a191_015.py [alpha191] | yes |
+| 0.914 | seed_a101_008.py [alpha101] | seed_a191_037.py [alpha191] | yes |
 | 0.913 | seed_a158_roc20.py [alpha158] | seed_a191_135.py [alpha191] | yes |
 | 0.909 | seed_a158_beta5.py [alpha158] | seed_a191_018.py [alpha191] | yes |
 | 0.909 | seed_a158_ma10.py [alpha158] | seed_a191_034.py [alpha191] | yes |
@@ -71,6 +74,3 @@ Jaccard similarity over canonical-AST node/name/const features. Candidates for m
 | 0.909 | seed_a158_std5.py [alpha158] | seed_a191_018.py [alpha191] | yes |
 | 0.906 | seed_a101_032.py [alpha101] | seed_a191_026.py [alpha191] | yes |
 | 0.905 | seed_a158_beta20.py [alpha158] | seed_a191_116.py [alpha191] | yes |
-| 0.900 | seed_a158_klow2.py [alpha158] | seed_a101_101.py [alpha101] | yes |
-| 0.900 | seed_a158_kup2.py [alpha158] | seed_a101_101.py [alpha101] | yes |
-| 0.900 | seed_a158_rank20.py [alpha158] | seed_a191_116.py [alpha191] | yes |

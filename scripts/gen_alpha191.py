@@ -39,11 +39,19 @@ VARMAP = {
     "v": 'v = panel["volume"].unstack("secid")',
     "vw": 'vw = panel["vwap"].unstack("secid")',
     "val": 'val = panel["value"].unstack("secid")',
-    "ret": "ret = c.pct_change()",
+    # fill_method=None: пропущенный бар обязан остаться NaN. С протяжкой (умолчание pandas,
+    # к тому же deprecated) день без сделок превращается в нулевую доходность, а весь ход
+    # цены за простой садится на первый бар после него.
+    "ret": "ret = c.pct_change(fill_method=None)",
     "pc": "pc = c.shift(1)",
     "bm": 'bm = panel["imoex"].groupby(level="begin").first()',
+    # Уровень индекса и его доходность это разные величины. Формулы, где бенчмарк входит
+    # признаком дня (выше/ниже вчерашнего), берут уровень; рыночная модель (#30, #149)
+    # регрессирует доходность бумаги на ДОХОДНОСТЬ индекса, иначе наклон получается
+    # порядка 1e-6 и бетой не является.
+    "bmret": "bmret = bm.pct_change(fill_method=None)",
 }
-_ORDER = ["c", "o", "h", "l", "v", "vw", "val", "ret", "pc", "bm"]
+_ORDER = ["c", "o", "h", "l", "v", "vw", "val", "ret", "pc", "bm", "bmret"]
 
 # Neutralise evolution/leak guard triggers that could appear in English docstring prose. Both
 # gigaevo.programs.constants.DANGEROUS_PATTERNS (re.IGNORECASE) and factor_research.leakcheck
@@ -110,6 +118,8 @@ def _prelude(fields: list[str]) -> list[str]:
     need = set(fields)
     if "ret" in need or "pc" in need:
         need.add("c")
+    if "bmret" in need:
+        need.add("bm")
     return [f"    {VARMAP[t]}" for t in _ORDER if t in need]
 
 

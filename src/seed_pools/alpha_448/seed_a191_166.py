@@ -8,5 +8,5 @@ from helper import TS_MEAN, TS_SUM
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
-    ret = c.pct_change()
+    ret = c.pct_change(fill_method=None)
     return -20 * (19 ** 1.5) * TS_SUM((ret - TS_MEAN(ret, 20)) ** 3, 20) / (19 * 18 * TS_SUM((ret - TS_MEAN(ret, 20)) ** 2, 20) ** 1.5)

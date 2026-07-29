@@ -37,6 +37,11 @@ RET_CAP = float(os.environ.get("ALPHA_RET_CAP", "1.0"))  # clip |daily return| t
 REFERENCE_TICKERS = {"USD", "BRENT", "RUONIA"}
 DIV_YIELD_WINDOW = 252
 
+# Колонки, которые пересчитываются в непрерывные единицы через shares_factor
+# (см. _to_continuous_units). Всё, что измеряется в рублях оборота, штуках акций или долях
+# (value, turnover, cap, num_trades), остаётся в своих единицах.
+_PRICE_COLS = ("close", "open", "high", "low", "vwap", "dividend")
+
 _RANGES = {
     "train": (TRAIN_START, TRAIN_END),
     "val": (VAL_START, VAL_END),
@@ -535,21 +540,8 @@ def _add_ohlcv(panel: pd.DataFrame) -> pd.DataFrame:
     (begin, secid); turnover = volume / shares_out (data/raw/shares.csv). Columns are created
     even when the files are absent (all-NaN) so the panel schema stays stable.
     """
-    frames = []
-    for name in ("ohlcv.parquet", "extra_ohlcv.parquet", "prefix_ohlcv.parquet"):
-        path = RAW_DIR / name
-        if not path.exists():
-            continue
-        oh = pd.read_parquet(path)
-        oh["begin"] = pd.to_datetime(oh["begin"])
-        oh["secid"] = oh["secid"].astype(str).str.upper()
-        frames.append(oh)
-    if frames:
-        # Курированные имена берут OHLCV из своей выгрузки, догруженные из своей; при
-        # пересечении по (бар, имя) остаётся первая, то есть основная выгрузка.
-        oh = (pd.concat(frames, ignore_index=True)
-              .drop_duplicates(["begin", "secid"], keep="first")
-              .set_index(["begin", "secid"]).sort_index())
+    oh = load_ohlcv_frame()
+    if oh is not None:
         panel = panel.join(oh[[c for c in _OHLCV_COLS if c in oh.columns]], how="left")
     for c in _OHLCV_COLS:
         if c not in panel.columns:
@@ -632,6 +624,113 @@ def _add_ohlcv(panel: pd.DataFrame) -> pd.DataFrame:
     return panel
 
 
+def load_ohlcv_frame() -> pd.DataFrame | None:
+    """Свести все выгрузки OHLCV в один кадр (begin, secid); None когда файлов нет.
+
+    Курированные имена берут OHLCV из своей выгрузки, догруженные из своей; при пересечении
+    по (бар, имя) остаётся первая, то есть основная выгрузка. Кадр нужен дважды: под join в
+    _add_ohlcv и под определение нерабочих сессий до расчёта доходности.
+    """
+    frames = []
+    for name in ("ohlcv.parquet", "extra_ohlcv.parquet", "prefix_ohlcv.parquet"):
+        path = RAW_DIR / name
+        if not path.exists():
+            continue
+        oh = pd.read_parquet(path)
+        oh["begin"] = pd.to_datetime(oh["begin"])
+        oh["secid"] = oh["secid"].astype(str).str.upper()
+        frames.append(oh)
+    if not frames:
+        return None
+    return (pd.concat(frames, ignore_index=True)
+            .drop_duplicates(["begin", "secid"], keep="first")
+            .set_index(["begin", "secid"]).sort_index())
+
+
+def closed_session_dates(calendar: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """Даты календаря, в которые на бирже не прошло ни одной сделки.
+
+    Считается по выгрузке OHLCV: суммарный рублёвый оборот всех имён за бар. Ноль означает
+    праздник или остановку торгов, и такой день из календаря убирается ДО расчёта
+    доходности: иначе ход цены за простой распадается на нулевые бары, а окно памяти в
+    двести баров начинает считать несуществующие сессии. Дата, которой в выгрузке нет
+    вовсе, нерабочей не считается: об этом дне мы просто ничего не знаем.
+    """
+    oh = load_ohlcv_frame()
+    if oh is None or "value" not in oh.columns:
+        return pd.DatetimeIndex([])
+    val = pd.to_numeric(oh["value"], errors="coerce").fillna(0.0).abs()
+    per_bar = val.groupby(level="begin").sum()
+    per_bar = per_bar.reindex(calendar)
+    return pd.DatetimeIndex(per_bar.index[per_bar.notna() & (per_bar <= 0)])
+
+
+def _drop_closed_sessions(panel: pd.DataFrame) -> pd.DataFrame:
+    """Снять бары, в которые биржа не торговала ни одной бумагой.
+
+    Курированный архив переносит цену на нерабочий день, поэтому в календаре стояли
+    праздники (2022-01-07, 2022-02-23) и вся остановка торгов 2022-02-28..2022-03-23:
+    цена та же, объём нулевой, доходность нулевая. Такой бар занижает волатильность,
+    растягивает окна памяти на недели простоя и даёт бесконечность там, где формула делит
+    на объём. Признак нерабочей сессии однозначен: суммарный рублёвый оборот по всем именам
+    равен нулю. Достаточно одной сделки одной бумаги, чтобы бар остался.
+    """
+    if "value" not in panel.columns and "volume" not in panel.columns:
+        return panel
+    traded = pd.Series(0.0, index=panel.index)
+    for col in ("value", "volume"):
+        if col in panel.columns:
+            traded = traded.add(pd.to_numeric(panel[col], errors="coerce").fillna(0.0).abs(),
+                                fill_value=0.0)
+    per_bar = traded.groupby(level="begin").sum()
+    dead = per_bar.index[per_bar <= 0]
+    if not len(dead):
+        return panel
+    begins = panel.index.get_level_values("begin")
+    kept = panel[~begins.isin(dead)]
+    span = f"{dead.min().date()}..{dead.max().date()}"
+    print(f"  снято {len(dead)} баров без единой сделки на рынке ({span}), "
+          f"{len(panel) - len(kept):,} строк")
+    return kept
+
+
+def _to_continuous_units(panel: pd.DataFrame) -> pd.DataFrame:
+    """Перевести цены и объём в штуках в непрерывные единицы через shares_factor.
+
+    Сплит перебазирует котировку: у GMKN 2024-04-08 сырая цена падает на 98.98% при
+    фактическом ходе +1.63%, у VTBR 2024-07-15 растёт в 4650 раз при фактическом ходе
+    −6.98%. Обе даты лежат в окне допуска, а ``close`` читают 315 файлов пула сидов, и
+    доходность они считают сами через pct_change. Оригиналы, откуда пул перенесён,
+    определены на скорректированных ценах: и qlib, и WorldQuant получают adjusted-данные.
+
+    Множитель тот же, что уже стоит в полной доходности (p_star = close * shares_factor):
+    произведение коэффициентов сплита ДО текущего бара, поэтому единицы бара зависят только
+    от прошлого и переоценки задним числом при новом сплите не происходит. Цена растёт в
+    sf раз, объём в штуках делится на sf, поэтому рублёвый оборот close * volume сохраняется
+    и тождество value = vwap * volume не ломается. Дивиденд на акцию идёт по цене, иначе
+    dividend / close перестало бы быть доходностью выплаты.
+
+    Величины в собственных единицах не трогаются: value (рубли), turnover (доля выпуска),
+    cap (рубли) и num_trades (счётчик) считаются в _add_ohlcv по сырым котировкам и по
+    числу акций на баре, то есть уже свободны от сплита.
+    """
+    if "shares_factor" not in panel.columns:
+        return panel
+    sf = pd.to_numeric(panel["shares_factor"], errors="coerce")
+    sf = sf.where(sf > 0).fillna(1.0)
+    for col in _PRICE_COLS:
+        if col in panel.columns:
+            panel[col] = pd.to_numeric(panel[col], errors="coerce") * sf
+    if "volume" in panel.columns:
+        panel["volume"] = pd.to_numeric(panel["volume"], errors="coerce") / sf
+    n_scaled = int((sf != 1.0).sum())
+    if n_scaled:
+        names = sorted(set(panel.index.get_level_values("secid")[(sf != 1.0).to_numpy()]))
+        print(f"  цены и объём переведены в непрерывные единицы: {n_scaled:,} строк "
+              f"с коэффициентом сплита ({', '.join(names)})")
+    return panel
+
+
 def _trim_ragged_tail(panel: pd.DataFrame, primary_last: pd.Timestamp) -> pd.DataFrame:
     """Обрезать хвост, где кросс-секция держится на одном источнике.
 
@@ -675,6 +774,13 @@ def assemble_panel() -> pd.DataFrame:
     mcftrr = load_index_csv("mcftrr")
 
     calendar = pd.DatetimeIndex(sorted(set().union(*[df.index for df in stocks.values()])))
+    # Нерабочие сессии снимаются здесь, до доходности и до скользящих окон: ход цены за
+    # простой достаётся первому рабочему бару после него, а не размазывается по нулям.
+    closed = closed_session_dates(calendar)
+    if len(closed):
+        print(f"нерабочих сессий в календаре: {len(closed)} "
+              f"({closed.min().date()}..{closed.max().date()}), сняты до расчёта доходности")
+        calendar = calendar.difference(closed)
 
     close = pd.DataFrame({s: df["close"] for s, df in stocks.items()}).reindex(calendar)
     adj = pd.DataFrame({s: df["adj_close"] for s, df in stocks.items()}).reindex(calendar)
@@ -721,6 +827,10 @@ def assemble_panel() -> pd.DataFrame:
     panel = panel[panel["close"].notna() | panel["adj_close"].notna()]
     panel = _trim_ragged_tail(panel, primary_last)
     panel = _add_ohlcv(panel)  # join ISS OHLCV + turnover (NaN where not fetched)
+    # Порядок важен: turnover и cap считаются в _add_ohlcv по сырым котировкам и по числу
+    # акций на баре, поэтому перевод цен в непрерывные единицы идёт после них.
+    panel = _drop_closed_sessions(panel)
+    panel = _to_continuous_units(panel)
     assert not any(str(c).startswith(("fwd_", "target", "future")) for c in panel.columns), \
         "realized forward columns must not be written to the panel"
     return panel.sort_index()

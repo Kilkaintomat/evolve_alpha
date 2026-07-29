@@ -21,9 +21,10 @@ and `WMA(X,N)` are translated from the Guotai Junan report definitions (true rec
 | `v`  | `volume.unstack("secid")` | volume (shares) |
 | `vw` | `vwap.unstack("secid")`   | GTJA avg_price / VWAP |
 | `val`| `value.unstack("secid")`  | GTJA AMOUNT (rubles) — NOT `turnover` (a ratio) |
-| `ret`| `c.pct_change()`          | daily close-to-close return |
+| `ret`| `c.pct_change(fill_method=None)` | daily close-to-close return; пропуск бара остаётся NaN, а не нулём |
 | `pc` | `c.shift(1)`              | GTJA prev_close |
-| `bm` | `imoex.groupby(level="begin").first()` | benchmark index level (CSI300 substitute); one per date |
+| `bm` | `imoex.groupby(level="begin").first()` | benchmark index LEVEL (CSI300 substitute); one per date. Only for formulas where the index enters as a day feature (#75, #181, #182) |
+| `bmret` | `bm.pct_change(fill_method=None)` | benchmark index RETURN; the regressor of the market model (#30, #149) |
 
 Operators come from `helper` (RANK, DELTA, SHIFT, TS_*, DECAYLINEAR, REGBETA, CORR, TS_CORR,
 SIGN, LOG, EMA) and `seed_pools.ops` (SMA_CN, WMA_CN, COUNT, SUMIF, HIGHDAY, LOWDAY, REGRESI,
@@ -48,7 +49,7 @@ index up/down day from `bm` vs `SHIFT(bm,1)` — flagged `benchmark-adapt`.
 | 4 | ((v / TS_MEAN(v, 20) >= 1.0).astype(float) * 2 - 1).where(TS_MEAN(c, 2) >= TS_MEAN(c, 8) - TS_STD(c, 8), 1.0).where(TS_MEAN(c, 8) + TS_STD(c, 8) >= TS_MEAN(c, 2), -1.0) | c v | computable | low | translated from GTJA report formula 4 |
 | 5 | -1 * TS_MAX(TS_CORR(TS_RANK(v, 5), TS_RANK(h, 5), 5), 3) | v h | computable | high | translated from GTJA report formula 5 |
 | 6 | -1 * RANK(SIGN(DELTA(o * 0.85 + h * 0.15, 4))) | o h | computable | high | translated from GTJA report formula 6 |
-| 7 | (RANK(GREATER(vw - c, 3)) + RANK(LESS(vw - c, 3))) * RANK(DELTA(v, 3)) | vw c v | computable | medium | translated from GTJA report formula 7 |
+| 7 | (RANK(TS_MAX(vw - c, 3)) + RANK(TS_MIN(vw - c, 3))) * RANK(DELTA(v, 3)) | vw c v | computable | medium | translated from GTJA report formula 7 — MAX(x,3)/MIN(x,3) here are TSMAX/TSMIN over a 3-bar window, not the elementwise maximum with the constant 3 (audit 2026-07-23). |
 | 8 | RANK(-1 * DELTA((h + l) / 2 * 0.2 + vw * 0.8, 4)) | h l vw | computable | high | translated from GTJA report formula 8 |
 | 9 | SMA_CN(((h + l) / 2 - (SHIFT(h, 1) + SHIFT(l, 1)) / 2) * (h - l) / v, 7, 2) | h l v | computable | high | translated from GTJA report formula 9 |
 | 10 | RANK(TS_MAX((c.where(ret >= 0, TS_STD(ret, 20))) ** 2, 5)) | c ret | computable | medium | translated from GTJA report formula 10 |
@@ -71,7 +72,7 @@ index up/down day from `bm` vs `SHIFT(bm,1)` — flagged `benchmark-adapt`.
 | 27 | WMA_CN((c - SHIFT(c, 3)) / SHIFT(c, 3) * 100 + (c - SHIFT(c, 6)) / SHIFT(c, 6) * 100, 12) | c | computable | high | translated from GTJA report formula 27 |
 | 28 | 3 * SMA_CN((c - TS_MIN(l, 9)) / (TS_MAX(h, 9) - TS_MIN(l, 9)) * 100, 3, 1) - 2 * SMA_CN(SMA_CN((c - TS_MIN(l, 9)) / (TS_MAX(h, 9) - TS_MIN(l, 9)) * 100, 3, 1), 3, 1) | c l h | computable | high | translated from GTJA report formula 28 |
 | 29 | (c - SHIFT(c, 6)) / SHIFT(c, 6) * v | c v | computable | high | translated from GTJA report formula 29 |
-| 30 | WMA_CN((ret - REGBETA(ret, bm, 60).mul(bm, axis=0)) ** 2, 20) | ret bm | benchmark-adapt | low | translated from GTJA report formula 30 — GTJA #30 regresses stock return on the Fama-French MKT/SMB/HML factors; MOEX has no SMB/HML, so we approximate with a single-factor market-model residual on IMOEX (bm). |
+| 30 | WMA_CN((ret - REGBETA(ret, bmret, 60).mul(bmret, axis=0)) ** 2, 20) | ret bmret | benchmark-adapt | low | translated from GTJA report formula 30 — GTJA #30 regresses stock return on the Fama-French MKT/SMB/HML factors; MOEX has no SMB/HML, so we approximate with a single-factor market-model residual on the IMOEX RETURN (bmret, not the index level). |
 | 31 | (c - TS_MEAN(c, 12)) / TS_MEAN(c, 12) * 100 | c | computable | high | translated from GTJA report formula 31 |
 | 32 | -1 * TS_SUM(RANK(RANK(h).rolling(3, min_periods=2).corr(RANK(v), pairwise=False)), 3) | h v | computable | medium | translated from GTJA report formula 32 — CORR window 3 (<5) uses an inline min_periods-safe trailing rolling corr since ops.TS_CORR floors min_periods at 5. |
 | 33 | (-1 * TS_MIN(l, 5) + SHIFT(TS_MIN(l, 5), 5)) * RANK((TS_SUM(ret, 240) - TS_SUM(ret, 20)) / 220) * TS_RANK(v, 5) | l ret v | computable | high | translated from GTJA report formula 33 |
@@ -82,7 +83,7 @@ index up/down day from `bm` vs `SHIFT(bm,1)` — flagged `benchmark-adapt`.
 | 38 | (-1 * DELTA(h, 2)).where(TS_SUM(h, 20) / 20 < h, 0.0) | h | computable | high | translated from GTJA report formula 38 |
 | 39 | -1 * (RANK(DECAYLINEAR(DELTA(c, 2), 8)) - RANK(DECAYLINEAR(TS_CORR(vw * 0.3 + o * 0.7, TS_SUM(TS_MEAN(v, 180), 37), 14), 12))) | c vw o v | computable | high | translated from GTJA report formula 39 |
 | 40 | TS_SUM(v.where(c > pc, 0.0), 26) / TS_SUM(v.where(c <= pc, 0.0), 26) * 100 | c v pc | computable | high | translated from GTJA report formula 40 |
-| 41 | -1 * RANK(GREATER(DELTA(vw, 3), 5)) | vw | computable | medium | translated from GTJA report formula 41 |
+| 41 | -1 * RANK(TS_MAX(DELTA(vw, 3), 5)) | vw | computable | medium | translated from GTJA report formula 41 — MAX(DELTA(VWAP,3),5) is TSMAX over a 5-bar window, not the elementwise maximum with the constant 5 (audit 2026-07-23). |
 | 42 | -1 * RANK(TS_STD(h, 10)) * TS_CORR(h, v, 10) | h v | computable | high | translated from GTJA report formula 42 |
 | 43 | TS_SUM(v.where(c > pc, (-v).where(c < pc, 0.0)), 6) | c v pc | computable | high | translated from GTJA report formula 43 |
 | 44 | TS_RANK(DECAYLINEAR(TS_CORR(l, TS_MEAN(v, 10), 7), 6), 4) + TS_RANK(DECAYLINEAR(DELTA(vw, 3), 10), 15) | l v vw | computable | high | translated from GTJA report formula 44 |
@@ -105,7 +106,7 @@ index up/down day from `bm` vs `SHIFT(bm,1)` — flagged `benchmark-adapt`.
 | 61 | -1 * GREATER(RANK(DECAYLINEAR(DELTA(vw, 1), 12)), RANK(DECAYLINEAR(RANK(TS_CORR(l, TS_MEAN(v, 80), 8)), 17))) | vw l v | computable | high | translated from GTJA report formula 61 |
 | 62 | -1 * TS_CORR(h, RANK(v), 5) | h v | computable | high | translated from GTJA report formula 62 |
 | 63 | SMA_CN(GREATER(c - pc, 0.0), 6, 1) / SMA_CN(np.abs(c - pc), 6, 1) * 100 | c pc | computable | high | translated from GTJA report formula 63 |
-| 64 | -1 * GREATER(RANK(DECAYLINEAR(RANK(vw).rolling(4, min_periods=2).corr(RANK(v), pairwise=False), 4)), RANK(DECAYLINEAR(GREATER(RANK(c).rolling(4, min_periods=2).corr(RANK(TS_MEAN(v, 60)), pairwise=False), 13), 14))) | vw v c | computable | medium | translated from GTJA report formula 64 — CORR windows 4 (<5) use inline min_periods-safe trailing rolling corr (ops.TS_CORR floors min_periods at 5). |
+| 64 | -1 * GREATER(RANK(DECAYLINEAR(RANK(vw).rolling(4, min_periods=2).corr(RANK(v), pairwise=False), 4)), RANK(DECAYLINEAR(TS_MAX(RANK(c).rolling(4, min_periods=2).corr(RANK(TS_MEAN(v, 60)), pairwise=False), 13), 14))) | vw v c | computable | medium | translated from GTJA report formula 64 — CORR windows 4 (<5) use inline min_periods-safe trailing rolling corr (ops.TS_CORR floors min_periods at 5); MAX(...,13) inside is TSMAX over 13 bars, the outer MAX(a,b) of two branches stays elementwise (audit 2026-07-23). |
 | 65 | TS_MEAN(c, 6) / c | c | computable | high | translated from GTJA report formula 65 |
 | 66 | (c - TS_MEAN(c, 6)) / TS_MEAN(c, 6) * 100 | c | computable | high | translated from GTJA report formula 66 |
 | 67 | SMA_CN(GREATER(c - pc, 0.0), 24, 1) / SMA_CN(np.abs(c - pc), 24, 1) * 100 | c pc | computable | high | translated from GTJA report formula 67 |
@@ -190,7 +191,7 @@ index up/down day from `bm` vs `SHIFT(bm,1)` — flagged `benchmark-adapt`.
 | 146 | TS_MEAN((c - pc) / pc - SMA_CN((c - pc) / pc, 61, 2), 20) * ((c - pc) / pc - SMA_CN((c - pc) / pc, 61, 2)) / SMA_CN(SMA_CN((c - pc) / pc, 61, 2) ** 2, 60, 2) | c pc | computable | medium | translated from GTJA report formula 146 |
 | 147 | SLOPE_T(TS_MEAN(c, 12), 12) | c | computable | high | translated from GTJA report formula 147 |
 | 148 | -1 * (RANK(TS_CORR(o, TS_SUM(TS_MEAN(v, 60), 9), 6)) < RANK(o - TS_MIN(o, 14))).astype(float) | o v | computable | medium | translated from GTJA report formula 148 |
-| 149 | REGBETA(ret, bm, 252) | ret bm | benchmark-adapt | low | translated from GTJA report formula 149 — GTJA #149 conditions the beta on down-benchmark days (needs index open/close direction); approximated as an unconditional 252-day IMOEX market beta. |
+| 149 | REGBETA(ret, bmret, 252) | ret bmret | benchmark-adapt | low | translated from GTJA report formula 149 — regressor is the IMOEX RETURN (bmret), as in the source formula BANCHMARKINDEXCLOSE/DELAY(BANCHMARKINDEXCLOSE,1)-1; GTJA #149 additionally conditions on down-benchmark days (needs index open/close direction), so this stays an unconditional 252-day market beta. |
 | 150 | (c + h + l) / 3 * v | c h l v | computable | high | translated from GTJA report formula 150 |
 | 151 | SMA_CN(c - SHIFT(c, 20), 20, 1) | c | computable | high | translated from GTJA report formula 151 |
 | 152 | SMA_CN(TS_MEAN(SHIFT(SMA_CN(SHIFT(c / SHIFT(c, 9), 1), 9, 1), 1), 12) - TS_MEAN(SHIFT(SMA_CN(SHIFT(c / SHIFT(c, 9), 1), 9, 1), 1), 26), 9, 1) | c | computable | high | translated from GTJA report formula 152 |

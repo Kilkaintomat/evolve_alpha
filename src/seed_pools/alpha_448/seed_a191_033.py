@@ -10,5 +10,5 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
     l = panel["low"].unstack("secid")
     v = panel["volume"].unstack("secid")
-    ret = c.pct_change()
+    ret = c.pct_change(fill_method=None)
     return (-1 * TS_MIN(l, 5) + SHIFT(TS_MIN(l, 5), 5)) * RANK((TS_SUM(ret, 240) - TS_SUM(ret, 20)) / 220) * TS_RANK(v, 5)

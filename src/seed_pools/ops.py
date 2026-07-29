@@ -204,9 +204,20 @@ def SUMIF(x, cond, d: int):
 
 
 def REGRESI(y, x, d: int):
-    """Trailing rolling OLS residual of y on x at the current bar over *d* bars."""
+    """Trailing rolling OLS residual of y on x at the current bar over *d* bars.
+
+    Every moment is taken over the bars where BOTH series are present: a covariance over the
+    common bars divided by a variance over all bars of x scales the slope by
+    (n_x - 1) / (n_common - 1), and the means would be centred on different subsamples.
+    """
     mp = max(5, _mp(d))
-    beta = y.rolling(d, min_periods=mp).cov(x, pairwise=False) / x.rolling(d, min_periods=mp).var()
-    my = y.rolling(d, min_periods=mp).mean()
-    mx = x.rolling(d, min_periods=mp).mean()
-    return (y - my) - beta * (x - mx)
+    both = y.notna() & x.notna()
+    ym, xm = y.where(both), x.where(both)
+    n = both.rolling(d, min_periods=1).sum()
+    nz = n.where(n > 0)
+    sx = xm.rolling(d, min_periods=1).sum()
+    sy = ym.rolling(d, min_periods=1).sum()
+    cov = (xm * ym).rolling(d, min_periods=1).sum() - sx * sy / nz
+    var = (xm * xm).rolling(d, min_periods=1).sum() - sx * sx / nz
+    beta = (cov / var.where(var > 0)).where(n >= mp)
+    return (y - sy / nz) - beta * (x - sx / nz)
