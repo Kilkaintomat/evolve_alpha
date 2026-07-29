@@ -5,16 +5,32 @@ LLM-based agents inherit from. Each agent defines its own domain-specific
 state schema using TypedDict.
 """
 
+import asyncio
+import json
+import os
 from abc import ABC, abstractmethod
 from typing import Any
 
+from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import Runnable
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from loguru import logger
+from pydantic import ValidationError
 
 from gigaevo.llm.models import MultiModelRouter, get_selected_model
+
+# Ответ модели, разобранный в схему, иногда приходит оборванным на середине строки:
+# `with_structured_output` поднимает ValidationError с текстом «Invalid JSON: EOF while
+# parsing a string». Замер на серии 2026-07-29: один обрыв на 578-608 вызовов LineageStage,
+# то есть 0.17%, причём max_tokens=12000 и до потолка ответ не доходит. Обрыв случайный,
+# поэтому лечится повтором того же запроса, а не увеличением лимита.
+LLM_PARSE_RETRIES = int(os.environ.get("GIGAEVO_LLM_PARSE_RETRIES", "3"))
+LLM_PARSE_RETRY_DELAY = float(os.environ.get("GIGAEVO_LLM_PARSE_RETRY_DELAY", "2.0"))
+# Ловим ТОЛЬКО разбор ответа. Сетевые отказы и отмену задачи повторять здесь нельзя:
+# первые уже повторяет клиент OpenAI, вторая обязана дойти до вызывающего кода.
+PARSE_FAILURES = (ValidationError, OutputParserException, json.JSONDecodeError)
 
 
 class LangGraphAgent(ABC):
@@ -76,6 +92,31 @@ class LangGraphAgent(ABC):
         """
         pass
 
+    async def _ainvoke_with_retry(self, messages: Any) -> Any:
+        """Вызвать модель, повторив запрос, если ответ не разобрался в схему.
+
+        Точка одна на все агенты движка, поэтому повтор получают и мутации, и разбор
+        происхождения. Задержка растёт линейно с номером попытки. Исчерпав попытки, метод
+        поднимает последнее исключение: стадия падает, как падала раньше, и DAG изолирует
+        её, не трогая остальных кандидатов. При трёх попытках и частоте обрыва 0.17%
+        вероятность дойти до этой ветки около одной миллиардной на вызов.
+        """
+        for attempt in range(1, LLM_PARSE_RETRIES + 1):
+            try:
+                return await self.llm.ainvoke(messages)
+            except PARSE_FAILURES as exc:
+                if attempt >= LLM_PARSE_RETRIES:
+                    logger.error(
+                        f"[{self.__class__.__name__}] ответ модели не разобрался "
+                        f"в схему за {LLM_PARSE_RETRIES} попыт(ки): {type(exc).__name__}")
+                    raise
+                logger.warning(
+                    f"[{self.__class__.__name__}] попытка {attempt}/{LLM_PARSE_RETRIES}: "
+                    f"ответ модели не разобрался в схему ({type(exc).__name__}), повтор")
+                await asyncio.sleep(LLM_PARSE_RETRY_DELAY * attempt)
+        # недостижимо: последняя попытка либо возвращает, либо поднимает исключение
+        raise AssertionError("retry loop fell through")
+
     async def acall_llm(self, state: Any) -> Any:
         """Generic async LLM call.
 
@@ -88,7 +129,7 @@ class LangGraphAgent(ABC):
         Returns:
             Updated state with llm_response field
         """
-        response = await self.llm.ainvoke(state["messages"])
+        response = await self._ainvoke_with_retry(state["messages"])
         state["llm_response"] = response
 
         # Track metadata

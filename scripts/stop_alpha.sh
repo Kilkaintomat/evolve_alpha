@@ -85,7 +85,7 @@ fi
 # копирования на запись не нужен, а результат виден сразу и не надо опрашивать статус.
 log "снимаю архив redis :$PORT на диск"
 "$PYBIN" - "$PORT" "$RUNTIME" <<'PY' || die "снимок не удался, redis НЕ гасил"
-import sys, pathlib, redis
+import sys, time, pathlib, redis
 port, runtime = int(sys.argv[1]), pathlib.Path(sys.argv[2])
 r = redis.Redis(host="127.0.0.1", port=port, socket_connect_timeout=5, socket_timeout=900)
 try:
@@ -93,6 +93,15 @@ try:
 except redis.exceptions.ConnectionError:
     print(f"  redis :{port} уже не отвечает, снимать нечего")
     sys.exit(0)
+# Периодический снимок по правилу save в конфиге прогона мог начаться за секунды до
+# остановки, и тогда синхронный SAVE отвечает «Background save already in progress» и не
+# делает НИЧЕГО, а скрипт объявляет остановку неудавшейся и оставляет redis жить. Так
+# случилось на exp24 2026-07-29. Дожидаемся форка, потом просим снимок.
+deadline = time.monotonic() + 900
+while r.info("persistence").get("rdb_bgsave_in_progress"):
+    if time.monotonic() > deadline:
+        raise TimeoutError("фоновый снимок redis не завершился за 900 с")
+    time.sleep(2)
 r.save()
 info = r.info("persistence")
 status = info.get("rdb_last_bgsave_status", "unknown")
