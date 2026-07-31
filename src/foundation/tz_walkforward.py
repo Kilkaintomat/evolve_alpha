@@ -149,19 +149,26 @@ def tz_metrics_from_path(path):
 
 
 def tz_metrics(daily: pd.DataFrame, *, ruonia_daily: pd.Series | None = None) -> dict:
-    """п.7 metric card over the concatenated minitest days."""
+    """п.7 metric card over the concatenated minitest days.
+
+    Sharpe и Sortino считаются по сырой доходности книги (решение 2026-07-30).
+    Прежняя конвенция вычитала RUONIA, и на книге, которая часть времени стоит в
+    деньгах, это измеряло ставку, а не отбор. RUONIA осталась строкой бенчмарка
+    и стоимостью финансирования короткой ноги (ls_frictions), но не базой метрики.
+    Параметр ruonia_daily сохранён в подписи: его передают вызовы по всему репозиторию,
+    и он нужен Martin ratio, где вычет ставки входит в определение (topk_sim).
+    """
     eq = daily["equity"]
     ret = daily["ret"].fillna(0.0)
     path = (eq / eq.iloc[0]).values if len(eq) else np.array([1.0])
     peak = np.maximum.accumulate(path)
     mdd = float((1.0 - path / peak).max()) if len(path) else 0.0
-    excess = ret - (ruonia_daily.reindex(daily.index).fillna(0.0) if ruonia_daily is not None else 0.0)
-    downside = excess[excess < 0]
-    sortino = (float(excess.mean() / downside.std(ddof=1) * np.sqrt(252))
+    downside = ret[ret < 0]
+    sortino = (float(ret.mean() / downside.std(ddof=1) * np.sqrt(252))
                if len(downside) > 2 and float(downside.std(ddof=1)) > 1e-12 else float("nan"))
     return {
         "calmar": float(calmar_from_path(path)),                    # главная метрика (п.7)
-        "sharpe": float(sharpe_from_returns(excess.values)),        # sharp по избытку над RUONIA
+        "sharpe": float(sharpe_from_returns(ret.values)),           # по сырой доходности книги
         "sortino": sortino,
         "max_drawdown": mdd,
         "cagr": float(path[-1] ** (252.0 / max(len(path), 1)) - 1.0),

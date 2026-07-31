@@ -63,7 +63,7 @@ def simulate_topk_dropout(
     ``factor`` is wide (begin x secid, higher = better). Returns a dict with the
     daily net-return series ("net"), the equity path ("equity") and the metric
     card (net_pnl fraction, cagr, ulcer, martin over RUONIA, sharpe/sortino on
-    RUONIA-excess returns, mdd, turnover, swaps, fees).
+    the raw book return, mdd, turnover, swaps, fees).
     """
     ret_wide = panel["ret"].unstack("secid")  # total return: dividends already embedded
     factor = factor.reindex(index=ret_wide.index, columns=ret_wide.columns)
@@ -175,10 +175,14 @@ def simulate_topk_dropout(
     cagr = float(path[-1] ** (ANNUAL_DAYS / n_days) - 1.0) if path.size else 0.0
     ruonia_path = float((1.0 + ruonia).prod())
     ruonia_cagr = float(ruonia_path ** (ANNUAL_DAYS / n_days) - 1.0)
-    excess = (net - ruonia).to_numpy()
 
-    downside = excess[excess < 0]
-    sortino = (float(excess.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_DAYS))
+    # Sharpe и Sortino по сырой доходности книги (решение 2026-07-30): вычет ставки
+    # на книге, которая часть времени стоит в деньгах, измерял ставку, а не отбор.
+    # Martin ниже ставку вычитает и дальше: без этого величина перестаёт быть Martin
+    # ratio, и это же фитнес f5_martin, под которым отбирались exp_25 и exp_27.
+    raw = net.to_numpy()
+    downside = raw[raw < 0]
+    sortino = (float(raw.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_DAYS))
                if downside.size > 2 and float(downside.std(ddof=1)) > 1e-12 else float("nan"))
 
     return {
@@ -193,7 +197,7 @@ def simulate_topk_dropout(
         "ruonia_cagr": ruonia_cagr,
         "ulcer": ulcer,
         "martin": float((cagr - ruonia_cagr) / max(ulcer, _UI_FLOOR)),
-        "sharpe": float(sharpe_from_returns(excess)),
+        "sharpe": float(sharpe_from_returns(raw)),
         "sortino": sortino,
         "calmar": float(calmar_from_path(path)),
         "max_drawdown": mdd,

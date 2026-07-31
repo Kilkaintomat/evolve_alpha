@@ -1,10 +1,15 @@
 """Per-stock metric cards, accuracy tests and partition slices.
 
-stream_metrics mirrors foundation.tz_walkforward.tz_metrics formulas
-(Sharpe/Sortino on the RUONIA excess, Calmar via scoring.calmar_from_path,
-CAGR from the compound path) so per-stock cards are comparable with the rest
-of the repo. net_pnl is the compound path end minus one; pnl_sum is the
-paper-style non-compounded sum of daily pnl on unit notional.
+stream_metrics mirrors foundation.tz_walkforward.tz_metrics formulas (Sharpe and
+Sortino on the raw stream, Calmar via scoring.calmar_from_path, CAGR from the
+compound path) so per-stock cards are comparable with the rest of the repo.
+net_pnl is the compound path end minus one; pnl_sum is the paper-style
+non-compounded sum of daily pnl on unit notional.
+
+No metric here nets out RUONIA (project decision 2026-07-30). The excess-over-cash
+convention it replaced measured idle cash on a mostly-flat stream, not the strategy:
+a stream that stays out of the market got Sharpe around -3 while its net_pnl was
+positive. RUONIA stays a benchmark row in the tables and a line on the charts.
 """
 from __future__ import annotations
 
@@ -30,7 +35,7 @@ def slice_mask(index: pd.DatetimeIndex, which: str) -> pd.Series:
     return m
 
 
-def stream_metrics(pnl: pd.Series, ruonia_daily: pd.Series | None = None) -> dict:
+def stream_metrics(pnl: pd.Series) -> dict:
     """Metric card of a daily pnl stream (return units on unit notional)."""
     pnl = pnl.astype(float).fillna(0.0)
     n = int(len(pnl))
@@ -43,10 +48,9 @@ def stream_metrics(pnl: pd.Series, ruonia_daily: pd.Series | None = None) -> dic
     peak = np.maximum.accumulate(path)
     mdd = float((1.0 - path / peak).max())
     dd = path / peak - 1.0
-    excess = pnl - (ruonia_daily.reindex(pnl.index).fillna(0.0)
-                    if ruonia_daily is not None else 0.0)
-    downside = excess[excess < 0]
-    sortino = (float(excess.mean() / downside.std(ddof=1) * np.sqrt(252))
+    sharpe = float(sharpe_from_returns(pnl.values))
+    downside = pnl[pnl < 0]
+    sortino = (float(pnl.mean() / downside.std(ddof=1) * np.sqrt(252))
                if len(downside) > 2 and float(downside.std(ddof=1)) > 1e-12
                else float("nan"))
     return {
@@ -54,11 +58,11 @@ def stream_metrics(pnl: pd.Series, ruonia_daily: pd.Series | None = None) -> dic
         "pnl_sum": float(pnl.sum()),
         "cagr": float(path[-1] ** (252.0 / max(len(path), 1)) - 1.0),
         "calmar": float(calmar_from_path(path)),
-        # sharpe: house convention (excess over RUONIA). For mostly-flat
-        # streams it measures cash drag (idle cash earns nothing by project
-        # decision), so sharpe_raw on raw pnl is reported alongside.
-        "sharpe": float(sharpe_from_returns(excess.values)),
-        "sharpe_raw": float(sharpe_from_returns(pnl.values)),
+        "sharpe": sharpe,
+        # sharpe_raw held the raw Sharpe back when sharpe was the RUONIA excess.
+        # Both are raw now; the key stays so the bench CSVs written earlier and
+        # the table renderers that read them keep working unchanged.
+        "sharpe_raw": sharpe,
         "sortino": sortino,
         "max_drawdown": mdd,
         "ulcer": float(np.sqrt(np.mean(dd ** 2))),
@@ -124,13 +128,12 @@ def bh_fdr(pvals: pd.Series, alpha: float = 0.05) -> pd.DataFrame:
     return out.reindex(pvals.index)
 
 
-def slice_cards(pnl: pd.Series, s: pd.Series, ret: pd.Series,
-                ruonia_daily: pd.Series | None) -> dict[str, dict]:
+def slice_cards(pnl: pd.Series, s: pd.Series, ret: pd.Series) -> dict[str, dict]:
     """Metric card + accuracy per slice for one stock stream."""
     cards = {}
     for which in SLICES:
         mask = slice_mask(pnl.index, which)
         sm = slice_mask(s.index, which)
-        cards[which] = (stream_metrics(pnl[mask.values], ruonia_daily)
+        cards[which] = (stream_metrics(pnl[mask.values])
                         | accuracy_stats(s[sm.values], ret))
     return cards

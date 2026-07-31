@@ -31,8 +31,36 @@ def _fmt(x, pct=False, digits=2) -> str:
     return f"{x:.{digits}f}"
 
 
+# у акции без единого сигнала в срезе риск-метрики не определены, там стоит
+# сентинель -10.0 из foundation.scoring; медиана иначе показывает сентинель,
+# а не результат. Карты прогонов до 2026-07-30 писались без маски
+_FLAT_MASKED = ["sharpe_raw", "sharpe", "sortino", "calmar", "cagr"]
+
+
+def _mask_flat(df: pd.DataFrame) -> pd.DataFrame:
+    if len(df) and "active_days" in df:
+        df.loc[df["active_days"] == 0, _FLAT_MASKED] = np.nan
+    return df
+
+
 def _esc(s: str) -> str:
     return s.replace("_", r"\_")
+
+
+def _feat_label(run: Path) -> str:
+    """Источник признаков прогона для штампа: паспорт, иначе конвенция v1."""
+    import json as _json
+    meta_f = run / "run_meta.json"
+    if meta_f.is_file():
+        src = (_json.loads(meta_f.read_text()) or {}).get("feature_source")
+        if src:
+            return _esc(str(src))
+    return "сиды alpha\\_448, top-100 по $|$RankICIR$|$ (v1)"
+
+
+def _bt(run: Path, extra: str) -> str:
+    return ("\\btstamp{per-stock LightGBM, сигнал $-1/0/{+}1$, 3~б.п.\\ за "
+            "ногу, T+1; признаки: " + _feat_label(run) + "; " + extra + "}")
 
 
 def meta(run: Path, dst: Path) -> None:
@@ -53,7 +81,7 @@ def meta(run: Path, dst: Path) -> None:
 
 
 def results_intro(run: Path, dst: Path) -> None:
-    m = pd.read_csv(run / "backtest" / "per_stock_metrics.csv")
+    m = _mask_flat(pd.read_csv(run / "backtest" / "per_stock_metrics.csv"))
     ps = m[(m["variant"] == "per_stock") & (m["slice"] == "full") & (m["mode"] == "A")]
     fb = 0
     for f in (run / "tuning").glob("params_*.json"):
@@ -73,7 +101,8 @@ def tab_accuracy(run: Path, dst: Path) -> None:
         "\\begin{table}[H]\\centering\\small",
         "\\caption{Точность направления по вселенной (режим A, сигналы с "
         "$n\\ge 30$): медианы, доля акций с точностью выше 50\\,\\% и доли "
-        "значимых биномиальных тестов против 50\\,\\% до и после BH-FDR.}",
+        "значимых биномиальных тестов против 50\\,\\% до и после BH-FDR."
+        + _bt(run, "точность знака сигнала против $\\mathrm{ret}_{\\tau+2}$; per-stock и pooled; срезы в строках") + "}",
         "\\begin{tabular}{llrrrrrr}",
         "\\toprule",
         "Срез & Сторона & $n$ & acc мед., \\% & acc$>$50\\% & "
@@ -109,7 +138,8 @@ def _stock_table(m: pd.DataFrame, which: str) -> str:
         f"\\begin{{longtable}}{{l rrrrrr rrrrrr}}",
         f"\\caption{{Метрики по акциям, срез: {SLICE_RU[which]}. Слева режим A, "
         "справа режим B. Акции без активности в срезе опущены. PnL: конечная точка компаунд-пути; MDD и CAGR в долях; "
-        "Sharpe здесь сырой (без вычета ставки: поток большую часть времени вне рынка); Sortino по избытку над RUONIA.}\\\\",
+        "Sharpe и Sortino считаются по сырой доходности потока, ставка не "
+        "вычитается. Бэктест: per-stock LightGBM, сигнал $-1/0/{+}1$, 3~б.п.\\ за ногу, T+1; остальное: паспорт, разд.~\\ref{sec:bt-passport}.}\\\\",
         "\\toprule",
         f" & \\multicolumn{{6}}{{c}}{{Режим A}} & \\multicolumn{{6}}{{c}}{{Режим B}} \\\\",
         "\\cmidrule(lr){2-7}\\cmidrule(lr){8-13}",
@@ -143,19 +173,20 @@ def _stock_table(m: pd.DataFrame, which: str) -> str:
 
 
 def tab_stocks(run: Path, dst: Path) -> None:
-    m = pd.read_csv(run / "backtest" / "per_stock_metrics.csv")
+    m = _mask_flat(pd.read_csv(run / "backtest" / "per_stock_metrics.csv"))
     m = m[m["variant"] == "per_stock"]
     for which in ("full", "val", "test"):
         (dst / "gen" / f"tab_stocks_{which}.tex").write_text(_stock_table(m, which))
 
 
 def tab_degradation(run: Path, dst: Path) -> None:
-    m = pd.read_csv(run / "backtest" / "per_stock_metrics.csv")
+    m = _mask_flat(pd.read_csv(run / "backtest" / "per_stock_metrics.csv"))
     lines = [
         "\\begin{table}[H]\\centering\\small",
         "\\caption{Медианы метрик по акциям (режим A, сырой Sharpe): срезы и "
         "per-stock против pooled. Деградация от полного среза к VAL/TEST "
-        "показывает величину переобучения.}",
+        "показывает величину переобучения."
+        + _bt(run, "режим A по бумагам; срезы в строках") + "}",
         "\\begin{tabular}{llrrrrr}",
         "\\toprule",
         "Вариант & Срез & Sharpe & PnL & MDD & CAGR & Акций \\\\",
@@ -183,12 +214,14 @@ def tab_portfolio(run: Path, dst: Path) -> None:
     lines = [
         "\\begin{table}[H]\\centering\\small",
         "\\caption{Портфельные варианты и бенчмарки по срезам: PnL "
-        "(компаунд), Sharpe (избыток над RUONIA), MDD, Calmar. mddew: "
+        "(компаунд), Sharpe и Calmar по сырой доходности потока (ставка не "
+        "вычитается, решение 2026-07-30), MDD. mddew: "
         "основной вариант статьи (ранжирование по минимальной просадке "
-        "рукава, фильтр $\\beta>1$, топ-10 на сторону).}",
-        "\\begin{tabular}{llrrrrrr}",
+        "рукава, фильтр $\\beta>1$, топ-10 на сторону)."
+        + _bt(run, "четыре варианта портфеля и бенчмарки; срезы в строках") + "}",
+        "\\begin{tabular}{llrrrrr}",
         "\\toprule",
-        "Вариант & Срез & PnL & Sharpe & Sharpe$_{\\text{изб}}$ & MDD & Calmar & Актив \\\\",
+        "Вариант & Срез & PnL & Sharpe & MDD & Calmar & Актив \\\\",
         "\\midrule",
     ]
     order = ["mddew", "sharpe_ranked", "no_beta_filter", "both_directions"]
@@ -201,8 +234,7 @@ def tab_portfolio(run: Path, dst: Path) -> None:
                 continue
             lines.append(
                 f"{_esc(name)} & {SLICE_RU[which]} & {_fmt(card['net_pnl'])} & "
-                f"{_fmt(card.get('sharpe_raw'))} & {_fmt(card['sharpe'])} & "
-                f"{_fmt(card['max_drawdown'])} & "
+                f"{_fmt(card['sharpe'])} & {_fmt(card['max_drawdown'])} & "
                 f"{_fmt(card['calmar'])} & {_fmt(card.get('active_frac'), pct=True, digits=0)}\\,\\% \\\\")
         lines.append("\\addlinespace")
     for bench in ("mcftrr", "universe_ew", "ruonia"):
@@ -213,12 +245,11 @@ def tab_portfolio(run: Path, dst: Path) -> None:
             if bench == "ruonia":           # a rate path, not a strategy
                 lines.append(
                     f"{_esc(bench)} & {SLICE_RU[which]} & {_fmt(card['net_pnl'])} & "
-                    f"-- & -- & {_fmt(card['max_drawdown'])} & -- & -- \\\\")
+                    f"-- & {_fmt(card['max_drawdown'])} & -- & -- \\\\")
                 continue
             lines.append(
                 f"{_esc(bench)} & {SLICE_RU[which]} & {_fmt(card['net_pnl'])} & "
-                f"{_fmt(card.get('sharpe_raw'))} & {_fmt(card['sharpe'])} & "
-                f"{_fmt(card['max_drawdown'])} & "
+                f"{_fmt(card['sharpe'])} & {_fmt(card['max_drawdown'])} & "
                 f"{_fmt(card['calmar'])} & -- \\\\")
         lines.append("\\addlinespace")
     lines += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
@@ -226,10 +257,11 @@ def tab_portfolio(run: Path, dst: Path) -> None:
     # sleeve decomposition for the main variant (paper Table 5 analogue)
     lines += [
         "\\begin{table}[H]\\centering\\small",
-        "\\caption{Декомпозиция портфеля mddew на ноги (весь период).}",
-        "\\begin{tabular}{lrrrrr}",
+        "\\caption{Декомпозиция портфеля mddew на ноги."
+        + _bt(run, "портфель MDDEW по ногам; весь период 2015-04..2026-06") + "}",
+        "\\begin{tabular}{lrrrr}",
         "\\toprule",
-        "Нога & PnL & Sharpe & Sharpe$_{\\text{изб}}$ & MDD & Calmar \\\\",
+        "Нога & PnL & Sharpe & MDD & Calmar \\\\",
         "\\midrule",
     ]
     for leg, leg_ru in (("combined", "портфель"), ("long", "лонг"),
@@ -237,8 +269,7 @@ def tab_portfolio(run: Path, dst: Path) -> None:
         card = cards.get("mddew", {}).get("full", {}).get(leg, {})
         if card:
             lines.append(
-                f"{leg_ru} & {_fmt(card['net_pnl'])} & {_fmt(card.get('sharpe_raw'))} & "
-                f"{_fmt(card['sharpe'])} & "
+                f"{leg_ru} & {_fmt(card['net_pnl'])} & {_fmt(card['sharpe'])} & "
                 f"{_fmt(card['max_drawdown'])} & {_fmt(card['calmar'])} \\\\")
     lines += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
     (dst / "gen" / "tab_portfolio.tex").write_text("\n".join(lines))
@@ -290,7 +321,8 @@ def tab_top_factors(run: Path, dst: Path) -> None:
     lines += ["\\bottomrule", "\\end{tabular}",
               "\\caption{RankIC/RankICIR: кросс-секционные, против "
               "бета-резидуальной цели; ts-IC: средний per-stock Spearman "
-              "вдоль времени.}", "\\end{table}"]
+              "вдоль времени. Замер признаков на FIT 2014--2022, книги нет; "
+              "признаки: " + _feat_label(run) + ".}", "\\end{table}"]
     (dst / "gen" / "tab_top_factors.tex").write_text("\n".join(lines))
 
 
@@ -304,7 +336,8 @@ def tab_hp(run: Path, dst: Path) -> None:
     lines = [
         "\\begin{table}[H]\\centering\\small",
         "\\caption{Гиперпараметры: медианы per-stock выбора (в скобках "
-        "квартильный размах) и pooled-набор.}",
+        "квартильный размах) и pooled-набор. Подбор Optuna только на FIT "
+        "(подокно 2019--2022), для VAL/TEST заморожены.}",
         "\\begin{tabular}{lrr}",
         "\\toprule",
         "Параметр & Per-stock медиана (IQR) & Pooled \\\\",
@@ -332,7 +365,8 @@ def tab_hp(run: Path, dst: Path) -> None:
         lines += [
             "\\begin{table}[H]\\centering\\small",
             "\\caption{Выбор параметров брекетов по кварталам (все акции): "
-            "медианы в единицах $\\sigma_{63}$ и распределение MHP.}",
+            "медианы в единицах $\\sigma_{63}$ и распределение MHP. "
+            "Грид-поиск режима B на трейлинг-истории до квартала (каузально).}",
             "\\begin{tabular}{lr}",
             "\\toprule",
         ]

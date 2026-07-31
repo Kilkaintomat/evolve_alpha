@@ -1,5 +1,5 @@
 \begin{table}[H]\centering\small
-\caption{Гиперпараметры: медианы per-stock выбора (в скобках квартильный размах) и pooled-набор.}
+\caption{Гиперпараметры: медианы per-stock выбора (в скобках квартильный размах) и pooled-набор. Подбор Optuna только на FIT (подокно 2019--2022), для VAL/TEST заморожены.}
 \begin{tabular}{lrr}
 \toprule
 Параметр & Per-stock медиана (IQR) & Pooled \\
@@ -15,7 +15,7 @@
 \end{tabular}
 \end{table}
 \begin{table}[H]\centering\small
-\caption{Выбор параметров брекетов по кварталам (все акции): медианы в единицах $\sigma_{63}$ и распределение MHP.}
+\caption{Выбор параметров брекетов по кварталам (все акции): медианы в единицах $\sigma_{63}$ и распределение MHP. Грид-поиск режима B на трейлинг-истории до квартала (каузально).}
 \begin{tabular}{lr}
 \toprule
 Медиана PT / $\sigma_{63}$ & 1.50 \\

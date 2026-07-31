@@ -1,0 +1,23 @@
+\subsubsection*{Фактор \texttt{eb9b1518} (exp\_27, поколение 1, правок от стартового фактора: 0)}
+\noindent\textit{rank IC (val): 0.0218; rank ICIR (val): 0.114; Sharpe B1 (val): 0.84; PnL B1 (val): 8.85; Sharpe B2 (val): 4.24; фитнес: -2.46.}
+
+\begin{scriptsize}\begin{verbatim}
+"""Alpha158 RANK60: percentile of the current close within its trailing 60 bars. qlib
+    Alpha158DL.get_feature_config() feature; time-series rank of the price level. Data:
+    close."""
+
+import pandas as pd
+
+from helper import TS_RANK
+
+
+def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+    c = panel["close"].unstack("secid")   # цены закрытия
+    return TS_RANK(c, 60)  # итоговый признак Alpha158 (wide begin x secid)
+\end{verbatim}\end{scriptsize}
+\noindent Цепочка эволюции, от фактора к стартовому:
+
+\begin{center}\scriptsize\begin{tabular}{@{}rllr@{}}
+\toprule поколение & id & шаг & фитнес \\ \midrule
+1 & \texttt{eb9b1518} & стартовый фактор seed\_a158\_rank60 & -2.46 \\
+\bottomrule\end{tabular}\end{center}

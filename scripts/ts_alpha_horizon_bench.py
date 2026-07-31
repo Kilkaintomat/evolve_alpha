@@ -43,7 +43,6 @@ sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))
 
 import lightgbm as lgb                                               # noqa: E402
 
-from foundation.market_series import ruonia_daily_rate               # noqa: E402
 from foundation.panel_loader import load_panel                       # noqa: E402
 from ts_alpha.config import DEFAULT_CONFIG, RunPaths                 # noqa: E402
 from ts_alpha.dataset import Window, make_labels, quarter_windows    # noqa: E402
@@ -243,7 +242,6 @@ def main() -> None:
         _log(f"run: all {len(jobs)} done in {(time.time() - t0) / 60:.1f} min")
 
     if args.stage in ("report", "all"):
-        ruonia = ruonia_daily_rate(panel)
         rows = []
         for sch in SCHEMES:
             for h in HORIZONS:
@@ -263,7 +261,7 @@ def main() -> None:
                         sm = slice_mask(s.index, which)
                         rows.append({"scheme": sch, "h": h, "secid": sid,
                                      "slice": which}
-                                    | stream_metrics(pnl[pm.values], ruonia)
+                                    | stream_metrics(pnl[pm.values])
                                     | _accuracy(s[sm.values], fwd, h))
         df = pd.DataFrame(rows)
         # акции без сигналов в срезе: риск-метрики не определены,

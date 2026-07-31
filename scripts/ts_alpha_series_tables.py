@@ -38,6 +38,19 @@ def _fmt(x, digits=2) -> str:
     return f"{x:.{digits}f}"
 
 
+# у акции без единого сигнала в срезе риск-метрики не определены, там стоит
+# сентинель -10.0 из foundation.scoring. Карты прогонов до 2026-07-30 писались
+# без маски, поэтому маскируем на чтении: медиана иначе показывает сентинель,
+# а не результат (на VAL и TEST это 14-16 плоских акций из 69)
+_FLAT_MASKED = ["sharpe_raw", "sharpe", "sortino", "calmar", "cagr"]
+
+
+def _mask_flat(df: pd.DataFrame) -> pd.DataFrame:
+    if len(df) and "active_days" in df:
+        df.loc[df["active_days"] == 0, _FLAT_MASKED] = np.nan
+    return df
+
+
 def selection_table() -> None:
     out = GEN / "tab_series_selection.tex"
     rows = []
@@ -49,8 +62,8 @@ def selection_table() -> None:
         if not (acc_f.exists() and met_f.exists()):
             rows.append((label, None))
             continue
-        acc = pd.read_csv(acc_f)
-        met = pd.read_csv(met_f)
+        acc = _mask_flat(pd.read_csv(acc_f))
+        met = _mask_flat(pd.read_csv(met_f))
         pf = json.loads(pf_f.read_text()) if pf_f.exists() else {}
         for sl in ("val", "test"):
             a = acc[(acc["variant"] == "per_stock") & (acc["slice"] == sl)]
@@ -74,7 +87,8 @@ def selection_table() -> None:
         "отсечки (v2). Per-stock, режим A, чистые срезы. acc: медианная "
         "точность; FDR: число значимых акций (BH, лонг + шорт); Sharpe: "
         "медианный сырой после 3 бп; $>0$: доля акций с положительным "
-        "Sharpe; портфель: сырой Sharpe MDDEW.}",
+        "Sharpe; портфель: сырой Sharpe MDDEW."
+        "\\btstamp{per-stock LightGBM режим A + портфель MDDEW; признаки: три отбора сид-пула alpha\\_448; срезы VAL 2023--2024 и TEST 2025--2026-06 в строках; 3~б.п.\\ за ногу}}",
         "\\label{tab:series-selection}",
         "\\begin{tabular}{llrrrrrr}", "\\toprule",
         "Селекция & Срез & acc$_{\\mathrm{long}}$ & acc$_{\\mathrm{short}}$ "
@@ -119,7 +133,8 @@ def models_table() -> None:
         "\\caption{Ось модели и окна обучения (признаки v1, режим A, "
         "per-stock): медианная точность лонгов и медианный сырой Sharpe "
         "после 3 бп по 69 акциям. Окна: длина обучающей истории в барах, "
-        "exp: вся доступная история.}",
+        "exp: вся доступная история."
+        "\\btstamp{per-stock, режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); сетка модель$\\times$окно; срезы в блоках строк; 3~б.п.\\ за ногу}}",
         "\\label{tab:series-models}",
         "\\begin{tabular}{llrrrrr}", "\\toprule",
         "Срез & Модель & 252 & 504 & 756 & 1008 & exp \\\\"]
@@ -151,7 +166,8 @@ def horizon_table() -> None:
         "\\caption{Ось горизонта и разметки (признаки v3, per-stock, "
         "перекрывающиеся позиции): cls: тернарная классификация, reg: "
         "регрессия величины; H: заработанных баров в метке. Точности "
-        "против знака H-барной доходности.}",
+        "против знака H-барной доходности."
+        "\\btstamp{per-stock LightGBM, окно 504; признаки: сиды v3 (top-100 $|$ts\\_ic$|$); горизонты в строках; срезы VAL и TEST; 3~б.п.\\ за ногу}}",
         "\\label{tab:series-horizon}",
         "\\begin{tabular}{llrrrrrr}", "\\toprule",
         "Срез & Схема & H & acc$_{\\mathrm{long}}$ & acc$_{\\mathrm{short}}$ "
@@ -190,7 +206,8 @@ def v4_table() -> None:
         "resid: бета-резидуал с хеджем (акция 3 бп + хедж-нога 1 бп); "
         "признаки raw: сырые уровни, csrank: кросс-секционный ранг внутри "
         "даты, tsnorm: скользящий z-score 252 бара, market: raw + рыночные "
-        "колонки и бета. Точность против знака соответствующей цели.}",
+        "колонки и бета. Точность против знака соответствующей цели."
+        "\\btstamp{per-stock LightGBM, окно 504, горизонт 1; признаки: база v3; срезы VAL и TEST в строках}}",
         "\\label{tab:series-v4}",
         "\\begin{tabular}{lllrrrrr}", "\\toprule",
         "Срез & Цель & Признаки & acc$_{\\mathrm{long}}$ & "
@@ -228,7 +245,8 @@ def v5_table() -> None:
         "книги (топ-10 на сторону по ориентированному кросс-секционному "
         "рангу 20 сидов, удержание 5 баров) без фильтра (book\\_raw) и с "
         "per-stock мета-фильтром LightGBM (book\\_meta). Точность против "
-        "знака 5-барного резидуала; p-value по прореженной подвыборке.}",
+        "знака 5-барного резидуала; p-value по прореженной подвыборке."
+        "\\btstamp{композитная книга из 20 сидов + мета-фильтр LightGBM; удержание 5 баров; срезы VAL и TEST в строках; 3~б.п.\\ за ногу}}",
         "\\label{tab:series-v5}",
         "\\begin{tabular}{llrrrrrr}", "\\toprule",
         "Срез & Вариант & acc$_{\\mathrm{long}}$ & acc$_{\\mathrm{short}}$ "

@@ -265,7 +265,7 @@ def main() -> None:
         for which in SLICES:
             m = slice_mask(base.index, which).values
             for name, pnl in (("base", base[m]), ("meta", filt[m])):
-                card = stream_metrics(pnl, None)
+                card = stream_metrics(pnl)
                 rows.append({"variant": name, "slice": which} |
                             {k: card[k] for k in
                              ("net_pnl", "cagr", "sharpe_raw", "max_drawdown",

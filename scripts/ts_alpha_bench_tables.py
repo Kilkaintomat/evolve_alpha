@@ -83,12 +83,14 @@ def bench_main_tables(bench: Path, dst: Path) -> None:
         g, "sharpe_raw_med",
         "Медианный по акциям сырой годовой Sharpe режима A: модель на окно "
         "обучения (баров). Все модели видят одинаковые признаки, метки и "
-        "пороги сигнала.", "tab:bench-sharpe"))
+        "пороги сигнала."
+        r"\btstamp{сетка модель$\times$окно, per-stock режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); 3~б.п.\ за ногу, T+1; срезы VAL и TEST в блоках строк}", "tab:bench-sharpe"))
     (dst / "gen" / "tab_bench_acc.tex").write_text(_panel_table(
         g, "acc_long_med",
         "Медианная точность лонг-сигналов: модель на окно обучения. "
         "Точность 0.5 соответствует случайному угадыванию; количество "
-        "акций, прошедших BH-FDR, указано в тексте.", "tab:bench-acc"))
+        "акций, прошедших BH-FDR, указано в тексте."
+        r"\btstamp{сетка модель$\times$окно, per-stock режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); 3~б.п.\ за ногу, T+1; срезы VAL и TEST в блоках строк}", "tab:bench-acc"))
 
     fdr = g[g["slice"].isin(["val", "test"])]
     total_fdr = int(fdr["fdr_long"].sum() + fdr["fdr_short"].sum())
@@ -105,7 +107,8 @@ def dm_table(bench: Path, dst: Path) -> None:
     out = [r"\begin{table}[H]\centering\small",
            r"\caption{Diebold--Mariano против LightGBM того же окна "
            r"(TEST, дневной pnl, HAC-лаг 1): медианная $t$-статистика по "
-           r"акциям и доли акций со значимым знаком ($|t|>1.96$).}",
+           r"акциям и доли акций со значимым знаком ($|t|>1.96$)."
+           r"\btstamp{сетка модель$\times$окно, per-stock режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); 3~б.п.\ за ногу, T+1; срез TEST 2025--2026-06}" + "}",
            r"\label{tab:bench-dm}",
            r"\begin{tabular}{llrrr}", r"\toprule",
            r"Модель & Окно & $t$ мед. & лучше, \% & хуже, \% \\",
@@ -142,7 +145,8 @@ def mcs_table(bench: Path, dst: Path, top: int = 10) -> None:
            r"блочный бутстрап 21 бар, 1000 репликаций) по равновзвешенным "
            r"дневным pnl-потокам конфигураций: верх рейтинга по MCS "
            r"p-value. В множество уровня 75\,\% входят конфигурации с "
-           r"$p \ge 0.25$.}",
+           r"$p \ge 0.25$."
+           r"\btstamp{сетка модель$\times$окно, per-stock режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); 3~б.п.\ за ногу, T+1; срезы в файлах по срезу}" + "}",
            r"\label{tab:bench-mcs}",
            r"\begin{tabular}{" + "lr" * len(parts) + "}", r"\toprule"]
     header = []
@@ -172,7 +176,8 @@ def dsr_table(bench: Path, dst: Path) -> None:
            r"\caption{Deflated Sharpe Ratio лучшей конфигурации на срезе "
            r"при $N$ испытаний = все конфигурации бенча "
            r"(Bailey--Lopez de Prado). DSR $< 0.95$: Sharpe не отличим от "
-           r"нуля после поправки на отбор.}",
+           r"нуля после поправки на отбор."
+           r"\btstamp{сетка модель$\times$окно, per-stock режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); 3~б.п.\ за ногу, T+1; срезы в строках}" + "}",
            r"\label{tab:bench-dsr}",
            r"\begin{tabular}{llrrr}", r"\toprule",
            r"Срез & Лучшая конфигурация & Sharpe & $N$ & DSR \\",
@@ -197,7 +202,8 @@ def cls_table(bench: Path, dst: Path) -> None:
            r"медианные по акциям balanced accuracy и мультиклассовый MCC "
            r"(Gorodkin) прогноза $s$ против истинного класса по "
            r"$\theta$ окна. MCC около нуля: прогноз не несёт информации "
-           r"о классе.}",
+           r"о классе."
+           r"\btstamp{сетка модель$\times$окно, per-stock режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); 3~б.п.\ за ногу, T+1; окно 504; срезы в строках}" + "}",
            r"\label{tab:bench-cls}",
            r"\begin{tabular}{lrrrr}", r"\toprule",
            r"Модель & \multicolumn{2}{c}{VAL} & \multicolumn{2}{c}{TEST} \\",
@@ -230,7 +236,8 @@ def seeds_table(bench: Path, dst: Path) -> None:
            r"медианы по акциям среднего и стандартного отклонения "
            r"пер-сток сырого Sharpe и точности. Если межсидовой разброс "
            r"сопоставим с межмодельными различиями, точечное ранжирование "
-           r"nn-моделей не интерпретируемо.}",
+           r"nn-моделей не интерпретируемо."
+           r"\btstamp{сетка модель$\times$окно, per-stock режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); 3~б.п.\ за ногу, T+1; окно 504; полный срез}" + "}",
            r"\label{tab:bench-seeds}",
            r"\begin{tabular}{lrrrr}", r"\toprule",
            r"Модель & Sharpe: сред. & Sharpe: ст.откл. & "

@@ -45,7 +45,7 @@ sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))
 import lightgbm as lgb                                                # noqa: E402
 
 from factor_research.ic_metrics import residualize_returns            # noqa: E402
-from foundation.market_series import market_return, ruonia_daily_rate  # noqa: E402
+from foundation.market_series import market_return  # noqa: E402
 from foundation.panel_loader import load_panel                        # noqa: E402
 from ts_alpha.config import DEFAULT_CONFIG, RunPaths                  # noqa: E402
 from ts_alpha.dataset import quarter_windows                          # noqa: E402
@@ -258,7 +258,6 @@ def main() -> None:
         _log(f"run: done in {(time.time() - t0) / 60:.1f} min")
 
     if args.stage in ("report", "all"):
-        ruonia = ruonia_daily_rate(panel)
         rows = []
         for sid in secids:
             f = out_root / "meta" / f"meta_{sid}.parquet"
@@ -276,7 +275,7 @@ def main() -> None:
                     pm = slice_mask(pnl.index, which)
                     sm = slice_mask(s.index, which)
                     rows.append({"variant": name, "secid": sid, "slice": which}
-                                | stream_metrics(pnl[pm.values], ruonia)
+                                | stream_metrics(pnl[pm.values])
                                 | _accuracy(s[sm.values], fwd, H))
         df = pd.DataFrame(rows)
         for side in ("long", "short"):

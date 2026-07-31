@@ -37,7 +37,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))
 
-from foundation.market_series import ruonia_daily_rate               # noqa: E402
 from foundation.panel_loader import load_panel                       # noqa: E402
 from ts_alpha.config import DEFAULT_CONFIG, RunPaths                 # noqa: E402
 from ts_alpha.dataset import Window, make_labels, quarter_windows    # noqa: E402
@@ -311,7 +310,6 @@ def main() -> None:
         _log(f"run: all {len(jobs)} jobs done in {(time.time() - t0) / 60:.1f} min")
 
     if args.stage in ("report", "all"):
-        ruonia = ruonia_daily_rate(panel)
         rows = []
         for m in models:
             for wname in wnames:
@@ -325,7 +323,7 @@ def main() -> None:
                     s = (sig["s"].reindex(ret.index).fillna(0.0) if len(sig)
                          else pd.Series(0.0, index=ret.index))
                     pnl = mode_a_stream(s, ret, CFG.fee)
-                    for which, card in slice_cards(pnl, s, ret, ruonia).items():
+                    for which, card in slice_cards(pnl, s, ret).items():
                         rows.append({"model": m, "window": wname, "secid": sid,
                                      "slice": which} | card)
         df = pd.DataFrame(rows)

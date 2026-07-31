@@ -42,6 +42,27 @@ def _drawdown(pnl: pd.Series) -> pd.Series:
     return path / path.cummax() - 1.0
 
 
+def _run_label(paths: RunPaths) -> str:
+    """Тип бэктеста и источник признаков в подписи графика (правило проекта).
+
+    Источник берётся из паспорта прогона: у прогонов на признаках эволюции его
+    пишет ts_alpha_exp_features.py, у прогонов на сидах пула остаётся пул из
+    конфигурации контура.
+    """
+    src = ""
+    meta_f = paths.root / "run_meta.json"
+    if meta_f.is_file():
+        meta = json.loads(meta_f.read_text())
+        src = meta.get("feature_source") or ""
+        if not src:
+            cfg = meta.get("config") or {}
+            src = f"сиды {cfg.get('pool', '?')}, {cfg.get('n_features', '?')} признаков"
+    # две строки: одной подпись не влезает в ширину фигуры и обрезается справа
+    head = ("Бэктест: per-stock сигнал -1/0/+1, портфель MDDEW (режим B), "
+            "3 б.п. за ногу, T+1")
+    return f"{head}\nПризнаки: {src}" if src else head
+
+
 def make_figures(paths: RunPaths, panel: pd.DataFrame) -> None:
     port = pd.read_parquet(paths.portfolio / "mddew_daily.parquet")
     bench = pd.read_parquet(paths.portfolio / "benchmarks.parquet")
@@ -61,6 +82,7 @@ def make_figures(paths: RunPaths, panel: pd.DataFrame) -> None:
     ax.plot(idx, 100 * _cum(b["ruonia"]), color=INK, lw=0.9, ls="--",
             label="RUONIA")
     ax.set_ylabel("Накопленная доходность, %")
+    ax.set_title(_run_label(paths), fontsize=8, color=GREY, loc="left")
     ax.legend(ncol=4, loc="upper left")
     fig.tight_layout()
     fig.savefig(paths.figs / "fig_portfolio_equity.png")

@@ -1,9 +1,10 @@
 #!/usr/bin/env python
-"""Графики для docs/ts_report_src (понятный отчёт по timeseries-альфе).
+r"""Графики для docs/ts_report_src (понятный отчёт по timeseries-альфе).
 
 Каждая фигура читает готовые артефакты серии и пишет PDF в
-docs/ts_report_src/figs/. Отсутствующие данные: фигура пропускается с
-предупреждением, сборка отчёта это переживает (в tex стоят \IfFileExists).
+docs/ts_report_src/figs/. При отсутствии данных фигура пропускается с
+предупреждением, но main.tex подключает файлы без \IfFileExists, поэтому
+пропущенная фигура ломает сборку: перед tectonic убедиться, что все PDF на месте.
 Запуск повторяемый: перед финальной сборкой перегенерировать все фигуры.
 """
 from __future__ import annotations
@@ -81,7 +82,13 @@ def fig_tsic() -> None:
     if not f.exists():
         return _skip("fig_tsic", "нет tsn_fit_tsic.csv")
     tsn = pd.read_csv(f).set_index("feature")["ts_ic_mean"].abs()
-    rows = [("пул alpha_448, средний", 0.0006, MUT),
+    # ось абсолютная, поэтому и ссылочные полосы абсолютные: 0.0006 это средний
+    # ts_ic ПО ЗНАКУ (знаки по пулу гасятся, 45% признаков отрицательны), и на
+    # шкале |ts_ic| он занижал пул в 13 раз. Абсолютные средние берём из таблицы
+    # ранжирования: весь валидный пул 0.0081, топ-100 по |RankICIR| 0.0146,
+    # топ-100 по |ts_ic| 0.0177
+    rows = [("пул alpha_448 целиком, средний", 0.0081, MUT),
+            ("топ-100 по |RankICIR| (v1), средний", 0.0146, C_NAVY),
             ("топ-100 по |ts_ic| (v3), средний", 0.0177, C_NAVY)]
     for name in ["tsn_rev1", "tsn_volofvol", "tsn_amihud_z", "tsn_gap"]:
         if name in tsn.index:
@@ -103,6 +110,56 @@ def fig_tsic() -> None:
     ax.grid(axis="x", alpha=0.7)
     ax.set_axisbelow(True)
     _save(fig, "fig_tsic.pdf")
+
+
+# --------------------------------------------------- fig_tsic_evolved
+def fig_tsic_evolved() -> None:
+    """|ts_ic| наборов, отобранных эволюцией, против наборов из сидов пула.
+
+    Рисует то, что уже сведено в experiments/comparison_ts_exp/summary.json
+    скриптом ts_alpha_exp_compare.py, поэтому числа в фигуре и в таблицах
+    отчёта приходят из одного места.
+    """
+    import json
+    f = EXP / "comparison_ts_exp" / "summary.json"
+    if not f.exists():
+        return _skip("fig_tsic_evolved", "нет comparison_ts_exp/summary.json")
+    runs = json.loads(f.read_text())["runs"]
+
+    base, evolved = [], []
+    for r in runs:
+        feat = r.get("features") or {}
+        val = feat.get("ts_ic_abs_mean")
+        if val is None:
+            continue
+        n = feat.get("n_features")
+        if feat.get("source") == "alpha_448":
+            base.append((f"сиды {r['label']}, $n$={n}", float(val), C_NAVY))
+        else:
+            evolved.append((f"{r['label']} {feat.get('fitness')} / "
+                            f"{feat.get('fitness_book')}, $n$={n}",
+                            float(val), C_BLUE))
+    if not evolved:
+        return _skip("fig_tsic_evolved", "нет прогонов на признаках эволюции")
+    evolved.sort(key=lambda t: t[1])
+    rows = evolved + sorted(base, key=lambda t: t[1])
+
+    labels = [r[0] for r in rows]
+    vals = [r[1] for r in rows]
+    cols = [r[2] for r in rows]
+    fig, ax = plt.subplots(figsize=(7.2, 0.34 * len(rows) + 1.1))
+    bars = ax.barh(labels, vals, color=cols, height=0.66)
+    for b, v in zip(bars, vals):
+        ax.text(v + 0.0008, b.get_y() + b.get_height() / 2, f"{v:.4f}",
+                va="center", fontsize=8, color=INK)
+    ax.axvline(0.05, color=C_RED, lw=1.2, ls="--")
+    ax.text(0.0505, 0.03, "порог монетизации per-stock\n(оценка: ~0.05 при 3 б.п.)",
+            transform=ax.get_xaxis_transform(), fontsize=8, color=C_RED)
+    ax.set_xlim(0, 0.062)
+    ax.set_xlabel("средний |time-series IC| набора на FIT (Spearman к ret$_{t+2}$)")
+    ax.grid(axis="x", alpha=0.7)
+    ax.set_axisbelow(True)
+    _save(fig, "fig_tsic_evolved.pdf")
 
 
 # --------------------------------------------------- fig_model_window
@@ -261,6 +318,7 @@ def fig_acc_box() -> None:
 
 if __name__ == "__main__":
     fig_tsic()
+    fig_tsic_evolved()
     fig_model_window()
     fig_horizon()
     fig_acc_box()

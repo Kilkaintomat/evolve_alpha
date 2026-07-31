@@ -47,7 +47,9 @@ def tsnative_ic() -> None:
              r"time-series IC$|$ на FIT (Spearman значения признака к "
              r"$\mathrm{ret}_{\tau+2}$ вдоль времени одной акции, среднее "
              r"по 60 именам с историей $\ge 250$ баров). Для сравнения: "
-             r"средний $|$\code{ts\_ic}$|$ пула alpha\_448 равен 0.0006.}",
+             r"средний $|$\code{ts\_ic}$|$ всех 36 TS-native признаков равен "
+             r"0.0046, сид-пула alpha\_448 целиком 0.0081, топ-100 по "
+             r"$|$RankICIR$|$ 0.0146.}",
              r"\label{tab:tsnative-ic}",
              r"\begin{tabular}{lrrr}", r"\toprule",
              r"Признак & ts\_ic сред. & ts\_ic мед. & доля $>0$ \\",
@@ -77,7 +79,8 @@ def tsnative_bench() -> None:
     lines = [r"\begin{table}[H]\centering\small",
              r"\caption{Скрининг TS-native признаков: LightGBM на 36 "
              r"признаках собственной истории имени, те же метки, пороги и "
-             r"walk-forward, что в бенче моделей. Медианы по акциям.}",
+             r"walk-forward, что в бенче моделей. Медианы по акциям."
+             r"\btstamp{per-stock LightGBM, режим A; признаки: 36 TS-native; окна в колонках; срезы в строках; 3~б.п.\ за ногу, T+1}}",
              r"\label{tab:tsnative-bench}",
              r"\begin{tabular}{llrrrr}", r"\toprule",
              r"Окно & Срез & acc$_{\mathrm{long}}$ & Sharpe & "
@@ -111,7 +114,8 @@ def meta_label() -> None:
              r"\caption{Мета-лейблинг поверх книги B1$'$ (16 допущенных "
              r"факторов exp\_15, top-10 с гистерезисом, T+1, 3~бп): книга "
              r"без фильтра и с LGBM-фильтром сделок; DM: $t$-статистика "
-             r"Diebold--Mariano разности дневных pnl (фильтр минус база).}",
+             r"Diebold--Mariano разности дневных pnl (фильтр минус база)."
+             r"\btstamp{книга B1$'$ из 16 факторов exp\_15 с мета-фильтром сделок (НЕ per-stock контур); срезы в строках; 3~б.п.\ за ногу, T+1}}",
              r"\label{tab:meta-label}",
              r"\begin{tabular}{llrrrr}", r"\toprule",
              r"Срез & Вариант & PnL & CAGR & Sharpe & MDD \\",

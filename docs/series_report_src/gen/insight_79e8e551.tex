@@ -1,0 +1,26 @@
+\subsubsection*{Фактор \texttt{79e8e551} (exp\_23, поколение 1, правок от стартового фактора: 0)}
+\noindent\textit{rank IC (val): 0.0184; rank ICIR (val): 0.096; Sharpe B1 (val): 0.63; PnL B1 (val): 5.17; Sharpe B2 (val): 3.55; фитнес: 1.36.}
+
+\begin{scriptsize}\begin{verbatim}
+"""Alpha158 RSV60: where the close sits in the 60-bar high-low channel, in [0, 1]. qlib
+    Alpha158DL.get_feature_config() feature; stochastic channel position. Data: high, low,
+    close."""
+
+import pandas as pd
+
+from helper import TS_MAX, TS_MIN
+
+
+def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+    h = panel["high"].unstack("secid")    # максимумы дня
+    lo = panel["low"].unstack("secid")   # минимумы дня
+    c = panel["close"].unstack("secid")   # цены закрытия
+    return (c - TS_MIN(lo, 60)) / (TS_MAX(h, 60) - TS_MIN(lo, 60) + 1e-12)  # итоговый
+    признак Alpha158 (wide begin x secid)
+\end{verbatim}\end{scriptsize}
+\noindent Цепочка эволюции, от фактора к стартовому:
+
+\begin{center}\scriptsize\begin{tabular}{@{}rllr@{}}
+\toprule поколение & id & шаг & фитнес \\ \midrule
+1 & \texttt{79e8e551} & стартовый фактор seed\_a158\_rsv60 & +1.36 \\
+\bottomrule\end{tabular}\end{center}
