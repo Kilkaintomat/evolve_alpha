@@ -1,0 +1,15 @@
+{
+ "secid": "MTLRP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.49909643002351756,
+ "params": {
+  "num_leaves": 4,
+  "min_data_in_leaf": 59,
+  "learning_rate": 0.057551797370757156,
+  "feature_fraction": 0.7495498642298518,
+  "lambda_l2": 1.5296902645021073,
+  "band_q": 0.36937924989189985,
+  "q_sig": 0.0038680336321199604
+ }
+}

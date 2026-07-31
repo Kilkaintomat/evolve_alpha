@@ -1,0 +1,15 @@
+{
+ "secid": "FEES",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.7655991473261351,
+ "params": {
+  "num_leaves": 4,
+  "min_data_in_leaf": 42,
+  "learning_rate": 0.040969505156741054,
+  "feature_fraction": 0.6662839795674371,
+  "lambda_l2": 1.5251914896431116,
+  "band_q": 0.3432343185322478,
+  "q_sig": 0.019018036246902
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "secid": "MTSS",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.8669978978617221,
+ "params": {
+  "num_leaves": 3,
+  "min_data_in_leaf": 28,
+  "learning_rate": 0.07545128963207068,
+  "feature_fraction": 0.3517394103841916,
+  "lambda_l2": 27.987370014097827,
+  "band_q": 0.4470318897054481,
+  "q_sig": 0.17362008356618697
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "secid": "MGNT",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.4318714731474053,
+ "params": {
+  "num_leaves": 8,
+  "min_data_in_leaf": 43,
+  "learning_rate": 0.15932161244585982,
+  "feature_fraction": 0.6232309129981,
+  "lambda_l2": 14.454332105051854,
+  "band_q": 0.2969855058054675,
+  "q_sig": 0.07641241001691555
+ }
+}

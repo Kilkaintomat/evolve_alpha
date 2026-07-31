@@ -1,0 +1,15 @@
+{
+ "secid": "VTBR",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.8551085415530048,
+ "params": {
+  "num_leaves": 5,
+  "min_data_in_leaf": 36,
+  "learning_rate": 0.06899044949507209,
+  "feature_fraction": 0.5153593198519543,
+  "lambda_l2": 4.515788791678905,
+  "band_q": 0.3945336993030655,
+  "q_sig": 0.09469035236877651
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "secid": "URKA",
+ "fallback_pooled": false,
+ "n_folds": 4,
+ "value": 0.399782154935266,
+ "params": {
+  "num_leaves": 13,
+  "min_data_in_leaf": 20,
+  "learning_rate": 0.03975278521654697,
+  "feature_fraction": 0.5677315355408983,
+  "lambda_l2": 5.5429199891860055,
+  "band_q": 0.3271589548277977,
+  "q_sig": 0.25814838096978876
+ }
+}

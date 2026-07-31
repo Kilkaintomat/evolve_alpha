@@ -1,0 +1,15 @@
+{
+ "secid": "HYDR",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 1.0076326185244828,
+ "params": {
+  "num_leaves": 6,
+  "min_data_in_leaf": 60,
+  "learning_rate": 0.14670069066544347,
+  "feature_fraction": 0.5950929538692598,
+  "lambda_l2": 0.0022282024036358095,
+  "band_q": 0.3278989920406045,
+  "q_sig": 0.33883540675597656
+ }
+}

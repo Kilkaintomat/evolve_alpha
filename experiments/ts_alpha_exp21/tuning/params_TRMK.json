@@ -1,0 +1,15 @@
+{
+ "secid": "TRMK",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.3399139188761695,
+ "params": {
+  "num_leaves": 5,
+  "min_data_in_leaf": 79,
+  "learning_rate": 0.19625451455796977,
+  "feature_fraction": 0.6346336862664127,
+  "lambda_l2": 1.9994864709609235,
+  "band_q": 0.20166999922980622,
+  "q_sig": 0.019083886185284744
+ }
+}

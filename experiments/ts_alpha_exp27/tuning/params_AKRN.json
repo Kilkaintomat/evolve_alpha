@@ -1,0 +1,15 @@
+{
+ "secid": "AKRN",
+ "fallback_pooled": false,
+ "n_folds": 9,
+ "value": -0.017786016070827772,
+ "params": {
+  "num_leaves": 6,
+  "min_data_in_leaf": 71,
+  "learning_rate": 0.13718658663571318,
+  "feature_fraction": 0.5511679967480414,
+  "lambda_l2": 0.56388802432603,
+  "band_q": 0.3236306861765552,
+  "q_sig": 0.5238177457402764
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "secid": "SNGS",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 1.3185884050325192,
+ "params": {
+  "num_leaves": 5,
+  "min_data_in_leaf": 63,
+  "learning_rate": 0.03121409653373899,
+  "feature_fraction": 0.6164438188633754,
+  "lambda_l2": 0.0017439847147724319,
+  "band_q": 0.37704574821206227,
+  "q_sig": 0.2013698453418398
+ }
+}

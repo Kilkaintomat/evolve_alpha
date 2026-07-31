@@ -1,0 +1,15 @@
+{
+ "secid": "AFLT",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 1.4668925987353434,
+ "params": {
+  "num_leaves": 15,
+  "min_data_in_leaf": 69,
+  "learning_rate": 0.10771875778716317,
+  "feature_fraction": 0.6563343001873129,
+  "lambda_l2": 0.014773673421865868,
+  "band_q": 0.32756991798179635,
+  "q_sig": 0.5604355880782308
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "secid": "MFON",
+ "fallback_pooled": false,
+ "n_folds": 6,
+ "value": 0.6343805019536314,
+ "params": {
+  "num_leaves": 11,
+  "min_data_in_leaf": 33,
+  "learning_rate": 0.03135421771197466,
+  "feature_fraction": 0.7301347060139776,
+  "lambda_l2": 0.5653401698463013,
+  "band_q": 0.40422536740163323,
+  "q_sig": 0.5430112296558323
+ }
+}

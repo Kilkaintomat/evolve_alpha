@@ -1,0 +1,15 @@
+{
+ "secid": "POLY",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 1.1152175472804513,
+ "params": {
+  "num_leaves": 3,
+  "min_data_in_leaf": 58,
+  "learning_rate": 0.19395306469126056,
+  "feature_fraction": 0.6619707735066047,
+  "lambda_l2": 0.0025944911694926786,
+  "band_q": 0.39791493187430194,
+  "q_sig": 0.17553498276335622
+ }
+}

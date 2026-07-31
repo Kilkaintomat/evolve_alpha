@@ -1,0 +1,15 @@
+{
+ "secid": "ALRS",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.9705449178372797,
+ "params": {
+  "num_leaves": 9,
+  "min_data_in_leaf": 74,
+  "learning_rate": 0.06891648325912865,
+  "feature_fraction": 0.5642565904751934,
+  "lambda_l2": 2.715776205621723,
+  "band_q": 0.26962888753375236,
+  "q_sig": 0.2920531021097126
+ }
+}

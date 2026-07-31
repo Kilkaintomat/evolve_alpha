@@ -1,0 +1,15 @@
+{
+ "secid": "PIKK",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.8638410556327674,
+ "params": {
+  "num_leaves": 4,
+  "min_data_in_leaf": 68,
+  "learning_rate": 0.05901989750720147,
+  "feature_fraction": 0.620679947230629,
+  "lambda_l2": 28.420122979988342,
+  "band_q": 0.2667756242033263,
+  "q_sig": 0.12705260883550662
+ }
+}

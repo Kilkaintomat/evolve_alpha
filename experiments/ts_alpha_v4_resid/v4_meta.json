@@ -1,0 +1,24 @@
+{
+ "baseline": "experiments/ts_alpha_v3_tsic",
+ "targets": [
+  "abs",
+  "resid"
+ ],
+ "feats": [
+  "raw",
+  "tsnorm",
+  "csrank",
+  "market"
+ ],
+ "hedge_fee": 0.0001,
+ "n_stocks": 69,
+ "argv": [
+  "all",
+  "--out",
+  "experiments/ts_alpha_v4_resid",
+  "--baseline",
+  "experiments/ts_alpha_v3_tsic",
+  "--procs",
+  "8"
+ ]
+}

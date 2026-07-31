@@ -1,0 +1,15 @@
+{
+ "secid": "TGKA",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.7858160075070646,
+ "params": {
+  "num_leaves": 13,
+  "min_data_in_leaf": 20,
+  "learning_rate": 0.06131056327212139,
+  "feature_fraction": 0.5712281685511239,
+  "lambda_l2": 0.24745952576168173,
+  "band_q": 0.2015186244833319,
+  "q_sig": 0.47923059980103966
+ }
+}

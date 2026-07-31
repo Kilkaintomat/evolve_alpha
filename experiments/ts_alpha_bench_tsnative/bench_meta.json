@@ -1,0 +1,26 @@
+{
+ "windows": {
+  "w252": 252,
+  "w504": 504,
+  "w756": 756,
+  "w1008": 1008,
+  "expanding": 100000
+ },
+ "models": [
+  "lgbm"
+ ],
+ "baseline": "experiments/ts_alpha_tsnative",
+ "n_stocks": 69,
+ "note": "band_q/q_sig per stock from baseline tuning; lgbm uses tuned HPs, other models fixed HPs; nn models (lstm/gru/alstm) fixed HPs, lookback 20",
+ "last_argv": [
+  "run",
+  "--baseline",
+  "experiments/ts_alpha_tsnative",
+  "--out",
+  "experiments/ts_alpha_bench_tsnative",
+  "--models",
+  "lgbm",
+  "--procs",
+  "6"
+ ]
+}

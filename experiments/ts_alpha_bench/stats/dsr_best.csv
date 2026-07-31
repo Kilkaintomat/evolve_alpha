@@ -1,0 +1,4 @@
+slice,best_config,sharpe_raw_ann,n_trials,dsr
+full,lgbm_w504,0.932,40,0.9183
+val,catboost_w756,-0.452,40,0.0024
+test,logreg_w756,0.718,40,0.0928

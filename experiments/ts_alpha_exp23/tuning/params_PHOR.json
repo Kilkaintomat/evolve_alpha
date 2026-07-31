@@ -1,0 +1,15 @@
+{
+ "secid": "PHOR",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 1.1889689268116534,
+ "params": {
+  "num_leaves": 4,
+  "min_data_in_leaf": 27,
+  "learning_rate": 0.10008871540044631,
+  "feature_fraction": 0.4113107571005782,
+  "lambda_l2": 0.10822522054729374,
+  "band_q": 0.33569890905483185,
+  "q_sig": 0.44923976498164003
+ }
+}

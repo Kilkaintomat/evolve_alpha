@@ -1,0 +1,15 @@
+{
+ "secid": "GAZP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.18189318599570228,
+ "params": {
+  "num_leaves": 13,
+  "min_data_in_leaf": 73,
+  "learning_rate": 0.04515138638149272,
+  "feature_fraction": 0.44414850185467436,
+  "lambda_l2": 2.1957139693575423,
+  "band_q": 0.3334063354895655,
+  "q_sig": 0.0010885373327800096
+ }
+}

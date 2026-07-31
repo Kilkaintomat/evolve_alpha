@@ -1,0 +1,15 @@
+{
+ "secid": "MAGN",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.5486290212191451,
+ "params": {
+  "num_leaves": 3,
+  "min_data_in_leaf": 37,
+  "learning_rate": 0.0599470122490237,
+  "feature_fraction": 0.45953818087508885,
+  "lambda_l2": 3.5027612452226577,
+  "band_q": 0.29726994313030214,
+  "q_sig": 0.25105685862760585
+ }
+}

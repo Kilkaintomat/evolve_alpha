@@ -1,0 +1,15 @@
+{
+ "secid": "MTLR",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.8229748499954149,
+ "params": {
+  "num_leaves": 14,
+  "min_data_in_leaf": 56,
+  "learning_rate": 0.10533099984538329,
+  "feature_fraction": 0.6795725944482557,
+  "lambda_l2": 0.01430810093824853,
+  "band_q": 0.2885038070343271,
+  "q_sig": 0.5086905252438482
+ }
+}

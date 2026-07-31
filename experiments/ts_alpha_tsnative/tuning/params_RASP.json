@@ -1,0 +1,15 @@
+{
+ "secid": "RASP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 1.3018583036491207,
+ "params": {
+  "num_leaves": 14,
+  "min_data_in_leaf": 65,
+  "learning_rate": 0.07147908184049505,
+  "feature_fraction": 0.5508069408950245,
+  "lambda_l2": 6.375001180070563,
+  "band_q": 0.25539077062761684,
+  "q_sig": 0.07049595970421492
+ }
+}

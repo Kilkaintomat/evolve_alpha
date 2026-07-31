@@ -1,0 +1,15 @@
+{
+ "secid": "LKOH",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.8481171450546785,
+ "params": {
+  "num_leaves": 12,
+  "min_data_in_leaf": 33,
+  "learning_rate": 0.07052195241419396,
+  "feature_fraction": 0.5913739810539922,
+  "lambda_l2": 0.0010687428755751071,
+  "band_q": 0.21063869784383732,
+  "q_sig": 0.20137004628949168
+ }
+}

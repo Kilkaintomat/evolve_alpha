@@ -1,0 +1,15 @@
+{
+ "secid": "RNFT",
+ "fallback_pooled": false,
+ "n_folds": 12,
+ "value": 1.0447975944670451,
+ "params": {
+  "num_leaves": 10,
+  "min_data_in_leaf": 67,
+  "learning_rate": 0.14825367183573457,
+  "feature_fraction": 0.7986137608720267,
+  "lambda_l2": 0.018285530073338475,
+  "band_q": 0.3124663768285701,
+  "q_sig": 0.25524549884804654
+ }
+}

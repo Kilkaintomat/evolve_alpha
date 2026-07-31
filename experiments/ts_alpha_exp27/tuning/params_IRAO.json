@@ -1,0 +1,15 @@
+{
+ "secid": "IRAO",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 1.0772096284978956,
+ "params": {
+  "num_leaves": 12,
+  "min_data_in_leaf": 45,
+  "learning_rate": 0.04189315087639332,
+  "feature_fraction": 0.43377289058719515,
+  "lambda_l2": 0.0048956942060307115,
+  "band_q": 0.2800640429489146,
+  "q_sig": 0.6278561789127712
+ }
+}

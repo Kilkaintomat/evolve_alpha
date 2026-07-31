@@ -1,0 +1,15 @@
+{
+ "secid": "ROSN",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.7938928169543197,
+ "params": {
+  "num_leaves": 11,
+  "min_data_in_leaf": 71,
+  "learning_rate": 0.03499647872945919,
+  "feature_fraction": 0.48519204612089173,
+  "lambda_l2": 0.028145697884318525,
+  "band_q": 0.29366277720666273,
+  "q_sig": 0.6954920412203025
+ }
+}

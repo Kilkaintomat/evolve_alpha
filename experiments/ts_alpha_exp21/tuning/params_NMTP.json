@@ -1,0 +1,15 @@
+{
+ "secid": "NMTP",
+ "fallback_pooled": false,
+ "n_folds": 11,
+ "value": 0.8168190991443648,
+ "params": {
+  "num_leaves": 8,
+  "min_data_in_leaf": 46,
+  "learning_rate": 0.14395172912655144,
+  "feature_fraction": 0.7648000415766367,
+  "lambda_l2": 0.31530840502869556,
+  "band_q": 0.4165436783104802,
+  "q_sig": 0.1294104864747005
+ }
+}

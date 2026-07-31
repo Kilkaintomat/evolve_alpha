@@ -1,0 +1,15 @@
+{
+ "secid": "TRNFP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.7328745382681927,
+ "params": {
+  "num_leaves": 5,
+  "min_data_in_leaf": 24,
+  "learning_rate": 0.13962854394289703,
+  "feature_fraction": 0.43576722395905465,
+  "lambda_l2": 0.002954996982488787,
+  "band_q": 0.22173454514768726,
+  "q_sig": 0.4765987090357723
+ }
+}

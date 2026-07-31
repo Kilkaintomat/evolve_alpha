@@ -1,0 +1,4 @@
+slice,n,auc_proxy_hit_top,hit_bot,mean_net_top,mean_net_bot,kept_frac
+full,3218,0.4537,0.4792,0.0091,0.0115,0.7716
+val,497,0.5181,0.5121,0.0174,0.0215,0.7606
+test,378,0.3968,0.455,0.0002,-0.0002,0.5873

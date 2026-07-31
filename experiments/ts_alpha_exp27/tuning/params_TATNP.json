@@ -1,0 +1,15 @@
+{
+ "secid": "TATNP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.4611816505700804,
+ "params": {
+  "num_leaves": 10,
+  "min_data_in_leaf": 45,
+  "learning_rate": 0.056631081149282524,
+  "feature_fraction": 0.30210403218062165,
+  "lambda_l2": 0.510133878377101,
+  "band_q": 0.37093694403309685,
+  "q_sig": 0.3866728635377076
+ }
+}

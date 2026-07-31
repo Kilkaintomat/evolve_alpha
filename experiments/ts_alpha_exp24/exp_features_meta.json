@@ -1,0 +1,20 @@
+{
+ "exp": 24,
+ "source": "selected",
+ "fitness": "f4_ricir",
+ "fitness_book": "b1",
+ "contract_dir": "/home/kulichenko/trading/evolve_alpha/src/alpha_factors_run/exp24",
+ "n_factors": 262,
+ "n_ok": 262,
+ "n_features": 262,
+ "dropped": [],
+ "eval_protocol": "beta_window_bars=250|combiner=rolling_linear|exec_lag_bars=2|factor_window=rolling_no_fixation|horizon_bars=1|lag=decide_t_trade_t1_close|normalization=rolling_zscore|resample=1d|residual_beta=rolling_no_fixation",
+ "ts_ic_abs_mean": 0.009018362826481564,
+ "ts_ic_abs_median": 0.008410006207469518,
+ "ts_ic_abs_max": 0.02360527684346038,
+ "ts_ic_mean": 0.005013678211538465,
+ "rank_icir_abs_mean": 0.08871426705363836,
+ "rank_icir_abs_median": 0.08643275499717677,
+ "rank_ic_abs_mean": 0.015622633517089032,
+ "coverage_mean": 0.9752283268211096
+}

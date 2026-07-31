@@ -1,0 +1,15 @@
+{
+ "secid": "CHMF",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.4179961878800393,
+ "params": {
+  "num_leaves": 12,
+  "min_data_in_leaf": 80,
+  "learning_rate": 0.03076375501306172,
+  "feature_fraction": 0.5012531984298662,
+  "lambda_l2": 0.10087149482330654,
+  "band_q": 0.3163041248116095,
+  "q_sig": 0.69908085799318
+ }
+}

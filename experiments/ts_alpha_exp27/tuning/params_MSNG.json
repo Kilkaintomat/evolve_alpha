@@ -1,0 +1,15 @@
+{
+ "secid": "MSNG",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.8592517326647306,
+ "params": {
+  "num_leaves": 6,
+  "min_data_in_leaf": 21,
+  "learning_rate": 0.11696447464233004,
+  "feature_fraction": 0.5138775464000194,
+  "lambda_l2": 0.18251494031646892,
+  "band_q": 0.30072382308640955,
+  "q_sig": 0.000348320156260417
+ }
+}

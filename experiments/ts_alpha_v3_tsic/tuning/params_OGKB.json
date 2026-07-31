@@ -1,0 +1,15 @@
+{
+ "secid": "OGKB",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.5205236352671269,
+ "params": {
+  "num_leaves": 11,
+  "min_data_in_leaf": 80,
+  "learning_rate": 0.04466084181784693,
+  "feature_fraction": 0.46665407652325364,
+  "lambda_l2": 0.02147650138802428,
+  "band_q": 0.21919266618602562,
+  "q_sig": 0.07780726946202328
+ }
+}

@@ -1,0 +1,4 @@
+model,sharpe_mean,sharpe_std,acc_mean,acc_std
+alstm,-0.0576,0.1968,0.4922,0.0104
+gru,-0.0915,0.2281,0.4932,0.0118
+lstm,-0.0901,0.2052,0.492,0.0112

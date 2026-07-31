@@ -1,0 +1,1799 @@
+{
+ "pool": "alpha_448",
+ "n_files": 448,
+ "n_ok": 448,
+ "seeds": {
+  "seed_a101_072": {
+   "status": "ok",
+   "coverage": 0.9424317887096082
+  },
+  "seed_a101_088": {
+   "status": "ok",
+   "coverage": 0.7069189705536709
+  },
+  "seed_a101_092": {
+   "status": "ok",
+   "coverage": 0.05189959287524814
+  },
+  "seed_a101_096": {
+   "status": "ok",
+   "coverage": 0.0002066035288012455
+  },
+  "seed_a101_100": {
+   "status": "ok",
+   "coverage": 0.31212558849744454
+  },
+  "seed_a158_beta20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_beta30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_beta60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_cntd10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_cntd20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_imax30": {
+   "status": "ok",
+   "coverage": 0.9999101412066753
+  },
+  "seed_a158_imax5": {
+   "status": "ok",
+   "coverage": 0.9999541953553508
+  },
+  "seed_a158_imin20": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a158_imin30": {
+   "status": "ok",
+   "coverage": 0.9999101412066753
+  },
+  "seed_a158_imin60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_imxd10": {
+   "status": "ok",
+   "coverage": 0.9999451511261525
+  },
+  "seed_a158_imxd20": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a158_imxd5": {
+   "status": "ok",
+   "coverage": 0.9999541953553508
+  },
+  "seed_a158_imxd60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_klen": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_min60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_qtld30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_qtlu20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_rank10": {
+   "status": "ok",
+   "coverage": 0.9993047878586965
+  },
+  "seed_a158_rank20": {
+   "status": "ok",
+   "coverage": 0.9984257125030777
+  },
+  "seed_a158_rank30": {
+   "status": "ok",
+   "coverage": 0.9975882420848718
+  },
+  "seed_a158_rank5": {
+   "status": "ok",
+   "coverage": 0.9997364491367793
+  },
+  "seed_a158_rank60": {
+   "status": "ok",
+   "coverage": 0.994677416855025
+  },
+  "seed_a158_resi10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_resi20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_resi30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_resi5": {
+   "status": "ok",
+   "coverage": 0.9997364491367793
+  },
+  "seed_a158_resi60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_roc10": {
+   "status": "ok",
+   "coverage": 0.9997733031098602
+  },
+  "seed_a158_roc20": {
+   "status": "ok",
+   "coverage": 0.9997868637185298
+  },
+  "seed_a158_roc30": {
+   "status": "ok",
+   "coverage": 0.9997873876765083
+  },
+  "seed_a158_roc5": {
+   "status": "ok",
+   "coverage": 0.999794084514422
+  },
+  "seed_a158_roc60": {
+   "status": "ok",
+   "coverage": 0.9994734589482893
+  },
+  "seed_a158_rsqr10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_rsqr20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_rsqr30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_rsqr5": {
+   "status": "ok",
+   "coverage": 0.9996658457991668
+  },
+  "seed_a158_rsqr60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_rsv10": {
+   "status": "ok",
+   "coverage": 0.9999451511261525
+  },
+  "seed_a158_rsv20": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a158_rsv30": {
+   "status": "ok",
+   "coverage": 0.9999101412066753
+  },
+  "seed_a158_rsv5": {
+   "status": "ok",
+   "coverage": 0.9999541953553508
+  },
+  "seed_a158_rsv60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_std10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_std20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_std30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_std5": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_std60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sumd10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sumd20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sumd30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sumd5": {
+   "status": "ok",
+   "coverage": 0.9999741950695555
+  },
+  "seed_a158_sumd60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sumn10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sumn20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sumn30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sumn5": {
+   "status": "ok",
+   "coverage": 0.9999741950695555
+  },
+  "seed_a158_sumn60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sump10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sump20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sump30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_sump5": {
+   "status": "ok",
+   "coverage": 0.9999741950695555
+  },
+  "seed_a158_sump60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vma10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vma20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vma30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vma5": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vma60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vstd10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vstd20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vstd30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vstd5": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vstd60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsumd10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsumd20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsumd30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsumd5": {
+   "status": "ok",
+   "coverage": 0.9999741950695555
+  },
+  "seed_a158_vsumd60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsumn10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsumn20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsumn30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsumn5": {
+   "status": "ok",
+   "coverage": 0.9999741950695555
+  },
+  "seed_a158_vsumn60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsump10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsump20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsump30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vsump5": {
+   "status": "ok",
+   "coverage": 0.9999741950695555
+  },
+  "seed_a158_vsump60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_vwap0": {
+   "status": "ok",
+   "coverage": 0.9998587933247755
+  },
+  "seed_a158_wvma10": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_wvma20": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_wvma30": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a158_wvma5": {
+   "status": "ok",
+   "coverage": 0.9999741950695555
+  },
+  "seed_a158_wvma60": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_001": {
+   "status": "ok",
+   "coverage": 0.9991016779667131
+  },
+  "seed_a191_002": {
+   "status": "ok",
+   "coverage": 0.9995885156395036
+  },
+  "seed_a191_003": {
+   "status": "ok",
+   "coverage": 0.9999483901391109
+  },
+  "seed_a191_004": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_005": {
+   "status": "ok",
+   "coverage": 0.962564436586999
+  },
+  "seed_a191_006": {
+   "status": "ok",
+   "coverage": 0.9994954641910445
+  },
+  "seed_a191_007": {
+   "status": "ok",
+   "coverage": 0.999653830054404
+  },
+  "seed_a191_008": {
+   "status": "ok",
+   "coverage": 0.9992323062963077
+  },
+  "seed_a191_009": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_010": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_011": {
+   "status": "ok",
+   "coverage": 0.9998954227507317
+  },
+  "seed_a191_012": {
+   "status": "ok",
+   "coverage": 0.9998039444509277
+  },
+  "seed_a191_014": {
+   "status": "ok",
+   "coverage": 0.999794084514422
+  },
+  "seed_a191_015": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_016": {
+   "status": "ok",
+   "coverage": 0.8570208227459971
+  },
+  "seed_a191_017": {
+   "status": "ok",
+   "coverage": 0.9995770230136635
+  },
+  "seed_a191_018": {
+   "status": "ok",
+   "coverage": 0.999794084514422
+  },
+  "seed_a191_019": {
+   "status": "ok",
+   "coverage": 0.999794084514422
+  },
+  "seed_a191_020": {
+   "status": "ok",
+   "coverage": 0.999794084514422
+  },
+  "seed_a191_021": {
+   "status": "ok",
+   "coverage": 0.999935160200152
+  },
+  "seed_a191_022": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_023": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_024": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_025": {
+   "status": "ok",
+   "coverage": 0.999343987888767
+  },
+  "seed_a191_026": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_027": {
+   "status": "ok",
+   "coverage": 0.9985933899720113
+  },
+  "seed_a191_028": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_029": {
+   "status": "ok",
+   "coverage": 0.999794084514422
+  },
+  "seed_a191_030": {
+   "status": "ok",
+   "coverage": 0.9983418737686109
+  },
+  "seed_a191_031": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_032": {
+   "status": "ok",
+   "coverage": 0.8030606612248206
+  },
+  "seed_a191_033": {
+   "status": "ok",
+   "coverage": 0.9995255441422688
+  },
+  "seed_a191_034": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_035": {
+   "status": "ok",
+   "coverage": 0.9971745903965225
+  },
+  "seed_a191_036": {
+   "status": "ok",
+   "coverage": 0.3027227170325285
+  },
+  "seed_a191_037": {
+   "status": "ok",
+   "coverage": 0.9996640150527122
+  },
+  "seed_a191_038": {
+   "status": "ok",
+   "coverage": 0.9998655220024302
+  },
+  "seed_a191_039": {
+   "status": "ok",
+   "coverage": 0.9990716801448442
+  },
+  "seed_a191_040": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_041": {
+   "status": "ok",
+   "coverage": 0.9995789044991319
+  },
+  "seed_a191_042": {
+   "status": "ok",
+   "coverage": 0.9999451511261525
+  },
+  "seed_a191_043": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_044": {
+   "status": "ok",
+   "coverage": 0.992681540792541
+  },
+  "seed_a191_045": {
+   "status": "ok",
+   "coverage": 0.9997945230823531
+  },
+  "seed_a191_046": {
+   "status": "ok",
+   "coverage": 0.9999870320400305
+  },
+  "seed_a191_047": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_048": {
+   "status": "ok",
+   "coverage": 0.9998200204343611
+  },
+  "seed_a191_049": {
+   "status": "ok",
+   "coverage": 0.9999935815147625
+  },
+  "seed_a191_050": {
+   "status": "ok",
+   "coverage": 0.9999935815147625
+  },
+  "seed_a191_051": {
+   "status": "ok",
+   "coverage": 0.9999935815147625
+  },
+  "seed_a191_052": {
+   "status": "ok",
+   "coverage": 0.9999165596919126
+  },
+  "seed_a191_053": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_054": {
+   "status": "ok",
+   "coverage": 0.9999451511261525
+  },
+  "seed_a191_055": {
+   "status": "ok",
+   "coverage": 0.9999358151476252
+  },
+  "seed_a191_056": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_057": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_058": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_059": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_060": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a191_061": {
+   "status": "ok",
+   "coverage": 0.9960287432242958
+  },
+  "seed_a191_062": {
+   "status": "ok",
+   "coverage": 0.9714318257634532
+  },
+  "seed_a191_063": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_064": {
+   "status": "ok",
+   "coverage": 0.002099813023419216
+  },
+  "seed_a191_065": {
+   "status": "ok",
+   "coverage": 0.9999870320400305
+  },
+  "seed_a191_066": {
+   "status": "ok",
+   "coverage": 0.9999870320400305
+  },
+  "seed_a191_067": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_068": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_069": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_070": {
+   "status": "ok",
+   "coverage": 0.9999870320400305
+  },
+  "seed_a191_071": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_072": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_073": {
+   "status": "ok",
+   "coverage": 0.9992797509558925
+  },
+  "seed_a191_074": {
+   "status": "ok",
+   "coverage": 0.6570537944301538
+  },
+  "seed_a191_075": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_076": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a191_077": {
+   "status": "ok",
+   "coverage": 0.9943898586452977
+  },
+  "seed_a191_078": {
+   "status": "ok",
+   "coverage": 0.999862877815381
+  },
+  "seed_a191_079": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_080": {
+   "status": "ok",
+   "coverage": 0.999794084514422
+  },
+  "seed_a191_081": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_082": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_083": {
+   "status": "ok",
+   "coverage": 0.9992888202760817
+  },
+  "seed_a191_084": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_085": {
+   "status": "ok",
+   "coverage": 0.9983037612835656
+  },
+  "seed_a191_086": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_087": {
+   "status": "ok",
+   "coverage": 0.9133537200025371
+  },
+  "seed_a191_088": {
+   "status": "ok",
+   "coverage": 0.9997868637185298
+  },
+  "seed_a191_089": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_090": {
+   "status": "ok",
+   "coverage": 0.6849218451309451
+  },
+  "seed_a191_091": {
+   "status": "ok",
+   "coverage": 0.9992567278498943
+  },
+  "seed_a191_092": {
+   "status": "ok",
+   "coverage": 0.998640553267096
+  },
+  "seed_a191_093": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_094": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_095": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_096": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_097": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_098": {
+   "status": "ok",
+   "coverage": 0.9999355531686359
+  },
+  "seed_a191_099": {
+   "status": "ok",
+   "coverage": 0.9997364491367793
+  },
+  "seed_a191_100": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_101": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_102": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_103": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a191_104": {
+   "status": "ok",
+   "coverage": 0.9983072115128783
+  },
+  "seed_a191_105": {
+   "status": "ok",
+   "coverage": 0.7106404119059998
+  },
+  "seed_a191_106": {
+   "status": "ok",
+   "coverage": 0.9997868637185298
+  },
+  "seed_a191_107": {
+   "status": "ok",
+   "coverage": 0.9998630841746625
+  },
+  "seed_a191_108": {
+   "status": "ok",
+   "coverage": 0.9992438908794193
+  },
+  "seed_a191_109": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_110": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a191_111": {
+   "status": "ok",
+   "coverage": 0.9219170732847349
+  },
+  "seed_a191_112": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_113": {
+   "status": "ok",
+   "coverage": 0.9893677333945421
+  },
+  "seed_a191_114": {
+   "status": "ok",
+   "coverage": 0.9995000156967948
+  },
+  "seed_a191_115": {
+   "status": "ok",
+   "coverage": 0.9940238889517534
+  },
+  "seed_a191_116": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_117": {
+   "status": "ok",
+   "coverage": 0.9957502088596045
+  },
+  "seed_a191_118": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a191_119": {
+   "status": "ok",
+   "coverage": 0.5300050876889729
+  },
+  "seed_a191_121": {
+   "status": "ok",
+   "coverage": 0.9278666252603226
+  },
+  "seed_a191_122": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_123": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_124": {
+   "status": "ok",
+   "coverage": 0.9998587933247755
+  },
+  "seed_a191_125": {
+   "status": "ok",
+   "coverage": 0.9947826599191506
+  },
+  "seed_a191_126": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_127": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_128": {
+   "status": "ok",
+   "coverage": 0.9999935815147625
+  },
+  "seed_a191_129": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_130": {
+   "status": "ok",
+   "coverage": 0.3106369504247803
+  },
+  "seed_a191_131": {
+   "status": "ok",
+   "coverage": 0.9995128853581686
+  },
+  "seed_a191_132": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_133": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a191_134": {
+   "status": "ok",
+   "coverage": 0.9997731546712562
+  },
+  "seed_a191_135": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_136": {
+   "status": "ok",
+   "coverage": 0.9996816002629315
+  },
+  "seed_a191_137": {
+   "status": "ok",
+   "coverage": 0.9998630841746625
+  },
+  "seed_a191_138": {
+   "status": "ok",
+   "coverage": 0.04248558290417797
+  },
+  "seed_a191_139": {
+   "status": "ok",
+   "coverage": 0.9999451511261525
+  },
+  "seed_a191_140": {
+   "status": "ok",
+   "coverage": 0.6812879195220539
+  },
+  "seed_a191_141": {
+   "status": "ok",
+   "coverage": 0.6114787157185805
+  },
+  "seed_a191_142": {
+   "status": "ok",
+   "coverage": 0.9992791139177465
+  },
+  "seed_a191_143": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_144": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_145": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_146": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_147": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_148": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_149": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_150": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_151": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_152": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_153": {
+   "status": "ok",
+   "coverage": 0.9999870320400305
+  },
+  "seed_a191_154": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_155": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_156": {
+   "status": "ok",
+   "coverage": 0.9980791263389899
+  },
+  "seed_a191_157": {
+   "status": "ok",
+   "coverage": 0.9992648987099801
+  },
+  "seed_a191_158": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_159": {
+   "status": "ok",
+   "coverage": 0.9997771332830016
+  },
+  "seed_a191_160": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_161": {
+   "status": "ok",
+   "coverage": 0.9999314389076905
+  },
+  "seed_a191_162": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_163": {
+   "status": "ok",
+   "coverage": 0.9998587933247755
+  },
+  "seed_a191_164": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_165": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_166": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_167": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_168": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_169": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_170": {
+   "status": "ok",
+   "coverage": 0.9992120446031137
+  },
+  "seed_a191_171": {
+   "status": "ok",
+   "coverage": 0.9998627157324205
+  },
+  "seed_a191_172": {
+   "status": "ok",
+   "coverage": 0.9998975959855293
+  },
+  "seed_a191_173": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_174": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_175": {
+   "status": "ok",
+   "coverage": 0.9998567808498123
+  },
+  "seed_a191_176": {
+   "status": "ok",
+   "coverage": 0.9872173867249999
+  },
+  "seed_a191_177": {
+   "status": "ok",
+   "coverage": 0.9999422336328625
+  },
+  "seed_a191_178": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_179": {
+   "status": "ok",
+   "coverage": 0.5588766111628988
+  },
+  "seed_a191_180": {
+   "status": "ok",
+   "coverage": 0.9982767207146551
+  },
+  "seed_a191_181": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_182": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_183": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_184": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_185": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_186": {
+   "status": "ok",
+   "coverage": 0.9998153226747578
+  },
+  "seed_a191_187": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_188": {
+   "status": "ok",
+   "coverage": 1.0
+  },
+  "seed_a191_189": {
+   "status": "ok",
+   "coverage": 0.9999610961200911
+  },
+  "seed_a191_190": {
+   "status": "ok",
+   "coverage": 0.9998260459511148
+  },
+  "seed_a191_191": {
+   "status": "ok",
+   "coverage": 0.9992824017908442
+  },
+  "seed_a101_001": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_002": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_003": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_004": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_005": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_006": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_007": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_008": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_009": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_010": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_011": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_012": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_013": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_014": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_015": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_016": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_017": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_018": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_019": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_020": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_021": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_022": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_023": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_024": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_025": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_026": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_027": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_028": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_029": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_030": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_031": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_032": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_033": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_034": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_035": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_036": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_037": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_038": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_039": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_040": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_041": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_042": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_043": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_044": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_045": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_046": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_047": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_048": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_049": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_050": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_051": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_052": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_053": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_054": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_055": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_056": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_057": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_058": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_059": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_060": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_061": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_062": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_063": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_064": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_065": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_066": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_067": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_068": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_069": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_070": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_071": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_073": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_074": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_075": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_076": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_077": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_078": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_079": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_080": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_081": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_082": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_083": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_084": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_085": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_086": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_087": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_089": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_090": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_091": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_093": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_094": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_095": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_097": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_098": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_099": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a101_101": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_beta10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_beta5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntd30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntd5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntd60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntn10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntn20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntn30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntn5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntn60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntp10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntp20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntp30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntp5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cntp60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cord10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cord20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cord30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cord5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_cord60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_corr10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_corr20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_corr30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_corr5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_corr60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_high0": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_imax10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_imax20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_imax60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_imin10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_imin5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_imxd30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_klow": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_klow2": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_kmid": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_kmid2": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_ksft": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_ksft2": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_kup": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_kup2": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_low0": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_ma10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_ma20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_ma30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_ma5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_ma60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_max10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_max20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_max30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_max5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_max60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_min10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_min20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_min30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_min5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_open0": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_qtld10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_qtld20": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_qtld5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_qtld60": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_qtlu10": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_qtlu30": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_qtlu5": {
+   "status": "ok",
+   "coverage": null
+  },
+  "seed_a158_qtlu60": {
+   "status": "ok",
+   "coverage": null
+  }
+ }
+}

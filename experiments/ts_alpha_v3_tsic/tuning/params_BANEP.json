@@ -1,0 +1,15 @@
+{
+ "secid": "BANEP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.5799527122172456,
+ "params": {
+  "num_leaves": 3,
+  "min_data_in_leaf": 72,
+  "learning_rate": 0.05625753009310321,
+  "feature_fraction": 0.5773199192944845,
+  "lambda_l2": 0.0010885272651817402,
+  "band_q": 0.30373317455421645,
+  "q_sig": 0.0022440623804220183
+ }
+}

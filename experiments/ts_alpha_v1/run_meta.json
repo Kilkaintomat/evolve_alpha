@@ -1,0 +1,53 @@
+{
+ "config": {
+  "pool": "alpha_448",
+  "n_features": 100,
+  "coverage_min": 0.5,
+  "train_bars": 504,
+  "min_train_bars": 250,
+  "inner_val_bars": 63,
+  "embargo": 2,
+  "first_trade_quarter": "2014Q1",
+  "n_trials": 30,
+  "tune_first_quarter": "2019Q1",
+  "tune_last_quarter": "2022Q4",
+  "min_tune_folds": 4,
+  "fee": 0.0003,
+  "div_credit": 0.87,
+  "sigma_window": 63,
+  "pt_mults": [
+   0.5,
+   1.0,
+   1.5,
+   2.0
+  ],
+  "sl_mults": [
+   0.75,
+   1.5,
+   2.25,
+   3.0
+  ],
+  "mhp_grid": [
+   1,
+   3,
+   5,
+   10
+  ],
+  "top_n_per_side": 10,
+  "calib_quarters": 6,
+  "beta_max": 1.0,
+  "beta_window_bars": 250,
+  "seed": 20260729
+ },
+ "feature_source": null,
+ "eval_protocol": "beta_window_bars=250|combiner=rolling_linear|exec_lag_bars=2|factor_window=rolling_no_fixation|horizon_bars=1|lag=decide_t_trade_t1_close|normalization=rolling_zscore|resample=1d|residual_beta=rolling_no_fixation",
+ "train_end": "2022-12-31",
+ "note": "TEST partition opened for full-period evaluation by user order (2026-07-29); tuning is FIT-only, HPs frozen for VAL/TEST.",
+ "argv": [
+  "report",
+  "--procs",
+  "6",
+  "--out",
+  "experiments/ts_alpha_v1"
+ ]
+}

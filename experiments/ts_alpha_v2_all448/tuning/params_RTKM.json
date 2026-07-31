@@ -1,0 +1,15 @@
+{
+ "secid": "RTKM",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.5644943276229962,
+ "params": {
+  "num_leaves": 6,
+  "min_data_in_leaf": 29,
+  "learning_rate": 0.055235331207444956,
+  "feature_fraction": 0.7955183484023295,
+  "lambda_l2": 10.08041808286766,
+  "band_q": 0.36343036584470945,
+  "q_sig": 0.32748967922715694
+ }
+}

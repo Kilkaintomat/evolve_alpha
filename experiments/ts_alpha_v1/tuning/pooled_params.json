@@ -1,0 +1,13 @@
+{
+ "fallback_pooled": false,
+ "value": 0.12414166115718507,
+ "params": {
+  "num_leaves": 7,
+  "min_data_in_leaf": 65,
+  "learning_rate": 0.10113855324354597,
+  "feature_fraction": 0.5127923300227166,
+  "lambda_l2": 0.3964913786474485,
+  "band_q": 0.3353368874532737,
+  "q_sig": 0.19028690555239902
+ }
+}

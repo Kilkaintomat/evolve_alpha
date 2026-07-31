@@ -1,0 +1,15 @@
+{
+ "secid": "NVTK",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.716422633984936,
+ "params": {
+  "num_leaves": 13,
+  "min_data_in_leaf": 42,
+  "learning_rate": 0.19395306469126056,
+  "feature_fraction": 0.771313752097137,
+  "lambda_l2": 0.00271093479524115,
+  "band_q": 0.26445397700079676,
+  "q_sig": 0.5870318059865334
+ }
+}

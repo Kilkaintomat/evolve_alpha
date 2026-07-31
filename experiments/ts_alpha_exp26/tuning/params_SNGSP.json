@@ -1,0 +1,15 @@
+{
+ "secid": "SNGSP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 1.0043133787759135,
+ "params": {
+  "num_leaves": 8,
+  "min_data_in_leaf": 68,
+  "learning_rate": 0.06906804395833095,
+  "feature_fraction": 0.44641215022768993,
+  "lambda_l2": 0.12185766243057086,
+  "band_q": 0.352004791829557,
+  "q_sig": 0.4912270649166245
+ }
+}

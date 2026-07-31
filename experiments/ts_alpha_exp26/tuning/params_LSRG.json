@@ -1,0 +1,15 @@
+{
+ "secid": "LSRG",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.8761911603118966,
+ "params": {
+  "num_leaves": 7,
+  "min_data_in_leaf": 58,
+  "learning_rate": 0.19648273461350374,
+  "feature_fraction": 0.3781258628655127,
+  "lambda_l2": 9.962987687185894,
+  "band_q": 0.23502486420645263,
+  "q_sig": 0.5104780357548845
+ }
+}

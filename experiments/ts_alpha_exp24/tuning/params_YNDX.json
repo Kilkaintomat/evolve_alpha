@@ -1,0 +1,15 @@
+{
+ "secid": "YNDX",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.296517527096768,
+ "params": {
+  "num_leaves": 11,
+  "min_data_in_leaf": 76,
+  "learning_rate": 0.030054313481790454,
+  "feature_fraction": 0.5002631059296296,
+  "lambda_l2": 0.022007780558391518,
+  "band_q": 0.20906906822434856,
+  "q_sig": 0.6579786144775656
+ }
+}

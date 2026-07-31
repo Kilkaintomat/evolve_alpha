@@ -1,0 +1,15 @@
+{
+ "secid": "MRKP",
+ "fallback_pooled": false,
+ "n_folds": 14,
+ "value": 1.1653417357960547,
+ "params": {
+  "num_leaves": 11,
+  "min_data_in_leaf": 79,
+  "learning_rate": 0.035959033780459546,
+  "feature_fraction": 0.42460850531632377,
+  "lambda_l2": 0.13347046530518106,
+  "band_q": 0.3108502628081327,
+  "q_sig": 0.6053937951547372
+ }
+}

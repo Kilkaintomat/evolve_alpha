@@ -1,0 +1,15 @@
+{
+ "secid": "PLZL",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.585509340583629,
+ "params": {
+  "num_leaves": 7,
+  "min_data_in_leaf": 61,
+  "learning_rate": 0.18895751290575521,
+  "feature_fraction": 0.37555074933680777,
+  "lambda_l2": 2.4387348027428053,
+  "band_q": 0.25055751996784764,
+  "q_sig": 0.3404552898681451
+ }
+}

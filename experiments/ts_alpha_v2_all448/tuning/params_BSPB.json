@@ -1,0 +1,15 @@
+{
+ "secid": "BSPB",
+ "fallback_pooled": false,
+ "n_folds": 8,
+ "value": 1.5534347109147968,
+ "params": {
+  "num_leaves": 11,
+  "min_data_in_leaf": 77,
+  "learning_rate": 0.030370129197664686,
+  "feature_fraction": 0.4845423639550036,
+  "lambda_l2": 0.31514135638465496,
+  "band_q": 0.30518073662280143,
+  "q_sig": 0.6512092747060079
+ }
+}

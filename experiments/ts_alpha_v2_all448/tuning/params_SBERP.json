@@ -1,0 +1,15 @@
+{
+ "secid": "SBERP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.5493807869815458,
+ "params": {
+  "num_leaves": 10,
+  "min_data_in_leaf": 54,
+  "learning_rate": 0.14395172912655144,
+  "feature_fraction": 0.3297559040755777,
+  "lambda_l2": 0.011838813983311028,
+  "band_q": 0.26360411261010436,
+  "q_sig": 0.16707564984418058
+ }
+}

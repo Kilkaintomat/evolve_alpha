@@ -1,0 +1,15 @@
+{
+ "secid": "LSNGP",
+ "fallback_pooled": false,
+ "n_folds": 16,
+ "value": 0.6421771474350649,
+ "params": {
+  "num_leaves": 10,
+  "min_data_in_leaf": 20,
+  "learning_rate": 0.06706292811222002,
+  "feature_fraction": 0.5472514332063146,
+  "lambda_l2": 1.5164851412114073,
+  "band_q": 0.35117374388373446,
+  "q_sig": 0.30597484249223994
+ }
+}
