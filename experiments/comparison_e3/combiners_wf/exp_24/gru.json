@@ -1,0 +1,749 @@
+{
+  "exp": 24,
+  "arm": "gru",
+  "protocol": "wf 100/30/30 step 30, optuna 0",
+  "fitness": "f4_ricir",
+  "fitness_book": "b1",
+  "n_windows": 104,
+  "hp_journal": [
+    {
+      "window": 0,
+      "test_start": "2014-01-06",
+      "epochs": 30,
+      "val_mse": 0.001534810522571206
+    },
+    {
+      "window": 1,
+      "test_start": "2014-02-18",
+      "epochs": 30,
+      "val_mse": 0.0010409064125269651
+    },
+    {
+      "window": 2,
+      "test_start": "2014-04-02",
+      "epochs": 30,
+      "val_mse": 0.001124718808569014
+    },
+    {
+      "window": 3,
+      "test_start": "2014-05-16",
+      "epochs": 30,
+      "val_mse": 0.0013207831652835011
+    },
+    {
+      "window": 4,
+      "test_start": "2014-07-01",
+      "epochs": 30,
+      "val_mse": 0.0012344926362857223
+    },
+    {
+      "window": 5,
+      "test_start": "2014-08-12",
+      "epochs": 30,
+      "val_mse": 0.001170910312794149
+    },
+    {
+      "window": 6,
+      "test_start": "2014-09-23",
+      "epochs": 30,
+      "val_mse": 0.0017774677835404873
+    },
+    {
+      "window": 7,
+      "test_start": "2014-11-05",
+      "epochs": 30,
+      "val_mse": 0.0018126085633412004
+    },
+    {
+      "window": 8,
+      "test_start": "2014-12-17",
+      "epochs": 30,
+      "val_mse": 0.0021972437389194965
+    },
+    {
+      "window": 9,
+      "test_start": "2015-02-03",
+      "epochs": 30,
+      "val_mse": 0.003466384019702673
+    },
+    {
+      "window": 10,
+      "test_start": "2015-03-19",
+      "epochs": 30,
+      "val_mse": 0.002123858779668808
+    },
+    {
+      "window": 11,
+      "test_start": "2015-04-30",
+      "epochs": 30,
+      "val_mse": 0.0016546327387914062
+    },
+    {
+      "window": 12,
+      "test_start": "2015-06-17",
+      "epochs": 30,
+      "val_mse": 0.0014192987000569701
+    },
+    {
+      "window": 13,
+      "test_start": "2015-07-29",
+      "epochs": 30,
+      "val_mse": 0.0010641786502674222
+    },
+    {
+      "window": 14,
+      "test_start": "2015-09-09",
+      "epochs": 30,
+      "val_mse": 0.0010499418713152409
+    },
+    {
+      "window": 15,
+      "test_start": "2015-10-21",
+      "epochs": 30,
+      "val_mse": 0.0008574747480452061
+    },
+    {
+      "window": 16,
+      "test_start": "2015-12-03",
+      "epochs": 30,
+      "val_mse": 0.0011758924229070544
+    },
+    {
+      "window": 17,
+      "test_start": "2016-01-20",
+      "epochs": 30,
+      "val_mse": 0.0009266436682082713
+    },
+    {
+      "window": 18,
+      "test_start": "2016-03-02",
+      "epochs": 30,
+      "val_mse": 0.0023179487325251102
+    },
+    {
+      "window": 19,
+      "test_start": "2016-04-14",
+      "epochs": 30,
+      "val_mse": 0.0012450044741854072
+    },
+    {
+      "window": 20,
+      "test_start": "2016-05-31",
+      "epochs": 30,
+      "val_mse": 0.0010590088786557317
+    },
+    {
+      "window": 21,
+      "test_start": "2016-07-13",
+      "epochs": 30,
+      "val_mse": 0.0010343348840251565
+    },
+    {
+      "window": 22,
+      "test_start": "2016-08-24",
+      "epochs": 30,
+      "val_mse": 0.0014492939226329327
+    },
+    {
+      "window": 23,
+      "test_start": "2016-10-05",
+      "epochs": 30,
+      "val_mse": 0.0012073998805135489
+    },
+    {
+      "window": 24,
+      "test_start": "2016-11-17",
+      "epochs": 30,
+      "val_mse": 0.0011490932665765285
+    },
+    {
+      "window": 25,
+      "test_start": "2016-12-29",
+      "epochs": 30,
+      "val_mse": 0.0013398336013779044
+    },
+    {
+      "window": 26,
+      "test_start": "2017-02-10",
+      "epochs": 30,
+      "val_mse": 0.0029392321594059467
+    },
+    {
+      "window": 27,
+      "test_start": "2017-03-28",
+      "epochs": 30,
+      "val_mse": 0.0014861159725114703
+    },
+    {
+      "window": 28,
+      "test_start": "2017-05-12",
+      "epochs": 30,
+      "val_mse": 0.0014955203514546156
+    },
+    {
+      "window": 29,
+      "test_start": "2017-06-26",
+      "epochs": 30,
+      "val_mse": 0.0011430771555751562
+    },
+    {
+      "window": 30,
+      "test_start": "2017-08-07",
+      "epochs": 30,
+      "val_mse": 0.0006938433507457376
+    },
+    {
+      "window": 31,
+      "test_start": "2017-09-18",
+      "epochs": 30,
+      "val_mse": 0.0008973946096375585
+    },
+    {
+      "window": 32,
+      "test_start": "2017-10-30",
+      "epochs": 30,
+      "val_mse": 0.0009480649023316801
+    },
+    {
+      "window": 33,
+      "test_start": "2017-12-12",
+      "epochs": 30,
+      "val_mse": 0.0007180128013715148
+    },
+    {
+      "window": 34,
+      "test_start": "2018-01-26",
+      "epochs": 30,
+      "val_mse": 0.000996806425973773
+    },
+    {
+      "window": 35,
+      "test_start": "2018-03-13",
+      "epochs": 30,
+      "val_mse": 0.0006695077754557133
+    },
+    {
+      "window": 36,
+      "test_start": "2018-04-24",
+      "epochs": 30,
+      "val_mse": 0.00095889694057405
+    },
+    {
+      "window": 37,
+      "test_start": "2018-06-06",
+      "epochs": 30,
+      "val_mse": 0.0012602230999618769
+    },
+    {
+      "window": 38,
+      "test_start": "2018-07-18",
+      "epochs": 30,
+      "val_mse": 0.0007196422084234655
+    },
+    {
+      "window": 39,
+      "test_start": "2018-08-29",
+      "epochs": 30,
+      "val_mse": 0.0012034184765070677
+    },
+    {
+      "window": 40,
+      "test_start": "2018-10-10",
+      "epochs": 30,
+      "val_mse": 0.0007943536038510501
+    },
+    {
+      "window": 41,
+      "test_start": "2018-11-22",
+      "epochs": 30,
+      "val_mse": 0.0014250909443944693
+    },
+    {
+      "window": 42,
+      "test_start": "2019-01-08",
+      "epochs": 30,
+      "val_mse": 0.000794131017755717
+    },
+    {
+      "window": 43,
+      "test_start": "2019-02-19",
+      "epochs": 30,
+      "val_mse": 0.0010445690713822842
+    },
+    {
+      "window": 44,
+      "test_start": "2019-04-03",
+      "epochs": 30,
+      "val_mse": 0.0008552243816666305
+    },
+    {
+      "window": 45,
+      "test_start": "2019-05-17",
+      "epochs": 30,
+      "val_mse": 0.0008134291274473071
+    },
+    {
+      "window": 46,
+      "test_start": "2019-07-01",
+      "epochs": 30,
+      "val_mse": 0.0012835604138672352
+    },
+    {
+      "window": 47,
+      "test_start": "2019-08-12",
+      "epochs": 30,
+      "val_mse": 0.0012482883175835013
+    },
+    {
+      "window": 48,
+      "test_start": "2019-09-23",
+      "epochs": 30,
+      "val_mse": 0.001375675550661981
+    },
+    {
+      "window": 49,
+      "test_start": "2019-11-05",
+      "epochs": 30,
+      "val_mse": 0.0007439784822054207
+    },
+    {
+      "window": 50,
+      "test_start": "2019-12-17",
+      "epochs": 30,
+      "val_mse": 0.0008615314145572484
+    },
+    {
+      "window": 51,
+      "test_start": "2020-02-03",
+      "epochs": 30,
+      "val_mse": 0.001099859829992056
+    },
+    {
+      "window": 52,
+      "test_start": "2020-03-18",
+      "epochs": 30,
+      "val_mse": 0.0013192209880799055
+    },
+    {
+      "window": 53,
+      "test_start": "2020-04-29",
+      "epochs": 30,
+      "val_mse": 0.0014044995186850429
+    },
+    {
+      "window": 54,
+      "test_start": "2020-06-15",
+      "epochs": 30,
+      "val_mse": 0.0010305147152394056
+    },
+    {
+      "window": 55,
+      "test_start": "2020-07-29",
+      "epochs": 30,
+      "val_mse": 0.001094451523385942
+    },
+    {
+      "window": 56,
+      "test_start": "2020-09-09",
+      "epochs": 30,
+      "val_mse": 0.000992925837635994
+    },
+    {
+      "window": 57,
+      "test_start": "2020-10-21",
+      "epochs": 30,
+      "val_mse": 0.0008717747987248003
+    },
+    {
+      "window": 58,
+      "test_start": "2020-12-03",
+      "epochs": 30,
+      "val_mse": 0.001248158048838377
+    },
+    {
+      "window": 59,
+      "test_start": "2021-01-19",
+      "epochs": 30,
+      "val_mse": 0.001397891202941537
+    },
+    {
+      "window": 60,
+      "test_start": "2021-03-02",
+      "epochs": 30,
+      "val_mse": 0.0012986719375476241
+    },
+    {
+      "window": 61,
+      "test_start": "2021-04-14",
+      "epochs": 30,
+      "val_mse": 0.0009079059818759561
+    },
+    {
+      "window": 62,
+      "test_start": "2021-05-27",
+      "epochs": 30,
+      "val_mse": 0.0008985900203697383
+    },
+    {
+      "window": 63,
+      "test_start": "2021-07-08",
+      "epochs": 30,
+      "val_mse": 0.0010799261508509517
+    },
+    {
+      "window": 64,
+      "test_start": "2021-08-19",
+      "epochs": 30,
+      "val_mse": 0.0007012067944742739
+    },
+    {
+      "window": 65,
+      "test_start": "2021-09-30",
+      "epochs": 30,
+      "val_mse": 0.0007490007556043565
+    },
+    {
+      "window": 66,
+      "test_start": "2021-11-12",
+      "epochs": 30,
+      "val_mse": 0.001025629579089582
+    },
+    {
+      "window": 67,
+      "test_start": "2021-12-24",
+      "epochs": 30,
+      "val_mse": 0.001100685098208487
+    },
+    {
+      "window": 68,
+      "test_start": "2022-02-08",
+      "epochs": 30,
+      "val_mse": 0.001178047270514071
+    },
+    {
+      "window": 69,
+      "test_start": "2022-04-18",
+      "epochs": 30,
+      "val_mse": 0.002949181944131851
+    },
+    {
+      "window": 70,
+      "test_start": "2022-06-03",
+      "epochs": 30,
+      "val_mse": 0.0016805724008008838
+    },
+    {
+      "window": 71,
+      "test_start": "2022-07-18",
+      "epochs": 30,
+      "val_mse": 0.0012634589802473783
+    },
+    {
+      "window": 72,
+      "test_start": "2022-08-29",
+      "epochs": 30,
+      "val_mse": 0.0015208334662020206
+    },
+    {
+      "window": 73,
+      "test_start": "2022-10-10",
+      "epochs": 30,
+      "val_mse": 0.001685615861788392
+    },
+    {
+      "window": 74,
+      "test_start": "2022-11-22",
+      "epochs": 30,
+      "val_mse": 0.0012941266177222133
+    },
+    {
+      "window": 75,
+      "test_start": "2023-01-04",
+      "epochs": 30,
+      "val_mse": 0.0008110719500109553
+    },
+    {
+      "window": 76,
+      "test_start": "2023-02-15",
+      "epochs": 22,
+      "val_mse": 0.0011957858223468065
+    },
+    {
+      "window": 77,
+      "test_start": "2023-03-31",
+      "epochs": 30,
+      "val_mse": 0.0009291531750932336
+    },
+    {
+      "window": 78,
+      "test_start": "2023-05-16",
+      "epochs": 30,
+      "val_mse": 0.0007644362049177289
+    },
+    {
+      "window": 79,
+      "test_start": "2023-06-28",
+      "epochs": 30,
+      "val_mse": 0.0006970362737774849
+    },
+    {
+      "window": 80,
+      "test_start": "2023-08-09",
+      "epochs": 30,
+      "val_mse": 0.0010303064482286572
+    },
+    {
+      "window": 81,
+      "test_start": "2023-09-20",
+      "epochs": 30,
+      "val_mse": 0.0008747324463911355
+    },
+    {
+      "window": 82,
+      "test_start": "2023-11-01",
+      "epochs": 30,
+      "val_mse": 0.0007664829608984292
+    },
+    {
+      "window": 83,
+      "test_start": "2023-12-13",
+      "epochs": 30,
+      "val_mse": 0.0010120162041857839
+    },
+    {
+      "window": 84,
+      "test_start": "2024-01-26",
+      "epochs": 30,
+      "val_mse": 0.0012010479113087058
+    },
+    {
+      "window": 85,
+      "test_start": "2024-03-12",
+      "epochs": 30,
+      "val_mse": 0.001148281735368073
+    },
+    {
+      "window": 86,
+      "test_start": "2024-04-23",
+      "epochs": 15,
+      "val_mse": 0.0016409574309363961
+    },
+    {
+      "window": 87,
+      "test_start": "2024-06-05",
+      "epochs": 30,
+      "val_mse": 0.0009655827307142317
+    },
+    {
+      "window": 88,
+      "test_start": "2024-07-18",
+      "epochs": 30,
+      "val_mse": 0.0008659615996293724
+    },
+    {
+      "window": 89,
+      "test_start": "2024-08-29",
+      "epochs": 30,
+      "val_mse": 0.0006972813280299306
+    },
+    {
+      "window": 90,
+      "test_start": "2024-10-10",
+      "epochs": 30,
+      "val_mse": 0.0007735660183243454
+    },
+    {
+      "window": 91,
+      "test_start": "2024-11-21",
+      "epochs": 30,
+      "val_mse": 0.0007407210650853813
+    },
+    {
+      "window": 92,
+      "test_start": "2025-01-06",
+      "epochs": 30,
+      "val_mse": 0.0008504022262059152
+    },
+    {
+      "window": 93,
+      "test_start": "2025-02-18",
+      "epochs": 30,
+      "val_mse": 0.001240671263076365
+    },
+    {
+      "window": 94,
+      "test_start": "2025-04-01",
+      "epochs": 30,
+      "val_mse": 0.001225063344463706
+    },
+    {
+      "window": 95,
+      "test_start": "2025-05-15",
+      "epochs": 30,
+      "val_mse": 0.0011744429357349873
+    },
+    {
+      "window": 96,
+      "test_start": "2025-06-27",
+      "epochs": 30,
+      "val_mse": 0.0010441677877679467
+    },
+    {
+      "window": 97,
+      "test_start": "2025-08-08",
+      "epochs": 30,
+      "val_mse": 0.0009283532854169607
+    },
+    {
+      "window": 98,
+      "test_start": "2025-09-19",
+      "epochs": 30,
+      "val_mse": 0.0008209414081647992
+    },
+    {
+      "window": 99,
+      "test_start": "2025-10-31",
+      "epochs": 30,
+      "val_mse": 0.0008012402104213834
+    },
+    {
+      "window": 100,
+      "test_start": "2025-12-12",
+      "epochs": 30,
+      "val_mse": 0.0007431230042129755
+    },
+    {
+      "window": 101,
+      "test_start": "2026-01-29",
+      "epochs": 30,
+      "val_mse": 0.000643072125967592
+    },
+    {
+      "window": 102,
+      "test_start": "2026-03-13",
+      "epochs": 30,
+      "val_mse": 0.0008126497268676758
+    },
+    {
+      "window": 103,
+      "test_start": "2026-04-24",
+      "epochs": 30,
+      "val_mse": 0.000774285988882184
+    }
+  ],
+  "full_b1": {
+    "calmar": 0.29816041112351566,
+    "sharpe": 0.7072110222872365,
+    "sortino": 0.7434317098659615,
+    "max_drawdown": 0.47452562003950294,
+    "cagr": 0.14148475395961935,
+    "mean_cash_frac": 0.004346382070950317,
+    "mean_n_held": 10.17811296534018,
+    "fees_total": 1532394860.0746737,
+    "days": 3116.0,
+    "ulcer": 0.14927644886154054,
+    "net_pnl": 4.135970690152839,
+    "pnl_ulcer_fitness": 2.2849427242697367,
+    "block_pos_frac": 0.6634615384615384,
+    "worst_block_mdd": 0.43179462086362397,
+    "sharpe_ruonia_excess": 0.707210833430782
+  },
+  "full_b2": {
+    "net_pnl": -0.10778593031282369,
+    "max_drawdown": 0.2770722120353193,
+    "sharpe": -0.09217557539672855,
+    "net_pnl_rebate": -0.10778593031282369,
+    "gross_mean": 0.9996790757381258,
+    "turnover_ann": 70.90469149576386,
+    "realized_beta": 0.003263525294568561,
+    "realized_beta_tstat": 0.5884532692037119,
+    "unconverged_bars": 0.0,
+    "n_rebalances": 3115.0,
+    "cap_violation_frac": 0.0,
+    "forced_exits": 149.0,
+    "signal_retention": 0.9684877005343503,
+    "top_k": 10.0,
+    "n_drop": 1.0,
+    "long_ann": 0.0795160951041998,
+    "short_ann": -0.06487357011166711,
+    "long_excess_ann": 0.04260689976093317,
+    "short_excess_ann": -0.027964374768400493
+  },
+  "val_b1": {
+    "calmar": 0.554722855406607,
+    "sharpe": 0.9806986896236882,
+    "sortino": 1.4273876205035696,
+    "max_drawdown": 0.3341298124474813,
+    "cagr": 0.18534944363734085,
+    "mean_cash_frac": 0.005302482691595879,
+    "mean_n_held": 10.25686274509804,
+    "fees_total": 111353200.58468397,
+    "days": 510.0,
+    "ulcer": 0.13748328315729327,
+    "net_pnl": 0.41075321287894084,
+    "pnl_ulcer_fitness": -1.2940394982714958,
+    "block_pos_frac": 0.6470588235294118,
+    "worst_block_mdd": 0.14116385145990906,
+    "sharpe_ruonia_excess": 0.980696905575065
+  },
+  "val_b2": {
+    "net_pnl": 0.00831914522172128,
+    "max_drawdown": 0.055998158761978556,
+    "sharpe": 0.09732340184797546,
+    "net_pnl_rebate": 0.00831914522172128,
+    "gross_mean": 1.0,
+    "turnover_ann": 69.36366557189773,
+    "realized_beta": -0.01764662306001191,
+    "realized_beta_tstat": -1.1633407977315255,
+    "unconverged_bars": 0.0,
+    "n_rebalances": 3115.0,
+    "cap_violation_frac": 0.0,
+    "forced_exits": 149.0,
+    "signal_retention": 0.9684877005343503,
+    "top_k": 10.0,
+    "n_drop": 1.0,
+    "long_ann": 0.11440862972002389,
+    "short_ann": -0.08762568194255119,
+    "long_excess_ann": 0.03440355633755323,
+    "short_excess_ann": -0.007620608560080515
+  },
+  "test_b1": {
+    "calmar": 0.21959284973367751,
+    "sharpe": 0.335453091633197,
+    "sortino": 0.4822677516826694,
+    "max_drawdown": 0.22859077028851105,
+    "cagr": 0.05019689867047061,
+    "mean_cash_frac": 0.006738742753336254,
+    "mean_n_held": 9.971988795518207,
+    "fees_total": 61156706.78192353,
+    "days": 357.0,
+    "ulcer": 0.1260924825703486,
+    "net_pnl": 0.0718488250238305,
+    "pnl_ulcer_fitness": -1.4916979588484922,
+    "block_pos_frac": 0.4166666666666667,
+    "worst_block_mdd": 0.12936689125879308,
+    "sharpe_ruonia_excess": 0.3354542046862288
+  },
+  "test_b2": {
+    "net_pnl": 0.022624176310508837,
+    "max_drawdown": 0.062066388701518704,
+    "sharpe": 0.2735624409320695,
+    "net_pnl_rebate": 0.022624176310508837,
+    "gross_mean": 1.0,
+    "turnover_ann": 71.35806800785551,
+    "realized_beta": 0.020371862704809417,
+    "realized_beta_tstat": 1.2296155876477997,
+    "unconverged_bars": 0.0,
+    "n_rebalances": 3115.0,
+    "cap_violation_frac": 0.0,
+    "forced_exits": 149.0,
+    "signal_retention": 0.9684877005343503,
+    "top_k": 10.0,
+    "n_drop": 1.0,
+    "long_ann": -0.006131562111100742,
+    "short_ann": 0.04547516049938515,
+    "long_excess_ann": 0.023498569695005456,
+    "short_excess_ann": 0.015845028693278973
+  },
+  "seconds": 2802.0
+}
