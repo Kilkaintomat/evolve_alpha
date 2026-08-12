@@ -36,13 +36,13 @@
 # 1. эволюция с настройками эксперимента 22 (свободный номер, идёт часами)
 scripts/run_alpha.sh --name exp30
 
-# 2. бэктест бета-нейтрального портфеля top k=3, drop n=2 на сигнале exp_22
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
-    --panel data/panel_holdout_202603_202607
+# 2. бэктест: дефолты уже правильные (книга b2, top k=3, drop n=2,
+#    факторы experiments/exp_22/selected, панель data/panel_holdout_202603_202607)
+PYTHONPATH=src .venv/bin/python scripts/backtest.py
 
 # 3. результаты
-cat experiments/exp_22/backtest/metrics.csv
-ls  experiments/exp_22/backtest/fig_equity_*.pdf
+cat experiments/exp_22/backtest/b2/metrics.csv
+ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 \end{Verbatim}
 \end{codeblock}
 
@@ -158,17 +158,19 @@ Redis, поэтому \texttt{--resume} продолжает с того же м
 
 \begin{codeblock}
 \begin{Verbatim}
-# все пять окон на панели 2014--07.2026 (ключи --k 3 --n-drop 2 подставляются сами)
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
-    --panel data/panel_holdout_202603_202607
-
-# только окно допуска 2023--2024, отложенная выборка не нужна
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
-    --windows val --panel data/panel
+# все пять окон, книга b2, top k=3, drop n=2, факторы exp_22, holdout-панель:
+# все значения по умолчанию, команда без ключей
+PYTHONPATH=src .venv/bin/python scripts/backtest.py
 
 # long-only вариант того же портфеля
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b1 \
-    --panel data/panel_holdout_202603_202607
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --book b1
+
+# только окно допуска 2023--2024, отложенная выборка не нужна
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --windows val --panel data/panel
+
+# другой набор факторов и другая панель
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 24 \
+    --factors experiments/exp_24/selected --panel data/panel
 \end{Verbatim}
 \end{codeblock}
 
@@ -187,11 +189,11 @@ PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b1 \
 \toprule
 Файл в \texttt{experiments/exp\_22/backtest/} & Содержание \\
 \midrule
-\texttt{metrics.csv}, \texttt{metrics.json} & строка = окно: PnL, Sharpe, Sortino, Calmar, \\
+\texttt{b2/metrics.csv}, \texttt{b2/metrics.json} & строка = окно: PnL, Sharpe, Sortino, Calmar, \\
  & просадка, Ulcer, Martin, оборот, PnL бенчмарков \\
-\texttt{equity\_<окно>.csv} & дневные ряды портфеля, MCFTRR, IMOEX, RUONIA \\
-\texttt{fig\_equity\_<окно>.pdf|png} & график капитала против трёх бенчмарков \\
-\texttt{composite\_fit.parquet}, \texttt{signs\_fit.json} & кэш сигнала и знаков факторов \\
+\texttt{b2/equity\_<окно>.csv} & дневные ряды портфеля, MCFTRR, IMOEX, RUONIA \\
+\texttt{b2/fig\_equity\_<окно>.pdf|png} & график капитала против трёх бенчмарков \\
+\texttt{composite\_fit.parquet}, \texttt{signs\_fit.json} & кэш сигнала и знаков, общий для обеих книг \\
 \bottomrule
 \end{tabular}
 \caption{Выход бэктеста. Бенчмарки RUONIA и IMOEX (MCFTRR) есть на
@@ -243,7 +245,7 @@ PYTHONPATH=src .venv/bin/python scripts/plot_growth_selected.py \
 \texttt{selection\_no\_cluster.json} & список допущенных факторов \\
 \texttt{champion/} & комбинация факторов и её бэктест стадии 3 \\
 \texttt{plots/} & графики эволюции, метрик по эпохам, кривых роста \\
-\texttt{backtest/} & метрики и графики книги top k = 3, drop n = 2 \\
+\texttt{backtest/\{b1,b2\}/} & метрики и графики книги top k = 3, drop n = 2 \\
 \texttt{test/UNLOCKED\_ONCE.flag} & замок отложенной выборки (появляется после вскрытия) \\
 \bottomrule
 \end{tabular}

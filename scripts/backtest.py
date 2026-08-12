@@ -7,9 +7,11 @@
 (2014-2022), look-ahead нет. Режим --signs val берёт знаки паспорта П-21
 (rank_icir_val), он оставлен для сверки со старыми отчётами.
 
-Книга: --book b1 (long-only top-k/drop-n, simulate_topk_dropout) или b2
-(бета-нейтральные хвосты, simulate_beta_neutral). Портфель по умолчанию k=3, n_drop=2,
-комиссия 3 бп, исполнение close t+1.
+Книга: --book b2 (бета-нейтральные хвосты, simulate_beta_neutral, по умолчанию) или
+b1 (long-only top-k/drop-n, simulate_topk_dropout). Портфель по умолчанию k=3,
+n_drop=2, комиссия 3 бп, исполнение close t+1. Факторы по умолчанию
+experiments/exp_22/selected (--factors переопределяет каталог), панель по умолчанию
+data/panel_holdout_202603_202607 (--panel переопределяет).
 
 Окна (по умолчанию все пять): full 2014..конец панели, val 2023-2024,
 w202501 / w202601 / w202603 от своей даты до конца панели. Правый край окна режется по
@@ -21,17 +23,17 @@ VAL требуют партиции test и вскрытого холдаута 
 Окружение прогона восстанавливается из experiments/exp_<N>/run_meta.json (константы
 ALPHA_*, книга фитнеса, контракт), панель берётся из --panel.
 
-Выход (--out, по умолчанию experiments/exp_<N>/backtest):
-  composite_<signs>.parquet, signs_fit.json   кэш композита и знаков
-  equity_<win>.csv         net и пути стратегии + MCFTRR + IMOEX + RUONIA
-  metrics.json, metrics.csv                   строка = окно, плюс бенчмарки
-  fig_equity_<win>.pdf|png                    пути к 1 на старте окна
+Выход (--out, по умолчанию experiments/exp_<N>/backtest). Кэш сигнала общий для
+обеих книг и лежит в корне --out, результаты книги в подкаталоге b1/ или b2/:
+  composite_<signs>.parquet, signs_fit.json   кэш комбинации и знаков (корень --out)
+  <book>/equity_<win>.csv       net и пути стратегии + MCFTRR + IMOEX + RUONIA
+  <book>/metrics.json|csv       строка = окно, плюс бенчмарки
+  <book>/fig_equity_<win>.pdf|png             пути к 1 на старте окна
 
 Примеры:
-    PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 \
-        --panel data/panel_holdout_202603_202607
-    PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --windows val \
-        --panel data/panel
+    PYTHONPATH=src .venv/bin/python scripts/backtest.py         # B2 k=3/n=2, exp_22
+    PYTHONPATH=src .venv/bin/python scripts/backtest.py --book b1
+    PYTHONPATH=src .venv/bin/python scripts/backtest.py --windows val --panel data/panel
 """
 from __future__ import annotations
 
@@ -43,6 +45,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FEE_BPS = 3.0
+DEF_EXP = 22
+DEF_PANEL = "data/panel_holdout_202603_202607"
 DEF_WINDOWS = "full,val,w202501,w202601,w202603"
 
 
@@ -76,14 +80,18 @@ def _sign_passport(rec: dict) -> float:
 def main() -> None:
     ap = argparse.ArgumentParser(
         description="бэктест композита selected-факторов эксперимента")
-    ap.add_argument("--exp", type=int, default=22,
-                    help="эксперимент: experiments/exp_<N>/selected (дефолт 22)")
+    ap.add_argument("--exp", type=int, default=DEF_EXP,
+                    help="эксперимент: паспорт run_meta.json, замок отложенной "
+                         "выборки и дефолтный каталог факторов (дефолт 22)")
+    ap.add_argument("--factors", default=None,
+                    help="каталог отобранных факторов (подкаталоги с factor.py); "
+                         "дефолт experiments/exp_<N>/selected")
     ap.add_argument("--composite", default=None,
-                    help="готовый композит parquet вместо пересчёта по selected")
-    ap.add_argument("--panel", default="data/panel",
-                    help="каталог панели train/val/test.parquet")
-    ap.add_argument("--book", choices=("b1", "b2"), default="b1",
-                    help="b1 long-only top-k/drop-n, b2 бета-нейтральные хвосты")
+                    help="готовая комбинация parquet вместо пересчёта по факторам")
+    ap.add_argument("--panel", default=DEF_PANEL,
+                    help=f"каталог панели train/val/test.parquet (дефолт {DEF_PANEL})")
+    ap.add_argument("--book", choices=("b1", "b2"), default="b2",
+                    help="b2 бета-нейтральные хвосты (дефолт), b1 long-only top-k/drop-n")
     ap.add_argument("--k", type=int, default=3, help="размер книги top-k")
     ap.add_argument("--n-drop", type=int, default=2, help="замен за бар")
     ap.add_argument("--fee-bps", type=float, default=FEE_BPS,
@@ -99,9 +107,12 @@ def main() -> None:
 
     win_names = [w.strip() for w in args.windows.split(",") if w.strip()]
     need_test = any(w != "val" for w in win_names)
-    out_dir = Path(args.out) if args.out else \
+    out_root = Path(args.out) if args.out else \
         ROOT / "experiments" / f"exp_{args.exp}" / "backtest"
+    out_dir = out_root / args.book
     out_dir.mkdir(parents=True, exist_ok=True)
+    factors_dir = Path(args.factors) if args.factors else \
+        ROOT / "experiments" / f"exp_{args.exp}" / "selected"
 
     meta = _bootstrap_env(args.exp, args.panel)
     if need_test:
@@ -154,13 +165,13 @@ def main() -> None:
     # --- композит -----------------------------------------------------------------
     tag = "fit" if args.signs == "fit" else "val"
     cache = Path(args.composite) if args.composite else \
-        out_dir / f"composite_{tag}.parquet"
+        out_root / f"composite_{tag}.parquet"
     if cache.exists():
         comp = pd.read_parquet(cache)
         comp.index = pd.DatetimeIndex(comp.index)
         print(f"композит из кэша: {cache} {comp.shape}", flush=True)
     else:
-        base = ROOT / "experiments" / f"exp_{args.exp}" / "selected"
+        base = factors_dir
         recs = {d.name: d for d in sorted(base.iterdir())
                 if d.is_dir() and (d / "factor.py").exists()}
         if not recs:
@@ -184,7 +195,7 @@ def main() -> None:
         else:
             # sign(rank_icir) на FIT-окне SIM_START..TRAIN_END, код stage2: каузально,
             # знак не подглядывает ни в VAL, ни в холдаут.
-            sp = out_dir / "signs_fit.json"
+            sp = out_root / "signs_fit.json"
             if sp.is_file():
                 signs = {k: float(v) for k, v in json.loads(sp.read_text()).items()}
             else:
@@ -321,7 +332,8 @@ def main() -> None:
         "signal": "композит П-21: центрированный pct-ранг x знак / n; знаки "
                   + ("sign(rank_icir) на FIT 2014-2022, без look-ahead"
                      if args.signs == "fit" else "паспорта П-21 (rank_icir_val)"),
-        "panel_dir": args.panel, "partition": partition,
+        "factors_dir": str(factors_dir), "panel_dir": args.panel,
+        "partition": partition,
         "sim_stop": str(sim_stop.date()),
         "windows": win_metrics,
     }

@@ -19,13 +19,13 @@ MAP-Elites хранит лучших по нишам поведения, сим�
 # 1. эволюция с настройками эксперимента 22 (свободный номер, идёт часами)
 scripts/run_alpha.sh --name exp30
 
-# 2. бэктест бета-нейтрального портфеля top k=3, drop n=2 на сигнале exp_22
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
-    --panel data/panel_holdout_202603_202607
+# 2. бэктест: дефолты уже правильные (книга b2, k=3, n_drop=2,
+#    факторы experiments/exp_22/selected, панель data/panel_holdout_202603_202607)
+PYTHONPATH=src .venv/bin/python scripts/backtest.py
 
 # 3. результаты
-cat experiments/exp_22/backtest/metrics.csv
-ls  experiments/exp_22/backtest/fig_equity_*.pdf
+cat experiments/exp_22/backtest/b2/metrics.csv
+ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 ```
 
 Проверка контура перед долгим прогоном: `scripts/run_alpha.sh --name exp31 --epochs 3
@@ -217,29 +217,32 @@ bash scripts/postrun_alpha.sh --exp 22 --fitness ic --redis-port 6400 \
 каузальные (`--signs fit`, sign(rank_icir) на 2014-2022), look-ahead нет.
 
 ```bash
-# книга b1 (long-only top-3 / drop-2), все пять окон, знаки fit
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 \
-    --panel data/panel_holdout_202603_202607
+# дефолты: бета-нейтральная книга b2, k=3, n_drop=2, факторы exp_22, holdout-панель
+PYTHONPATH=src .venv/bin/python scripts/backtest.py
 
-# бета-нейтральная книга b2, тот же портфель
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
-    --panel data/panel_holdout_202603_202607
+# long-only вариант того же портфеля
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --book b1
 
 # только окно допуска, отложенная выборка не нужна
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --windows val --panel data/panel
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --windows val --panel data/panel
+
+# другой набор факторов и другая панель
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 24 \
+    --factors experiments/exp_24/selected --panel data/panel
 ```
 
 | Ключ | По умолчанию | Что задаёт |
 |---|---|---|
-| `--exp N` | 22 | эксперимент: факторы из `experiments/exp_N/selected/` |
-| `--panel dir` | `data/panel` | каталог панели `{train,val,test}.parquet` |
-| `--book` | `b1` | `b1` long-only top-k/drop-n, `b2` бета-нейтральные хвосты |
+| `--book` | `b2` | `b2` бета-нейтральные хвосты, `b1` long-only top-k/drop-n |
 | `--k`, `--n-drop` | 3, 2 | размер книги и замен за бар |
+| `--factors dir` | `experiments/exp_N/selected` | каталог отобранных факторов (подкаталоги с `factor.py`) |
+| `--panel dir` | `data/panel_holdout_202603_202607` | каталог панели `{train,val,test}.parquet` |
+| `--exp N` | 22 | паспорт `run_meta.json`, замок отложенной выборки, дефолтный каталог факторов |
 | `--fee-bps` | 3 | комиссия за сторону |
 | `--windows` | все пять | `full` 2014..конец панели, `val` 2023-2024, `w202501`/`w202601`/`w202603` от своей даты до конца панели |
 | `--signs` | `fit` | `fit` каузальные знаки; `val` знаки паспорта для сверки со старыми отчётами |
 | `--composite path` | нет | готовая комбинация parquet вместо пересчёта |
-| `--out dir` | `experiments/exp_N/backtest` | куда писать |
+| `--out dir` | `experiments/exp_N/backtest` | корень выхода; результаты книги в подкаталоге `b1/` или `b2/` |
 
 Конец симуляции это последний бар поданной панели. Правый край окна режется по индексу,
 левый край панели не трогается: гейт вселенной MIN_HISTORY_BARS=250 считает историю имени
