@@ -14,20 +14,31 @@ Python 3.12, Bash, Redis, Linux. Данные: дневные бары MOEX (б�
 ## Быстрый старт
 
 ```bash
-# 1. эволюция с настройками эксперимента 22 (свободный номер, идёт часами)
-scripts/run_alpha.sh --name exp30
+# 1. Эволюция на свободном номере exp30, идёт часами. Ключи выписаны явно
+#    и равны настройкам эксперимента 22: фитнес ic (= f2_ic, средний дневной
+#    RankIC) на книге b1, 100 эпох по 40 кандидатов, 25 мутаций в работе,
+#    12 параллельных графов, пул из 448 стартовых факторов.
+scripts/run_alpha.sh --name exp30 --fitness ic --fitness-book b1 \
+    --epochs 100 --candidates 40 --parallel 25 --dags 12 \
+    --seeds alpha_448 --model google/gemini-3.1-flash-lite
 
-# 2. бэктест: дефолты уже правильные (книга b2, k=3, n_drop=2,
-#    факторы experiments/exp_22/selected, панель data/panel_holdout_202603_202607)
-PYTHONPATH=src .venv/bin/python scripts/backtest.py
+# 2. Бэктест бета-нейтрального портфеля: книга b2, top k=3 (по три бумаги
+#    в лонг и в шорт), n_drop=2 (не больше двух замен за день с каждой
+#    стороны), комбинация отобранных факторов exp_22, панель с барами
+#    до 07.2026, все пять окон.
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
+    --k 3 --n-drop 2 --factors experiments/exp_22/selected \
+    --panel data/panel_holdout_202603_202607
 
-# 3. результаты
+# 3. Результаты: таблица метрик по окнам и графики против бенчмарков.
 cat experiments/exp_22/backtest/b2/metrics.csv
 ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 ```
 
+Обе команды повторяют значения по умолчанию, поэтому пропущенный ключ ничего не меняет:
+`scripts/run_alpha.sh --name exp30` и `scripts/backtest.py` без ключей дают те же прогоны.
 Проверка контура перед долгим прогоном: `scripts/run_alpha.sh --name exp31 --epochs 3
---candidates 8` (минуты, копейки).
+--candidates 8`: три эпохи по восемь кандидатов проходят за минуты и стоят копейки.
 
 ## Как устроено
 
@@ -133,17 +144,24 @@ scripts/run_alpha.sh --name exp30 --resume      # продолжить с тог
 знаки по умолчанию каузальные (sign(rank_icir) на 2014-2022), look-ahead нет.
 
 ```bash
-# дефолты: бета-нейтральная книга b2, k=3, n_drop=2, факторы exp_22, holdout-панель
-PYTHONPATH=src .venv/bin/python scripts/backtest.py
+# отчётный портфель: бета-нейтральная книга b2, top k=3, n_drop=2,
+# комбинация факторов exp_22, панель до 07.2026 (эти же значения дефолты)
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
+    --k 3 --n-drop 2 --factors experiments/exp_22/selected \
+    --panel data/panel_holdout_202603_202607
 
-# long-only вариант того же портфеля
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --book b1
+# long-only вариант того же портфеля: та же комбинация и панель, книга b1
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b1 \
+    --k 3 --n-drop 2 --panel data/panel_holdout_202603_202607
 
-# только окно допуска, отложенная выборка не нужна
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --windows val --panel data/panel
+# только окно допуска 2023-2024 на рабочей панели: --windows val
+# не читает выборку 2025+, поэтому работает и до вскрытия
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
+    --windows val --panel data/panel
 
-# другой набор факторов и другая панель
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 24 \
+# факторы другого эксперимента: --exp задаёт паспорт и замок выборки,
+# --factors каталог с подкаталогами factor.py
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 24 --book b2 \
     --factors experiments/exp_24/selected --panel data/panel
 ```
 

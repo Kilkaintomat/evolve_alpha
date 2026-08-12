@@ -33,22 +33,33 @@
 
 \begin{codeblock}
 \begin{Verbatim}
-# 1. эволюция с настройками эксперимента 22 (свободный номер, идёт часами)
-scripts/run_alpha.sh --name exp30
+# 1. Эволюция на свободном номере exp30, идёт часами. Ключи выписаны явно
+#    и равны настройкам эксперимента 22: фитнес ic (= f2_ic) на книге b1,
+#    100 эпох по 40 кандидатов, 25 мутаций в работе, 12 параллельных
+#    графов, пул из 448 стартовых факторов.
+scripts/run_alpha.sh --name exp30 --fitness ic --fitness-book b1 \
+    --epochs 100 --candidates 40 --parallel 25 --dags 12 \
+    --seeds alpha_448 --model google/gemini-3.1-flash-lite
 
-# 2. бэктест: дефолты уже правильные (книга b2, top k=3, drop n=2,
-#    факторы experiments/exp_22/selected, панель data/panel_holdout_202603_202607)
-PYTHONPATH=src .venv/bin/python scripts/backtest.py
+# 2. Бэктест бета-нейтрального портфеля: книга b2, top k=3 (по три бумаги
+#    в лонг и в шорт), n_drop=2 (не больше двух замен за день с каждой
+#    стороны), комбинация факторов exp_22, панель до 07.2026, пять окон.
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
+    --k 3 --n-drop 2 --factors experiments/exp_22/selected \
+    --panel data/panel_holdout_202603_202607
 
-# 3. результаты
+# 3. Результаты: таблица метрик по окнам и графики против бенчмарков.
 cat experiments/exp_22/backtest/b2/metrics.csv
 ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 \end{Verbatim}
 \end{codeblock}
 
 \noindent
-Дальше подробности: что нужно установить, какие у команд ключи, что
-где лежит и что делать при ошибках.
+Обе команды повторяют значения по умолчанию, поэтому пропущенный ключ
+ничего не меняет: \texttt{scripts/run\_alpha.sh --name exp30} и
+\texttt{scripts/backtest.py} без ключей дают те же прогоны. Дальше
+подробности: что нужно установить, какие у команд ключи, что где лежит
+и что делать при ошибках.
 
 \section{Требования}
 
@@ -81,9 +92,15 @@ ls -lh data/panel/                                    # train/val/test.parquet
 
 \begin{codeblock}
 \begin{Verbatim}
-scripts/run_alpha.sh --name exp30                            # полный прогон, 100 эпох
-scripts/run_alpha.sh --name exp31 --epochs 3 --candidates 8  # смоук за минуты
-scripts/run_alpha.sh --name exp32 --dry-run                  # напечатать план и выйти
+# полный прогон: фитнес ic на книге b1, 100 эпох по 40 кандидатов
+scripts/run_alpha.sh --name exp30 --fitness ic --fitness-book b1 \
+    --epochs 100 --candidates 40
+
+# смоук: три эпохи по восемь кандидатов, проверка всего контура за минуты
+scripts/run_alpha.sh --name exp31 --epochs 3 --candidates 8
+
+# план без запуска: печатает контракт, порт redis и команду эволюции
+scripts/run_alpha.sh --name exp32 --fitness martin --fitness-book b2 --dry-run
 \end{Verbatim}
 \end{codeblock}
 
@@ -151,18 +168,24 @@ scripts/run_alpha.sh --name exp30 --resume      # продолжить с тог
 
 \begin{codeblock}
 \begin{Verbatim}
-# все пять окон, книга b2, top k=3, drop n=2, факторы exp_22, holdout-панель:
-# все значения по умолчанию, команда без ключей
-PYTHONPATH=src .venv/bin/python scripts/backtest.py
+# отчётный портфель: книга b2, top k=3, n_drop=2, комбинация факторов
+# exp_22, панель до 07.2026, пять окон (эти же значения дефолты)
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
+    --k 3 --n-drop 2 --factors experiments/exp_22/selected \
+    --panel data/panel_holdout_202603_202607
 
-# long-only вариант того же портфеля
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --book b1
+# long-only вариант того же портфеля: та же комбинация и панель, книга b1
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b1 \
+    --k 3 --n-drop 2 --panel data/panel_holdout_202603_202607
 
-# только окно допуска 2023--2024, отложенная выборка не нужна
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --windows val --panel data/panel
+# только окно допуска 2023--2024 на рабочей панели: --windows val
+# не читает выборку 2025+, поэтому работает и до вскрытия
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
+    --windows val --panel data/panel
 
-# другой набор факторов и другая панель
-PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 24 \
+# факторы другого эксперимента: --exp задаёт паспорт и замок выборки,
+# --factors каталог с подкаталогами factor.py
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 24 --book b2 \
     --factors experiments/exp_24/selected --panel data/panel
 \end{Verbatim}
 \end{codeblock}
