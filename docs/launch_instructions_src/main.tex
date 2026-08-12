@@ -2,15 +2,24 @@
 \setmonofont{Ubuntu Mono}[Path=fonts/,
   UprightFont=UbuntuMono-R.ttf, BoldFont=UbuntuMono-B.ttf,
   ItalicFont=UbuntuMono-RI.ttf, BoldItalicFont=UbuntuMono-BI.ttf, Scale=0.86]
+\usepackage{fancyvrb}
+\usepackage{framed}
+% Кодовые блоки: fancyvrb внутри snugshade. listings не годится: он ломает
+% кириллицу в комментариях (переставляет скобки и дефисы при UTF-8).
+\definecolor{shadecolor}{HTML}{F6F8FA}
+\newenvironment{codeblock}
+  {\par\addvspace{7pt}\begin{snugshade}}
+  {\end{snugshade}\addvspace{7pt}}
+\fvset{fontsize=\small, baselinestretch=0.95}
 
 \begin{document}
 \raggedbottom
 
 \begin{center}
-{\LARGE\bfseries Инструкция запуска: эволюция факторов, бэктест
-бета-нейтрального портфеля, графики}\\[4pt]
-{\large (как воспроизвести эксперимент 22 и посчитать портфель
-top k = 3, drop n = 2)}\\[4pt]
+{\LARGE\bfseries Инструкция запуска: эволюция факторов, бэктест,
+графики}\\[4pt]
+{\large (как воспроизвести эксперимент 22 и посчитать бета-нейтральный
+портфель top k = 3, drop n = 2)}\\[4pt]
 {\small AIRI, Куличенко Яна, 12 августа 2026 года}
 \end{center}
 
@@ -18,12 +27,30 @@ top k = 3, drop n = 2)}\\[4pt]
 Репозиторий \texttt{evolve\_alpha} ищет альфа-факторы на акциях MOEX
 эволюцией: LLM переписывает код факторов, каждый кандидат оценивается
 симуляцией книги, отобранные факторы складываются в комбинированный
-сигнал. Инструкция покрывает три действия: запустить эволюцию с
-настройками эксперимента 22, посчитать бэктест бета-нейтрального
-портфеля top k = 3, drop n = 2 на этом сигнале и построить графики.
-Все команды выполняются из корня репозитория.
+сигнал. Все команды выполняются из корня репозитория.
 
-\section{Что нужно перед запуском}
+\section{Быстрый старт: три команды}
+
+\begin{codeblock}
+\begin{Verbatim}
+# 1. эволюция с настройками эксперимента 22 (свободный номер, идёт часами)
+scripts/run_alpha.sh --name exp30
+
+# 2. бэктест бета-нейтрального портфеля top k=3, drop n=2 на сигнале exp_22
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
+    --panel data/panel_holdout_202603_202607
+
+# 3. результаты
+cat experiments/exp_22/backtest/metrics.csv
+ls  experiments/exp_22/backtest/fig_equity_*.pdf
+\end{Verbatim}
+\end{codeblock}
+
+\noindent
+Дальше подробности: что нужно установить, какие у команд ключи, что
+где лежит и что делать при ошибках.
+
+\section{Требования}
 
 \begin{table}[H]
 \centering\small
@@ -38,64 +65,88 @@ tmux & \texttt{PATH} или \texttt{\textasciitilde/miniforge3/bin/tmux} & \text
 Панель данных & \texttt{data/panel/\{train,val,test\}.parquet} & \texttt{ls -lh data/panel/} \\
 \bottomrule
 \end{tabular}
-\caption{Требования к машине. Проверить всё разом: \texttt{make env}.
-Панель с барами до 31 июля 2026 года лежит в
-\texttt{data/panel\_holdout\_202603\_202607}; она нужна бэктесту на
+\caption{Требования к машине; проверить всё разом: \texttt{make env}.
+Панель с барами до 31 июля 2026 года лежит в каталоге
+\texttt{data/panel\_holdout\_202603\_202607}, она нужна бэктесту на
 окнах 2026 года.}
 \end{table}
 
-\section{Запуск эволюции с настройками эксперимента 22}
+\section{Эволюция: воспроизведение эксперимента 22}
 
-Единственный скрипт запуска: \texttt{scripts/run\_alpha.sh}. Он сам
-собирает контракт задачи, поднимает отдельный Redis, гоняет эволюцию в
-detached-сессии tmux (разрыв SSH прогон не прерывает) и после эволюции
-запускает постобработку с графиками и бэктестом. Значения по умолчанию
-повторяют эксперимент 22: фитнес-функция \texttt{f2\_ic} (средняя
-дневная ранговая корреляция баллов фактора с очищенной от рынка
-доходностью через бар: решение в день $t$, сделка по закрытию $t+1$,
-зарабатывается бар $t+2$), книга long-only, 100 эпох, 40 кандидатов за
-эпоху, 25 мутаций одновременно, пул из 448 стартовых альфа-факторов,
-модель \texttt{google/gemini-3.1-flash-lite}. Остальные четыре
-фитнес-функции выбираются ключом \texttt{--fitness}:
-\texttt{f1\_net\_pnl} итоговая доходность книги на обучении;
-\texttt{f3\_icir} тот же IC, делённый на его разброс по дням;
-\texttt{f4\_ricir} ICIR со свежестью (вес наблюдения падает вдвое за
-252 торговых дня); \texttt{f5\_martin} Martin ratio (доходность к
-Ulcer-индексу) вклада отбора книги по блокам в 126 баров с весом
-свежести и штрафом за разброс блоков. Все пять считаются за вычетом
-штрафа за оборот сигнала. Поэтому воспроизведение
-эксперимента 22 на свободном номере (номер 22 занят, его архив и замок
-отложенной выборки переиспользовать нельзя) это одна команда:
+Единственная точка входа: \texttt{scripts/run\_alpha.sh}. Скрипт
+собирает контракт задачи, поднимает отдельный Redis, запускает
+эволюцию в detached-сессии tmux (разрыв SSH прогон не прерывает) и
+после эволюции сам вызывает постобработку с графиками и бэктестом.
+Значения по умолчанию повторяют эксперимент 22, поэтому обязателен
+только номер прогона. Номер 22 занят: его архив и замок отложенной
+выборки переиспользовать нельзя, поэтому воспроизведение идёт на
+свободном номере.
 
-\begin{verbatim}
-scripts/run_alpha.sh --name exp30
-\end{verbatim}
+\begin{codeblock}
+\begin{Verbatim}
+scripts/run_alpha.sh --name exp30                            # полный прогон, 100 эпох
+scripts/run_alpha.sh --name exp31 --epochs 3 --candidates 8  # смоук за минуты
+scripts/run_alpha.sh --name exp32 --dry-run                  # напечатать план и выйти
+\end{Verbatim}
+\end{codeblock}
 
-Любой параметр переопределяется ключом; короткая проверка контура
-перед долгим прогоном:
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lll}
+\toprule
+Ключ & Значение по умолчанию (= exp\_22) & Что задаёт \\
+\midrule
+\texttt{--name} & обязателен & номер прогона: каталог \texttt{experiments/exp\_N} \\
+\texttt{--fitness} & \texttt{ic} (= \texttt{f2\_ic}) & фитнес-функция, пять вариантов ниже \\
+\texttt{--fitness-book} & \texttt{b1} & книга фитнеса: b1 long-only, b2 бета-нейтральная \\
+\texttt{--epochs} & 100 & поколений эволюции \\
+\texttt{--candidates} & 40 & кандидатов за поколение \\
+\texttt{--parallel} & 25 & мутаций одновременно в работе \\
+\texttt{--dags} & 12 & параллельных вычислительных графов \\
+\texttt{--seeds} & \texttt{alpha\_448} & пул стартовых альфа-факторов \\
+\texttt{--model} & \texttt{google/gemini-3.1-flash-lite} & модель OpenRouter для мутаций \\
+\texttt{--open-holdout} & выключен & однократное вскрытие выборки 2025+ \\
+\texttt{--resume} & выключен & продолжить прерванный прогон \\
+\bottomrule
+\end{tabular}
+\caption{Ключи запуска. Пропущенный ключ молча берёт значение по
+умолчанию; в терминале недостающие ключи спрашиваются в диалоге.
+Каждая мутация это платный запрос к модели.}
+\end{table}
 
-\begin{verbatim}
-scripts/run_alpha.sh --name exp31 --epochs 3 --candidates 8
-\end{verbatim}
+Фитнес-функция эксперимента 22: \texttt{f2\_ic}, средняя дневная
+ранговая корреляция баллов фактора с очищенной от рынка доходностью
+через бар (решение в день $t$, сделка по закрытию $t{+}1$,
+зарабатывается бар $t{+}2$). Остальные четыре: \texttt{f1\_net\_pnl}
+итоговая доходность книги на обучении; \texttt{f3\_icir} тот же IC,
+делённый на его разброс по дням; \texttt{f4\_ricir} ICIR со свежестью
+(вес наблюдения падает вдвое за 252 торговых дня); \texttt{f5\_martin}
+Martin ratio (доходность к Ulcer-индексу) вклада отбора книги по
+блокам в 126 баров с весом свежести и штрафом за разброс блоков. Все
+пять считаются за вычетом штрафа за оборот сигнала.
 
-Наблюдение и управление:
+\subsection{Наблюдение и управление}
 
-\begin{verbatim}
-tail -f experiments/logs/exp30_launch.log      # ход прогона по шагам
-tail -f experiments/logs/exp30_run.log         # подробный лог эволюции
-tmux attach -t alpha_exp30                     # войти в сессию (выход Ctrl-b d)
-scripts/stop_alpha.sh --name exp30 --shutdown  # остановить и погасить Redis
-scripts/run_alpha.sh --name exp30 --resume     # продолжить прерванный прогон
-\end{verbatim}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{ll}
+\toprule
+Действие & Команда \\
+\midrule
+Ход прогона по шагам & \texttt{tail -f experiments/logs/exp30\_launch.log} \\
+Подробный лог эволюции & \texttt{tail -f experiments/logs/exp30\_run.log} \\
+Войти в tmux-сессию & \texttt{tmux attach -t alpha\_exp30} (выход \texttt{Ctrl-b d}) \\
+Остановить & \texttt{scripts/stop\_alpha.sh --name exp30 --shutdown} \\
+Продолжить & \texttt{scripts/run\_alpha.sh --name exp30 --resume} \\
+\bottomrule
+\end{tabular}
+\caption{Управление прогоном. \texttt{tmux kill-session} не
+использовать: процесс эволюции не обрабатывает SIGHUP и завершается на
+середине шага; \texttt{stop\_alpha.sh} шлёт SIGTERM и снимает снимок
+Redis, поэтому \texttt{--resume} продолжает с того же места.}
+\end{table}
 
-Останавливать через \texttt{tmux kill-session} нельзя: процесс
-эволюции не обрабатывает SIGHUP и завершается на середине шага.
-\texttt{stop\_alpha.sh} шлёт SIGTERM и снимает снимок Redis, поэтому
-\texttt{--resume} потом продолжает с того же места. Прогон на 100 эпох
-стоит денег (каждая мутация это запрос к модели через OpenRouter) и
-идёт часами; три эпохи по восемь кандидатов проходят за минуты.
-
-\section{Бэктест бета-нейтрального портфеля top k = 3, drop n = 2}
+\section{Бэктест: бета-нейтральный портфель top k = 3, drop n = 2}
 
 Портфель торгует комбинированный сигнал из всех отобранных факторов
 эксперимента (у эксперимента 22 их 347): каждый фактор приводится к
@@ -105,29 +156,30 @@ scripts/run_alpha.sh --name exp30 --resume     # продолжить прерв
 коротких, за день выводится не более двух бумаг с каждой стороны,
 комиссия 3~б.п., исполнение по цене закрытия следующего дня.
 
-\begin{verbatim}
+\begin{codeblock}
+\begin{Verbatim}
+# все пять окон на панели 2014--07.2026 (ключи --k 3 --n-drop 2 подставляются сами)
 PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
     --panel data/panel_holdout_202603_202607
-\end{verbatim}
 
-Ключи \texttt{--k 3 --n-drop 2} подставляются по умолчанию. Скрипт
-считает пять выборок: full (2014--07.2026), val (2023--2024, окно
-отбора факторов) и три тестовых окна 01.2025--07.2026, 01--07.2026,
-03--07.2026. Правило доступа: окна 2025 года и позже требуют
-вскрытой отложенной выборки эксперимента (файл
-\texttt{experiments/exp\_22/test/UNLOCKED\_ONCE.flag} уже на месте);
-без него доступно только окно val:
-
-\begin{verbatim}
+# только окно допуска 2023--2024, отложенная выборка не нужна
 PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
     --windows val --panel data/panel
-\end{verbatim}
 
-Долгая часть это первый расчёт комбинированного сигнала по 347
-факторам (десятки минут); результат кэшируется в
-\texttt{composite\_fit.parquet}, повторные запуски с другой книгой или
-другими окнами идут минуты. Long-only вариант того же портфеля:
-\texttt{--book b1}.
+# long-only вариант того же портфеля
+PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b1 \
+    --panel data/panel_holdout_202603_202607
+\end{Verbatim}
+\end{codeblock}
+
+Окна: full (2014 -- конец панели), val (2023--2024, окно отбора
+факторов), w202501 / w202601 / w202603 (от своей даты до конца
+панели). Окна 2025 года и позже требуют вскрытой отложенной выборки
+эксперимента; у эксперимента 22 файл
+\texttt{experiments/exp\_22/test/UNLOCKED\_ONCE.flag} уже на месте.
+Первый запуск считает комбинированный сигнал по 347 факторам (десятки
+минут) и кэширует его в \texttt{composite\_fit.parquet}; повторные
+запуски с другой книгой или окнами идут минуты.
 
 \begin{table}[H]
 \centering\small
@@ -142,18 +194,19 @@ PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 22 --book b2 \
 \texttt{composite\_fit.parquet}, \texttt{signs\_fit.json} & кэш сигнала и знаков факторов \\
 \bottomrule
 \end{tabular}
-\caption{Выход бэктеста. На каждом графике и в каждой таблице
-присутствуют бенчмарки RUONIA и IMOEX (MCFTRR), тип бэктеста подписан
-в заголовке фигуры.}
+\caption{Выход бэктеста. Бенчмарки RUONIA и IMOEX (MCFTRR) есть на
+каждом графике и в каждой таблице, тип бэктеста подписан в легенде
+фигуры.}
 \end{table}
 
 \section{Графики}
 
-Графики эволюции и отбора постобработка строит сама. Руками их
-перестраивают три скрипта (Redis прогона должен быть жив для первых
-двух; порт указан в \texttt{experiments/exp\_N/run\_meta.json}):
+Графики эволюции и отбора постобработка строит сама; руками их
+перестраивают три скрипта. Для первых двух Redis прогона должен быть
+жив, порт записан в \texttt{experiments/exp\_N/run\_meta.json}.
 
-\begin{verbatim}
+\begin{codeblock}
+\begin{Verbatim}
 # метрики лучшего кандидата по эпохам (PnL, Sharpe, MDD, RankIC и др.)
 PYTHONPATH=src .venv/bin/python scripts/plot_epoch_metrics.py \
     --redis-db 0 --redis-port 6400 --prefix alpha_factors \
@@ -168,13 +221,13 @@ PYTHONPATH=src .venv/bin/python scripts/plot_evo_children.py \
 # кривые роста отобранных факторов и их комбинации против RUONIA и IMOEX
 PYTHONPATH=src .venv/bin/python scripts/plot_growth_selected.py \
     --exp 30 --fitness ic --out experiments/exp_30/plots
-\end{verbatim}
+\end{Verbatim}
+\end{codeblock}
 
 Графики бэктеста (\texttt{fig\_equity\_<окно>}) строит сам
-\texttt{scripts/backtest.py} при каждом запуске, отдельной команды не
-нужно.
+\texttt{scripts/backtest.py} при каждом запуске.
 
-\section{Что лежит в experiments после прогона}
+\section{Артефакты: что лежит в experiments после прогона}
 
 \begin{table}[H]
 \centering\small
@@ -201,7 +254,28 @@ PYTHONPATH=src .venv/bin/python scripts/plot_growth_selected.py \
 уже собрано.}
 \end{table}
 
-\vspace{6pt}
+\section{Если что-то пошло не так}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{p{5.6cm}p{9.6cm}}
+\toprule
+Симптом & Что делать \\
+\midrule
+\texttt{.env нет (OPENAI\_API\_KEY ...)} & создать \texttt{.env} со строкой \texttt{OPENAI\_API\_KEY=...} \\
+\texttt{tmux не найден ни в PATH} & \texttt{export PATH="\$HOME/miniforge3/bin:\$PATH"} \\
+\texttt{experiments/exp\_N уже существует} & взять свободный номер или добавить \texttt{--resume} \\
+\texttt{redis :PORT db0 не пуста} & по номеру уже есть архив: другой \texttt{--name} либо \texttt{--resume} \\
+Номер эпохи не растёт, в логе \texttt{402} & кончился баланс OpenRouter: пополнить, затем \texttt{--resume} \\
+\texttt{holdout not yet unlocked for exp\_N} & бэктест просит окна 2025+ до вскрытия выборки: \texttt{--windows val} \\
+Книга стоит в деньгах первые \(\sim\)250 баров & панель срезана слева: подавать полную, окно резать \texttt{--windows} \\
+\bottomrule
+\end{tabular}
+\caption{Частые ошибки. Полный разбор: раздел «Диагностика» в
+README.md.}
+\end{table}
+
+\vspace{4pt}
 \noindent\textit{Подробности: README.md в корне репозитория; отчёт по
 сделкам портфеля top k = 3, drop n = 2 за 2026 год:
 docs/holdout26\_b2\_k3n2\_src/main.pdf; сводный отчёт о методах:
