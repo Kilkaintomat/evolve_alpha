@@ -52,24 +52,21 @@ ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 
 \section{Требования}
 
-\begin{table}[H]
-\centering\small
-\begin{tabular}{lll}
-\toprule
-Компонент & Где & Проверка \\
-\midrule
-Python 3.12 & \texttt{.venv/bin/python} & \texttt{.venv/bin/python --version} \\
-Redis & \texttt{../evolve\_strategies/gigaevo\_env/bin/} & \texttt{ls} по этому пути \\
-tmux & \texttt{PATH} или \texttt{\textasciitilde/miniforge3/bin/tmux} & \texttt{tmux -V} \\
-Ключ OpenRouter & \texttt{.env}, переменная \texttt{OPENAI\_API\_KEY} & \texttt{grep -c OPENAI\_API\_KEY .env} \\
-Панель данных & \texttt{data/panel/\{train,val,test\}.parquet} & \texttt{ls -lh data/panel/} \\
-\bottomrule
-\end{tabular}
-\caption{Требования к машине; проверить всё разом: \texttt{make env}.
+Проверить всё разом: \texttt{make env}; по частям:
+
+\begin{codeblock}
+\begin{Verbatim}
+.venv/bin/python --version                            # Python 3.12.x
+ls ../evolve_strategies/gigaevo_env/bin/redis-server  # redis
+tmux -V                                               # или ~/miniforge3/bin/tmux
+grep -c OPENAI_API_KEY .env                           # ключ OpenRouter
+ls -lh data/panel/                                    # train/val/test.parquet
+\end{Verbatim}
+\end{codeblock}
+
 Панель с барами до 31 июля 2026 года лежит в каталоге
-\texttt{data/panel\_holdout\_202603\_202607}, она нужна бэктесту на
-окнах 2026 года.}
-\end{table}
+\texttt{data/panel\_holdout\_202603\_202607}, она нужна бэктесту на окнах
+2026 года.
 
 \section{Эволюция: воспроизведение эксперимента 22}
 
@@ -127,24 +124,20 @@ Martin ratio (доходность к Ulcer-индексу) вклада отб�
 
 \subsection{Наблюдение и управление}
 
-\begin{table}[H]
-\centering\small
-\begin{tabular}{ll}
-\toprule
-Действие & Команда \\
-\midrule
-Ход прогона по шагам & \texttt{tail -f experiments/logs/exp30\_launch.log} \\
-Подробный лог эволюции & \texttt{tail -f experiments/logs/exp30\_run.log} \\
-Войти в tmux-сессию & \texttt{tmux attach -t alpha\_exp30} (выход \texttt{Ctrl-b d}) \\
-Остановить & \texttt{scripts/stop\_alpha.sh --name exp30 --shutdown} \\
-Продолжить & \texttt{scripts/run\_alpha.sh --name exp30 --resume} \\
-\bottomrule
-\end{tabular}
-\caption{Управление прогоном. \texttt{tmux kill-session} не
-использовать: процесс эволюции не обрабатывает SIGHUP и завершается на
-середине шага; \texttt{stop\_alpha.sh} шлёт SIGTERM и снимает снимок
-Redis, поэтому \texttt{--resume} продолжает с того же места.}
-\end{table}
+\begin{codeblock}
+\begin{Verbatim}
+tail -f experiments/logs/exp30_launch.log       # ход прогона по шагам
+tail -f experiments/logs/exp30_run.log          # подробный лог эволюции
+tmux attach -t alpha_exp30                      # войти в сессию, выход Ctrl-b d
+scripts/stop_alpha.sh --name exp30 --shutdown   # остановить и погасить Redis
+scripts/run_alpha.sh --name exp30 --resume      # продолжить с того же места
+\end{Verbatim}
+\end{codeblock}
+
+\texttt{tmux kill-session} не использовать: процесс эволюции не
+обрабатывает SIGHUP и завершается на середине шага;
+\texttt{stop\_alpha.sh} шлёт SIGTERM и снимает снимок Redis, поэтому
+\texttt{--resume} продолжает с того же места.
 
 \section{Бэктест: бета-нейтральный портфель top k = 3, drop n = 2}
 
@@ -183,23 +176,15 @@ PYTHONPATH=src .venv/bin/python scripts/backtest.py --exp 24 \
 минут) и кэширует его в \texttt{composite\_fit.parquet}; повторные
 запуски с другой книгой или окнами идут минуты.
 
-\begin{table}[H]
-\centering\small
-\begin{tabular}{ll}
-\toprule
-Файл в \texttt{experiments/exp\_22/backtest/} & Содержание \\
-\midrule
-\texttt{b2/metrics.csv}, \texttt{b2/metrics.json} & строка = окно: PnL, Sharpe, Sortino, Calmar, \\
- & просадка, Ulcer, Martin, оборот, PnL бенчмарков \\
-\texttt{b2/equity\_<окно>.csv} & дневные ряды портфеля, MCFTRR, IMOEX, RUONIA \\
-\texttt{b2/fig\_equity\_<окно>.pdf|png} & график капитала против трёх бенчмарков \\
-\texttt{composite\_fit.parquet}, \texttt{signs\_fit.json} & кэш сигнала и знаков, общий для обеих книг \\
-\bottomrule
-\end{tabular}
-\caption{Выход бэктеста. Бенчмарки RUONIA и IMOEX (MCFTRR) есть на
-каждом графике и в каждой таблице, тип бэктеста подписан в легенде
-фигуры.}
-\end{table}
+Выход лежит в \texttt{experiments/exp\_22/backtest/b2/}:
+\texttt{metrics.csv} и \texttt{metrics.json} (строка = окно: PnL,
+Sharpe, Sortino, Calmar, просадка, Ulcer, Martin, оборот и PnL
+бенчмарков), \texttt{equity\_<окно>.csv} (дневные ряды портфеля,
+MCFTRR, IMOEX, RUONIA) и \texttt{fig\_equity\_<окно>.pdf|png} (график
+капитала против трёх бенчмарков, тип бэктеста подписан в легенде). Кэш
+сигнала и знаков (\texttt{composite\_fit.parquet},
+\texttt{signs\_fit.json}) лежит в корне \texttt{backtest/} и общий для
+обеих книг.
 
 \section{Графики}
 
@@ -231,50 +216,46 @@ PYTHONPATH=src .venv/bin/python scripts/plot_growth_selected.py \
 
 \section{Артефакты: что лежит в experiments после прогона}
 
-\begin{table}[H]
-\centering\small
-\begin{tabular}{ll}
-\toprule
-Путь в \texttt{experiments/exp\_N/} & Содержание \\
-\midrule
-\texttt{run\_meta.json} & паспорт прогона: параметры, порт Redis, отпечаток данных \\
-\texttt{SUMMARY.md} & сводка архива: число факторов, лучший фитнес, покрытие ниш \\
-\texttt{all\_elites/} & код и метрики каждого фактора финального архива \\
-\texttt{stage2\_report.\{json,md\}} & статистические гейты на окне допуска 2023--2024 \\
-\texttt{selected/} & досье каждого допущенного фактора: код, метрики, предки \\
-\texttt{selection\_no\_cluster.json} & список допущенных факторов \\
-\texttt{champion/} & комбинация факторов и её бэктест стадии 3 \\
-\texttt{plots/} & графики эволюции, метрик по эпохам, кривых роста \\
-\texttt{backtest/\{b1,b2\}/} & метрики и графики книги top k = 3, drop n = 2 \\
-\texttt{test/UNLOCKED\_ONCE.flag} & замок отложенной выборки (появляется после вскрытия) \\
-\bottomrule
-\end{tabular}
-\caption{Артефакты одного эксперимента. Логи лежат отдельно:
-\texttt{experiments/logs/exp\_N\_run.log} (эволюция),
-\texttt{exp\_N\_launch.log} (запуск), \texttt{postrun\_N.log}
-(постобработка). У завершённых экспериментов 22--27 всё перечисленное
-уже собрано.}
-\end{table}
+\begin{codeblock}
+\begin{Verbatim}
+experiments/exp_N/
+|-- run_meta.json              # паспорт прогона: параметры, порт Redis, отпечаток данных
+|-- SUMMARY.md                 # сводка архива: число факторов, лучший фитнес, покрытие ниш
+|-- all_elites/                # код и метрики каждого фактора финального архива
+|-- stage2_report.{json,md}    # статистические гейты на окне допуска 2023-2024
+|-- selected/                  # досье каждого допущенного фактора: код, метрики, предки
+|-- selection_no_cluster.json  # список допущенных факторов
+|-- champion/                  # комбинация факторов и её бэктест стадии 3
+|-- plots/                     # графики эволюции, метрик по эпохам, кривых роста
+|-- backtest/
+|   |-- composite_fit.parquet  # кэш сигнала, общий для обеих книг
+|   |-- b1/  b2/               # метрики и графики книги top k=3, drop n=2
+`-- test/UNLOCKED_ONCE.flag    # замок отложенной выборки (после вскрытия)
+\end{Verbatim}
+\end{codeblock}
+
+Логи лежат отдельно: \texttt{experiments/logs/exp\_N\_run.log}
+(эволюция), \texttt{exp\_N\_launch.log} (запуск),
+\texttt{postrun\_N.log} (постобработка). У завершённых экспериментов
+22--27 всё перечисленное уже собрано.
 
 \section{Если что-то пошло не так}
 
-\begin{table}[H]
-\centering\small
-\begin{tabular}{p{5.6cm}p{9.6cm}}
-\toprule
-Симптом & Что делать \\
-\midrule
-\texttt{.env нет (OPENAI\_API\_KEY ...)} & создать \texttt{.env} со строкой \texttt{OPENAI\_API\_KEY=...} \\
-\texttt{tmux не найден ни в PATH} & \texttt{export PATH="\$HOME/miniforge3/bin:\$PATH"} \\
-\texttt{experiments/exp\_N уже существует} & взять свободный номер или добавить \texttt{--resume} \\
-\texttt{redis :PORT db0 не пуста} & по номеру уже есть архив: другой \texttt{--name} либо \texttt{--resume} \\
-Номер эпохи не растёт, в логе \texttt{402} & кончился баланс OpenRouter: пополнить, затем \texttt{--resume} \\
-\texttt{holdout not yet unlocked for exp\_N} & бэктест просит окна 2025+ до вскрытия выборки: \texttt{--windows val} \\
-Книга стоит в деньгах первые \(\sim\)250 баров & панель срезана слева: подавать полную, окно резать \texttt{--windows} \\
-\bottomrule
-\end{tabular}
-\caption{Частые ошибки. Полный разбор: раздел «Диагностика» в
-README.md.}
-\end{table}
+\begin{itemize}
+\item \texttt{.env нет (OPENAI\_API\_KEY ...)}: создать \texttt{.env} со
+  строкой \texttt{OPENAI\_API\_KEY=...}
+\item \texttt{tmux не найден ни в PATH}:
+  \texttt{export PATH="\$HOME/miniforge3/bin:\$PATH"}
+\item \texttt{experiments/exp\_N уже существует}: взять свободный номер
+  или добавить \texttt{--resume}.
+\item \texttt{redis :PORT db0 не пуста}: по номеру уже есть архив,
+  другой \texttt{--name} либо \texttt{--resume}.
+\item Номер эпохи не растёт, в логе \texttt{402}: кончился баланс
+  OpenRouter, пополнить и \texttt{--resume}.
+\item \texttt{holdout not yet unlocked for exp\_N}: бэктест просит окна
+  2025+ до вскрытия выборки, взять \texttt{--windows val}.
+\item Книга стоит в деньгах первые $\sim$250 баров: панель срезана
+  слева, подавать полную, окно резать ключом \texttt{--windows}.
+\end{itemize}
 
 \end{document}
