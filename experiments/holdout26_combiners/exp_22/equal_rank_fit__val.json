@@ -1,0 +1,54 @@
+{
+  "set": "exp_22",
+  "arm": "equal_rank_fit",
+  "partition": "val",
+  "fit": "без обучения (равные ранги, знаки sign(rank_icir) с FIT 2014-2022)",
+  "best_kn": {
+    "b1": {
+      "k": 5,
+      "n_drop": 5
+    },
+    "b2": {
+      "k": 2,
+      "n_drop": 2
+    }
+  },
+  "b1": {
+    "net_pnl": 1.612665646340841,
+    "cagr": 0.6072686843130777,
+    "ruonia_cagr": 0.1428311815790182,
+    "ulcer": 0.07618372754379064,
+    "martin": 6.096282207602658,
+    "sharpe": 2.662332926660135,
+    "sortino": 4.196582272092315,
+    "calmar": 2.5052431419493253,
+    "max_drawdown": 0.24239910056816405,
+    "turnover_ann": 157.5411505986228,
+    "swaps": 400.0,
+    "fees_total": 0.09564998429202089,
+    "days": 510.0,
+    "mean_n_held": 5.0
+  },
+  "b2": {
+    "net_pnl": 1.0484735385772663,
+    "max_drawdown": 0.08565990852244765,
+    "sharpe": 2.481677181591504,
+    "net_pnl_rebate": 1.0484735385772663,
+    "gross_mean": 0.9994392206683167,
+    "turnover_ann": 205.172380506294,
+    "realized_beta": -0.1136941528115136,
+    "realized_beta_tstat": -3.150849069692897,
+    "unconverged_bars": 0.0,
+    "n_rebalances": 389.0,
+    "cap_violation_frac": 1.0,
+    "forced_exits": 14.0,
+    "signal_retention": 0.657542076491597,
+    "top_k": 2.0,
+    "n_drop": 2.0,
+    "long_ann": 0.30171346199403754,
+    "short_ann": 0.12523367725066006,
+    "long_excess_ann": 0.22208519818275096,
+    "short_excess_ann": 0.2051859603777139
+  },
+  "seconds": 12.0
+}

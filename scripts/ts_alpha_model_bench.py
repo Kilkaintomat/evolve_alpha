@@ -246,6 +246,10 @@ def main() -> None:
     ap.add_argument("--seed-tag", type=int, default=0,
                     help="seed offset for NN seed-variance runs; output "
                          "dirs get an _s<tag> suffix (0 = canonical run)")
+    ap.add_argument("--flip", action="store_true",
+                    help="стадия report: перевернуть знак сигнала (s=-s) при чтении "
+                         "ячеек; сигналы на диске не меняются. Применять с --out на "
+                         "каталог с симлинками ячеек, чтобы не переписать оригинал")
     args = ap.parse_args()
 
     out_root = Path(args.out)
@@ -322,6 +326,10 @@ def main() -> None:
                     ret = ret_wide[sid]
                     s = (sig["s"].reindex(ret.index).fillna(0.0) if len(sig)
                          else pd.Series(0.0, index=ret.index))
+                    if args.flip:
+                        # переворот на уровне прогноза: thr это квантиль |m|,
+                        # нейтральная зона инвариантна, меняются только метки +-1
+                        s = -s
                     pnl = mode_a_stream(s, ret, CFG.fee)
                     for which, card in slice_cards(pnl, s, ret).items():
                         rows.append({"model": m, "window": wname, "secid": sid,

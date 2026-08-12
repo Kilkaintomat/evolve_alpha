@@ -17,9 +17,9 @@
 #   4. вызывает scripts/postrun_alpha.sh: архив, гейты, комбайнер, отбор, графики.
 #
 # Два способа запуска:
-#   scripts/run_alpha.sh                       # диалог: спросит модель, эпохи и остальное
-#   scripts/run_alpha.sh --name exp20 --model google/gemini-3.1-flash-lite \
-#     --epochs 50 --candidates 40 --parallel 70 --fitness rank_ic
+#   scripts/run_alpha.sh --name exp30          # дефолты exp_22: f2_ic, b1, 100 эпох, alpha_448
+#   scripts/run_alpha.sh --name exp30 --model google/gemini-3.1-flash-lite \
+#     --epochs 100 --candidates 40 --parallel 25 --fitness ic
 set -u
 B=/home/kulichenko/trading/evolve_alpha
 cd "$B"
@@ -39,22 +39,25 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                      [--seeds <pool>] [--dags <N>]
                      [--open-holdout] [--resume] [--dry-run] [--help]
 
-Запускается один прогон. Первые семь ключей скрипт спрашивает в диалоге, если они не
-заданы в командной строке и есть терминал; при запуске из другого скрипта или из cron
-пропущенный ключ это ошибка с кодом возврата 2.
+Запускается один прогон. Значения по умолчанию повторяют эталонный прогон exp_22
+(experiments/exp_22/run_meta.json). В терминале недостающие ключи спрашиваются в диалоге
+с этими дефолтами; при запуске из другого скрипта или из cron пропущенный ключ молча
+берёт дефолт. Обязателен только --name.
 
   --name expN|N     номер прогона; стадии постобработки принимают --exp <int>, поэтому
                     имя обязано быть числом (папка experiments/exp_<N>)
-  --model id        любой OpenRouter model id; уходит в ALPHA_LLM_MODEL (llm=openrouter)
-  --epochs N        max_generations
-  --candidates N    max_mutations_per_generation
-  --parallel N      engine_config.max_in_flight
-  --fitness metric  фитнес прогона (набор берётся из src/alpha_factors/validate.py)
+  --model id        любой OpenRouter model id; уходит в ALPHA_LLM_MODEL (llm=openrouter);
+                    по умолчанию google/gemini-3.1-flash-lite
+  --epochs N        max_generations (по умолчанию 100)
+  --candidates N    max_mutations_per_generation (по умолчанию 40)
+  --parallel N      engine_config.max_in_flight (по умолчанию 25)
+  --fitness metric  фитнес прогона, по умолчанию ic (= f2_ic); набор берётся из
+                    src/alpha_factors/validate.py
   --seeds pool      пул альфа-факторов под src/seed_pools (по умолчанию alpha_448)
-  --fitness-book B  книга, с которой приспособленность берёт числа: b1 (по умолчанию,
+  --fitness-book B  книга, с которой фитнес берёт числа: b1 (по умолчанию,
                     long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
                     f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
-  --dags N          max_concurrent_dags (по умолчанию nproc/4)
+  --dags N          max_concurrent_dags (по умолчанию 12, как в exp_22)
   --redis-port N    служебный: порт уже выбран и забронирован внешним вызовом, взять
                     именно его. Руками задавать не нужно, лончер проставляет сам
   --open-holdout    вскрыть выборку 2025+ (один раз на номер эксперимента)
@@ -64,8 +67,20 @@ EOF
 }
 
 NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""
+# Дефолты повторяют эталонный прогон exp_22 (experiments/exp_22/run_meta.json):
+# f2_ic на книге b1, 100 эпох, 40 кандидатов за эпоху, 25 мутаций в работе, 12 DAG.
+# Дефолт портфеля бэктеста k=3/n_drop=2 живёт в scripts/backtest.py и сюда НЕ переносится:
+# ALPHA_TK_TOPK/ALPHA_TK_NDROP в окружении эволюции меняют карту метрик и гейт is_valid
+# каждого кандидата (validate.py, вызов simulate_topk_dropout) и ломают сопоставимость
+# с exp_22, чей фитнес считался на книге k=10/n_drop=1.
+DEF_MODEL="google/gemini-3.1-flash-lite"
+DEF_EPOCHS=100
+DEF_CANDIDATES=40
+DEF_PARALLEL=25
+DEF_FIT="ic"        # псевдоним f2_ic (см. _FITNESS_ALIASES в validate.py)
+DEF_DAGS=12         # 56 ядер дают nproc/4=14; вся серия Э-3 считалась на 12
 SEEDS="alpha_448"   # WF/WF_LOOKBACK/WF_TEST убраны вместе с ключом --walkforward
-FITBOOK="b1"        # книга приспособленности: b1 (Э-3) или b2 (Э-4, только f1 и f5)
+FITBOOK="b1"        # книга фитнеса: b1 (Э-3) или b2 (Э-4, только f1 и f5)
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -116,18 +131,31 @@ pools_list(){ # имена пулов альфа-факторов через п�
   printf '%s' "$out"
 }
 
-# Набор фитнесов читается из validate.py, чтобы лончер и сборка контракта не могли
-# разойтись: источник правды у них один.
-FITSET=$("$PYBIN" - src/alpha_factors/validate.py <<'PY'
+# Набор фитнесов и псевдонимы читаются из validate.py, чтобы лончер и сборка контракта
+# не могли разойтись: источник правды у них один. Первая строка вывода — канонические
+# имена, вторая — пары alias:canonical.
+FITINFO=$("$PYBIN" - src/alpha_factors/validate.py <<'PY'
 import ast, pathlib, re, sys
 src = pathlib.Path(sys.argv[1]).read_text()
 m = re.search(r"(?ms)^_VALID_FITNESS\s*=\s*(\{.*?\})", src)
 if not m:
     sys.exit("validate.py: _VALID_FITNESS anchor missing")
 print(" ".join(sorted(ast.literal_eval(m.group(1)))))
+a = re.search(r"(?ms)^_FITNESS_ALIASES\s*=\s*(\{.*?\})", src)
+aliases = ast.literal_eval(a.group(1)) if a else {}
+print(" ".join(f"{k}:{v}" for k, v in sorted(aliases.items())))
 PY
 ) || die "не смог прочитать _VALID_FITNESS из src/alpha_factors/validate.py"
-in_fitset(){ case " $FITSET " in *" ${1:-} "*) return 0 ;; *) return 1 ;; esac; }
+FITSET=$(printf '%s\n' "$FITINFO" | sed -n 1p)
+FITALIASES=$(printf '%s\n' "$FITINFO" | sed -n 2p)
+canon_fit(){ # псевдоним -> каноническое имя; неизвестное значение проходит как есть
+  local f p; f=$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')
+  for p in $FITALIASES; do
+    case "$p" in "$f":*) printf '%s' "${p#*:}"; return ;; esac
+  done
+  printf '%s' "$f"
+}
+in_fitset(){ case " $FITSET " in *" $(canon_fit "${1:-}") "*) return 0 ;; *) return 1 ;; esac; }
 
 # --- недостающие параметры: диалог -------------------------------------------------
 # Диалог и ключи командной строки дают один и тот же набор значений, дальше по скрипту
@@ -173,23 +201,23 @@ if [ "$NEED_ASK" = 1 ] && [ -t 0 ] && [ -c /dev/tty ]; then
     fi
   done
   while [ -z "$MODEL" ]; do
-    MODEL=$(ask "Модель OpenRouter" "google/gemini-3.1-flash-lite")
+    MODEL=$(ask "Модель OpenRouter" "$DEF_MODEL")
   done
   while ! is_pos_int "$EPOCHS"; do
-    EPOCHS=$(ask "Эпох (поколений)" 50)
+    EPOCHS=$(ask "Эпох (поколений)" "$DEF_EPOCHS")
     is_pos_int "$EPOCHS" || echo "нужно целое >= 1, получено '$EPOCHS'"
   done
   while ! is_pos_int "$CANDIDATES"; do
-    CANDIDATES=$(ask "Кандидатов за эпоху" 40)
+    CANDIDATES=$(ask "Кандидатов за эпоху" "$DEF_CANDIDATES")
     is_pos_int "$CANDIDATES" || echo "нужно целое >= 1, получено '$CANDIDATES'"
   done
   while ! is_pos_int "$PARALLEL"; do
-    PARALLEL=$(ask "Мутаций одновременно в работе" 70)
+    PARALLEL=$(ask "Мутаций одновременно в работе" "$DEF_PARALLEL")
     is_pos_int "$PARALLEL" || echo "нужно целое >= 1, получено '$PARALLEL'"
   done
   while ! in_fitset "$FIT"; do
-    echo "Фитнес, допустимые значения: $FITSET"
-    FIT=$(ask "Фитнес" ricir)
+    echo "Фитнес, допустимые значения: $FITSET (ic = f2_ic)"
+    FIT=$(ask "Фитнес" "$DEF_FIT")
     in_fitset "$FIT" || echo "неизвестный фитнес '$FIT'"
   done
   echo "Пулы альфа-факторов: $(pools_list)"
@@ -206,20 +234,18 @@ is_exp_name "$NAME" || die "--name '$NAME': имя должно быть вид�
 EXP_ID=$((10#${NAME#exp}))
 NAME="exp$EXP_ID"
 
-[ -n "$MODEL" ] || { echo "нужен --model <vendor/model>" >&2; usage >&2; exit 2; }
-[ -n "$FIT" ]   || { echo "нужен --fitness <metric>" >&2; usage >&2; exit 2; }
-for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL"; do
+# Пропущенные ключи берут дефолты exp_22: так неинтерактивный запуск (cron, другой
+# скрипт, tmux) обходится одним --name, и его команда совпадает с диалоговой.
+[ -n "$MODEL" ]      || MODEL="$DEF_MODEL"
+[ -n "$FIT" ]        || FIT="$DEF_FIT"
+[ -n "$EPOCHS" ]     || EPOCHS="$DEF_EPOCHS"
+[ -n "$CANDIDATES" ] || CANDIDATES="$DEF_CANDIDATES"
+[ -n "$PARALLEL" ]   || PARALLEL="$DEF_PARALLEL"
+[ -n "$DAGS" ]       || DAGS="$DEF_DAGS"
+for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL" "dags:$DAGS"; do
   key="${pair%%:*}"; val="${pair#*:}"
-  [ -n "$val" ] || { echo "нужен --$key <N>" >&2; usage >&2; exit 2; }
   is_pos_int "$val" || die "--$key '$val': нужно целое >= 1"
 done
-# 56 ядер на этой машине дают 14; exp_17/18/19 считались на 12.
-if [ -n "$DAGS" ]; then
-  is_pos_int "$DAGS" || die "--dags '$DAGS': нужно целое >= 1"
-else
-  DAGS=$(( $(nproc) / 4 ))
-  [ "$DAGS" -ge 1 ] || DAGS=1
-fi
 
 [ -d "src/seed_pools/$SEEDS" ] || die "--seeds '$SEEDS': нет пула src/seed_pools/$SEEDS (есть: $(pools_list))"
 case "$FITBOOK" in b1|b2) : ;; *) die "--fitness-book '$FITBOOK': допустимы b1 и b2" ;; esac

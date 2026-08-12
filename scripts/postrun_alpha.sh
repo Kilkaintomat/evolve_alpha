@@ -183,6 +183,15 @@ postrun_one(){
     && log "exp_$EXP: эволюция -> experiments/exp_${EXP}/plots/{evo_children,metrics_children}.png" \
     || log "exp_$EXP: evolution graphs FAILED (см. $LOG)"
 
+  # Метрики по эпохам из живого redis (правило проекта: только этим скриптом). Порт
+  # обязателен: значение по умолчанию в скрипте 6392, прогоны живут на 6400+.
+  logt "exp_$EXP: графики метрик по эпохам (plot_epoch_metrics)"
+  run env "${COMMON_ENV[@]}" "$PY" scripts/plot_epoch_metrics.py \
+      --redis-db 0 --redis-port "$PORT" --prefix alpha_factors --name "exp${EXP}" \
+      --out "experiments/exp_${EXP}/plots" \
+    && log "exp_$EXP: метрики эпох -> experiments/exp_${EXP}/plots" \
+    || log "exp_$EXP: plot_epoch_metrics WARN (продолжаю)"
+
   # П-8: набор порогов выбран ДО прогонов и одинаков для всех вариантов приспособленности.
   # Взят ensemble (t>=1.0, DSR>=0.1, FDR q=0.25): research_relaxed (t>=2.0, DSR>=0.5) на
   # exp_20 допустил ноль, а набор порогов, выбираемый по тому, допустил он кого-нибудь или
@@ -285,6 +294,16 @@ PY
   run env "${COMMON_ENV[@]}" "$PY" scripts/export_selected.py --exp "$EXP" \
       --redis-port "$PORT" --redis-db 0 --prefix alpha_factors \
     || log "exp_$EXP: export_selected WARN (продолжаю)"
+
+  # Бэктест композита допущенных факторов (scripts/backtest.py, k=3/n_drop=2). Окна 2025+
+  # требуют партиции test, поэтому без --open-holdout строится только val; с ним все пять.
+  BT_WINDOWS="val"
+  [ "$OPEN_HOLDOUT" = 1 ] && BT_WINDOWS="full,val,w202501,w202601,w202603"
+  logt "exp_$EXP: бэктест composite (окна $BT_WINDOWS) -> experiments/exp_${EXP}/backtest"
+  run env "${COMMON_ENV[@]}" "$PY" scripts/backtest.py --exp "$EXP" \
+      --panel "${ALPHA_PANEL_DIR:-data/panel}" --windows "$BT_WINDOWS" \
+      --out "experiments/exp_${EXP}/backtest" \
+    || log "exp_$EXP: backtest WARN (продолжаю)"
 
   # Growth-графики: на val (и на test при --open-holdout) топ-5 допущенных факторов ярко,
   # смесь всех допущенных жирно, остальные бледно; плюс RUONIA/IMOEX. То же для full.

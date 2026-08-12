@@ -247,6 +247,12 @@ def _backtest_one(sid: str) -> str:
         sig = pd.read_parquet(f)
         s = sig["s"].reindex(ret.index).fillna(0.0) if len(sig) else \
             pd.Series(0.0, index=ret.index)
+        if _G.get("flip"):
+            # Переворот знака на уровне прогноза: thr это квантиль |m|, нейтральная
+            # зона и число ненулевых сигналов инвариантны, меняются только метки +-1.
+            # Флипнутый s пишется в stream_*.parquet, поэтому режим B (брекеты
+            # пересчитываются на нём), рукава портфеля и accuracy читают одну версию.
+            s = -s
         streams = pd.DataFrame({"pnl_a": mode_a_stream(s, ret, CFG.fee), "s": s})
         if variant == "main":
             b_streams, trades, params_log = _mode_b_streams(
@@ -264,7 +270,8 @@ def _backtest_one(sid: str) -> str:
     return sid
 
 
-def stage_backtest(paths: RunPaths, procs: int, stocks: list[str] | None) -> None:
+def stage_backtest(paths: RunPaths, procs: int, stocks: list[str] | None,
+                   flip: bool = False) -> None:
     panel = get_panel()
     ret_wide = panel["ret"].unstack("secid")
     secids = stocks or modelable_stocks(panel, CFG)
@@ -272,7 +279,7 @@ def stage_backtest(paths: RunPaths, procs: int, stocks: list[str] | None) -> Non
     panel_by_stock = {sid: panel[cols].xs(sid, level="secid").reindex(ret_wide.index)
                       for sid in secids}
     _G.update(ret_wide=ret_wide, panel_by_stock=panel_by_stock,
-              wf_dir=paths.walkforward, bt_dir=paths.backtest)
+              wf_dir=paths.walkforward, bt_dir=paths.backtest, flip=flip)
     _log(f"backtest: {len(secids)} stocks")
     todo = [s for s in secids
             if not (paths.backtest / f"stream_{s}.parquet").exists()]
@@ -433,6 +440,10 @@ def main() -> None:
                     help="feature-source label recorded in run_meta.json; set it "
                          "when features/ came from outside stage `features`, "
                          "otherwise the recorded config.pool lies")
+    ap.add_argument("--flip", action="store_true",
+                    help="перевернуть знак сигнала (s=-s) при чтении walkforward/ в "
+                         "стадии backtest; сигналы на диске не меняются, стадии "
+                         "tune/walkforward флаг не трогает")
     args = ap.parse_args()
 
     paths = RunPaths(Path(args.out))
@@ -451,6 +462,7 @@ def main() -> None:
         "train_end": str(TRAIN_END.date()),
         "note": "TEST partition opened for full-period evaluation by user order "
                 "(2026-07-29); tuning is FIT-only, HPs frozen for VAL/TEST.",
+        "flip": bool(args.flip) or bool(prev.get("flip")),
         "argv": sys.argv[1:],
     }
     meta_path.write_text(json.dumps(meta, indent=1, ensure_ascii=False))
@@ -470,7 +482,7 @@ def main() -> None:
         elif st == "walkforward":
             stage_walkforward(paths, args.procs, stocks)
         elif st == "backtest":
-            stage_backtest(paths, args.procs, stocks)
+            stage_backtest(paths, args.procs, stocks, flip=args.flip)
         elif st == "portfolio":
             stage_portfolio(paths, stocks)
         elif st == "report":

@@ -1,6 +1,0 @@
-[launch14 01:10:10] redis :6391 отвечает
-db14: dbsize=0
-panel_fitness: val 37,706 -> 17,581 rows, test отсутствует
-[launch14 01:10:13] exp_14 запущен, PID 364526
-[launch14 01:10:13] postrun_exp14 запущен
-[launch14 01:14:24] первая эпоха пошла

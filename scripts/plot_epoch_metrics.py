@@ -53,11 +53,11 @@ _EPS = 1e-6
 # валидных кандидатов эпохи — строится отдельно (у неё другой знаменатель).
 PANELS = [
     ("PnL fit, %", "net_pnl", 100.0),
-    ("Sharpe (избыток над RUONIA)", "sharpe", 1.0),
+    ("Sharpe", "sharpe", 1.0),
     ("Calmar", "calmar", 1.0),
     ("MDD, %", "mdd", 100.0),
-    ("Ulcer index", "tk_ulcer", 1.0),
-    ("Martin ratio", "tk_martin", 1.0),
+    ("Ulcer index", "ulcer", 1.0),
+    ("Martin ratio", "martin_recency", 1.0),
     ("RankIC", "rank_ic", 1.0),
     ("Покрытие вселенной (coverage)", "coverage", 1.0),
 ]

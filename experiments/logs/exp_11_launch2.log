@@ -1,6 +1,0 @@
-[launch11 23:19:22] redis :6391 уже отвечает
-db11: dbsize=0
-panel_fitness: val 37,706 -> 17,581 rows (<= 2021-12-31), test отсутствует
-[launch11 23:19:23] exp_11 запущен, PID 90619
-[launch11 23:19:23] postrun_exp11 запущен
-[launch11 23:21:43] первая эпоха пошла

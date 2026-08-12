@@ -60,10 +60,22 @@ def _cells(out_root: Path) -> list[tuple[str, str]]:
             if (out_root / f"{m}_{w}").is_dir()]
 
 
+_FLIP = False  # выставляется --flip: знак сигнала переворачивается при чтении
+
+
 def _signals(out_root: Path, model: str, wname: str, sid: str,
              suffix: str = "") -> pd.DataFrame | None:
     f = out_root / f"{model}_{wname}{suffix}" / f"signals_{sid}.parquet"
-    return pd.read_parquet(f) if f.exists() else None
+    if not f.exists():
+        return None
+    sig = pd.read_parquet(f)
+    if _FLIP and len(sig):
+        # единая точка чтения: все потребители (pnl, cls, seeds) видят флип
+        sig = sig.copy()
+        for col in ("s", "m"):
+            if col in sig:
+                sig[col] = -sig[col]
+    return sig
 
 
 def _stock_pnl(sig: pd.DataFrame, ret: pd.Series) -> pd.Series:
@@ -345,7 +357,13 @@ def main() -> None:
     ap.add_argument("stages", nargs="*",
                     default=["dm", "mcs", "dsr", "cls", "seeds", "breakeven"])
     ap.add_argument("--out", default=str(BENCH))
+    ap.add_argument("--flip", action="store_true",
+                    help="перевернуть знак сигнала при чтении ячеек (s=-s); "
+                         "применять с --out на каталог флип-бенча")
     args = ap.parse_args()
+    if args.flip:
+        global _FLIP
+        _FLIP = True
 
     out_root = Path(args.out)
     out_dir = out_root / "stats"
