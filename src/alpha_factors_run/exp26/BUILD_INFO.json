@@ -1,0 +1,15 @@
+{
+  "builder": "scripts/build_run_contract.py",
+  "built_at": "2026-07-29T03:02:10Z",
+  "fitness": "f1_net_pnl",
+  "fitness_book": "b2",
+  "pool": "alpha_448",
+  "n_seeds": 448,
+  "src": "/home/kulichenko/trading/evolve_alpha/src/alpha_factors",
+  "sha256": {
+    "validate.py": "cbb00a32ed058631c5a789457797a93c299d4eac983a8be2158a934f7f5d019b",
+    "context.py": "ebcc25e2b331b59baaeaab9dc4cb30471a41bcbdd14387e28ae3392ba7959c5c",
+    "helper_source": "8fd58a53a2278bf34d089e7c62667a4280010acaf199fc16df5535856818027a",
+    "ops.py": "b18b30affa6eac01bc2f0371e9b0f47cd0dc07e805a5403f43ffbfcab1d9749b"
+  }
+}

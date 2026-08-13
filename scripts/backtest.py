@@ -63,7 +63,12 @@ def _bootstrap_env(exp: int | None, panel_dir: str) -> dict:
             if meta.get("fitness_book"):
                 os.environ["ALPHA_FITNESS_BOOK"] = str(meta["fitness_book"])
             contract = meta.get("contract_dir")
-            if contract and Path(contract).is_dir():
+            if contract and not Path(contract).is_dir():
+                # в паспорте абсолютный путь машины прогона; на другом сервере
+                # контракт лежит в клоне под src/alpha_factors_run/exp<N>
+                fallback = ROOT / "src" / "alpha_factors_run" / f"exp{exp}"
+                contract = str(fallback) if fallback.is_dir() else None
+            if contract:
                 os.environ["ALPHA_HELPER_DIR"] = contract
     os.environ["ALPHA_PANEL_DIR"] = str(panel_dir)
     return meta

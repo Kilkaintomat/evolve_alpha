@@ -61,14 +61,84 @@ ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 подробности: что нужно установить, какие у команд ключи, что где лежит
 и что делать при ошибках.
 
-\section{Требования}
+\section{Требования и установка окружения}
 
-Проверить всё разом: \texttt{make env}; по частям:
+Установка с нуля на свежем клоне. Точный срез версий лежит в
+\texttt{requirements.lock.txt} (pip freeze от 13 августа 2026 года,
+python 3.12.13); бэктест воспроизводится побитово только на нём.
+Критичны \texttt{python 3.12.x}, \texttt{numpy 2.5.1} и
+\texttt{pandas 2.2.2}: композит это pct-ранги и средние pandas,
+другая версия numpy сдвигает значения факторов в последнем бите,
+и на днях, где кандидаты в топ-3 почти равны, состав книги
+расходится с эталоном.
+
+\begin{codeblock}
+\begin{Verbatim}
+# 1. интерпретатор и venv (uv ставит CPython 3.12 сам)
+uv venv .venv --python 3.12
+
+# 2. зависимости точно по срезу; строка "-e ./src/gigaevo_core" внутри
+#    lock-файла ставит движок эволюции editable из этого же репозитория
+uv pip install -r requirements.lock.txt
+
+# 3. версии, от которых зависит побитовое совпадение
+.venv/bin/python -c "import sys, numpy, pandas; \
+    print(sys.version.split()[0], numpy.__version__, pandas.__version__)"
+# ожидается: 3.12.x 2.5.1 2.2.2
+\end{Verbatim}
+\end{codeblock}
+
+Пакеты \texttt{bottleneck} и \texttt{numexpr} ставить нельзя: pandas при
+их наличии молча переключает на них float-операции, порядок суммирования
+меняется, и побитовое совпадение с эталоном теряется (замер 13.08.2026:
+с bottleneck значения 2 факторов из 20 отличаются на $\sim$1e-15).
+Redis нужен только эволюции, бэктесту нет; на новой машине поставить
+\texttt{redis-server} пакетным менеджером или conda.
+
+Точные условия воспроизведения бэктеста на другом сервере. Проверено
+13.08.2026: при их соблюдении пересчёт композита exp\_22 из кода
+факторов совпадает с эталоном побитово (все 3409 дней, diff 0.0).
+
+\begin{enumerate}
+\item Linux x86-64; пакеты ставить из wheel-сборок PyPI командой
+  \texttt{uv pip install -r requirements.lock.txt} (conda-сборки
+  numpy/pandas собраны иначе и последний бит не гарантируют).
+\item Версии, которые обязаны совпасть: \texttt{python 3.12.13},
+  \texttt{numpy 2.5.1}, \texttt{pandas 2.2.2}. Остальные версии брать
+  из lock-файла; на числа портфеля из них влияет только
+  \texttt{pyarrow 25.0.0} (чтение parquet, без потерь).
+\item \texttt{bottleneck} и \texttt{numexpr} должны отсутствовать.
+  Контроль: \texttt{make env}.
+\item Входы из клона репозитория, менять нельзя: панель
+  \texttt{data/panel\_holdout\_202603\_202607}, факторы
+  \texttt{experiments/exp\_22/selected} (347 каталогов с factor.py),
+  паспорт \texttt{experiments/exp\_22/run\_meta.json}, знаки
+  \texttt{experiments/exp\_22/backtest/signs\_fit.json}, замок
+  \texttt{experiments/exp\_22/test/UNLOCKED\_ONCE.flag} и снимок
+  контракта \texttt{src/alpha\_factors\_run/exp22} (его helper.py
+  импортируют факторы; он отличается от src/alpha\_factors/helper.py).
+\item Команда та же, что в быстром старте:
+  \texttt{PYTHONPATH=src .venv/bin/python scripts/backtest.py}
+  с теми же ключами.
+\item Для честного пересчёта убрать кэш: в git лежит готовый
+  \texttt{experiments/exp\_22/backtest/composite\_fit.parquet}, и
+  скрипт молча читает его вместо расчёта. Задать \texttt{--out}
+  в пустой каталог (или удалить кэш), а файл из git использовать
+  как эталон для побитовой сверки.
+\end{enumerate}
+
+Контрольные числа эталона: окно w202601 (01.01--31.07.2026), книга b2,
+k=3, n\_drop=2: PnL +14.54\%, Sharpe 0.87, MDD 20.43\% (MCFTRR за то же
+окно $-$13.85\%). Совпадение сверять по \texttt{composite\_fit.parquet}
+(побитово) и \texttt{equity\_w202601.csv} (колонка net, diff 0).
+
+Проверить всё разом: \texttt{make env} (печатает версии numpy/pandas и
+ругается на bottleneck/numexpr); по частям:
 
 \begin{codeblock}
 \begin{Verbatim}
 .venv/bin/python --version                            # Python 3.12.x
-ls ../evolve_strategies/gigaevo_env/bin/redis-server  # redis
+ls ../evolve_strategies/gigaevo_env/bin/redis-server  # redis (эта машина)
 tmux -V                                               # или ~/miniforge3/bin/tmux
 grep -c OPENAI_API_KEY .env                           # ключ OpenRouter
 ls -lh data/panel/                                    # train/val/test.parquet
