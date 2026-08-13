@@ -37,7 +37,7 @@ usage(){
   cat <<'EOF'
 scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                      [--candidates <N>] [--parallel <N>] [--fitness <metric>]
-                     [--seeds <pool>] [--dags <N>]
+                     [--seeds <pool>] [--dags <N>] [--contour <daily|intraday_hour>]
                      [--open-holdout] [--resume] [--dry-run] [--help]
 
 Запускается один прогон. Значения по умолчанию повторяют эталонный прогон exp_22
@@ -59,6 +59,14 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
                     f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
   --dags N          max_concurrent_dags (по умолчанию 12, как в exp_22)
+  --contour C       контур данных и тайминга: daily (по умолчанию, дневная панель,
+                    исполнение по клоузу t+1) или intraday_hour (часовая панель
+                    data/panel_hourly, сигнал по клоузу часа h, исполнение по опену
+                    часа h+1, результат по опену h+2; комиссия та же, 3 б.п. за
+                    сторону; книга B2 переключается на top_k=3/n_drop=2).
+                    intraday_hour выставляет: ALPHA_PANEL_DIR=data/panel_hourly,
+                    ALPHA_EVAL_RESAMPLE=1h, ALPHA_EVAL_LAG=decide_t_trade_t1_open,
+                    ALPHA_ANNUAL_BARS=2458, ALPHA_B2_TOPK=3, ALPHA_B2_NDROP=2
   --redis-port N    служебный: порт уже выбран и забронирован внешним вызовом, взять
                     именно его. Руками задавать не нужно, лончер проставляет сам
   --open-holdout    вскрыть выборку 2025+ (один раз на номер эксперимента)
@@ -82,6 +90,7 @@ DEF_FIT="ic"        # псевдоним f2_ic (см. _FITNESS_ALIASES в valida
 DEF_DAGS=12         # 56 ядер дают nproc/4=14; вся серия Э-3 считалась на 12
 SEEDS="alpha_448"   # WF/WF_LOOKBACK/WF_TEST убраны вместе с ключом --walkforward
 FITBOOK="b1"        # книга фитнеса: b1 (Э-3) или b2 (Э-4, только f1 и f5)
+CONTOUR="daily"     # daily или intraday_hour (часовая панель, тайминг по опенам)
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -94,6 +103,7 @@ while [ $# -gt 0 ]; do
     --fitness)      FIT="${2:-}"; shift 2 ;;
     --seeds)        SEEDS="${2:-}"; shift 2 ;;
     --fitness-book) FITBOOK="${2:-}"; shift 2 ;;
+    --contour)      CONTOUR="${2:-}"; shift 2 ;;
     # Служебный ключ: внешний вызов уже выбрал и ЗАБРОНИРОВАЛ порт, внутренний обязан взять
     # тот же самый. Без него порт выбирался дважды, и два прогона, запущенные подряд, могли
     # выбрать один и тот же (см. блок бронирования ниже).
@@ -260,6 +270,44 @@ if [ "$FITBOOK" = b2 ]; then
   esac
 fi
 in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; допустимы: $FITSET"
+# Канонизация псевдонима (ic -> f2_ic) до сборки контракта и паспорта: сборка контракта
+# принимает только канонические имена, а паспорт прогона должен совпадать с exp_22.
+FIT=$(canon_fit "$FIT")
+
+# --- контур intraday_hour -----------------------------------------------------------
+# Часовая панель кодирует ret как total-return открытие-к-открытию, поэтому прежняя
+# механика симуляторов (score.shift(1), первый заработанный бар t+2) означает на ней
+# ровно контурный тайминг: сигнал по закрытию часа h, исполнение по открытию часа h+1
+# (с комиссией 3 б.п.), результат по открытию часа h+2 (= закрытию h+1 внутри дня).
+# Экспорт стоит до FINAL_ARGS и до записи паспорта: переменные читаются на импорте
+# foundation, и их наследуют и эволюция, и постобработка внутри tmux-сессии.
+#
+# Таймаут DAG зависит от контура. 600 с подобраны под дневную панель (~200 тыс. строк).
+# На часовой панели (~2.1 млн строк, контекст ~219 МБ на стадию) оценка одного кандидата
+# в разы дольше, и при 12 одновременных DAG очередь к пулу воркеров входит в тот же
+# таймаут: замер exp30 2026-08-13 дал 66 из 122 DAG убитыми по таймауту 600 с, причём
+# таймаутнутая программа помечается DISCARDED без повтора (dag_runner._maintain).
+DAG_TIMEOUT=600
+case "$CONTOUR" in
+  daily) : ;;
+  intraday_hour)
+    export ALPHA_PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_hourly}"
+    export ALPHA_EVAL_RESAMPLE="1h"
+    export ALPHA_EVAL_LAG="decide_t_trade_t1_open"
+    # среднее число часовых баров основной сессии в год на FIT-спане 2014-2022
+    # (печатает scripts/build_panel_hourly.py)
+    export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-2458}"
+    # книга B2 контура: рыночно-нейтральный портфель top_k=3 / n_drop=2
+    export ALPHA_B2_TOPK="${ALPHA_B2_TOPK:-3}"
+    export ALPHA_B2_NDROP="${ALPHA_B2_NDROP:-2}"
+    # часовая панель в pickle ~219 МБ, дефолтный потолок вывода стадии 64 МБ её режет
+    export GIGAEVO_MAX_OUTPUT_SIZE="${GIGAEVO_MAX_OUTPUT_SIZE:-536870912}"
+    DAG_TIMEOUT=2400
+    PANEL_DIR="$ALPHA_PANEL_DIR"
+    [ -f "$PANEL_DIR/train.parquet" ] || die "контур intraday_hour: нет $PANEL_DIR/train.parquet (соберите: $PYBIN scripts/build_panel_hourly.py)"
+    ;;
+  *) die "--contour '$CONTOUR': допустимы daily и intraday_hour" ;;
+esac
 
 # Настраиваемая геометрия walk-forward отключена 2026-07-28. Замеры на архиве exp_20
 # (13 факторов, полный период с 2014 года, scratchpad/audit_wf_geometry.py):
@@ -291,7 +339,7 @@ in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; 
 # логе запуска остаётся строка, которую можно повторить руками.
 FINAL_ARGS=(--name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CANDIDATES"
             --parallel "$PARALLEL" --fitness "$FIT" --seeds "$SEEDS" --dags "$DAGS"
-            --fitness-book "$FITBOOK")
+            --fitness-book "$FITBOOK" --contour "$CONTOUR")
 # --redis-port дописывается ниже, после выбора и брони порта: внутренний вызов обязан взять
 # тот же порт, иначе выбор пошёл бы заново и мог совпасть с портом соседнего прогона.
 # [ "$WF" = 1 ] && FINAL_ARGS+=(--walkforward --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
@@ -349,7 +397,7 @@ PY
 
 # --- сухой прогон ------------------------------------------------------------------
 if [ "$DRY" = 1 ]; then
-  echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL"
+  echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена" 
   [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
@@ -359,7 +407,7 @@ fi
 
 # --- контракт ----------------------------------------------------------------------
 BUILD_CMD=("$PYBIN" scripts/build_run_contract.py --fitness "$FIT" --seeds "$SEEDS"
-           --fitness-book "$FITBOOK" --out "$CONTRACT")
+           --fitness-book "$FITBOOK" --contour "$CONTOUR" --out "$CONTRACT")
 
 # --- свободный порт redis ----------------------------------------------------------
 pick_port(){ # печатает первый свободный порт 6400..6499
@@ -470,12 +518,25 @@ RUN_ENV=(
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   PYTHONPATH=src
 )
+# Контур intraday_hour: переменные уже экспортированы выше, но эволюция получает их и
+# явно, чтобы строка запуска в dry-run/логе была самодостаточной.
+if [ "$CONTOUR" = intraday_hour ]; then
+  RUN_ENV+=(
+    "ALPHA_PANEL_DIR=$ALPHA_PANEL_DIR"
+    "ALPHA_EVAL_RESAMPLE=$ALPHA_EVAL_RESAMPLE"
+    "ALPHA_EVAL_LAG=$ALPHA_EVAL_LAG"
+    "ALPHA_ANNUAL_BARS=$ALPHA_ANNUAL_BARS"
+    "ALPHA_B2_TOPK=$ALPHA_B2_TOPK"
+    "ALPHA_B2_NDROP=$ALPHA_B2_NDROP"
+    "GIGAEVO_MAX_OUTPUT_SIZE=$GIGAEVO_MAX_OUTPUT_SIZE"
+  )
+fi
 RUN_ARGV=(
   "$PYBIN" src/gigaevo_core/run.py
   problem.name=alpha_factors "problem.dir=$CONTRACT" experiment=alpha_factors
   algorithm=factor_3d_roles_wide llm=openrouter
   "max_generations=$EPOCHS" redis.host=127.0.0.1 "redis.port=$PORT" redis.db=0
-  "redis.resume=$RESUME_FLAG" redis_connection_pool_timeout=60 dag_timeout=600
+  "redis.resume=$RESUME_FLAG" redis_connection_pool_timeout=60 "dag_timeout=$DAG_TIMEOUT"
   "experiment_name=alpha_factors_$NAME"
   "max_concurrent_dags=$DAGS" "engine_config.max_in_flight=$PARALLEL"
   "max_mutations_per_generation=$CANDIDATES"
@@ -487,6 +548,7 @@ RUN_ARGV=(
 POSTRUN_ARGV=(
   bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT" --fitness-book "$FITBOOK"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
+  --contour "$CONTOUR"
 )
 # Гейт устойчивости по тест-окнам удалён из кода совсем 2026-08-13 (до того был снят с
 # автозапуска вместе с ключом --walkforward, причины в блоке выше).
@@ -538,10 +600,13 @@ log "===== $NAME: fitness=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MO
 # «LAMBDA: unbound variable» (rc=127), то есть --resume не работал ни разу с момента
 # перехода на пять формул. Сверяются те два ключа, которые контракт действительно несёт.
 if [ "$RESUME" = 1 ] && [ -f "$CONTRACT/BUILD_INFO.json" ]; then
-  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$FITBOOK" <<'PY' || die "контракт продолжения не совпадает с прошлым"
+  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$FITBOOK" "$CONTOUR" <<'PY' || die "контракт продолжения не совпадает с прошлым"
 import json, sys
 info = json.load(open(sys.argv[1]))
 want = {"fitness": sys.argv[2], "pool": sys.argv[3], "fitness_book": sys.argv[4]}
+# контуры до 2026-08-13 контракт не записывал: отсутствие ключа читается как daily
+want["contour"] = sys.argv[5]
+info.setdefault("contour", "daily")
 bad = [(k, info.get(k), v) for k, v in want.items() if str(info.get(k)) != v]
 for key, was, now in bad:
     print(f"FATAL: --resume меняет {key}: архив считался при {was!r}, запрошено {now!r}",
@@ -560,7 +625,7 @@ log "контракт: $CONTRACT"
 # считается. Паспорт пишется до запуска, значит его нельзя подогнать под результат.
 mkdir -p "$EXP_DIR"
 PYTHONPATH=src "$PYBIN" - "$EXP_DIR/run_meta.json" <<PY || die "не смог записать паспорт прогона"
-import json, sys, time, pathlib
+import json, os, sys, time, pathlib
 sys.path.insert(0, "scripts")
 from panel_fingerprint import run_stamp
 import alpha_factors.validate as v
@@ -570,6 +635,7 @@ root = pathlib.Path(".").resolve()
 stamp = run_stamp(root, "$PANEL_DIR")
 meta = {
     "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "fitness_book": "$FITBOOK",
+    "contour": "$CONTOUR", "panel_dir": "$PANEL_DIR",
     "seed_pool": "$SEEDS",
     "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
     "max_in_flight": $PARALLEL, "max_concurrent_dags": $DAGS,
@@ -600,6 +666,10 @@ meta = {
                   "ALPHA_UNIVERSE_MIN_TRADED": u.MIN_TRADED_FRAC,
                   "ALPHA_TK_TOPK": v.TK_TOPK, "ALPHA_TK_NDROP": v.TK_NDROP,
                   "ALPHA_TK_FEE": v.TK_FEE,
+                  # контур: часовой выставляет 2458/3/2, дневной живёт на дефолтах
+                  "ALPHA_ANNUAL_BARS": float(os.environ.get("ALPHA_ANNUAL_BARS", "252")),
+                  "ALPHA_B2_TOPK": int(os.environ.get("ALPHA_B2_TOPK", "10")),
+                  "ALPHA_B2_NDROP": int(os.environ.get("ALPHA_B2_NDROP", "1")),
                   "eval_protocol": v.EVAL_PROTOCOL.fingerprint()},
 }
 p = pathlib.Path(sys.argv[1])

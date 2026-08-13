@@ -338,10 +338,24 @@ def _wipe(out: Path, src: Path) -> None:
         out.unlink()
 
 
+_INTRADAY_NOTE = """
+DATA CONTOUR: intraday_hour. The panel bars are HOURLY (MOEX main session, bar start
+hours 09..18, ~10 bars per trading day; history 2013+). Column `ret` is the TOTAL-RETURN
+open-to-open hourly return: together with the standard execution lag this means a signal
+computed at the close of hour h is executed at the OPEN of hour h+1 (3 bp commission per
+side) and first earns the open(h+1)->open(h+2) return. All rolling windows are counted in
+BARS of this hourly grid: 250 bars is about five trading weeks, not a year. Overnight and
+weekend gaps live in the first bar of each day. Intraday mechanisms (liquidity, momentum
+and reversal at hour scale, time-of-day structure, overnight gaps) are in scope.
+"""
+
+
 def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
-                   fitness_book: str = "b1") -> dict:
+                   fitness_book: str = "b1", contour: str = "daily") -> dict:
     """Build the problem directory and return its manifest (also written as BUILD_INFO.json)."""
     src, out = Path(src), Path(out)
+    if contour not in ("daily", "intraday_hour"):
+        raise SystemExit(f"--contour {contour!r}: допустимы daily и intraday_hour")
 
     # 1. fitness vocabulary, read out of the source validator
     valid = _valid_fitness(src / "validate.py")
@@ -427,6 +441,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
          + f"\nYou start from a pool of {n_seeds} published factors ({pool}). "
            "Copying or re-weighting\na pool member scores nothing (clone gates collapse "
            "the family). Improve the MECHANISM.\n"
+         + (_INTRADAY_NOTE if contour == "intraday_hour" else "")
          + rest)
     (out / "task_description.txt").write_text(t)
 
@@ -448,6 +463,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "fitness": fitness,
         "fitness_book": fitness_book,
+        "contour": contour,
         "pool": pool,
         "n_seeds": n_seeds,
         "src": str(src),
@@ -478,9 +494,13 @@ def main() -> int:
                          "long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Осмыслен "
                          f"только для {', '.join(BOOK_B2_ONLY)}: остальные формулы считаются "
                          "по рангам и книжной величины не содержат")
+    ap.add_argument("--contour", choices=["daily", "intraday_hour"], default="daily",
+                    help="контур данных: daily (по умолчанию) или intraday_hour (часовая "
+                         "панель, тайминг по опенам; в task_description добавляется "
+                         "абзац о часовых барах)")
     a = ap.parse_args()
     man = build_contract(fitness=a.fitness, pool=a.seeds, out=Path(a.out),
-                         src=Path(a.src), fitness_book=a.fitness_book)
+                         src=Path(a.src), fitness_book=a.fitness_book, contour=a.contour)
     print(f"OK: {a.out} (fitness={man['fitness']} на книге {man['fitness_book']}, "
           f"pool={man['pool']}, {man['n_seeds']} seeds symlinked, ops embedded)")
     return 0

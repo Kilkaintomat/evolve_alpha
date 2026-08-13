@@ -33,6 +33,7 @@ import os
 import numpy as np
 import pandas as pd
 
+from foundation.annualization import ANNUAL_BARS
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.fitness_book import fitness_book
 from foundation.market_series import market_return, market_clean_enabled, ic_target
@@ -414,7 +415,7 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         rank_icir_recency = _recency_icir(ics, FITNESS_HALFLIFE)
         w_sig = _signal_weights_wide(factor, listed, SIGNAL_TAIL)
         signal_turnover_ann = float(
-            w_sig.diff().abs().sum(axis=1).iloc[1:].mean() * 252.0)
+            w_sig.diff().abs().sum(axis=1).iloc[1:].mean() * ANNUAL_BARS)
         turnover_reg = TURNOVER_PENALTY * signal_turnover_ann
 
         # Клон-гейт до бэктеста работает только для вариантов, чья приспособленность

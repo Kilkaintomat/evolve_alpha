@@ -32,11 +32,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from foundation.annualization import ANNUAL_BARS
 from foundation.market_series import ruonia_daily_rate
 from foundation.scoring import calmar_from_path, sharpe_from_returns
 from foundation.universe import apply_universe, position_cap
 
-ANNUAL_DAYS = 252
+ANNUAL_DAYS = ANNUAL_BARS
 _UI_FLOOR = 1e-3  # Ulcer floor: a near-zero-drawdown path would explode the ratio
 
 

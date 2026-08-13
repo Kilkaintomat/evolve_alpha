@@ -55,6 +55,7 @@ _helper_dir = os.environ.get("ALPHA_HELPER_DIR", "").strip()
 if _helper_dir:
     sys.path.insert(0, _helper_dir)
 
+from foundation.annualization import ANNUAL_BARS
 from foundation.panel_loader import load_panel
 from foundation.market_series import market_return, market_clean_enabled, ic_target, target_mode
 from foundation.eval_protocol import EVAL_PROTOCOL, trim_window_tail
@@ -336,8 +337,10 @@ def main() -> None:
     sr_var_trials = None
     sharpes_meta = meta.get("valid_sharpes_annualized") or []
     if len(sharpes_meta) > 3:
-        # archive sharpes are annualized; DSR works on per-bar SR => scale variance by 1/252
-        sr_var_trials = float(np.var(np.asarray(sharpes_meta, dtype=float) / math.sqrt(252.0), ddof=1))
+        # archive sharpes are annualized; DSR works on per-bar SR => scale variance by
+        # 1/ANNUAL_BARS (252 в дневном контуре, ALPHA_ANNUAL_BARS в часовом)
+        sr_var_trials = float(np.var(np.asarray(sharpes_meta, dtype=float)
+                                     / math.sqrt(ANNUAL_BARS), ddof=1))
     print(f"stage2: exp_{args.exp}, {len(factors)} candidates, n_trials={n_trials}, "
           f"market={'resid' if clean else 'raw'}, target={target_mode()}, strict={args.strict}")
 

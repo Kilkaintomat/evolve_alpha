@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from foundation.annualization import ANNUAL_BARS
 from foundation.eval_protocol import EVAL_PROTOCOL
 from foundation.market_series import market_return
 from foundation.universe import liquid_mask
@@ -356,11 +357,11 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     metrics = {
         "net_pnl": float(path.iloc[-1] - 1.0) if len(path) else 0.0,
         "max_drawdown": float((1.0 - path / peak).max()) if len(path) else 0.0,
-        "sharpe": float(net.mean() / net.std(ddof=1) * np.sqrt(252.0))
+        "sharpe": float(net.mean() / net.std(ddof=1) * np.sqrt(ANNUAL_BARS))
         if len(net) > 2 and float(net.std(ddof=1)) > 1e-12 else float("nan"),
         "net_pnl_rebate": float((1.0 + net_rebate).prod() - 1.0) if len(net_rebate) else 0.0,
         "gross_mean": float(weights_w.abs().sum(axis=1).mean()) if len(weights_w) else 0.0,
-        "turnover_ann": float(dw.mean() * 252.0) if len(dw) else 0.0,
+        "turnover_ann": float(dw.mean() * ANNUAL_BARS) if len(dw) else 0.0,
         "realized_beta": realized_beta,
         "realized_beta_tstat": tstat,
         "unconverged_bars": int(unconverged),
@@ -372,10 +373,10 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
         "top_k": float(top_k), "n_drop": float(n_drop),
         # Годовые ставки каждой ноги: сырая и за вычетом СВОЕЙ рыночной части (гросс ноги
         # умножить на доходность рынка). Односторонний фактор виден расхождением знаков.
-        "long_ann": float(leg["long"].mean() * 252.0) if len(leg) else 0.0,
-        "short_ann": float(leg["short"].mean() * 252.0) if len(leg) else 0.0,
-        "long_excess_ann": float((leg["long"] - leg["gl"] * m).mean() * 252.0) if len(leg) else 0.0,
-        "short_excess_ann": float((leg["short"] + leg["gs"] * m).mean() * 252.0) if len(leg) else 0.0,
+        "long_ann": float(leg["long"].mean() * ANNUAL_BARS) if len(leg) else 0.0,
+        "short_ann": float(leg["short"].mean() * ANNUAL_BARS) if len(leg) else 0.0,
+        "long_excess_ann": float((leg["long"] - leg["gl"] * m).mean() * ANNUAL_BARS) if len(leg) else 0.0,
+        "short_excess_ann": float((leg["short"] + leg["gs"] * m).mean() * ANNUAL_BARS) if len(leg) else 0.0,
     }
     return BetaNeutralResult(weights=weights, net=net, net_rebate=net_rebate,
                              realized_beta=realized_beta, realized_beta_tstat=tstat,

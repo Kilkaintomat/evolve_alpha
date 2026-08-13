@@ -83,9 +83,14 @@ def target_mode(mode: str | None = None) -> str:
 
 
 def ruonia_daily_rate(panel: pd.DataFrame) -> pd.Series:
-    """Per-bar RUONIA accrual fraction (rate%/100 * calendar_days/365), tz_sim convention."""
+    """Per-bar RUONIA accrual fraction (rate%/100 * calendar_days/365), tz_sim convention.
+
+    calendar_days считается дробным (elapsed seconds / 86400): на дневной панели значения
+    совпадают с прежними целыми днями, на часовой панели контура intraday_hour ставка
+    начисляется по фактическому времени между барами, а не «день за бар».
+    """
     ruonia = panel["ruonia"].groupby(level="begin").first().sort_index().ffill()
-    cal_days = ruonia.index.to_series().diff().dt.days.clip(lower=1.0).fillna(0.0)
+    cal_days = (ruonia.index.to_series().diff().dt.total_seconds() / 86400.0).fillna(0.0)
     return (ruonia.fillna(0.0) / 100.0 * cal_days / 365.0).rename("ruonia_daily")
 
 

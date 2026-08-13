@@ -50,6 +50,9 @@ class PrefixReplayPipelineBuilder(ContextPipelineBuilder):
                 path=problem_ctx.problem_dir / ProblemLayout.CONTEXT_FILE,
                 function_name="build_prefix_context",
                 timeout=timeout,
+                # префиксная панель контура intraday_hour в pickle ~170 МБ, классовый
+                # дефолт 64 МБ её режет; константа env-переключаемая (GIGAEVO_MAX_OUTPUT_SIZE)
+                max_output_size=MAX_OUTPUT_SIZE,
             ),
         )
         self.add_stage(

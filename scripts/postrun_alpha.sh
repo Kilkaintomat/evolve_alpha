@@ -40,6 +40,9 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
   --fitness metric    фитнес прогона (ALPHA_FITNESS_METRIC для стадий)
   --fitness-book B    книга приспособленности прогона, b1 или b2: стадии обязаны
                       считать её так же, как считала эволюция (ALPHA_FITNESS_BOOK)
+  --contour C         контур прогона: daily (по умолчанию) или intraday_hour
+                      (часовая панель data/panel_hourly, ALPHA_ANNUAL_BARS=2458,
+                      B2 top_k=3/n_drop=2 — как выставил run_alpha.sh)
   --redis-port port   порт redis, где лежит архив прогона (db0)
   --contract-dir path контракт прогона (PYTHONPATH и ALPHA_HELPER_DIR стадий)
   --run-log path      лог эволюции для plot_evo_children
@@ -61,12 +64,13 @@ EOF
 }
 
 EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0; FITBOOK="b1"
-WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0
+WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0; CONTOUR="daily"
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
     --fitness)       FIT="${2:-}"; shift 2 ;;
     --fitness-book)  FITBOOK="${2:-}"; shift 2 ;;
+    --contour)       CONTOUR="${2:-}"; shift 2 ;;
     --redis-port)    PORT="${2:-}"; shift 2 ;;
     --contract-dir)  CONTRACT="${2:-}"; shift 2 ;;
     --run-log)       RUN_LOG="${2:-}"; shift 2 ;;
@@ -90,6 +94,22 @@ case "$PORT" in ''|*[!0-9]*) echo "--redis-port: нужно целое, полу
 [ -n "$RUN_LOG" ] || RUN_LOG="experiments/logs/exp_${EXP}_run.log"
 [ "$DRY" = 1 ] || mkdir -p experiments/logs
 LOG="experiments/logs/postrun_${EXP}.log"
+
+# Контур intraday_hour: те же переменные, что выставляет run_alpha.sh. При запуске из
+# лончера они уже унаследованы; явный ключ нужен самостоятельному вызову постобработки,
+# иначе стадии посчитали бы часовой прогон на дневной панели.
+case "$CONTOUR" in
+  daily) : ;;
+  intraday_hour)
+    export ALPHA_PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_hourly}"
+    export ALPHA_EVAL_RESAMPLE="${ALPHA_EVAL_RESAMPLE:-1h}"
+    export ALPHA_EVAL_LAG="${ALPHA_EVAL_LAG:-decide_t_trade_t1_open}"
+    export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-2458}"
+    export ALPHA_B2_TOPK="${ALPHA_B2_TOPK:-3}"
+    export ALPHA_B2_NDROP="${ALPHA_B2_NDROP:-2}"
+    ;;
+  *) echo "--contour: допустимы daily и intraday_hour, получено '$CONTOUR'" >&2; exit 2 ;;
+esac
 
 # Явная геометрия окон перебивает унаследованную. Валидация та же, что в run_alpha.sh:
 # VAL_LEN=30 зашит в src/foundation/tz_walkforward.py:29, MINI_TRAIN = lookback - 30.

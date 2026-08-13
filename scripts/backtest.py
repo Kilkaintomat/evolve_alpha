@@ -136,6 +136,7 @@ def main() -> None:
     from foundation.market_series import ruonia_daily_rate, ic_target
     from foundation.splits import SIM_START, TRAIN_END
     from foundation.eval_protocol import EVAL_PROTOCOL, trim_window_tail
+    from foundation.annualization import ANNUAL_BARS
     from foundation.scoring import calmar_from_path
     from factor_research.ic_metrics import icir, ic_series
     from factor_portfolio.topk_sim import simulate_topk_dropout, _ulcer_index
@@ -280,13 +281,13 @@ def main() -> None:
             if len(ruo_win):
                 ruo_win.iloc[0] = 0.0
             n_days = max(len(path), 1)
-            cagr = float(path[-1] ** (252.0 / n_days) - 1.0) if len(path) else 0.0
+            cagr = float(path[-1] ** (ANNUAL_BARS / n_days) - 1.0) if len(path) else 0.0
             ruo_cagr = float(np.prod(1.0 + ruo_win.to_numpy())
-                             ** (252.0 / n_days) - 1.0)
+                             ** (ANNUAL_BARS / n_days) - 1.0)
             ulcer = float(_ulcer_index(path))
             raw = net.to_numpy()
             downside = raw[raw < 0]
-            sortino = (float(raw.mean() / downside.std(ddof=1) * np.sqrt(252.0))
+            sortino = (float(raw.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_BARS))
                        if downside.size > 2
                        and float(downside.std(ddof=1)) > 1e-12 else float("nan"))
             m = {kk: float(v) for kk, v in res.metrics.items()

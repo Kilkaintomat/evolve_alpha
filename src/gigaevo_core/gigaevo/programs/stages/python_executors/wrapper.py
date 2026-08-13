@@ -223,6 +223,17 @@ async def _run_via_worker(
         len_buf = await asyncio.wait_for(proc.stdout.readexactly(4), timeout=timeout)
         (n,) = struct.unpack(">I", len_buf)
         if max_output_size is not None and n > max_output_size:
+            # Drain the oversized body before raising: the worker is persistent, and
+            # leaving n bytes in the pipe desyncs the length-prefixed protocol for every
+            # later request on this worker (observed as cascading EOFError:
+            # "Ran out of input" in cloudpickle.loads).
+            remaining = n
+            while remaining > 0:
+                chunk = await asyncio.wait_for(
+                    proc.stdout.read(min(remaining, 1 << 20)), timeout=timeout)
+                if not chunk:
+                    break
+                remaining -= len(chunk)
             raise ExecRunnerError(
                 returncode=0,
                 stderr=f"OutputTooLarge: {n} bytes exceeds limit of {max_output_size} bytes",
