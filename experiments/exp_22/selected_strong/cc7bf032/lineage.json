@@ -1,0 +1,31 @@
+{
+  "id": "cc7bf032",
+  "chain_to_seed": [
+    {
+      "id": "cc7bf032",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntp30",
+      "mutation": null,
+      "roles": {},
+      "fitness": 2.1343868822941343
+    }
+  ],
+  "parents": [],
+  "children": [
+    "d6dca84c",
+    "672f8a83",
+    "dc5f69c2",
+    "a519c5b4",
+    "0c7e3017",
+    "ecb6aa70",
+    "5e5c5271",
+    "f24dbbac",
+    "2578187d",
+    "cb810ed0",
+    "3d474857",
+    "49a41511",
+    "35f28790"
+  ],
+  "roles": {}
+}

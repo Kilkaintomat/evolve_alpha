@@ -176,8 +176,8 @@ def tab_stage2() -> None:
     if not s:
         return
     gates = ["ic_tstat_pass", "hlz_pass", "stability_pass", "adf_pass", "dsr_pass",
-             "autocorr_pass", "block_consistency_pass", "sign_agreement_pass"]
-    heads = ["t-стат IC", "HLZ", "устойч.", "ADF", "DSR", "автокорр.", "блоки", "знак"]
+             "autocorr_pass", "sign_agreement_pass"]
+    heads = ["t-стат IC", "HLZ", "устойч.", "ADF", "DSR", "автокорр.", "знак"]
     L = ["\\begin{tabular}{@{}lrr" + "r" * len(gates) + "rr@{}}", "\\toprule",
          "exp & факторов & допущено & " + " & ".join(heads) + " & style & PBO \\\\",
          "\\midrule"]

@@ -5,12 +5,12 @@ reloads a module (Task 4's fix established call-time kwargs over env+reload to
 avoid module-state pollution across the test process; this file follows the
 same discipline):
 
-1. `run_walkforward` (Tasks 1-4's machinery) exposes every metric the
-   wf_relaxed selection stage needs, on a tiny synthetic panel with window
-   sizes driven entirely by call-time kwargs (mini_train=/val=/minitest=/
-   step=). This is a regression lock on the contract scripts/wf_smoke.py and
-   the wf_relaxed gate depend on; it needs no new source change and is
-   expected to already pass under Tasks 1-4's implementation.
+1. `run_walkforward` (Tasks 1-4's machinery) exposes every per-window metric
+   the offline stages read, on a tiny synthetic panel with window sizes driven
+   entirely by call-time kwargs (mini_train=/val=/minitest=/step=). This is a
+   regression lock on the contract scripts/wf_smoke.py depends on; it needs no
+   new source change and is expected to already pass under Tasks 1-4's
+   implementation.
 2. `configs/wf_contour.env` is a static, sourceable profile carrying the exact
    FIT 2014-2022 / gate window 2023-2024 / TEST 2025+ env vars (П-7).
    This test only reads and parses the file as text; it never sets an env var
@@ -44,8 +44,7 @@ EXPECTED_ENV: dict[str, str] = {
 
 
 def _mk_panel(n_bars=90, n_names=4, price=100.0, ruonia=0.0, seed=6):
-    """(begin, secid) panel with the columns build_tz_data reads; adapted from
-    tests/test_wf_block_consistency.py:_mk_panel."""
+    """(begin, secid) panel with the columns build_tz_data reads."""
     rng = np.random.default_rng(seed)
     dates = pd.date_range("2019-01-07", periods=n_bars, freq="B")
     cols = [f"S{i}" for i in range(n_names)]
@@ -83,7 +82,7 @@ def _parse_export_lines(path: Path) -> dict[str, str]:
 
 class TestWalkforwardContourMetrics:
     """Regression lock: run_walkforward's public contract covers everything
-    scripts/wf_smoke.py prints and the wf_relaxed gate (Task 5) reads."""
+    scripts/wf_smoke.py prints."""
 
     def test_metrics_and_at_least_three_blocks(self):
         pan, px = _mk_panel()

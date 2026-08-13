@@ -1,0 +1,87 @@
+--- parent/b452be60.py
++++ child/934a92bb.py
+@@ -1,52 +1,54 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX, DECAYLINEAR
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, SIGN, DELTA, WMA_CN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unpack data for cross-sectional processing
++    # Unstack primitive market data for cross-sectional processing.
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    vol = panel['value'].unstack('secid')
++    v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    c_prev = c.shift(1)
++    usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
+-    # Using 10d EMA for better responsiveness than 20d
+-    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 10))
++    # 1. Macro-Conditioning: Smoothed USDRUB regime weight.
++    # Using 252d to capture longer-term FX trends, reducing sensitivity to daily noise.
++    log_usd = np.log(usdrub)
++    usd_delta = DELTA(log_usd, 252)
++    usd_regime = EMA(usd_delta, 126)
+ 
+-    # 2. Dynamic Volatility Term Structure: Ratio of short/long term vol
+-    # Filter out momentum in high-volatility environments
++    # 2. Volatility Dampener: Parkinson range smoothed over 252 days for stability.
+     park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_term_struct = EMA(park, 10) / (EMA(park, 60) + 1e-9)
++    vol_dampener = 1.0 / (np.log1p(EMA(park, 252)) + 1.0)
+ 
+-    # 3. Residual Trend Component: Use 40d EMA for more agility than 60d
+-    beta = REGBETA(ret, mkt_ret, 60).shift(1)
++    # 3. Residual Trend: Beta-neutral momentum using 252-day lookback.
++    # Expanded lookback reduces turnover and aligns with macro cycles.
++    beta = REGBETA(ret, mkt_ret, 252).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    trend_signal = RANK(EMA(res_ret, 40) / (TS_STD(res_ret, 40) + 1e-9))
++    trend = (EMA(res_ret, 252) / (TS_STD(res_ret, 252) + 1e-9)) * SIGN(usd_regime)
+ 
+-    # 4. Hybrid Reversal: Combined intraday and overnight gap
+-    # Captured with 5d EMA to detect short-term mean reversion
+-    intraday_rev = (o - c) / c_prev.replace(0, 1e-9)
+-    overnight_gap = (o - c_prev) / c_prev.replace(0, 1e-9)
+-    rev_signal = RANK(EMA(intraday_rev + overnight_gap, 5))
++    # 4. Abnormal Amihud Liquidity Shock (60d lookback for reliability).
++    amihud = (res_ret.abs() / v.replace(0, 1e-9))
++    amihud_norm = (amihud / TS_MEAN(amihud, 60)) - 1.0
++    liq_shock = amihud_norm
+ 
+-    # 5. Lottery-Effect Penalty: Relative range to volatility
+-    # Targets lottery-prone stocks with more restrictive window
+-    lottery_penalty = RANK(TS_MAX(ret, 20) / (TS_STD(ret, 40) + 1e-9))
++    # 5. Volatility-Adjusted Gap Component with Volume weighting.
++    # Weighting by relative turnover captures institutional liquidity shocks.
++    gap = (o / c.shift(1).replace(0, 1e-9)) - 1.0
++    gap_signal = (gap / (TS_STD(ret, 20) + 1e-9)) * (v / TS_MEAN(v, 20).replace(0, 1))
+ 
+-    # 6. Amihud Liquidity-Divergence: Identifying price impact
+-    amihud = (ret.abs() / vol.replace(0, 1e-9))
+-    amihud_divergence = RANK(amihud - TS_MEAN(amihud, 40))
++    # 6. Composite Signal Construction: Weighted for long-term stability.
++    raw_signal = (
++        0.5 * trend + 
++        0.3 * gap_signal - 
++        0.2 * liq_shock
++    ) * vol_dampener
+ 
+-    # 7. Composite construction: combine signals with volatility scaling
+-    # Increased weights on reversal and trend signals
+-    raw_signal = (0.35 * trend_signal + 0.35 * rev_signal - 0.15 * cs_spread - 0.1 * amihud_divergence - 0.05 * lottery_penalty)
+-    scaled_signal = raw_signal * (1.0 / (vol_term_struct.pow(0.5) + 1e-9))
++    # 7. Smoothing: WMA_CN to dampen high-frequency churn further.
++    smoothed_signal = WMA_CN(raw_signal, 20)
+ 
+-    # 8. Smoothing: 10-bar DecayLinear to reduce turnover while maintaining recency
+-    return RANK(DECAYLINEAR(scaled_signal, 10))+    # Final cross-sectional ranking ensures stability of the long-only book.
++    return RANK(smoothed_signal)

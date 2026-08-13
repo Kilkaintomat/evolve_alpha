@@ -137,39 +137,6 @@ class TestTunerGridUnified:
         assert TUNE_GRID["threshold"] == (0.01,)
 
 
-class TestFitConsistencyGate:
-    """Registered deviation #10 (2026-07-03): cross-partition sanity gate.
-
-    A candidate whose fit-span (2014-2019) book LOSES money is a regime bet on
-    the V1 window, not an alpha; it must not be admissible however strong its
-    V1 statistics are (observed: exp_7 269a3a21, V1 t_NW 4.27 with fit PnL -56%).
-    The gate demands NOT-LOSING (calmar > 0), never strength: requiring symmetric
-    strength would anti-select honest factors that grow into their edge
-    (exp_8 aed26383, fit calmar +0.16, holdout +45.7%).
-    """
-
-    def test_losing_fit_span_fails(self):
-        assert pool.fit_consistency_gate({"calmar": -0.20}) is False
-
-    def test_marginally_profitable_fit_span_passes(self):
-        assert pool.fit_consistency_gate({"calmar": 0.16}) is True
-
-    def test_missing_or_nan_fit_metric_fails_closed(self):
-        assert pool.fit_consistency_gate({}) is False
-        assert pool.fit_consistency_gate({"calmar": float("nan")}) is False
-        assert pool.fit_consistency_gate({"calmar": "n/a"}) is False
-
-    def test_custom_floor(self):
-        assert pool.fit_consistency_gate({"calmar": 0.16}, min_calmar=0.5) is False
-        # -inf floor disables the gate for archives without metric cards
-        assert pool.fit_consistency_gate({}, min_calmar=float("-inf")) is True
-
-    def test_string_metric_values_coerced(self):
-        # gigaevo FetchMetrics returns metric values as STRINGS (known gotcha)
-        assert pool.fit_consistency_gate({"calmar": "1.19"}) is True
-        assert pool.fit_consistency_gate({"calmar": "-0.20"}) is False
-
-
 class TestCrossSpanICStability:
     """Deviation #10, level 2: IC sign consistency over fit+V1 (2014-2022), not V1 alone.
 
@@ -202,3 +169,41 @@ class TestCrossSpanICStability:
         val = self._ics(+0.03, 750, "2020-01-01", seed=11)
         st = pool.cross_span_ic_stability(pd.Series(dtype=float), val)
         assert st["stability_full_pass"] is False
+
+    def test_fit_span_year_frac_removes_free_v1_years(self):
+        """year_frac_span='fit' (пресет strong): доля лет считается только по годам
+        обучения. Кандидат с 5 годными годами из 9 на обучении проходит full
+        (7/11 = 0.636 с двумя бесплатными годами V1), но валится на fit
+        (5/9 = 0.556 < 0.6)."""
+        parts = []
+        for i, year in enumerate(range(2014, 2023)):     # 9 fit years
+            mean = +0.05 if i < 5 else -0.05             # 5 годных, 4 против якоря
+            parts.append(self._ics(mean, 250, f"{year}-01-02", seed=20 + i))
+        fit = pd.concat(parts)
+        val = self._ics(+0.05, 500, "2023-01-02", seed=30)   # 2 V1 years, anchor +
+        full = pool.cross_span_ic_stability(fit, val)
+        fit_only = pool.cross_span_ic_stability(fit, val, year_frac_span="fit")
+        assert full["ic_year_sign_frac_full"] == pytest.approx(7 / 11)
+        assert fit_only["ic_year_sign_frac_full"] == pytest.approx(5 / 9)
+        assert fit_only["stability_full_pass"] is False
+        # скользящий компонент и t-стат остаются по склейке — идентичны в обоих режимах
+        assert fit_only["ic_roll_pos_frac_full"] == full["ic_roll_pos_frac_full"]
+        assert fit_only["ic_tstat_nw_full"] == full["ic_tstat_nw_full"]
+
+    def test_fit_span_six_of_nine_passes(self):
+        parts = []
+        for i, year in enumerate(range(2014, 2023)):
+            mean = +0.05 if i < 6 else -0.05             # 6 из 9 честных лет
+            parts.append(self._ics(mean, 250, f"{year}-01-02", seed=40 + i))
+        fit = pd.concat(parts)
+        val = self._ics(+0.05, 500, "2023-01-02", seed=50)
+        st = pool.cross_span_ic_stability(fit, val, year_frac_span="fit")
+        assert st["ic_year_sign_frac_full"] == pytest.approx(6 / 9)
+        # 6/9 >= 0.6: годовой компонент пройден, решение остаётся за скользящим
+        assert st["stability_full_pass"] == (st["ic_roll_pos_frac_full"] >= 0.55)
+
+    def test_unknown_year_frac_span_raises(self):
+        fit = self._ics(+0.03, 1500, "2014-01-01", seed=9)
+        val = self._ics(+0.03, 750, "2020-01-01", seed=10)
+        with pytest.raises(ValueError):
+            pool.cross_span_ic_stability(fit, val, year_frac_span="v1")

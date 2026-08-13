@@ -183,14 +183,10 @@ GATE_KEYS = [
     ("hlz_pass", "порог Харви-Лю-Чжу на множественность"),
     ("fdr_pass", "поправка на долю ложных открытий"),
     ("dsr_pass", "Deflated Sharpe выше порога"),
-    ("icir_band_pass", "ICIR в допустимой полосе"),
     ("stability_pass", "устойчивость знака IC по годам и окнам"),
     ("adf_pass", "стационарность значений фактора"),
     ("autocorr_pass", "автокорреляция рангов не ниже порога"),
     ("sign_agreement_pass", "знак полного IC совпадает со знаком торгуемого хвоста"),
-    ("fit_consistency_pass", "качество на обучении согласуется с окном допуска"),
-    ("mdd_gate_pass", "просадка книги в пределах порога"),
-    ("block_consistency_pass", "устойчивость по блокам (диагностика)"),
     ("leak_ok", "статический скан и префиксный повтор не нашли заглядывания вперёд"),
 ]
 
@@ -270,7 +266,7 @@ def _dossier_md(fid: str, arc: Archive, merged: dict, s2: dict, chain: list[dict
 
 
 def export(exp_id: int | str, *, redis_port: int | None = None, redis_db: int = 0,
-           prefix: str = "alpha_factors") -> Path:
+           prefix: str = "alpha_factors", variant: str = "") -> Path:
     exp = ROOT / "experiments" / f"exp_{exp_id}"
     if not exp.is_dir():
         raise SystemExit(f"нет папки эксперимента {exp}")
@@ -278,21 +274,28 @@ def export(exp_id: int | str, *, redis_port: int | None = None, redis_db: int = 
     if not arc.ids:
         raise SystemExit(f"нет архива {exp / 'all_elites'}: сначала build_experiment.py")
 
+    # Вариация отбора (например strong): допущенные берутся ТОЛЬКО из
+    # stage2_report_<variant>.json, selection_no_cluster.json относится к
+    # каноническому отбору и здесь не используется как список.
+    report_name = f"stage2_report_{variant}.json" if variant else "stage2_report.json"
     sel = _load_json(exp / "selection_no_cluster.json", {}) or {}
-    s2rep = _load_json(exp / "stage2_report.json", {}) or {}
+    s2rep = _load_json(exp / report_name, {}) or {}
     champ = _load_json(exp / "champion" / "research_metrics.json", {}) or {}
 
-    ids = [_short(x) for x in (sel.get("admitted") or s2rep.get("admitted") or [])]
+    admitted_src = (s2rep.get("admitted") or []) if variant else \
+        (sel.get("admitted") or s2rep.get("admitted") or [])
+    ids = [_short(x) for x in admitted_src]
     if not ids:
         raise SystemExit(f"exp_{exp_id}: пустой список отобранных факторов "
-                         f"(ни selection_no_cluster.json, ни stage2_report.json)")
+                         f"({report_name}"
+                         f"{'' if variant else ' и selection_no_cluster.json'})")
     library = {_short(x) for x in (champ.get("library") or [])}
     signs = {_short(k): v for k, v in (champ.get("combiner_signs") or {}).items()}
     disagreement = {_short(x) for x in (champ.get("sign_disagreement") or [])}
     s2factors = {_short(k): v for k, v in (s2rep.get("factors") or {}).items()}
     redis_codes = _redis_codes(redis_port, redis_db, prefix) if redis_port else {}
 
-    out = exp / "selected"
+    out = exp / (f"selected_{variant}" if variant else "selected")
     if out.is_dir():
         # Папку владеет этот скрипт целиком: остатки прошлого экспорта (факторы, выпавшие
         # из отбора после перезапуска гейтов) не должны выдавать себя за текущий отбор.
@@ -303,9 +306,13 @@ def export(exp_id: int | str, *, redis_port: int | None = None, redis_db: int = 
     # Книга приспособленности появилась в подписи прогона 2026-07-29. У прогонов до неё
     # поля нет, и подставлять b1 молча нельзя: досье утверждало бы книгу, которой в
     # метаданных не было. Отсутствие показывается отсутствием.
+    # Приспособленность/книга/цель — свойства прогона, одинаковые для любой вариации
+    # отбора, поэтому берутся из selection_no_cluster.json. Набор порогов у вариации
+    # свой: он читается из её же отчёта.
     run = {"fitness_metric": sel.get("fitness_metric"),
            "fitness_book": sel.get("fitness_book"), "book": sel.get("book"),
-           "stage2_gates": sel.get("stage2_gates"), "stage2_book": sel.get("stage2_book"),
+           "stage2_gates": (s2rep.get("gates") if variant else sel.get("stage2_gates")),
+           "stage2_book": sel.get("stage2_book"),
            "target_mode": sel.get("target_mode")}
     index_rows, machine = [], []
 
@@ -409,8 +416,12 @@ def main() -> None:
                     help="добрать код предков, вытесненных из архива, пока redis поднят")
     ap.add_argument("--redis-db", type=int, default=0)
     ap.add_argument("--prefix", default="alpha_factors")
+    ap.add_argument("--variant", default="",
+                    help="вариация отбора: допущенные из stage2_report_<variant>.json, "
+                         "вывод в selected_<variant>/ (например strong)")
     a = ap.parse_args()
-    export(a.exp, redis_port=a.redis_port, redis_db=a.redis_db, prefix=a.prefix)
+    export(a.exp, redis_port=a.redis_port, redis_db=a.redis_db, prefix=a.prefix,
+           variant=a.variant)
 
 
 if __name__ == "__main__":

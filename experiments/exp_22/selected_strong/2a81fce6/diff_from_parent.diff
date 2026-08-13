@@ -1,0 +1,70 @@
+--- parent/561138df.py
++++ child/2a81fce6.py
+@@ -1,45 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for cross-sectional processing
++    # Extract primitives
+     c = panel['close'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    vol = panel['value'].unstack('secid')
++    vol = panel['value'].unstack('secid').replace(0, 1e-9)
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
+     brent = panel['brent'].unstack('secid')
+ 
+-    # 1. Macro-Regime Indicator: Smoothed trend using tanh to prevent regime noise
+-    # Extended window to 180d to capture structural rather than tactical pivots
+-    usd_smooth = np.tanh(usdrub.diff(180) / (usdrub.rolling(180).std() + 1e-9))
+-    oil_smooth = np.tanh(brent.diff(180) / (brent.rolling(180).std() + 1e-9))
+-    macro_regime = (usd_smooth + oil_smooth) / 2.0
++    # 1. Smoothed Macro-Regime Indicator (Tanh normalization for stability)
++    # Captured as a target scaling factor instead of binary addition
++    usd_delta = usdrub.diff(126) / (usdrub.rolling(126).std() + 1e-9)
++    oil_delta = brent.diff(126) / (brent.rolling(126).std() + 1e-9)
++    macro_regime = np.tanh(usd_delta + oil_delta)
+ 
+-    # 2. Beta-Neutral Momentum: Persistence-focused alpha
+-    # Neutralize market movement to extract genuine cross-sectional trend
+-    beta = REGBETA(ret, mkt_ret, 126).shift(1)
++    # 2. Responsive Beta-neutral momentum
++    # Shortened window to 63 days for better signal decay alignment
++    beta = REGBETA(ret, mkt_ret, 63).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    trend_signal = RANK(EMA(res_ret, 252) / (TS_STD(res_ret, 252) + 1e-9))
++    trend_signal = RANK(EMA(res_ret, 63) / (TS_STD(res_ret, 63) + 1e-9))
+ 
+-    # 3. Microstructure Anomaly: Corwin-Schultz proxy for liquidity friction
+-    # Target microstructure stress which often precedes volatility regime shifts
++    # 3. Microstructure: Corwin-Schultz proxy for liquidity friction
++    # Used to penalize fragmentation; positive ranking implies friction-reversal
+     hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    micro_friction = RANK(EMA(hl_ratio, 20))
++    cs_spread = RANK(EMA(hl_ratio, 60))
+ 
+-    # 4. Liquidity-weighted Volume Trend to identify institutional accumulation
+-    # Use volume relative to a long-term baseline to ensure it's a trend-following signal
+-    vol_trend = RANK(vol / TS_MEAN(vol, 126).replace(0, 1e-9))
++    # 4. Institutional Accumulation: Volume trends
++    vol_trend = RANK(vol / TS_MEAN(vol, 126))
+ 
+-    # 5. Composite Construction: Blend Alpha and Microstructure Quality
+-    # Weight factors independently to limit crowding, dampening by macro regime
+-    alpha_core = (0.5 * trend_signal + 0.3 * vol_trend - 0.2 * micro_friction)
+-    raw_signal = alpha_core * (1.0 + macro_regime)
++    # 5. Composite signal construction with macro multiplicative mask
++    # Multiplicative regime adjustment reduces signal noise compared to addition
++    raw_signal = (0.5 * trend_signal + 0.3 * vol_trend - 0.2 * cs_spread) * (1.0 + 0.2 * macro_regime)
+ 
+-    # 6. Final Ranking: Continuous cross-sectional ordering
+-    # The rank ensures stable, actionable cross-sectional signal for long-only book
+-    return RANK(raw_signal)+    # 6. Final signal smoothing with DECAYLINEAR for turnover reduction
++    # Balances signal responsiveness with rank stability
++    return RANK(DECAYLINEAR(raw_signal, 20))

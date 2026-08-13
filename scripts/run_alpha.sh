@@ -105,7 +105,7 @@ while [ $# -gt 0 ]; do
     # --wf-lookback)  WF_LOOKBACK="${2:-}"; shift 2 ;;
     # --wf-test)      WF_TEST="${2:-}"; shift 2 ;;
     --walkforward|--wf-lookback|--wf-test)
-      die "ключ $1 отключён: геометрия walk-forward зафиксирована на 100/30/30, гейт по тест-окнам снят с автозапуска (README, раздел Окна walk-forward). Гейт можно вызвать руками: scripts/postrun_alpha.sh --block-consistency" ;;
+      die "ключ $1 отключён: геометрия walk-forward зафиксирована на 100/30/30 (README, раздел Окна walk-forward); гейт по тест-окнам удалён из кода совсем 2026-08-13" ;;
     --open-holdout) OPEN_HOLDOUT=1; shift ;;
     --resume)       RESUME=1; shift ;;
     --dry-run)      DRY=1; shift ;;
@@ -273,8 +273,8 @@ in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; 
 #      2022-01-03..2022-03-29: у всех 194 кандидатов exp_20 самая глубокая просадка именно
 #      там, доля прошедших порог worst_block_mdd идёт 0% при 0.30, 2% при 0.35 (значение по
 #      умолчанию) и 100% при 0.55, оба условия вместе проходит 1 кандидат из 194.
-# Геометрия зафиксирована значениями по умолчанию tz_walkforward (100/30/30). Гейт остался
-# в scripts/postrun_alpha.sh и вызывается руками, когда порог осознанно выбран.
+# Геометрия зафиксирована значениями по умолчанию tz_walkforward (100/30/30). Сам гейт по
+# тест-окнам удалён из кода совсем 2026-08-13.
 # if [ "$WF" = 1 ]; then
 #   [ -n "$WF_LOOKBACK" ] || WF_LOOKBACK=100
 #   [ -n "$WF_TEST" ] || WF_TEST=30
@@ -488,11 +488,8 @@ POSTRUN_ARGV=(
   bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT" --fitness-book "$FITBOOK"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
 )
-# Автоподключение гейта устойчивости по тест-окнам снято вместе с ключом --walkforward
-# (причины в блоке выше). Чтобы прогнать отбор с этим гейтом, постобработка вызывается
-# руками: scripts/postrun_alpha.sh --exp N --fitness ... --block-consistency [--wf-test M].
-# [ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency
-#                                --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
+# Гейт устойчивости по тест-окнам удалён из кода совсем 2026-08-13 (до того был снят с
+# автозапуска вместе с ключом --walkforward, причины в блоке выше).
 [ "$OPEN_HOLDOUT" = 1 ] && POSTRUN_ARGV+=(--open-holdout)
 
 if [ "$DRY" = 1 ]; then

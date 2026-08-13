@@ -2,7 +2,7 @@
 
 Loads the real FIT panel, builds one simple cross-sectional factor (rank of
 trailing 20-day returns), runs it through run_walkforward, and prints the
-block/fitness metrics the wf_relaxed selection stage reads. For eyeballing a
+per-window block and fitness metrics. For eyeballing a
 real run only; tests/test_wf_contour_smoke.py exercises the same call with a
 tiny synthetic panel instead and does not import or run this script.
 

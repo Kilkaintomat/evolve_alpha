@@ -1,0 +1,62 @@
+--- parent/d943fb69.py
++++ child/12af997a.py
+@@ -1,34 +1,37 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, TS_MEAN, TS_CORR, DECAYLINEAR, RSQUARE_T
++import numpy as np
++from helper import RANK, TS_STD, DECAYLINEAR, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract panel data
++    # Extract panel series: price and volume data
+     c = panel['adj_close'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    lo = panel['low'].unstack('secid')
+     v = panel['value'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     
+-    # 1. Macro-condition: USDRUB volatility as a regime proxy
+-    # We use this to scale the whole signal, dampening activity during FX-driven shocks
+-    fx_vol = usdrub.pct_change().rolling(20).std()
+-    regime_filter = 1.0 / (fx_vol + 1e-6)
++    # 1. Microstructure signal: Corwin-Schultz spread proxy
++    # Captured via log range squared; a proxy for daily liquidity friction.
++    # Using 2-day smoothing for better responsiveness vs noise
++    range_sq = (np.log(h / lo))**2
++    h_lo_2 = (np.log(h.shift(1) / lo.shift(1)))**2
++    spread = EMA(range_sq, 2) + EMA(h_lo_2, 2)
+     
+-    # 2. Trend Quality: R-squared of price over 60 days
+-    # High R-squared indicates persistent trends, less noisy than simple returns
+-    trend_q = RSQUARE_T(c, 60)
++    # 2. VWAP-Relative Pressure: Close vs VWAP
++    # Identifies intraday exhaustion/pressure; a standard alpha component.
++    vwap_pressure = c / vwap - 1.0
+     
+-    # 3. Structural Momentum: 60-day returns, trend-weighted
+-    # Using 60-day window to reduce turnover and focus on slow-diffusion alpha
+-    mom = (c / c.shift(60) - 1.0) * trend_q
++    # 3. Combine microstructure and relative price pressure
++    # Using rank to ensure cross-sectional robustness and limit outlier effects.
++    # Inverse spread rank (higher spread = lower liquidity = lower quality anomaly).
++    signal = RANK(vwap_pressure) * (1.0 - RANK(spread))
+     
+-    # 4. Liquidity weighting to ensure we only trade deep names
+-    # Use 60-day average ruble volume
+-    liq = TS_MEAN(v, 60)
++    # 4. Volatility Scaling
++    # Normalize by 60-day return volatility to ensure signal stability in high-vol regimes.
++    vol = TS_STD(c.pct_change(fill_method=None), 60)
++    scaled_signal = signal / (vol + 1e-9)
+     
+-    # 5. Combined Signal
+-    # Normalize components cross-sectionally to ensure equal contribution
+-    signal = RANK(mom) * RANK(liq) * regime_filter
+-    
+-    # 6. Final smoothing to reduce transaction costs
+-    # Horizon is set to 60 days to match the momentum window and reduce turnover
+-    return DECAYLINEAR(signal, 60)+    # 5. Decay and final ranking
++    # Apply 40-bar linear decay to smooth turnover and align with information decay horizon.
++    return DECAYLINEAR(scaled_signal, 40)

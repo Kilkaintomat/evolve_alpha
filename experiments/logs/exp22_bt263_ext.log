@@ -1,0 +1,12 @@
+панель data/panel_holdout_202603_202607 (train_val_test): 2013-01-08..2026-07-31, 3409 баров
+композит из кэша: experiments/exp_22/backtest_strong/composite_fit.parquet (3409, 76)
+full: pnl=+278.79% sharpe=+0.72 mdd=50.69% mcftrr=+219.73% ruonia=+268.74%
+fit: pnl=+35.08% sharpe=+0.29 mdd=50.69% mcftrr=+138.26% ruonia=+113.61%
+val: pnl=+97.62% sharpe=+2.87 mdd=6.02% mcftrr=+51.93% ruonia=+30.92%
+y2024: pnl=+57.67% sharpe=+3.32 mdd=5.09% mcftrr=-0.52% ruonia=+18.69%
+y2025: pnl=+23.89% sharpe=+1.75 mdd=10.57% mcftrr=+3.97% ruonia=+20.63%
+y2026: pnl=+14.54% sharpe=+0.86 mdd=18.30% mcftrr=-13.85% ruonia=+8.69%
+w202501: pnl=+41.90% sharpe=+1.07 mdd=18.30% mcftrr=-10.74% ruonia=+31.46%
+w202601: pnl=+14.54% sharpe=+0.86 mdd=18.30% mcftrr=-13.85% ruonia=+8.69%
+w202603: pnl=+18.55% sharpe=+1.20 mdd=18.30% mcftrr=-17.44% ruonia=+6.14%
+выход: experiments/exp_22/backtest_strong/b2 (metrics.json, metrics.csv, equity_*.csv, fig_equity_*.pdf|png)

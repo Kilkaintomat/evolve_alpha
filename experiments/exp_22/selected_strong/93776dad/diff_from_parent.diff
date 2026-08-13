@@ -1,0 +1,70 @@
+--- parent/70c33364.py
++++ child/93776dad.py
+@@ -1,46 +1,40 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN
++from helper import RANK, DECAYLINEAR, TS_STD, REGBETA, TS_MEAN, TS_RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking core data for cross-sectional processing
+-    # Using adjusted prices for momentum and volume for liquidity filtering
++    # Unstacking input data for cross-sectional processing
++    # Using adjusted returns and value for stable signal calculation
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+     vol = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+     c_prev = c.shift(1)
+ 
+-    # 1. Macro-Regime Trigger: 120-day USDRUB trend as a smooth multiplier
+-    # Using tanh creates a continuous transition rather than a binary flip to reduce signal churn
+-    usd_trend = (usdrub - usdrub.shift(120)) / (usdrub.shift(120) + 1e-9)
+-    macro_regime = np.tanh(usd_trend * 10)
+-
+-    # 2. Microstructure: Corwin-Schultz proxy for liquidity friction
+-    # Using 120-day EMA to smooth out high-frequency noise and capture persistent costs
+-    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 120))
+-
+-    # 3. Beta-neutralized trend component with 120-day window
+-    # Longer window reduces churn and captures persistent drift
++    # 1. Residual Trend: 120-day window to capture persistent drift with lower turnover
+     beta = REGBETA(ret, mkt_ret, 60).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    trend_signal = RANK(EMA(res_ret, 120) / (TS_STD(res_ret, 120) + 1e-9))
++    # Using DECAYLINEAR for recency-focused trend capture
++    trend_signal = RANK(DECAYLINEAR(res_ret, 120) / (TS_STD(res_ret, 60) + 1e-9))
+ 
+-    # 4. Liquidity-weighted gap component with increased smoothing
+-    # Using 120-day EMA to minimize turnover
++    # 2. Liquidity Filter: Relative volume to identify institutional interest
++    # Using 60-day relative volume to filter noisy trades
++    rel_vol = vol / TS_MEAN(vol, 60).replace(0, 1e-9)
++    liquidity_signal = RANK(DECAYLINEAR(rel_vol, 60))
++
++    # 3. Overnight Gap: Liquidity-adjusted overnight momentum
+     gap = (o / c_prev) - 1.0
+-    gap_signal = RANK(EMA(gap, 120)) * RANK(vol / TS_MEAN(vol, 120).replace(0, 1e-9))
++    gap_signal = RANK(DECAYLINEAR(gap, 60)) * liquidity_signal
+ 
+-    # 5. Composite construction: combine signals with smooth macro adaptation
+-    # Penalize high cs_spread as a liquidity-risk cost
+-    raw_signal = (0.5 * trend_signal * macro_regime + 0.3 * gap_signal - 0.2 * cs_spread)
++    # 4. Path Quality Filter: Down-weight names with volatile returns
++    # Using trailing 60-day std deviation to penalize lottery-prone stocks
++    path_quality = 1.0 - TS_RANK(TS_STD(res_ret, 60), 60)
+ 
+-    # 6. Final ranking for cross-sectional stability
+-    # RANK ensures signal range is bounded across the cross-section
+-    return RANK(raw_signal)+    # 5. Composite signal construction:
++    # Optimized weights to favor persistence (trend) and liquidity (gap/vol)
++    raw_signal = (0.6 * trend_signal + 0.4 * gap_signal) * path_quality
++
++    # Final ranking for cross-sectional stability
++    return RANK(DECAYLINEAR(raw_signal, 20))

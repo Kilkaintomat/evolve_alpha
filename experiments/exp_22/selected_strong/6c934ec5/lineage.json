@@ -1,0 +1,149 @@
+{
+  "id": "6c934ec5",
+  "chain_to_seed": [
+    {
+      "id": "6c934ec5",
+      "generation": 35,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "6e337585",
+        "explore": "d2c0c9c6",
+        "inspirations": [
+          "513bb5ac",
+          "ab7fe42e"
+        ]
+      },
+      "fitness": 2.847171768130837
+    },
+    {
+      "id": "6e337585",
+      "generation": 30,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "773a55ab",
+        "explore": "275ce19e",
+        "inspirations": [
+          "17461277",
+          "96e27158"
+        ]
+      },
+      "fitness": 1.8965062200410132
+    },
+    {
+      "id": "773a55ab",
+      "generation": 24,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "d824a586",
+        "explore": "04c6c84b",
+        "inspirations": [
+          "b37f8fc3",
+          "8cc6ed93"
+        ]
+      },
+      "fitness": 2.7176437690569837
+    },
+    {
+      "id": "d824a586",
+      "generation": 9,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "9e17db4e",
+        "explore": "79eca52a",
+        "inspirations": [
+          "bb5947ca",
+          "4d17db06"
+        ]
+      },
+      "fitness": 2.4049521523972057
+    },
+    {
+      "id": "9e17db4e",
+      "generation": 8,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "a01281c7",
+        "explore": "31db0be0",
+        "inspirations": [
+          "704d4035",
+          "d15f5b7f"
+        ]
+      },
+      "fitness": 1.4151082464105602
+    }
+  ],
+  "parents": [
+    "6e337585",
+    "d2c0c9c6"
+  ],
+  "children": [
+    "8118676e",
+    "86a85bd4",
+    "7f748fdc",
+    "38500af0",
+    "2dd8af32",
+    "3b2dc65f",
+    "748b6d32",
+    "f2426afb",
+    "6ec09de2",
+    "d1be5944",
+    "91b86dfc",
+    "6c80ac09",
+    "0921c9af",
+    "9a65bb7c",
+    "b16f9275",
+    "8cc95650",
+    "c1dd6388",
+    "3af77c7f",
+    "c01613b2",
+    "85c5d996",
+    "38ecace0",
+    "e6522021",
+    "de4eb246",
+    "ee1254df",
+    "349ebe85",
+    "94d7903a",
+    "32f8bc63",
+    "776e7d36",
+    "49017015",
+    "44d5914c",
+    "93883c2b",
+    "62371795",
+    "9fb75ec5",
+    "188515a8",
+    "552df7db",
+    "7a3e2f72",
+    "41ebe1af",
+    "e6b76525",
+    "5c12b81f",
+    "1740f283",
+    "ebf5e9f7",
+    "f6ee4069",
+    "1e349038",
+    "63270613",
+    "fdffa74e",
+    "535f4bdb",
+    "611b820d",
+    "d2f24006",
+    "44503836",
+    "e3309863"
+  ],
+  "roles": {
+    "exploit": "6e337585",
+    "explore": "d2c0c9c6",
+    "inspirations": [
+      "513bb5ac",
+      "ab7fe42e"
+    ]
+  }
+}

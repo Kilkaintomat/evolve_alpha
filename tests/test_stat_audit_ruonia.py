@@ -18,7 +18,6 @@ from factor_research.ic_metrics import ic_series
 from factor_research.pool import (
     cross_span_ic_stability,
     deflated_sharpe,
-    fit_consistency_gate,
     ic_tstat_nw,
     ic_tstat_of,
     pbo_cscv,
@@ -120,16 +119,6 @@ class TestNeweyWest:
             x[t] = rho * x[t - 1] + e[t]
         s = x + 0.02
         assert ic_tstat_nw(s) < ic_tstat_of(s)
-
-
-class TestFitConsistencyGate:
-    def test_fit_consistency_gate_string_metrics(self):
-        """Redis metric cards arrive stringified (gigaevo FetchMetrics); the gate
-        must coerce numeric strings and fail closed on garbage (threat T-05-03)."""
-        assert fit_consistency_gate({"calmar": "0.5"}) is True
-        assert fit_consistency_gate({"calmar": "nan"}) is False
-        assert fit_consistency_gate({}) is False
-        assert fit_consistency_gate({}, min_calmar=float("-inf")) is True
 
 
 class TestCrossSpanStability:

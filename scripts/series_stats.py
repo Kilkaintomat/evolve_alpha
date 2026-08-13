@@ -34,8 +34,8 @@ from factor_research.pool import deflated_sharpe  # noqa: E402
 
 EXPERIMENTS = ROOT / "experiments"
 
-GATE_FIELDS = ["ic_tstat_pass", "hlz_pass", "icir_band_pass", "stability_pass",
-               "adf_pass", "dsr_pass", "autocorr_pass", "block_consistency_pass",
+GATE_FIELDS = ["ic_tstat_pass", "hlz_pass", "stability_pass",
+               "adf_pass", "dsr_pass", "autocorr_pass",
                "sign_agreement_pass", "leak_ok"]
 
 

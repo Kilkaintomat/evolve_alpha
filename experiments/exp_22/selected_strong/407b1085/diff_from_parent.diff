@@ -1,0 +1,70 @@
+--- parent/5883c1be.py
++++ child/407b1085.py
+@@ -1,35 +1,41 @@
+ from __future__ import annotations
++import pandas as pd
+ import numpy as np
+-import pandas as pd
+-from helper import RANK, TS_MAX, TS_MIN, TS_CORR, DECAYLINEAR, TS_MEAN, ZSCORE
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract panel data
++    # Unstack data for cross-sectional processing
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+-    lo = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    
+-    # Overnight gap component (normalized) to catch opening price inefficiencies
++    l = panel['low'].unstack('secid')
++    vol = panel['value'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++
++    # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
++    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    cs_spread = RANK(EMA(hl_ratio, 10))
++
++    # 2. Dynamic Volatility Term Structure: Ratio of short/long term vol
++    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    vol_term_struct = EMA(park, 10) / (EMA(park, 60) + 1e-9)
++
++    # 3. Residual Trend Component
++    beta = REGBETA(ret, mkt_ret, 60).shift(1)
++    res_ret = ret - beta * mkt_ret
++    trend_signal = RANK(EMA(res_ret, 40) / (TS_STD(res_ret, 40) + 1e-9))
++
++    # 4. Overnight component
+     gap = (o / c.shift(1)) - 1.0
+-    
+-    # Abnormal volume: 10-day window captures shorter-term institutional shocks
+-    vol_ma = TS_MEAN(v, 10)
+-    abnormal_vol = v / vol_ma.replace(0.0, np.nan)
+-    
+-    # Normalized price channel: 5-day window to emphasize short-term price momentum/reversal
+-    rng = (TS_MAX(h, 5) - TS_MIN(lo, 5)).replace(0.0, np.nan)
+-    pos = (c - TS_MIN(lo, 5)) / rng
+-    
+-    # Signal: Rank the correlation, then ZSCORE for uniform cross-sectional cross-comparison
+-    # Using 5-day TS_CORR to be more reactive to MOEX liquidity
+-    raw_signal = TS_CORR(RANK(pos), RANK(abnormal_vol), 5)
+-    
+-    # Combine price-position with gap reversal, applying a volatility-adaptive weight
+-    # Short-term vol approximation using High/Low range
+-    vol_dampener = 1.0 / (TS_MEAN(h / lo, 5))
+-    combined = -1.0 * (0.6 * ZSCORE(raw_signal) + 0.4 * ZSCORE(gap) * vol_dampener)
+-    
+-    # DECAYLINEAR(5) smooths the result, balancing reactive alpha with turnover constraints
+-    return DECAYLINEAR(combined, 5)+    rel_vol = vol / TS_MEAN(vol, 60).replace(0, 1e-9)
++    gap_signal = RANK(gap) * RANK(rel_vol)
++
++    # 5. Lottery-Effect Penalty: Rank of 5-day max return to avoid volatile junk
++    lottery_penalty = RANK(TS_MAX(ret, 5))
++
++    # 6. Composite construction: combine signals with term-structure scaling
++    raw_signal = (0.4 * trend_signal + 0.3 * gap_signal - 0.2 * cs_spread - 0.1 * lottery_penalty) * (1.0 / (vol_term_struct.pow(0.5) + 1e-9))
++
++    # 7. Smoothing: Faster DECAYLINEAR(7) to reduce autocorrelation and increase responsiveness
++    return RANK(DECAYLINEAR(raw_signal, 7))

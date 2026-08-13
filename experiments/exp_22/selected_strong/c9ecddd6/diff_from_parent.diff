@@ -1,0 +1,96 @@
+--- parent/e9350316.py
++++ child/c9ecddd6.py
+@@ -1,11 +1,11 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX, DECAYLINEAR
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional processing
+-    # Alignment is critical for vector-based cross-sectional operations
++    # Extract primitive data for cross-sectional processing
++    # Unstacking primitives for vector alignment
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+@@ -13,51 +13,42 @@
+     vol = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
+ 
+-    # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
+-    # Use 20d EMA to track friction; prevents excessive noise from intraday data
++    # 1. Microstructure: Corwin-Schultz (shorter 20d window for faster friction capture)
+     hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 20))
++    cs_spread = RANK(DECAYLINEAR(hl_ratio, 20))
+ 
+-    # 2. Dynamic Volatility Term Structure
+-    # Parkinson range scaling used to estimate volatility regimes
++    # 2. Volatility Dampener: Parkinson range (20d window)
++    # Multiplicative to avoid instability; used for adaptive signal intensity
+     park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_term_struct = EMA(park, 20) / (EMA(park, 120) + 1e-9)
++    vol_dampener = 1.0 / (np.log1p(EMA(park, 20)) + 1.0)
+ 
+-    # 3. Residual Trend: Beta-neutralized momentum
+-    # Increased beta window to 120d for better persistence and precision
+-    beta = REGBETA(ret, mkt_ret, 120).shift(1)
++    # 3. Residual Trend: Beta-neutralized momentum (60d window to reduce turnover)
++    beta = REGBETA(ret, mkt_ret, 60).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    trend_signal = RANK(EMA(res_ret, 60) / (TS_STD(res_ret, 60) + 1e-9))
++    trend = RANK(DECAYLINEAR(res_ret / (TS_STD(res_ret, 60) + 1e-9), 60))
+ 
+-    # 4. Amihud Liquidity-Divergence
+-    amihud = (ret.abs() / vol.replace(0, 1e-9))
+-    amihud_divergence = RANK(amihud - TS_MEAN(amihud, 60))
++    # 4. VWAP Pressure: Price-to-VWAP deviation as institutional impact proxy
++    vwap_pressure = RANK(c / vwap.replace(0, 1e-9) - 1.0)
+ 
+-    # 5. Intraday Reversal
+-    intraday_rev = RANK((o - c) / c.replace(0, 1e-9))
++    # 5. Gap Component: Overnight return signal with longer-term smoothing
++    gap = (o / c.shift(1)) - 1.0
++    gap_signal = RANK(DECAYLINEAR(gap, 60))
+ 
+-    # 6. Macro-Conditioning: USDRUB trend signal
+-    usd_trend = RANK((usdrub / usdrub.shift(20)) - 1.0)
++    # 6. Liquidity Shock: Relative volume/turnover to capture liquidity-based regime shifts
++    liquidity_shock = RANK(turnover / TS_MEAN(turnover, 60).replace(0, 1e-9))
+ 
+-    # 7. Relative Lottery-Effect Penalty
+-    # Normalize extreme returns by local volatility to detect abnormal lottery behavior
+-    lottery_penalty = RANK(TS_MAX(ret, 60) / (TS_STD(ret, 60) + 1e-9))
++    # 7. Composite Signal Construction
++    # Weights diversified to reduce reliance on crowded trend signals and manage turnover
++    raw_signal = (
++        0.25 * trend + 
++        0.15 * gap_signal - 
++        0.15 * cs_spread - 
++        0.20 * vwap_pressure + 
++        0.25 * liquidity_shock
++    ) * vol_dampener
+ 
+-    # 8. Composite Signal construction
+-    # Rebalanced weights for improved style robustness
+-    # Increased intraday weight to target shorter-term mean reversion
+-    raw_signal = (
+-        0.25 * trend_signal - 
+-        0.15 * cs_spread - 
+-        0.20 * amihud_divergence + 
+-        0.25 * intraday_rev - 
+-        0.10 * lottery_penalty + 
+-        0.05 * usd_trend
+-    )
+-    scaled_signal = raw_signal * (1.0 / (vol_term_struct.pow(0.5) + 1e-9))
+-
+-    # 9. Smoothing: Increased DECAYLINEAR window to 20 to reduce turnover impact
+-    # This stabilizes the rank-ordering of the long-only book
+-    return RANK(DECAYLINEAR(scaled_signal, 20))+    # 8. Final ranking ensures cross-sectional stability and neutralizes extreme outliers
++    return RANK(raw_signal)

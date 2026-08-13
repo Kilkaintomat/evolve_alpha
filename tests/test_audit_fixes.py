@@ -355,11 +355,10 @@ class TestP9GateBattery:
         from factor_research.pool import factor_gate_report
         F, resid, ls = self._inputs()
         rep = factor_gate_report(F, resid, ls_returns=ls, n_trials=2, tstat_gate=0.0,
-                                 dsr_gate=1.5, autocorr_gate=0.99, ic_mean_upper=0.0)
-        # все три выведенные величины провалены, а решение зависит только от t и стабильности
+                                 dsr_gate=1.5, autocorr_gate=0.99)
+        # обе выведенные величины провалены, а решение зависит только от t и стабильности
         assert rep["dsr_pass"] is False
         assert rep["autocorr_pass"] is False
-        assert rep["icir_band_pass"] is False
         assert rep["admissible"] == (rep["ic_tstat_pass"] and rep["stability_pass"])
 
     def test_multiplicity_counts_programs_not_survivors(self):
@@ -746,7 +745,7 @@ class TestLauncherContract:
         # только фактические вызовы стадии, не строка справки
         gates = set(re.findall(r'--gates "\$(\w+)"', postrun))
         mod = self._mod("run_stage2")
-        presets = {"research_relaxed", "paper_strict", "ensemble", "wf_relaxed"}
+        presets = {"research_relaxed", "paper_strict", "ensemble", "strong"}
         assert gates == {"GATES"}, "набор порогов должен идти одной переменной (П-8)"
         # набор порогов по умолчанию должен быть одним из известных
         m = re.search(r'GATES="(\w+)"', postrun)

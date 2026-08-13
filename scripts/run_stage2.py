@@ -15,12 +15,12 @@ evolution fitness never saw:
   * IC-stability БЕЗ годового компонента на окне допуска (П-11а: на двухлетнем окне доля
     лет принимает три значения и порог 0.75 означает не то, что записано) плюс
     cross_span_ic_stability на девяти годах обучения и допуска, теперь жёсткая при любом
-    наборе порогов (П-6);
-  * block_pos_frac по тест-окнам, когда включён соответствующий режим (П-10).
+    наборе порогов (П-6).
 
 Диагностика, выведенная из конъюнкции (П-9, маржинальный отсев ноль на трёх архивах):
-Deflated Sharpe, rank autocorrelation, ICIR-tripwire, fit-consistency, worst_block_mdd
-(П-10), ADF, style-overlap. Требования по просадке окна обучения нет вовсе.
+Deflated Sharpe, rank autocorrelation, ADF, style-overlap. Гейты по блочной устойчивости,
+Calmar окна обучения, ICIR-растяжке и потолку просадки окна обучения удалены из кода
+совсем (2026-08-13) вместе с пресетом wf_relaxed и ключом --block-consistency.
 
 Pool-level PBO считается по рядам IC, то есть по величине, по которой идёт отбор (П-12);
 значение на доходностях книги остаётся полем отчёта.
@@ -28,7 +28,8 @@ Pool-level PBO считается по рядам IC, то есть по вел�
 The report's literal thresholds are strict enough that a short run may admit nothing, so the
 default mode falls back to the leak-clean candidates ranked by NW t-stat (loud warning);
 --strict enforces the hard gates verbatim. Writes experiments/exp_<N>/stage2_report.{json,md}
-and the admitted id list consumed by run_stage3.py.
+and the admitted id list consumed by run_stage3.py; --gates strong writes
+stage2_report_strong.{json,md} instead and leaves the canonical report untouched.
 """
 from __future__ import annotations
 
@@ -67,9 +68,7 @@ from factor_research import pool
 from factor_research.dedup import DEFAULT_THRESHOLD, dedup_codes
 from factor_research.leakcheck import check_factor_code
 from factor_portfolio.beta_neutral import simulate_beta_neutral
-from factor_portfolio.stage2_book import (BOOKS_WITH_BLOCK_METRICS,
-                                          book_emits_block_metrics,
-                                          stage2_book, topk_v1_book)
+from factor_portfolio.stage2_book import stage2_book, topk_v1_book
 
 EXPERIMENTS = ROOT / "experiments"
 
@@ -156,34 +155,6 @@ def _b2_card(F_val: pd.DataFrame, val_panel: pd.DataFrame) -> dict:
         return {"b2_error": f"{type(exc).__name__}: {exc}"}
 
 
-def require_block_metric_book(gates: str, book: str,
-                              block_consistency: bool = False) -> None:
-    """Startup guard, review fix to Task 5: fail loudly instead of silently.
-
-    The block-consistency gate (pool.block_consistency_gate, folded into
-    pool.gate_regime_admit) reads block_pos_frac/worst_block_mdd from each
-    candidate's book metrics. A book layer that does not emit them would make
-    every candidate's block_consistency_pass False, and the gate would silently
-    admit nothing (Task 5 report, Concern 2). Since 2026-07-28 both shipped
-    layers emit the two fields, so the check keys off the layer's declared
-    capability instead of naming topk: a layer added later is absent from
-    stage2_book.BOOKS_WITH_BLOCK_METRICS and still exits here.
-
-    `book` is the resolved stage2 book LAYER ("tz"/"topk", the return value of
-    factor_portfolio.stage2_book.stage2_book()), not the long/long_short
-    selection book (book_side()) used elsewhere in main().
-    """
-    if not (gates == "wf_relaxed" or block_consistency):
-        return
-    if book_emits_block_metrics(book):
-        return
-    trigger = "--gates wf_relaxed" if gates == "wf_relaxed" else "--block-consistency"
-    raise SystemExit(
-        f"{trigger} needs per-test-window metrics (block_pos_frac/"
-        f"worst_block_mdd); stage-2 book layer {book!r} does not emit them. "
-        f"Layers that do: {', '.join(BOOKS_WITH_BLOCK_METRICS)}.")
-
-
 def gate_panel_name(gate_start: pd.Timestamp) -> str:
     """Physical panel to load for the stage-2 gate window (GATE_START..GATE_END).
 
@@ -234,29 +205,24 @@ def main() -> None:
     #   paper_strict:               Table-4 verbatim (t>=3.0, DSR>=0.95, ADF 0.5,
     #                               autocorr>=0.8, no soft fallback) — the reporting mode.
     #   ensemble (2026-07-09):      thresholds for ENSEMBLE MEMBERS, not standalone
-    #                               deployables (t>=1.0, DSR>=0.1, FDR q=0.25): a weak
+    #                               deployables (t>=2.0, DSR>=0.1, FDR q=0.25): a weak
     #                               but uncorrelated factor adds value through the
     #                               combiner (IR ~ IC*sqrt(B)); exp_9 admitted 7/162
     #                               under research_relaxed and starved the library.
-    #   wf_relaxed (Task 5):        research_relaxed's loose multiplicity (t>=2.0,
-    #                               DSR>=0.5, autocorr>=0.7, FDR q=0.10) but promotes
-    #                               stab9y (cross_span_ic_stability, diagnostic under
-    #                               research_relaxed) to a HARD gate, same as
-    #                               paper_strict, and ADDS a walk-forward
-    #                               block-consistency hard gate (block_pos_frac >=
-    #                               ALPHA_BLOCK_POS_MIN, worst_block_mdd <=
-    #                               ALPHA_WORST_BLOCK_MDD) on top.
+    #   strong (2026-08-13):        строгая вариация ensemble для библиотеки высокой
+    #                               чистоты: FDR q=0.15, стабильность внутри V1 по
+    #                               скользящим окнам >= 0.6, stab9y считает долю лет
+    #                               ТОЛЬКО по годам обучения (без бесплатных лет V1),
+    #                               плюс жёсткие HLZ (|t|>=3), autocorr>=0.7 и
+    #                               совпадение знака хвостов. Пишет
+    #                               stage2_report_strong.{json,md}, не трогая
+    #                               канонический отчёт.
+    # Пресет wf_relaxed и ключ --block-consistency удалены 2026-08-13 вместе с гейтом
+    # блочной устойчивости.
     ap.add_argument("--gates", choices=["research_relaxed", "paper_strict", "ensemble",
-                                       "wf_relaxed"],
+                                       "strong"],
                     default="research_relaxed",
                     help="threshold preset; the chosen regime is stamped into the report")
-    ap.add_argument("--block-consistency", action="store_true",
-                    help="hard-gate per-test-window stability under ANY preset: the "
-                         "candidate must end net positive on at least ALPHA_BLOCK_POS_MIN "
-                         "of the test windows spanning the selection period and must not "
-                         "draw down past ALPHA_WORST_BLOCK_MDD inside any single window. "
-                         "Window length is ALPHA_WF_TEST, step ALPHA_WF_STEP. Implied by "
-                         "--gates wf_relaxed; run_alpha.sh --walkforward passes it")
     ap.add_argument("--tstat-gate", type=float, default=None,
                     help="NW t-stat admission level (relaxed 2.0 / strict 3.0)")
     ap.add_argument("--adf-alpha", type=float, default=0.05)
@@ -266,15 +232,12 @@ def main() -> None:
                     help="Deflated Sharpe floor (relaxed 0.5 / strict 0.95)")
     ap.add_argument("--autocorr-gate", type=float, default=None,
                     help="rank-autocorr floor (relaxed 0.7 / strict 0.8)")
-    ap.add_argument("--icir-upper", type=float, default=0.6,
-                    help="daily-ICIR tripwire (on 49 names the old 1.0 could never fire)")
     ap.add_argument("--fdr-q", type=float, default=None,
                     help="Benjamini-Hochberg FDR level for the relaxed-mode IC gate "
-                         "(relaxed 0.10 / ensemble 0.25)")
-    ap.add_argument("--fit-calmar-min", type=float, default=0.0,
-                    help="cross-partition sanity floor (deviation #10): the archive "
-                         "fit-span calmar must EXCEED this or the candidate is "
-                         "inadmissible; -inf disables for archives without metric cards")
+                         "(relaxed 0.10 / ensemble 0.25 / strong 0.15)")
+    ap.add_argument("--stability-roll-frac", type=float, default=None,
+                    help="floor on the share of rolling-63 mean ICs carrying the "
+                         "majority sign within V1 (0.55 everywhere / strong 0.6)")
     ap.add_argument("--full-span-year-frac", type=float, default=0.6,
                     help="deviation #10 level 2: share of fit+V1 years whose mean IC "
                          "must carry the V1 sign (hard gate in paper_strict, "
@@ -305,16 +268,19 @@ def main() -> None:
 
     _PRESETS = {"research_relaxed": {"tstat_gate": 2.0, "dsr_gate": 0.5,
                                      "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
-                                     "fdr_q": 0.10},
+                                     "fdr_q": 0.10, "stability_roll_frac": 0.55},
                 "paper_strict": {"tstat_gate": pool.HLZ_TSTAT, "dsr_gate": 0.95,
                                  "adf_pass_frac": 0.5, "autocorr_gate": 0.8,
-                                 "fdr_q": 0.10},
-                "ensemble": {"tstat_gate": 1.0, "dsr_gate": 0.1,
+                                 "fdr_q": 0.10, "stability_roll_frac": 0.55},
+                "ensemble": {"tstat_gate": 2.0, "dsr_gate": 0.1,
                              "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
-                             "fdr_q": 0.25},
-                "wf_relaxed": {"tstat_gate": 2.0, "dsr_gate": 0.5,
-                              "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
-                              "fdr_q": 0.10}}
+                             "fdr_q": 0.25, "stability_roll_frac": 0.55},
+                # dsr_gate/adf_pass_frac здесь только для отображения диагностики:
+                # в допуск strong входят t, FDR, стабильность, stab9y(fit), leak,
+                # HLZ, autocorr и знак хвостов (pool.gate_regime_admit).
+                "strong": {"tstat_gate": 2.0, "dsr_gate": 0.1,
+                           "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
+                           "fdr_q": 0.15, "stability_roll_frac": 0.6}}
     for key, val in _PRESETS[args.gates].items():
         if getattr(args, key) is None:
             setattr(args, key, val)
@@ -333,10 +299,6 @@ def main() -> None:
     if book_layer == "topk" and book == "long_short":
         raise SystemExit("ALPHA_STAGE2_BOOK=topk is a long-only book; "
                          "it cannot be combined with --book long_short")
-    # Review fix (Task 5 follow-up): wf_relaxed's block-consistency gate reads
-    # block_pos_frac/worst_block_mdd from the tz book only; under topk it
-    # would otherwise silently admit nothing (Task 5 report, Concern 2).
-    require_block_metric_book(args.gates, book_layer, args.block_consistency)
     if book_layer != "tz":
         print(f"stage2 V1 book layer: {book_layer} "
               f"(simulate_topk_dropout; audit 2026-07-17 action item 1)")
@@ -505,14 +467,11 @@ def main() -> None:
             rep = pool.factor_gate_report(
                 F_val, resid_val, ls_returns=val_series[fid], n_trials=n_trials_dsr,
                 style_signals=styles, horizon_bars=EVAL_PROTOCOL.horizon_bars,
-                tstat_gate=args.tstat_gate, icir_upper=args.icir_upper,
+                tstat_gate=args.tstat_gate,
                 adf_alpha=args.adf_alpha, adf_pass_frac=args.adf_pass_frac,
                 dsr_gate=args.dsr_gate, autocorr_gate=args.autocorr_gate,
+                stability_roll_frac=args.stability_roll_frac,
                 sr_var_trials=sr_var_trials, style_flag=args.style_flag,
-                # Task 5: surfaced on the report so wf_relaxed can hard-gate them
-                # (pool.gate_regime_admit); every other preset ignores them.
-                block_pos_frac=wf_val.metrics.get("block_pos_frac"),
-                worst_block_mdd=wf_val.metrics.get("worst_block_mdd"),
                 # П-20: квантильный разброс на окне допуска идёт в отчёт рядом с полным
                 # RankIC; вердикт требует совпадения знаков.
                 quantile_spread=quantile_spread(F_val, fwd_val),
@@ -550,31 +509,24 @@ def main() -> None:
                 ics_fit_s = pd.Series(dtype=float)
                 rep["ic_stability_full_error"] = f"{type(fit_exc).__name__}: {fit_exc}"
             rep.update(pool.cross_span_ic_stability(
-                ics_fit_s, ics_val_s, min_year_frac=args.full_span_year_frac))
+                ics_fit_s, ics_val_s, min_year_frac=args.full_span_year_frac,
+                # strong: доля лет только по годам обучения, без бесплатных лет V1
+                year_frac_span="fit" if args.gates == "strong" else "full"))
             # fitness-span diagnostics come from the archive metrics (the extra TRAIN
             # walk-forward per candidate bought nothing: DSR now lives on V1)
             am = f.get("metrics", {})
             rep["calmar_fit"] = float(am.get("calmar", float("nan")))
             rep["sharpe_fit"] = float(am.get("sharpe", float("nan")))
-            # Cross-partition sanity (deviation #10): a candidate that LOST money on
-            # the fit span is a regime bet on V1, however strong its V1 statistics
-            # (observed: 269a3a21, V1 t_NW 4.27 over fit PnL -56%).
-            rep["fit_consistency_pass"] = pool.fit_consistency_gate(
-                am, min_calmar=args.fit_calmar_min)
             # Просадка окна обучения остаётся числом в отчёте: требования по ней нет
             # (2026-07-28), поэтому и гейта по ней нет.
             rep["mdd_fit"] = float(am.get("mdd", float("nan")))
-            # Regime-conditional hard gates: paper_strict/wf_relaxed harden stab9y;
-            # wf_relaxed additionally requires the Task 5 block-consistency gate
-            # (already folded into rep by factor_gate_report when the walk-forward's
-            # block metrics were passed in above). One shared function so this
-            # decision and its tests can never drift apart (see pool.gate_regime_admit).
+            # One shared admission function so this decision and its tests can
+            # never drift apart (see pool.gate_regime_admit).
             rep["blocks"] = [{"start": str(pd.Timestamp(b["start"]).date()),
                               "end": str(pd.Timestamp(b["end"]).date()),
                               "net_pnl": float(b["net_pnl"]), "mdd": float(b["mdd"])}
                              for b in getattr(wf_val, "blocks", []) or []]
-            rep["admissible"] = pool.gate_regime_admit(
-                rep, gates=args.gates, block_consistency=args.block_consistency)
+            rep["admissible"] = pool.gate_regime_admit(rep, gates=args.gates)
             rows[fid] = rep
         except Exception as exc:  # noqa: BLE001
             rows[fid] = {"error": f"{type(exc).__name__}: {exc}", "admissible": False,
@@ -586,7 +538,7 @@ def main() -> None:
     # не по числу выживших элит. До критериев допуска доживают те, кого эволюция уже
     # отобрала, поэтому m по выжившим занижал поправку на порядок и BH оказывался мягче
     # фиксированного порога t. paper_strict вместо этого держит константу HLZ 3.0.
-    if args.gates in ("research_relaxed", "ensemble", "wf_relaxed"):
+    if args.gates in ("research_relaxed", "ensemble", "strong"):
         pvals = {fid: r["ic_pval_nw"] for fid, r in rows.items()
                  if not r.get("error") and "ic_pval_nw" in r}
         fdr_keep = pool.bh_fdr(pvals, q=args.fdr_q, m=n_trials_dsr)
@@ -641,29 +593,14 @@ def main() -> None:
         if args.allow_fallback:
             # П-8: запасное правило сортирует по МОДУЛЮ t (знак фактора выбирается по
             # данным, П-6), а фильтр держит только безусловные условия: диагностические
-            # величины (autocorr, fit-consistency, ICIR-tripwire) в него не входят.
+            # величины (autocorr, DSR) в него не входят.
             clean_rows = [(fid, r) for fid, r in rows.items()
                           if r.get("leak_ok") and not r.get("error")]
-            # --block-consistency survives the fallback. Without this the fallback took the
-            # top-N by t-stat regardless of per-window stability, so a run launched with
-            # run_alpha.sh --walkforward silently admitted candidates the gate had already
-            # marked failed (observed on exp_20: fd727880 at 0.89/0.40 was admitted with the
-            # ceiling at 0.35). The fallback still guarantees a non-empty library; it just
-            # draws from candidates that hold up across the test windows.
-            if args.block_consistency:
-                stable_rows = [kv for kv in clean_rows
-                               if kv[1].get("block_consistency_pass", False)]
-                dropped = len(clean_rows) - len(stable_rows)
-                clean_rows = stable_rows
-                if dropped:
-                    print(f"--block-consistency: fallback pool trimmed by {dropped} "
-                          f"candidate(s) that fail the per-window stability gate.")
             clean_rows.sort(key=lambda kv: abs(kv[1].get("ic_tstat_nw", 0.0)), reverse=True)
             admitted = [fid for fid, _ in clean_rows[:args.fallback_top]]
             mode = "soft-fallback"
             print(f"WARNING: no candidate clears the hard gates; --allow-fallback given — "
-                  f"taking top {len(admitted)} leak-clean by |NW t-stat|"
-                  f"{' among per-window-stable candidates' if args.block_consistency else ''}.")
+                  f"taking top {len(admitted)} leak-clean by |NW t-stat|.")
         else:
             print("no candidate clears the hard gates and --allow-fallback is not set: "
                   "admitting nothing (pre-registered discipline).")
@@ -677,10 +614,13 @@ def main() -> None:
                 rows[fid].update(_b2_card(pass1[fid]["F_val"], val_panel))
 
     out_dir = EXPERIMENTS / f"exp_{args.exp}"
+    # strong пишет под своим именем: канонический stage2_report.json (его читают
+    # run_stage3, postrun и серийные скрипты) остаётся нетронутым.
+    report_stem = "stage2_report_strong" if args.gates == "strong" else "stage2_report"
     report = {
         "params": {k: getattr(args, k.replace("-", "_")) for k in
                    ("tstat_gate", "adf_alpha", "adf_pass_frac", "dsr_gate", "autocorr_gate",
-                    "icir_upper", "fdr_q", "fit_calmar_min", "full_span_year_frac",
+                    "fdr_q", "stability_roll_frac", "full_span_year_frac",
                     "style_flag", "strict")} | {
             "criterion": crit, "book": book,
             "selection_span": f"{val_dates[0].date()}..{val_dates[-1].date()} "
@@ -705,40 +645,29 @@ def main() -> None:
         "mode": mode, "gates": args.gates, "admitted": admitted, "hard_admitted": hard_admitted,
         "thresholds": {"tstat": args.tstat_gate, "dsr": args.dsr_gate,
                        "adf_pass_frac": args.adf_pass_frac, "autocorr": args.autocorr_gate,
-                       "fit_calmar_min": args.fit_calmar_min,
+                       "stability_roll_frac": args.stability_roll_frac,
                        "full_span_year_frac": args.full_span_year_frac,
-                       # Task 5: always stamped for traceability; only wf_relaxed folds
-                       # block_pos_frac into admissible (pool.gate_regime_admit).
-                       "block_pos_min": pool.ALPHA_BLOCK_POS_MIN,
-                       # П-10: потолок просадки блока больше не применяется, величина
-                       # остаётся в отчёте как диагностика; число приводится для
-                       # сопоставимости со старыми отчётами
-                       "worst_block_mdd_max_diagnostic": pool.ALPHA_WORST_BLOCK_MDD,
+                       "stab9y_year_span": "fit" if args.gates == "strong" else "full",
                        # П-9: выведено из конъюнкции в диагностику
-                       "diagnostic_only": ["deflated_sharpe", "rank_autocorr",
-                                           "icir_band", "fit_consistency",
-                                           "worst_block_mdd", "adf"],
-                       # Window geometry the block metrics were split on, and whether
-                       # they were a hard gate. Without these a report row cannot be
-                       # reproduced: the same factor passes at 60-bar windows and fails
-                       # at 30-bar ones.
+                       "diagnostic_only": ["deflated_sharpe", "rank_autocorr", "adf"],
+                       # Window geometry the per-window blocks in each row were split
+                       # on. Without these a report row cannot be reproduced.
                        "wf_test_bars": tzwf.MINITEST, "wf_step_bars": tzwf.STEP,
-                       "wf_lookback_bars": tzwf._LOOKBACK,
-                       "block_consistency_hard": bool(
-                           args.block_consistency or args.gates == "wf_relaxed")},
+                       "wf_lookback_bars": tzwf._LOOKBACK},
         "structural_duplicates": dup_records,
         "factors": rows,
     }
     if book_layer != "tz":  # stamped only off-default: legacy reports stay byte-identical
         report["params"]["stage2_book"] = book_layer
-    (out_dir / "stage2_report.json").write_text(json.dumps(report, indent=2, default=float))
+    (out_dir / f"{report_stem}.json").write_text(json.dumps(report, indent=2, default=float))
 
     if args.gates == "paper_strict":
         banner = "PAPER_STRICT (Table-4 verbatim)"
-    elif args.gates == "wf_relaxed":
-        banner = "WF_RELAXED (loose multiplicity, hard stab9y + block-consistency)"
     elif args.gates == "ensemble":
         banner = "ENSEMBLE (thresholds for library/ensemble members, NOT standalone deployables)"
+    elif args.gates == "strong":
+        banner = ("STRONG (hard: t>=2 + FDR q<=0.15 + roll>=0.6 + stab9y fit-years + "
+                  "HLZ + autocorr + sign-agreement)")
     else:
         banner = "RESEARCH_RELAXED — exploration thresholds, NOT the report-literal gates"
     lines = [f"# Stage 2 report: exp_{args.exp}", "",
@@ -747,12 +676,7 @@ def main() -> None:
              f"по m={n_trials_dsr} программам [П-9/П-11] + IC-stability без годового "
              f"компонента [П-11] + stab9y>={args.full_span_year_frac} жёстко [П-6])",
              f"- диагностика, из конъюнкции выведено (П-9): DSR>={args.dsr_gate}, "
-             f"autocorr>={args.autocorr_gate}, ICIR-tripwire, "
-             f"fit-calmar>{args.fit_calmar_min}, worst_block_mdd (П-10), ADF",
-             f"- block-consistency (Task 5, hard under "
-             f"{'wf_relaxed + --block-consistency' if args.block_consistency else 'wf_relaxed only'}): "
-             f"block_pos_frac>={pool.ALPHA_BLOCK_POS_MIN}; worst_block_mdd диагностика "
-             f"(П-10); test window {tzwf.MINITEST} bars, step {tzwf.STEP}",
+             f"autocorr>={args.autocorr_gate}, ADF",
              f"- book: {book}; окно допуска {val_dates[0].date()}..{val_dates[-1].date()} "
              f"(один статистический отбор; гонки комбайнера нет, П-7/П-21)",
              f"- candidates: {len(rows)}; programs tried (m для DSR/FDR): {n_trials_dsr}; "
@@ -763,35 +687,23 @@ def main() -> None:
              f"по доходностям книги (поле отчёта, П-12): {pool_pbo_returns:.3f}",
              f"- mode: {mode}; admitted: {len(admitted)}", "",]
     if book_layer != "tz":
-        # index 5, not 4: Task 5 inserted a fixed block-consistency bullet ahead of
-        # "book: ..." (now at index 4), shifting every later fixed line down by one.
-        lines.insert(5, f"- stage2 V1 book layer: {book_layer} (top-k/drop-1 one-pass "
+        lines.insert(4, f"- stage2 V1 book layer: {book_layer} (top-k/drop-1 one-pass "
                         f"simulator; audit 2026-07-17 item 1)")
     lines += [
-             f"| id | leak | t_NW(v1) | знак | top-uni | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | wf_blocks | {crit}(v1) | admissible |",
-             "|----|------|----------|------|---------|---------|------|--------|---------|----------|-------|-----------|------------|------------|"]
+             f"| id | leak | t_NW(v1) | знак | top-uni | fit_cal | stab | stab9y | DSR(v1) | autocorr | style | {crit}(v1) | admissible |",
+             "|----|------|----------|------|---------|---------|------|--------|---------|----------|-------|------------|------------|"]
     for fid, r in sorted(rows.items(),
                          key=lambda kv: abs(kv[1].get("ic_tstat_nw", 0.0)), reverse=True):
         if r.get("error"):
-            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | | | | | | no |")
+            lines.append(f"| {fid[:8]} | ERR | {r['error'][:60]} | | | | | | | | | | no |")
             continue
         style_flags = [k.replace("style_overlap_", "") for k, v in r.items()
                        if k.startswith("style_overlap_") and v]
         fit_cell = f"{r['calmar_fit']:+.2f}" if np.isfinite(r.get("calmar_fit", float("nan"))) else "n/a"
-        if not r.get("fit_consistency_pass"):
-            fit_cell += " FAIL"
         yf = r.get("ic_year_sign_frac_full", float("nan"))
         stab9 = f"{yf:.2f}" if np.isfinite(yf) else "n/a"
         if not r.get("stability_full_pass"):
             stab9 += "!"
-        bpf = r.get("block_pos_frac", float("nan"))
-        wbm = r.get("worst_block_mdd", float("nan"))
-        try:
-            blocks_cell = f"{float(bpf):.2f}/{float(wbm):.2f}"
-        except (TypeError, ValueError):
-            blocks_cell = "n/a"
-        if not r.get("block_consistency_pass"):
-            blocks_cell += "!"
         # П-20: знак фактора и торгуемый хвост рядом с t; восклицательный знак означает,
         # что знак полного RankIC и знак квантильного разброса разошлись, то есть
         # ранжирование работает вне торгуемой зоны.
@@ -805,11 +717,11 @@ def main() -> None:
             f"{sign_cell} | {tail_cell} | "
             f"{fit_cell} | "
             f"{'ok' if r.get('stability_pass') else 'no'} | {stab9} | {r['deflated_sharpe']:.2f} | "
-            f"{r['rank_autocorr']:.3f} | {','.join(style_flags) or '-'} | {blocks_cell} | "
+            f"{r['rank_autocorr']:.3f} | {','.join(style_flags) or '-'} | "
             f"{r['criterion_val']:+.3f} | {'YES' if fid in admitted else 'no'} |")
-    (out_dir / "stage2_report.md").write_text("\n".join(lines) + "\n")
+    (out_dir / f"{report_stem}.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines[:14]))
-    print(f"\nwrote {out_dir}/stage2_report.json and .md; admitted {len(admitted)} factors")
+    print(f"\nwrote {out_dir}/{report_stem}.json and .md; admitted {len(admitted)} factors")
 
 
 if __name__ == "__main__":
