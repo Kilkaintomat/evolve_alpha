@@ -43,6 +43,7 @@ ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 ## Как устроено
 
 ```mermaid
+%%{init: {"flowchart": {"padding": 34, "wrappingWidth": 420, "nodeSpacing": 70, "rankSpacing": 55}}}%%
 flowchart TD
     P["build_panel.py, панель данных"] -->|data/panel| B["run_alpha.sh, эволюция"]
     B -->|redis| X["build_experiment.py, архив"]
