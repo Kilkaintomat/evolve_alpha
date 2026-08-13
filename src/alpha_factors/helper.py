@@ -181,3 +181,18 @@ def SIGN(x):
 def LOG(x):
     """Natural log; non-positive inputs map to NaN."""
     return np.log(x.where(x > 0))
+
+
+# --- seed-pool statistical ops -------------------------------------------------------
+# Candidates import these via `from helper import ...`, the canonical path the task
+# description documents. The import below must resolve in both worlds: inside the
+# candidate sandbox (sys.path = the contract dir, which embeds seed_pools/ops.py) and
+# in the source tree (PYTHONPATH=src resolves src/seed_pools). build_run_contract.py
+# copies this file byte-identical and verifies sha256, so the block lives here, not in
+# the builder.
+from seed_pools.ops import (COVARIANCE, SIGNEDPOWER, PRODUCT, SLOPE_T, RSQUARE_T,
+                            RESI_T, QUANTILE, GREATER, LESS, IMAX, IMIN, SMA_CN,
+                            WMA_CN, COUNT, SUMIF, HIGHDAY, LOWDAY, REGRESI)
+__all__ += ["COVARIANCE", "SIGNEDPOWER", "PRODUCT", "SLOPE_T", "RSQUARE_T",
+            "RESI_T", "QUANTILE", "GREATER", "LESS", "IMAX", "IMIN", "SMA_CN",
+            "WMA_CN", "COUNT", "SUMIF", "HIGHDAY", "LOWDAY", "REGRESI"]

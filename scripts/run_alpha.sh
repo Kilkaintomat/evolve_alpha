@@ -10,8 +10,9 @@
 #
 # Что делает внутри сессии:
 #   1. build_run_contract.py собирает src/alpha_factors_run/<name> из src/alpha_factors и
-#      пула альфа-факторов (контракт на прогон: ре-экспорт пуловых операторов в helper.py, sha256
-#      проверка копий validate.py/context.py);
+#      пула альфа-факторов (контракт на прогон: helper.py/validate.py/context.py копируются
+#      байт-в-байт с проверкой sha256, ре-экспорт пуловых операторов живёт в самом
+#      src/alpha_factors/helper.py с 2026-08-13);
 #   2. поднимает отдельный redis на свободном порту 6400..6499 в .redis_runtime_<name>;
 #   3. запускает src/gigaevo_core/run.py и ждёт его PID (без опроса pgrep);
 #   4. вызывает scripts/postrun_alpha.sh: архив, гейты, комбайнер, отбор, графики.
