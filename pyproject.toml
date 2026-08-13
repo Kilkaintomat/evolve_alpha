@@ -1,3 +1,7 @@
+# Диапазоны версий для резолвера uv (dev-установка: uv sync). Для побитового
+# воспроизведения расчётов ставить НЕ отсюда, а точным срезом:
+#     uv pip install -r requirements.lock.txt
+# (см. README «Установка» и launch_instructions.pdf).
 [project]
 name = "evolve-alpha"
 version = "0.1.0"
@@ -13,6 +17,9 @@ dependencies = [
     "scipy>=1.11",
     "openpyxl>=3.1",
     "pyarrow>=13.0",
+    # scripts/fetch_ohlcv.py, fetch_sector.py, fetch_dividends_backfill.py и другие
+    # клиенты MOEX ISS импортируют напрямую; раньше приезжал только транзитивно
+    "requests>=2.31",
 
     # Plotting
     "matplotlib>=3.7",
