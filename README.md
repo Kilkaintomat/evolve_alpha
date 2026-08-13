@@ -43,14 +43,14 @@ ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 ## Как устроено
 
 ```mermaid
-flowchart LR
-    P["make panel<br>панель данных data/panel"] --> B["run_alpha.sh<br>эволюция (LLM + MAP-Elites)"]
+flowchart TD
+    P["make panel<br>панель данных data/panel"] --> B["run_alpha.sh<br>эволюция<br>LLM + MAP-Elites"]
     B --> X["build_experiment<br>архив all_elites/"]
-    B --> F["plots/<br>графики хода эволюции"]
-    X --> C["stage2<br>статистические гейты"]
-    C --> D["stage3<br>комбинация champion/"]
-    C --> S["export_selected<br>досье selected/"]
-    S --> E["backtest.py<br>книга b2, k=3 / n_drop=2"]
+    B --> F["plots/<br>графики эволюции"]
+    X --> C["run_stage2.py<br>статистические гейты"]
+    C --> D["run_stage3.py<br>комбинация champion/"]
+    C --> S["export_selected.py<br>досье selected/"]
+    S --> E["backtest.py<br>книга b2<br>k=3, n_drop=2"]
 ```
 
 Кандидат это детерминированная функция `entrypoint(panel) -> factor[begin, secid]` без
