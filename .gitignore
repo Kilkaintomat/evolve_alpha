@@ -154,3 +154,11 @@ docs/report_src3/*.log
 
 # файл блокировки выбора порта redis (scripts/run_alpha.sh)
 .redis_port.lock
+
+# 2026-08-13: публикуем experiments и data целиком (правила ниже перекрывают
+# все исключения выше; runtime-каталоги outputs/, .redis_runtime*/ остаются вне git)
+!experiments/**
+experiments/**/__pycache__/
+experiments/**/.nfs*
+!data/**
+data/panel_backup_*/

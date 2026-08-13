@@ -1,0 +1,53 @@
+--- parent/0cdffd80.py
++++ child/286de1bf.py
+@@ -1,31 +1,30 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, TS_MAX, TS_MIN, TS_CORR, EMA
++from helper import RANK, TS_MEAN, TS_MAX, TS_MIN, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract panel data
+-    c = panel["close"].unstack("secid")
+-    h = panel["high"].unstack("secid")
+-    lo = panel["low"].unstack("secid")
+-    v = panel["volume"].unstack("secid")
++    # Extract panel series
++    c = panel['adj_close'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    lo = panel['low'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     
+-    # Calculate abnormal volume: current volume relative to 60-day trend
+-    # This captures sudden institutional flow shocks rather than absolute scale
+-    v_ema = EMA(v, 60)
+-    abnormal_v = v / v_ema.replace(0.0, np.nan)
++    # 1. Normalize volume with 20-day mean to identify relative vs absolute size
++    # This stabilizes the volume component and provides a more consistent cross-sectional rank
++    rel_v = v / TS_MEAN(v, 20).replace(0.0, np.nan)
+     
+-    # Calculate 12-day price channel normalization to bound inputs
+-    rng = (TS_MAX(h, 12) - TS_MIN(lo, 12)).replace(0.0, np.nan)
+-    pos = (c - TS_MIN(lo, 12)) / rng
++    # 2. Estimate high/low spread as a proxy for Corwin-Schultz liquidity
++    # This captures the microstructure noise that often precedes reversals
++    spread = (h / lo) - 1.0
+     
+-    # Calculate raw signal: negative correlation between price-channel position and liquidity shock
+-    # 6-day window to remain responsive to short-term microstructure shifts
+-    raw_signal = -1.0 * TS_CORR(RANK(pos), RANK(abnormal_v), 6)
++    # 3. Create a composite signal of relative volume-price interaction
++    # Using logs for volume ranks acts as a natural compressor for extreme turnover days
++    raw_signal = RANK(np.log(rel_v + 1.0)) * RANK(-1.0 * spread)
+     
+-    # Apply EMA decay to the resulting cross-sectional ranks
+-    # This smooths the signal, reducing style_max_corr and minimizing turnover penalties
+-    # EMA is used to give more weight to recent days while preserving history
+-    final_factor = EMA(raw_signal, 20)
++    # 4. Use DECAYLINEAR as an informative horizon smoother
++    # 20 bars strikes a balance between decay and persistence to minimize excessive churn
++    # This directly addresses the high turnover regularizer identified in the parent
++    final_output = DECAYLINEAR(raw_signal, 20)
+     
+-    return final_factor+    return final_output

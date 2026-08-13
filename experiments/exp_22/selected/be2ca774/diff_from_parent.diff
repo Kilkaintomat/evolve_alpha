@@ -1,0 +1,47 @@
+--- parent/188b2ee3.py
++++ child/be2ca774.py
+@@ -1,25 +1,30 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import EMA, SHIFT, ZSCORE
++from helper import EMA, SHIFT, ZSCORE, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking data for cross-sectional operations
+-    c = panel['adj_close'].unstack('secid')
+-    val = panel['value'].unstack('secid').replace(0, 1e-6) # Ensure no division by zero
++    # Unstack data for cross-sectional processing
++    # adj_close is preferred for return calculations; value for liquidity adjustment
++    close = panel['adj_close'].unstack('secid')
++    val = panel['value'].unstack('secid').replace(0, 1e-6)
+     ret = panel['ret'].unstack('secid')
+     
+-    # Calculate raw momentum over a 10-day window
+-    # Momentum is scaled by trading value to adjust for liquidity (price impact proxy)
+-    mom = (c - SHIFT(c, 10)) / val
++    # Path Quality: 20-day liquidity-adjusted momentum
++    # Dividng by value acts as a proxy for Amihud illiquidity impact 
++    # to capture microstructure-sensitive trends.
++    mom = (close - SHIFT(close, 20)) / val
+     
+-    # Normalize the factor cross-sectionally to handle outliers and regime changes
+-    # ZSCORE improves the robustness of the rank-based fitness metric
++    # Normalize the cross-section to remove cross-sectional outliers.
+     norm_mom = ZSCORE(mom)
+     
+-    # Apply exponential moving average to smooth the signal and reduce turnover
+-    # Decay of 0.9 preserves a memory of the previous signal while updating for new information
+-    smoothed_factor = EMA(norm_mom, 5)
++    # Volatility Scaling: scale signal by its rolling 20-period volatility.
++    # This addresses the regime-dependency of the strategy (Martin ratio improvement).
++    vol = TS_STD(ret, 20).replace(0.0, 1e-6)
++    scaled_mom = norm_mom / vol
+     
+-    # Final cross-sectional ranking ensures we focus on relative performance
+-    # Returning the final wide factor (begin x secid)
++    # Smoothing: 20-day EMA to increase signal persistence and decrease turnover.
++    # High autocorrelation (>0.9) targets lower transaction costs.
++    smoothed_factor = EMA(scaled_mom, 20)
++    
++    # Return the wide cross-sectional factor (begin x secid).
+     return smoothed_factor

@@ -1,0 +1,72 @@
+--- parent/d74874ac.py
++++ child/98d0ab08.py
+@@ -1,50 +1,36 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN
++from helper import RANK, EMA, TS_STD, REGBETA, DECAYLINEAR, ZSCORE, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unpack primitives and unstack for cross-sectional processing
+-    # Unstacking ensures alignment across all assets
++    # Extract panel data for cross-sectional processing
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    vol = panel['value'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+ 
+-    # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
+-    # Increased to 60d EMA to smooth noise and reduce turnover
+-    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 60))
++    # 1. Residual trend: 120d decay window for structural persistence
++    beta = REGBETA(ret, mkt_ret, 252).shift(1)
++    res_ret = ret - beta * mkt_ret
++    trend = DECAYLINEAR(res_ret, 120)
+ 
+-    # 2. Dynamic Volatility: Parkinson range stability
+-    # Normalized by 126d baseline to capture regime-based volatility cycles
++    # 2. Microstructure: Fast intraday reversal (10d EMA) to capture friction
++    intraday_rev = -RANK(EMA((c / o) - 1.0, 10))
++
++    # 3. Relative Volume: Capture liquidity shocks (abnormal volume)
++    rel_vol = RANK(v / TS_MEAN(v, 60).replace(0, 1e-9))
++
++    # 4. Parkinson Volatility Filter: Robust rank-based dampening of signal in high-vol regimes
+     park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_term = EMA(park, 60) / (EMA(park, 126) + 1e-9)
++    vol_dampener = 1.0 - RANK(EMA(park, 60))
+ 
+-    # 3. Residual Trend: Beta-neutral momentum using 126-day window
+-    # Longer lookback promotes rank stability and reduces turnover
+-    beta = REGBETA(ret, mkt_ret, 126).shift(1)
+-    res_ret = ret - beta * mkt_ret
+-    trend = RANK(EMA(res_ret, 126) / (TS_STD(res_ret, 126) + 1e-9))
++    # 5. Composite Construction: Balance trend, mean-reversion, and liquidity/volatility drivers
++    # Weights balanced to manage turnover and signal quality
++    raw_signal = (0.4 * RANK(trend) + 0.3 * intraday_rev + 0.3 * rel_vol) * vol_dampener
+ 
+-    # 4. Overnight Gap signal
+-    # Captures idiosyncratic overnight sentiment as an orthogonal alpha source
+-    gap = (o / c.shift(1)) - 1.0
+-    gap_signal = RANK(EMA(gap, 40))
+-
+-    # 5. Amihud Liquidity-Divergence: Identifying price impact per unit volume
+-    # Using 60d mean as baseline to identify microstructure anomalies
+-    amihud = (ret.abs() / vol.replace(0, 1e-9))
+-    amihud_diverg = RANK(amihud - TS_MEAN(amihud, 60))
+-
+-    # 6. Composite Signal construction
+-    # Weights adjusted to reduce momentum style correlation (lower trend weight)
+-    # and increase microstructure alpha contribution (cs_spread, amihud_diverg)
+-    raw_signal = (0.25 * trend + 0.25 * gap_signal - 0.25 * cs_spread - 0.25 * amihud_diverg) / (vol_term.pow(0.5) + 1e-9)
+-
+-    # 7. Final ranking provides cross-sectional factor
+-    # Cross-sectional rank ensures uniform signal distribution
++    # Final ranking for uniform cross-sectional distribution
+     return RANK(raw_signal)

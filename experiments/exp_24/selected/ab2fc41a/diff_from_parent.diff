@@ -1,0 +1,67 @@
+--- parent/b5d31997.py
++++ child/ab2fc41a.py
+@@ -1,10 +1,10 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, EMA, REGBETA
++from helper import RANK, ZSCORE, EMA, REGBETA, DECAYLINEAR, TS_CORR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core inputs to wide format
++    # Unstack core inputs to wide format (begin x secid)
+     c = panel['adj_close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     prev_c = c.shift(1)
+@@ -15,30 +15,34 @@
+     lo = panel['low'].unstack('secid')
+ 
+     # 1. Microstructure: Normalized VWAP divergence
+-    # ZSCORE prevents outlier dominance
+-    pressure = ZSCORE((c - vw) / (c + 1e-9))
++    # RANK ensures cross-sectional stability across regimes
++    pressure = RANK((c - vw) / (c + 1e-9))
+ 
+-    # 2. Overnight Alpha: Using log-gap return magnitude
+-    # ZSCORE makes gap magnitudes cross-sectionally comparable
+-    gap = ZSCORE(np.log(o / (prev_c + 1e-9)))
++    # 2. Overnight Alpha: Log-gap captured as rank anomaly
++    gap = RANK(np.log(o / (prev_c + 1e-9)))
+ 
+     # 3. Idiosyncratic Alpha: Beta-neutral residual return
+-    # Shortened beta estimation window to 30 days for faster regime adaptation
+-    beta = REGBETA(ret, mkt, 30)
+-    res_ret = ZSCORE(ret - beta.shift(1) * mkt)
++    # 60-day window for more stable beta estimation and reduced turnover
++    beta = REGBETA(ret, mkt, 60)
++    res_ret = RANK(ret - beta.shift(1) * mkt)
+ 
+-    # 4. Dynamic Volatility Regime: 10-day Parkinson dampener
+-    # Faster window to react to market shocks
+-    p_vol = (np.log(h / (lo + 1e-9))**2).rolling(10, min_periods=5).mean()
++    # 4. Lead-Lag Alpha: Cross-sectional sensitivity to market move
++    # Measures stock return correlation with lagged market return
++    lead_lag = RANK(TS_CORR(ret, mkt.shift(1), 20))
++
++    # 5. Dynamic Volatility Regime: 20-day range-based dampener
++    # Parkinson volatility scaled by 60d mean to normalize against long-term regime
++    p_vol = (np.log(h / (lo + 1e-9))**2).rolling(20, min_periods=5).mean()
+     vol_dampener = p_vol / (p_vol.rolling(60, min_periods=20).mean() + 1e-6)
+ 
+-    # 5. Alpha Assembly: Weighted combination with regime conditioning
+-    raw_signal = (0.5 * res_ret + 0.25 * pressure + 0.25 * gap)
++    # 6. Alpha Assembly: Weighted combination of independent components
++    # Equal weighting of rank-normalized signals for robustness
++    raw_signal = (0.3 * res_ret + 0.3 * pressure + 0.2 * gap + 0.2 * lead_lag)
+     scaled_signal = raw_signal / (vol_dampener + 0.5)
+ 
+-    # 6. Smoothing: 40-day EMA to balance turnover and responsiveness
+-    # Reduced window from 80 to 40 to enhance information horizon
+-    smoothed = EMA(scaled_signal, 40)
++    # 7. Smoothing: DECAYLINEAR provides faster reaction to recent information than simple EMA
++    # Window of 60 days provides a balance between persistence and turnover
++    smoothed = DECAYLINEAR(scaled_signal, 60)
+ 
+-    # Final cross-sectional rank for long-only book participation
++    # Final cross-sectional rank for long-only participation
+     return RANK(smoothed)

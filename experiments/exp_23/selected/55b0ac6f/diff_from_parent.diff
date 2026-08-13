@@ -1,0 +1,80 @@
+--- parent/573b613d.py
++++ child/55b0ac6f.py
+@@ -1,10 +1,10 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA, TS_MAX
++from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract panel data for calculation
++    # Unstack base data for cross-sectional processing
+     close = panel['close'].unstack('secid')
+     open_p = panel['open'].unstack('secid')
+     high = panel['high'].unstack('secid')
+@@ -12,42 +12,37 @@
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+ 
+-    # 1. Microstructure: Intraday price pressure (VWAP vs Close)
+-    # Captures intraday exhaustion/pressure variations
+-    price_pressure = (vwap - close) / (close + 1e-9)
+-    
+-    # 2. Gap Alpha: Normalized daily overnight/intraday decomposition
++    # 1. Gap Alpha: Normalized to prevent outlier dominance
+     overnight_ret = (open_p / (close.shift(1) + 1e-9)) - 1.0
+     intraday_ret = (close / (open_p + 1e-9)) - 1.0
+     gap_alpha = ZSCORE(overnight_ret - intraday_ret)
+ 
+-    # 3. Residual Momentum with liquidity scaling
+-    # Beta-neutralizing returns over a 60-day window
++    # 2. Corwin-Schultz style microstructure friction proxy
++    spread_proxy = EMA(np.log(np.maximum(high / (low + 1e-9), 1.0001)), 20)
++
++    # 3. Multi-horizon momentum: Residual 60-day + 5-day reversal
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    momentum = DECAYLINEAR(resid_ret, 60)
++    mom_60 = DECAYLINEAR(resid_ret, 60)
++    rev_5 = -DECAYLINEAR(ret, 5)
+ 
+-    # 4. Long-term mean reversion component
+-    # Capture distance to 252-day high for stylistic diversity
+-    long_term_rev = close / TS_MAX(high, 252) - 1.0
++    # 4. Amihud Liquidity Gate: Softer threshold to improve coverage
++    amihud = (ret.abs() / (val + 1e-9))
++    amihud_rel = EMA(amihud / amihud.rolling(60).mean().fillna(method='ffill'), 10)
++    liq_gate = 1.0 / (1.0 + np.exp(8.0 * (amihud_rel - 1.0))) 
+ 
+-    # 5. Dynamic Liquidity Gate: Rank-based filtering
+-    # Smoothed Amihud metric to prevent regime-gating chattering
+-    amihud = (ret.abs() / (val + 1e-9))
+-    amihud_rel = EMA(amihud / amihud.rolling(60).mean().fillna(method='ffill'), 20)
+-    liq_gate = 1.0 - RANK(amihud_rel)
++    # 5. Regime adjustment using Parkinson volatility
++    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
++    vol_proxy = DECAYLINEAR(parkinson, 60)
++    turnover_weight = RANK(val.rolling(20).mean())
++    z_reg = ZSCORE(vol_proxy * turnover_weight).clip(0, None)
++    regime_gate = 1.0 / (1.0 + (z_reg ** 1.5))
+ 
+-    # 6. Regime adjustment using Parkinson volatility
+-    # Smoothed by EMA to prioritize stable regime transitions
+-    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
+-    vol_proxy = EMA(DECAYLINEAR(parkinson, 60), 20)
+-    regime_gate = 1.0 / (1.0 + ZSCORE(vol_proxy * RANK(val.rolling(60).mean())).clip(0, None))
++    # 6. Combined Signal with component-wise damping
++    # Apply regime gating individually to ensure signal stability
++    mom_signal = (RANK(mom_60) + 0.5 * RANK(rev_5)) * liq_gate * regime_gate
++    raw_signal = mom_signal - 0.25 * RANK(spread_proxy) + 0.15 * gap_alpha
+ 
+-    # 7. Combined Signal calculation
+-    # Weights optimized for diversity and information horizon
+-    raw_signal = (RANK(momentum) * liq_gate) + (0.3 * gap_alpha) + (0.2 * RANK(price_pressure)) + (0.2 * RANK(long_term_rev))
+-
+-    # 8. Final smoothing: EMA window 12 balances responsiveness and turnover constraint
+-    return RANK(EMA(raw_signal * regime_gate, 12))+    # 7. Final smoothing: Window 10 balances signal decay and turnover costs
++    return RANK(EMA(raw_signal, 10))

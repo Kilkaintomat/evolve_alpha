@@ -1,0 +1,74 @@
+--- parent/f682febc.py
++++ child/a61cf713.py
+@@ -1,44 +1,44 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, EMA, TS_MEAN, TS_STD, DECAYLINEAR
++from helper import RANK, ZSCORE, EMA, DECAYLINEAR, TS_MEAN, TS_STD, TS_CORR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack core market primitives for calculation
+     close = panel['close'].unstack('secid')
+-    open_p = panel['open'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid') # Contextual macro data
+ 
+-    # 1. Intraday vs Overnight decomposition
+-    # Capture different behavioral responses to news vs session-long momentum
+-    # Use asymmetric weighting to capture overnight news diffusion (0.6 vs 0.4)
+-    overnight = np.log(open_p / close.shift(1).clip(1e-9, None))
+-    intraday = np.log(close / open_p.clip(1e-9, None))
+-    
+-    # 2. Trend Momentum: 20-day decay-weighted vol-adjusted return
+-    # Standardized trend persistence to measure institutional accumulation
+-    vol_adj_ret = ret / (TS_STD(ret, 20) + 1e-9)
+-    trend = DECAYLINEAR(vol_adj_ret, 20)
++    # 1. Trend Momentum: 60-day decay-weighted vol-adjusted return
++    vol_adj_ret = ret / (TS_STD(ret, 60) + 1e-9)
++    trend = DECAYLINEAR(vol_adj_ret, 60)
+ 
+-    # 3. Microstructure: Parkinson-Vol scale
+-    # Identify periods of intraday exhaustion or stress using range volatility
+-    parkinson = (np.log(high) - np.log(low)).pow(2).rolling(60).mean().pow(0.5)
+-    vol_gate = 1.0 / (1.0 + RANK(parkinson))
+-
+-    # 4. Liquidity: Amihud shock
+-    # Measure liquidity risk to better manage the beta-neutral book short leg
++    # 2. Amihud Liquidity Shock
+     amihud = ret.abs() / (turnover + 1e-9)
+     liq_shock = -(amihud / (TS_MEAN(amihud, 60) + 1e-9))
+ 
+-    # 5. Synthesis: Blended Alpha
+-    # Combine components with ZSCORE to ensure balanced weightings
+-    # Apply asymmetric weighting to overnight/intraday return components (0.6/0.4)
+-    raw_signal = (0.3 * ZSCORE(trend) + 0.3 * ZSCORE(overnight) - 0.2 * ZSCORE(intraday) + 0.2 * ZSCORE(liq_shock)) * vol_gate
++    # 3. Microstructure: Intraday VWAP pressure
++    pressure = -((close / (vwap + 1e-9)) - 1.0)
+ 
+-    # 6. Smoothing: EMA(10) to improve signal agility vs turnover penalty
+-    # Reducing window from 20 to 10 to capture faster microstructure opportunities
+-    return RANK(EMA(raw_signal, 10))+    # 4. Regime-Switching Gate: USDRUB trend influence
++    # Use the 60-day trend of USDRUB to dynamically bias the factor interaction
++    usd_trend = (usdrub / usdrub.shift(60)) - 1.0
++    regime_gate = RANK(usd_trend)
++
++    # 5. Volatility Gate: Adaptive 20-day Parkinson range
++    parkinson = (np.log(high) - np.log(low)).pow(2).rolling(20).mean().pow(0.5)
++    vol_gate = 1.0 / (1.0 + RANK(parkinson))
++
++    # 6. Dynamic Synthesis: Combine signals with regime-aware adaptive scaling
++    # Use the regime gate to tilt the importance of trend vs microstructure components
++    base_signal = (0.3 * ZSCORE(trend) + 0.4 * ZSCORE(liq_shock) + 0.3 * ZSCORE(pressure))
++    raw_signal = base_signal * (1.0 + 0.5 * regime_gate) * vol_gate
++
++    # 7. Smoothing: 5-day EMA to balance responsiveness and signal turnover
++    # Shorter window improves recency, which is critical for Martin_recency and ICIR
++    return RANK(EMA(raw_signal, 5))

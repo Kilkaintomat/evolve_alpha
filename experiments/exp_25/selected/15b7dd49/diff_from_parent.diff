@@ -1,0 +1,48 @@
+--- parent/e2d4d08a.py
++++ child/15b7dd49.py
+@@ -1,26 +1,31 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, ZSCORE
++from helper import RANK, ZSCORE, TS_MEAN, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstacking primitives for cross-sectional operations
+     close = panel['close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    value = panel['value'].unstack('secid')
+     
+-    # Intraday microstructure pressure: divergence from the volume-weighted average
+-    # This captures short-term mean-reversion or momentum in execution flow
+-    pressure = (close / vwap) - 1.0
++    # 1. Amihud Illiquidity Proxy: captures price impact per unit of ruble turnover
++    # A higher value indicates lower liquidity and potentially higher risk premia
++    amihud = np.abs(ret) / (value + 1e-9)
+     
+-    # Normalize pressure by rolling volatility to ensure signal stability in different regimes
+-    # 20-day window provides a robust baseline for recent volatility
+-    vol = TS_STD(pressure, 20)
+-    norm_pressure = pressure / (vol + 1e-9)
++    # 2. Smooth the illiquidity metric over 20 days to filter out idiosyncratic spikes
++    # Rolling mean provides a stable baseline for liquidity-risk assessment
++    smooth_amihud = TS_MEAN(amihud, 20)
+     
+-    # Apply EMA smoothing to the signal to filter out high-frequency noise
+-    # This directly addresses the excessive turnover identified in the lineage
+-    smoothed_signal = EMA(norm_pressure, 10)
++    # 3. Incorporate price relative to 20-day mean to capture mean-reversion
++    # This balances liquidity risk with short-term price exhaustion signals
++    price_dev = (close / TS_MEAN(close, 20)) - 1.0
+     
+-    # Final cross-sectional ranking defines the long-only strategy
+-    # ZSCORE ensures stable input distribution for the ranking engine
+-    return RANK(ZSCORE(smoothed_signal))+    # 4. Construct composite signal: liquidity-risk adjusted price momentum
++    # We subtract normalized illiquidity from the trend to favor liquid, trending names
++    # and filter out illiquid stocks that may be prone to excessive slippage costs
++    raw_signal = price_dev - ZSCORE(smooth_amihud)
++    
++    # 5. Final RANK cross-sectional transformation for a clean, stable book
++    # ZSCORE normalization is applied beforehand to maintain cross-sectional dispersion
++    return RANK(ZSCORE(raw_signal))

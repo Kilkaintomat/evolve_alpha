@@ -1,0 +1,66 @@
+--- parent/1701fb9a.py
++++ child/eaca05aa.py
+@@ -7,43 +7,45 @@
+     # Unstack base data for cross-sectional processing
+     close = panel['close'].unstack('secid')
+     open_p = panel['open'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+ 
+-    # 1. Overnight and Intraday Gap decomposition for mean-reversion
+-    # Normalize gap_alpha with ZSCORE to prevent outliers from dominating the signal
++    # 1. Gap Alpha: Standardized cross-sectional ZSCORE to stabilize contribution
+     overnight_ret = (open_p / (close.shift(1) + 1e-9)) - 1.0
+     intraday_ret = (close / (open_p + 1e-9)) - 1.0
+     gap_alpha = ZSCORE(overnight_ret - intraday_ret)
+ 
+-    # 2. Corwin-Schultz spread proxy for microstructure cost estimation
+-    spread_proxy = EMA(np.log(np.maximum(high / (low + 1e-9), 1.0001)), 20)
++    # 2. Institutional pressure: Price-VWAP imbalance, normalized by volume rank
++    rel_vol = val / val.rolling(20).mean().fillna(method='ffill')
++    price_imb = (close / (vwap + 1e-9) - 1.0) * RANK(rel_vol)
+ 
+-    # 3. Residual Momentum with liquidity-beta interaction
++    # 3. Residual Momentum: Reactive 20/40 blend to capture recent trends
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    momentum = DECAYLINEAR(resid_ret, 60)
+-    
+-    # Liquidity-beta coupling: correlation between stock return and market-wide liquidity
+-    liq_beta = REGBETA(ret, val.sum(axis=1), 60)
+-    momentum = momentum * (1.0 - 0.2 * RANK(liq_beta))
++    momentum = 0.5 * DECAYLINEAR(resid_ret, 20) + 0.5 * DECAYLINEAR(resid_ret, 40)
+ 
+-    # 4. Continuous Amihud Liquidity Gate
++    # 4. Microstructure: Corwin-Schultz spread estimator as a quantile penalty
++    hl_ratio = np.log((high / (low + 1e-6)).clip(1.0, 2.0))
++    spread_est = RANK(np.sqrt(hl_ratio * hl_ratio.shift(1)))
++
++    # 5. Non-linear Liquidity Interaction: Amihud sigmoid conditioning
+     amihud = (ret.abs() / (val + 1e-9))
+     amihud_rel = amihud / amihud.rolling(60).mean().fillna(method='ffill')
+-    liq_gate = 1.0 / (1.0 + np.exp(10.0 * (amihud_rel - 1.0)))
++    liquidity_gate = 1.0 / (1.0 + np.exp(10 * (amihud_rel - 1.0)))
+ 
+-    # 5. Combined Signal with microstructure and liquidity gating
+-    raw_signal = (RANK(momentum) * liq_gate) - 0.2 * RANK(spread_proxy) + 0.2 * gap_alpha
++    # 6. Combined signal construction with liquidity/spread penalty
++    # Use rank-based components to ensure cross-sectional stability
++    raw_signal = (RANK(momentum) * liquidity_gate) - 0.2 * RANK(price_imb) + 0.2 * gap_alpha - 0.1 * spread_est
+ 
+-    # 6. Turnover-weighted Parkinson Regime adjustment
++    # 7. Multiplicative Regime gating: Parkinson proxy to adjust for high-volatility environments
++    # Multiplicative effect ensures signal intensity collapses during extreme volatility
+     parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
+     vol_proxy = DECAYLINEAR(parkinson, 60)
+-    turnover_weight = RANK(val.rolling(20).mean())
+-    regime_gate = 1.0 / (1.0 + ZSCORE(vol_proxy * turnover_weight).clip(0, None))
++    regime_gate = 1.0 / (1.0 + ZSCORE(vol_proxy).clip(0, None))
+ 
+-    # 7. Final smoothing with increased window (12) to stabilize turnover and improve RankICIR
+-    return RANK(EMA(raw_signal * regime_gate, 12))+    # 8. Final scaling: Increased EMA to 20 bars to reduce churn and improve turnover-adjusted fitness
++    return RANK(EMA(raw_signal * regime_gate, 20))

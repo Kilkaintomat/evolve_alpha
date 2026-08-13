@@ -1,0 +1,63 @@
+--- parent/8b4c3c51.py
++++ child/988e53aa.py
+@@ -1,7 +1,7 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import ZSCORE, RANK, EMA, TS_STD, TS_MEAN
++from helper import ZSCORE, RANK, EMA, TS_STD, TS_MEAN, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstacking primitives for daily calculations
+@@ -9,27 +9,34 @@
+     open_p = panel['open'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     value = panel['value'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
+     
+-    # 1. Price Pressure: Intraday trend strength
+-    # Using return directionality captures intraday conviction
+-    price_pressure = (close / open_p) - 1
++    # 1. Microstructure: Parkinson Range Volatility
++    # Captured as (ln(H/L))^2, normalized for daily dispersion 
++    parkinson = (np.log(high / low) ** 2) / (4 * np.log(2))
++    vol_adj = TS_MEAN(parkinson, 20).pow(0.5) + 1e-6
+ 
+-    # 2. Liquidity Adjustment: Amihud ratio (abs(ret) / value)
+-    # Captures significant price impacts per ruble of turnover
+-    amihud = (ret.abs()) / (value + 1e6)
+-    liquidity_shock = 1.0 / (amihud.rolling(20).mean() + 1e-9)
++    # 2. Liquidity: Amihud Ratio
++    # Captures price impact per unit of ruble turnover. Rank-based to avoid outliers.
++    amihud = RANK((ret.abs()) / (value + 1e6))
++    
++    # 3. Alpha Components
++    # Overnight Gap relative to recent Parkinson volatility
++    gap = (open_p / SHIFT(close, 1)) - 1
++    gap_signal = gap / vol_adj
++    
++    # Price Pressure (Close vs Open) normalized by volatility
++    price_pressure = ((close / open_p) - 1) / vol_adj
+ 
+-    # 3. Path Quality: Trailing return-to-volatility
+-    # Favors consistent trends over volatile noise
+-    trend_quality = TS_MEAN(ret, 126) / (TS_STD(ret, 126) + 1e-9)
++    # 4. Composite Alpha with Liquidity Penalty
++    # Combining pressure and gap, attenuated by liquidity rank
++    # Higher amihud rank (less liquid) reduces signal weight
++    raw_signal = (gap_signal + price_pressure) * (1.0 - amihud * 0.5)
+ 
+-    # 4. Composite Alpha Construction
+-    # Interaction of pressure, liquidity, and quality
+-    raw_signal = price_pressure * liquidity_shock * trend_quality
+-
+-    # 5. Temporal smoothing (120-bar EMA)
+-    # Longer window reduces churn-induced turnover penalties
+-    smoothed = EMA(raw_signal, span=120)
++    # 5. Temporal smoothing (40-bar EMA)
++    # Shortened span to improve signal sensitivity and reduce rank-churn
++    smoothed = EMA(raw_signal, span=40)
+ 
+     # 6. Final cross-sectional ranking
+     # Standardized output for beta-neutral projection

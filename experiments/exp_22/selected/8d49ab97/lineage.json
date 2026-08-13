@@ -1,0 +1,28 @@
+{
+  "id": "8d49ab97",
+  "chain_to_seed": [
+    {
+      "id": "8d49ab97",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a101_079",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.3512496209669418
+    }
+  ],
+  "parents": [],
+  "children": [
+    "6c541834",
+    "862e2203",
+    "85ebf7b3",
+    "75d15538",
+    "2d2cc46a",
+    "653beeb9",
+    "fa22de3e",
+    "fc229e72",
+    "e7d9405e",
+    "2758aa46"
+  ],
+  "roles": {}
+}

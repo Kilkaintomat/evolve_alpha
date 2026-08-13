@@ -1,0 +1,52 @@
+--- parent/188b2ee3.py
++++ child/173dd7e2.py
+@@ -1,25 +1,32 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import EMA, SHIFT, ZSCORE
++import numpy as np
++from helper import IMAX, TS_STD, SMA_CN, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking data for cross-sectional operations
++    # Unstack core data
+     c = panel['adj_close'].unstack('secid')
+-    val = panel['value'].unstack('secid').replace(0, 1e-6) # Ensure no division by zero
+-    ret = panel['ret'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    v = panel['volume'].unstack('secid')
++
++    # 1. Persistent 120-day trend-efficiency core
++    # Measures the presence of consistent upward pressure over longer horizons
++    price_eff = IMAX(h, 120) / 120.0
++
++    # 2. Microstructure-aware signal: range-to-volume reversal
++    # Captures liquidity shocks where price range relative to volume suggests exhaustion
++    # This adds a faster horizon to the 120-day persistent trend component
++    micro_reversal = (h - l) / (v + 1e-6)
+     
+-    # Calculate raw momentum over a 10-day window
+-    # Momentum is scaled by trading value to adjust for liquidity (price impact proxy)
+-    mom = (c - SHIFT(c, 10)) / val
++    # 3. Combined Signal: Trend Efficiency modulated by microstructure exhaustion
++    # We subtract the reversal component to play mean-reversion on liquidity shocks
++    raw_signal = price_eff - RANK(micro_reversal)
++
++    # 4. Regime Normalization
++    # Divide by 120-day return volatility to ensure the signal is scaled by risk
++    # This helps stabilize performance across different market regimes
++    vol = TS_STD(c.pct_change(1), 120)
+     
+-    # Normalize the factor cross-sectionally to handle outliers and regime changes
+-    # ZSCORE improves the robustness of the rank-based fitness metric
+-    norm_mom = ZSCORE(mom)
+-    
+-    # Apply exponential moving average to smooth the signal and reduce turnover
+-    # Decay of 0.9 preserves a memory of the previous signal while updating for new information
+-    smoothed_factor = EMA(norm_mom, 5)
+-    
+-    # Final cross-sectional ranking ensures we focus on relative performance
+-    # Returning the final wide factor (begin x secid)
+-    return smoothed_factor+    # Return final scaled factor cross-sectionally
++    return raw_signal / (vol + 1e-9)

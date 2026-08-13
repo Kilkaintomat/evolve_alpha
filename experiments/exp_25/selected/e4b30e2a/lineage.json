@@ -1,0 +1,40 @@
+{
+  "id": "e4b30e2a",
+  "chain_to_seed": [
+    {
+      "id": "e4b30e2a",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_010",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.1846356098240807
+    }
+  ],
+  "parents": [],
+  "children": [
+    "44949b94",
+    "fa72dc2e",
+    "7f216506",
+    "36a873c9",
+    "f8f1f15c",
+    "5dd91458",
+    "d51c1067",
+    "42c8fbb0",
+    "434f7a21",
+    "958e0ffc",
+    "174e4c90",
+    "1c9447fc",
+    "174630f9",
+    "e18d2a84",
+    "27bf02ea",
+    "66cfc607",
+    "e5cbf8cb",
+    "08ae8f7b",
+    "1c84d2e1",
+    "5d48fbe3",
+    "c057a67f",
+    "5388bd44"
+  ],
+  "roles": {}
+}

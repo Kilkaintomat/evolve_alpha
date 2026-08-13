@@ -1,0 +1,17 @@
+{
+  "id": "2de303aa",
+  "chain_to_seed": [
+    {
+      "id": "2de303aa",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_157",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.9707328921467453
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

@@ -1,0 +1,77 @@
+--- parent/09de4a53.py
++++ child/591eb67a.py
+@@ -1,45 +1,47 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, ZSCORE, TS_MAX, TS_RANK
++from helper import DECAYLINEAR, TS_STD, ZSCORE, RANK, TS_MAX, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract core market primitives for microstructure processing
++    # Unstack data for cross-sectional processing
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    prev_c = c.shift(1)
++    ret = panel['ret'].unstack('secid')
++    val = panel['value'].unstack('secid')
+ 
+-    # 1. Microstructure: Mean reversion to VWAP
+-    # Deviation from vwap captures short-term over/underpricing
+-    vwap_dev = c / vwap - 1.0
++    # 1. Microstructure: VWAP-Close pressure normalized by ZSCORE
++    vwap_pressure = ZSCORE((vwap - c) / (c + 1e-9))
+ 
+-    # 2. Dual-Leg Gap-Fill Mechanism
+-    # Gap captures structural inefficiency; split into overnight and intraday legs to isolate mean-reversion
+-    overnight_gap = (o / prev_c) - 1.0
+-    intraday_gap = (c / o) - 1.0
+-    gap_signal = overnight_gap - intraday_gap
++    # 2. Overnight component: Gap risk filtered by relative volume
++    gap = (o / c.shift(1)) - 1.0
++    rel_vol = val / TS_MEAN(val, 60).replace(0.0, np.nan)
++    overnight_gap = RANK(gap) * RANK(rel_vol)
+ 
+-    # 3. Path Quality: Distance to rolling high
+-    # Extended to 60-day window to capture slower trend-following components
+-    dist_high = c / TS_MAX(h, 60) - 1.0
++    # 3. Microstructure: Corwin-Schultz spread proxy for liquidity-risk premia
++    # Logic: Uses daily high/low range to estimate bid-ask bounce; higher values indicate lower liquidity/higher risk
++    hl_ratio = (np.log(h / l)**2) / (4.0 * np.log(2.0))
++    liquidity_risk = RANK(hl_ratio)
+ 
+-    # 4. Abnormal Volume: Conviction filter
+-    # Scales signals by recent abnormal activity to avoid low-conviction noise
+-    abnormal_vol = TS_RANK(v, 20)
++    # 4. Momentum trend: 60-day sum to capture persistent price trends
++    trend_signal = RANK(ret.rolling(60).sum())
+ 
+-    # 5. Composite Signal Construction
+-    # Use RANK-based combination to ensure cross-sectional robustness
+-    # Abnormal volume acts as a multiplier to weight high-conviction microstructure moves
+-    raw_signal = (RANK(-vwap_dev) + RANK(gap_signal) + RANK(dist_high)) * abnormal_vol
++    # 5. Long-term trend anchor: Distance to 252-day high
++    dist_to_high = RANK((c / TS_MAX(h, 252).replace(0.0, np.nan)) - 1.0)
+ 
+-    # 6. Smoothing: Reduced window (4 bars) to improve reactivity to residual returns
+-    # EMA(4) allows for quicker liquidation of ineffective signals reducing turnover cost
+-    smoothed = EMA(raw_signal, 4)
++    # 6. Composite signal: additive combination of structural signals
++    # Added liquidity_risk as a dampener to high-risk/low-liquidity assets
++    raw_signal = trend_signal + vwap_pressure + overnight_gap + dist_to_high - liquidity_risk
+ 
+-    # Final normalization into a cross-sectional ZSCORE
+-    # Ensures consistent cross-sectional distribution for the long-only engine
+-    return ZSCORE(smoothed)+    # 7. Regime-aware volatility scaling (60-day window)
++    # Switched from 252 to 60 days to adapt faster to recent market volatility shifts
++    hist_vol = TS_STD(ret, 60).replace(0.0, np.nan)
++    vol_adjusted = raw_signal / (hist_vol + 1e-9)
++
++    # 8. Final factor: DECAYLINEAR smoothing with 5-bar window for improved responsiveness
++    # Reduced window from 10 to 5 bars to lower autocorrelation and improve signal decay
++    final_factor = DECAYLINEAR(ZSCORE(vol_adjusted), 5)
++    return final_factor

@@ -1,0 +1,67 @@
+--- parent/3ad597cd.py
++++ child/e1b95dbb.py
+@@ -1,36 +1,41 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, REGBETA, TS_MEAN
++from helper import RANK, ZSCORE, EMA, REGBETA, DECAYLINEAR, DELTA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking core data for cross-sectional processing
+-    # Using adj_close for returns and volume for liquidity metrics
++    # Unstack inputs to wide format (begin x secid)
+     c = panel['adj_close'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    shares = (panel['volume'] / panel['turnover']).unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    div_yield = panel['div_yield'].unstack('secid')
+ 
+-    # 1. Idiosyncratic return extraction (Beta-neutrality)
+-    # 63-day window provides a balanced regime-aware beta estimate
+-    beta = REGBETA(ret, mkt_ret, 63)
+-    idiosyncratic_ret = ret - beta.shift(1) * mkt_ret
++    # 1. Residual Performance (30-day Beta for dynamic tracking)
++    beta = REGBETA(ret, mkt, 30)
++    res_ret = ZSCORE(ret - beta.shift(1) * mkt)
+ 
+-    # 2. Amihud liquidity-adjusted momentum
+-    # Use turnover ratio to capture relative price impact of volume
+-    turnover_ratio = (v / (shares + 1e-9)).clip(1e-9, 1.0)
+-    amihud_score = idiosyncratic_ret / (turnover_ratio + 1e-9)
++    # 2. Spread Innovation (Microstructure shock detection)
++    # Measuring Delta of spread captures sudden liquidity liquidity friction shocks
++    hl_spread = np.log(h / (l + 1e-9))**2
++    spread_innov = DELTA(hl_spread.rolling(20).mean(), 1)
+ 
+-    # 3. Abnormal volume component to capture microstructure flow
+-    # Helps differentiate from pure momentum by identifying accumulation/distribution
+-    abn_vol = v / TS_MEAN(v, 60)
+-    combined_signal = amihud_score * (1.0 + RANK(abn_vol))
++    # 3. Dividend Seasonality Anchor
++    # Excess yield relative to historical mean provides a macro-fundamental anchor
++    mean_div = div_yield.rolling(252).mean()
++    div_conviction = ZSCORE(div_yield - mean_div)
+ 
+-    # 4. Structural Trend Signal with adaptive smoothing
+-    # Using 63-bar EMA for better recency-weighting than 120-bar DECAYLINEAR
+-    smoothed_trend = EMA(combined_signal, 63)
++    # 4. Volatility-of-Volatility penalty
++    # Suppress names with unstable price paths to improve Martin_recency consistency
++    vol_20 = (np.log(h / (l + 1e-9))**2).rolling(20).std()
++    vol_penalty = ZSCORE(vol_20)
+ 
+-    # Final cross-sectional rank for long-only book participation
+-    # RANK ensures cross-sectional consistency and coverage
+-    return RANK(smoothed_trend)+    # 5. Signal Synthesis
++    # Combine residuals with friction innovation and yield-seasonality
++    # Using 15-day decay window for improved responsiveness to regime shifts
++    raw_signal = res_ret - 0.5 * RANK(spread_innov) + 0.2 * RANK(div_conviction) - 0.3 * RANK(vol_penalty)
++    smoothed = EMA(raw_signal, 15)
++
++    # Final ranking for cross-sectional consistency
++    return RANK(smoothed)

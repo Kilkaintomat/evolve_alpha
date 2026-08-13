@@ -1,0 +1,68 @@
+--- parent/329ccc1c.py
++++ child/619733cd.py
+@@ -1,35 +1,37 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import SHIFT, TS_STD, RANK, EMA, TS_CORR
++from helper import RANK, EMA, DECAYLINEAR, REGBETA, SIGNEDPOWER, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract raw data
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
++    # Unstack core inputs to wide format for cross-sectional operations;
++    # adj_close is preferred for return calculations.
+     c = panel['close'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-
+-    # 1. Microstructure: Improved range-based movement with volume normalization
+-    # Capture intraday price discovery pressure; (h-l)/v is a proxy for liquidity-driven price range
+-    ohlc_signal = ((h + l) / 2 - (SHIFT(h, 1) + SHIFT(l, 1)) / 2) * (h - l) / (v + 1e-6)
+-
+-    # 2. Exogenous Filter: USDRUB trend to modulate risk preference
+-    # Captures macro-regime sensitivity to differentiate from pure momentum
+-    usdrub_trend = (usdrub - usdrub.shift(10)) / (usdrub.rolling(60).std() + 1e-6)
++    v = panel['value'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+     
+-    # 3. Liquidity Shock Adjustment: Relative turnover ratio
+-    # Favor stocks with tightening liquidity (low volume relative to median)
+-    med_turnover = turnover.rolling(60).median()
+-    liq_weight = med_turnover / (turnover + 1e-6)
+-
+-    # 4. Volatility Scaling Cap: Integrated scaling to manage drawdown risk
+-    # Normalize by 20-day volatility and cap response to reduce extreme outlier impact
+-    vol_adj = TS_STD(c, 20)
+-    scaled_signal = (ohlc_signal / (vol_adj + 1e-6)) * liq_weight * (1.0 + 0.1 * usdrub_trend)
+-
+-    # 5. Long-Horizon Smoothing: 90-day EMA to force low turnover
+-    # Target annual turnover < 10 by aggressively smoothing the cross-sectional ranking
+-    ranked = RANK(scaled_signal)
+-    return EMA(ranked, 90)+    # 1. Microstructure Signal: Volume-weighted return impact
++    # Amihud proxy (abs_ret / dollar_value) identifies liquidity-strained price movement;
++    # SIGNEDPOWER(..., 0.5) dampens extreme liquidity impacts to reduce signal noise.
++    raw_liquidity = SIGNEDPOWER(ret.abs() / (v + 1e-6), 0.5)
++    
++    # 2. Market Neutralization: Estimate and strip idiosyncratic beta risk;
++    # 250-day window provides a stable estimate of stock-specific sensitivity.
++    beta = REGBETA(ret, mkt_ret, 250)
++    neutral_signal = ret - beta.shift(1) * mkt_ret
++    
++    # 3. Volatility Normalization: Scale signal by recent price volatility;
++    # This prevents high-volatility liquidity shocks from overpowering the alpha.
++    vol_scaler = 1.0 / (TS_STD(ret, 20) + 1e-6)
++    
++    # Combine neutralized return with liquidity strain and volatility scaling.
++    signal = neutral_signal * raw_liquidity * vol_scaler
++    
++    # 4. Multi-Stage Smoothing:
++    # Stage A: Decay-linear prioritizes recent shocks (10 days).
++    decayed = DECAYLINEAR(signal, 10)
++    
++    # Stage B: Rank cross-sectionally, then apply a 250-day EMA for persistence.
++    # A long window (250) enforces low turnover and structural stability.
++    ranked = RANK(decayed)
++    return EMA(ranked, 250)

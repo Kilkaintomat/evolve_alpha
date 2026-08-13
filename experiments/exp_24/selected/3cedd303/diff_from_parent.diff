@@ -1,0 +1,68 @@
+--- parent/fbf06af4.py
++++ child/3cedd303.py
+@@ -1,43 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, REGBETA, ZSCORE, RSQUARE_T
++from helper import RANK, EMA, REGBETA, ZSCORE, RSQUARE_T, TS_MAX
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstacking core data for cross-sectional calculation
+     c = panel['adj_close'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    tr = panel['turnover'].unstack('secid')
+ 
+-    # 1. Responsive Beta-neutralization (30-day window for regime awareness)
++    # 1. Responsive Beta-neutralization (30-day window)
++    # Trailing regression captures current systemic risk sensitivity
+     beta = REGBETA(ret, mkt_ret, 30)
+     res_ret = ret - beta.shift(1) * mkt_ret
+ 
+-    # 2. Liquidity-adjusted momentum: Amihud score scaled by relative turnover
+-    tr_med = tr.rolling(60).median() + 1e-9
+-    amihud_score = res_ret / (v + 1e-9) * (1.0 + 0.5 * ZSCORE(tr / tr_med))
++    # 2. Liquidity proxy: Corwin-Schultz spread estimator (simplified)
++    # Uses the ratio of daily high/low to infer effective bid-ask spread liquidity
++    spread = np.log(h / (l + 1e-9))
++    liquidity_score = 1.0 / (1.0 + ZSCORE(spread.rolling(20).mean()))
+ 
+-    # 3. Dynamic Volatility Regime Gating: 40-day rolling Parkinson rank
+-    # Using a 40-day window enables responsiveness to recent volatility clustering
+-    parkinson = np.log(h / (l + 1e-9))**2
+-    p_rank = parkinson.rolling(40).apply(lambda x: pd.Series(x).rank(pct=True).iloc[-1], raw=False)
+-    vol_dampener = (p_rank < 0.9).astype(float)
++    # 3. Dynamic Volatility Regime Gating (60-day window)
++    # Suppress signal when volatility is high relative to its recent past
++    vol = spread.rolling(60).mean().pow(0.5)
++    vol_dampener = 1.0 / (1.0 + ZSCORE(vol))
+ 
+-    # 4. Trend Quality Filter: Using RSQUARE_T to ensure signals have directional consistency
+-    trend_qual = RSQUARE_T(ret, 60)
++    # 4. Tail Risk Filter: Rolling distance-from-high
++    # Avoid names in strong drawdowns to improve Martin ratio consistency
++    dist_from_max = c / (TS_MAX(c, 60) + 1e-9)
++    risk_filter = ZSCORE(dist_from_max)
+ 
+-    # 5. Signal Synthesis: Combining alpha and filtering logic
+-    raw_signal = amihud_score * vol_dampener * (0.5 + 0.5 * trend_qual)
++    # 5. Signal Synthesis
++    # Combine liquidity, volatility gating, and tail-risk filtering
++    raw_signal = res_ret * liquidity_score * vol_dampener * (0.5 + 0.5 * risk_filter)
+ 
+-    # 6. Adaptive Multi-Decay Smoothing: Mixing long and short EMA windows
+-    # 120-bar EMA provides anchor for low-turnover, 30-bar EMA catches fast microstructure info
+-    sig_core = EMA(raw_signal, 120)
+-    sig_fast = EMA(raw_signal, 30)
+-    smoothed_trend = 0.7 * sig_core + 0.3 * sig_fast
++    # 6. Adaptive Smoothing (40-bar EMA)
++    # Shorter window to reduce autocorrelation and improve responsiveness
++    smoothed_trend = EMA(raw_signal, 40)
+ 
+-    # Return the rank of the synthesized, smoothed signal
++    # Final cross-sectional ranking
+     return RANK(smoothed_trend)

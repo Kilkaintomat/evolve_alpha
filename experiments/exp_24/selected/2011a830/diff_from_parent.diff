@@ -1,0 +1,68 @@
+--- parent/185356de.py
++++ child/2011a830.py
+@@ -1,43 +1,41 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, REGBETA
++from helper import RANK, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack base data for cross-sectional operations
+-    c = panel['adj_close'].unstack('secid')
++    # Extract raw data into cross-sectional format
++    c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     lo = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
++    v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+ 
+-    # Calculate beta-neutral residues to isolate stock-specific performance
+-    # This forces the factor to look for idiosyncratic alpha
++    # 1. Idiosyncratic Alpha: Calculate residual returns to ensure market-neutral alpha.
++    # Beta is estimated over 250 days to capture stable structural relationships.
+     beta = REGBETA(ret, mkt, 250)
+     resid = ret - beta.shift(1) * mkt
+ 
+-    # Calculate intraday microstructure: divergence between close and VWAP
+-    # Normalize by price level to make it scale-invariant
+-    pressure = (c - vw) / (c + 1e-9)
++    # 2. Microstructure Signal: Intraday pressure (divergence between close and range mid) 
++    # and Overnight Gap (Open/Prior-Close). 
++    # This combination captures both intraday and institutional overnight mean reversion.
++    mid = (h + lo) / 2
++    pressure = (c - mid) / (h - lo + 1e-9)
++    gap = (o / c.shift(1)) - 1
+ 
+-    # Calculate overnight gap return: captures institutional microstructure
+-    # This provides a unique signal component distinct from intraday dynamics
+-    gap = (o - c.shift(1)) / (c.shift(1) + 1e-9)
++    # 3. Liquidity Adjustment: Use RANKed Amihud proxy (Abs Ret / Value) for robustness.
++    # This identifies structural liquidity anomalies rather than transient trading volume.
++    amihud = RANK(abs(ret) / (v + 1e-9))
+ 
+-    # Volatility filter using high-low range to penalize noisy price action
+-    range_vol = (h - lo) / (c + 1e-9)
+-    vol_filter = range_vol.rolling(20, min_periods=5).mean() + 1e-6
++    # 4. Combine Signals: Blend residual performance, pressure, and gap returns.
++    # Normalize by the rank-based liquidity proxy to suppress noisy low-liquidity signals.
++    raw_signal = (RANK(resid) + pressure + gap) * (1.0 - 0.5 * amihud)
+ 
+-    # Combine: idiosyncratic residual, microstructure pressure, and gap returns
+-    # Normalized by volatility to emphasize clean microstructure signals
+-    signal = (pressure + gap + RANK(resid)) / vol_filter
++    # 5. Temporal Smoothing: Apply EMA(60) to reduce signal churn.
++    # This length was chosen to balance alpha decay with the turnover regularizer penalty.
++    smoothed_signal = EMA(raw_signal, 60)
+ 
+-    # Smoothed signal with a 20-bar window to increase sensitivity
+-    # This reduces staleness while preventing excessive turnover
+-    smoothed_signal = DECAYLINEAR(signal, 20)
+-
+-    # Return the cross-sectional ranking
++    # 6. Final Ranking: Return cross-sectional ranks for stable, non-parametric signal.
+     return RANK(smoothed_signal)

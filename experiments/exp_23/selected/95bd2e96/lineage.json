@@ -1,0 +1,28 @@
+{
+  "id": "95bd2e96",
+  "chain_to_seed": [
+    {
+      "id": "95bd2e96",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_009",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.331940510013256
+    }
+  ],
+  "parents": [],
+  "children": [
+    "af9aa018",
+    "ea340184",
+    "168fe4c9",
+    "97a6a017",
+    "f3beb2bc",
+    "6370cf47",
+    "6cfa8635",
+    "c9ff423d",
+    "67de0fe9",
+    "f557036d"
+  ],
+  "roles": {}
+}

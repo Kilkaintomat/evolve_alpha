@@ -1,0 +1,17 @@
+{
+  "id": "cdfc38cd",
+  "chain_to_seed": [
+    {
+      "id": "cdfc38cd",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_rank20",
+      "mutation": null,
+      "roles": {},
+      "fitness": 1.6659754997908256
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

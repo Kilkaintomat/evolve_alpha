@@ -1,0 +1,35 @@
+{
+  "id": "e345e756",
+  "chain_to_seed": [
+    {
+      "id": "e345e756",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntp60",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.4632304043424844
+    }
+  ],
+  "parents": [],
+  "children": [
+    "6886d2c1",
+    "dcf2a392",
+    "6c0e46c6",
+    "af6dae18",
+    "58f941f1",
+    "86200103",
+    "effb7aa5",
+    "f4daad07",
+    "f478fda1",
+    "b22b741b",
+    "4e153ac4",
+    "6dc93d80",
+    "b54b393b",
+    "2459ed3e",
+    "0eebd12b",
+    "326165a6",
+    "60f400a9"
+  ],
+  "roles": {}
+}

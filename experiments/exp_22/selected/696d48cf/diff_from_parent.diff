@@ -1,0 +1,73 @@
+--- parent/5c9da624.py
++++ child/696d48cf.py
+@@ -1,49 +1,41 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_MEAN, TS_STD, REGBETA, DECAYLINEAR, TS_MAX
++from helper import RANK, EMA, REGBETA, TS_STD, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional processing
++    # Unstacking primitives for vector processing across the security universe
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    vol = panel['value'].unstack('secid')
++    v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    div_yield = panel['div_yield'].unstack('secid')
+ 
+-    # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
+-    # Adjusted to 60d EMA to capture structural shifts instead of daily noise
+-    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 60))
+-
+-    # 2. Residual Trend: Beta-neutral momentum using 120d window
+-    # Smoother lookback reduces turnover and captures persistent relative performance
++    # 1. Residual Momentum: 30-day window for faster trend capture, beta-neutralized
+     beta = REGBETA(ret, mkt_ret, 60).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    trend_strength = EMA(res_ret, 120) / (TS_STD(res_ret, 60) + 1e-9)
+-    trend_signal = RANK(trend_strength)
++    trend = res_ret.rolling(30).mean() / (res_ret.rolling(30).std() + 1e-9)
+ 
+-    # 3. Liquidity-risk premium: Interaction of relative turnover and momentum
+-    # This captures the premium for holding stocks when trading volume spikes
+-    turnover_ratio = (vol / TS_MEAN(vol, 60).replace(0, 1e-9))
+-    liq_risk = RANK(turnover_ratio * trend_strength)
++    # 2. Volatility Dampener: 10d Parkinson range for faster regime-adaptive scaling
++    # Shortened window to 10d to increase rank responsiveness and improve MDD.
++    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    vol_dampener = 1.0 / (EMA(park, 10) + 1e-9)
+ 
+-    # 4. Overnight gap signal: Capture panic-selling reversals
+-    # Uses 60d windows for stability, filters by volume sentiment
++    # 3. Microstructure: Amihud liquidity shock
++    amihud = (res_ret.abs() / v.replace(0, 1e-9)).replace([np.inf, -np.inf], np.nan)
++    amihud_shock = (amihud / TS_MEAN(amihud.fillna(method='ffill'), 60)) - 1.0
++
++    # 4. Overnight Gap: Capture panic-selling/buying reversals with volume support
++    # Introduces a new alpha source orthogonal to momentum.
+     gap = (o / c.shift(1)) - 1.0
+-    gap_signal = RANK(EMA(gap, 60)) * RANK(np.tanh(vol / TS_MEAN(vol, 60)))
++    gap_signal = RANK(gap) * RANK(v / TS_MEAN(v, 60))
+ 
+-    # 5. Macro/Style components: USDRUB trend and Dividend Yield
+-    macro_signal = RANK((usdrub / usdrub.shift(60)) - 1.0)
+-    yield_signal = RANK(div_yield)
++    # 5. Composite construction: combine momentum, liquidity-shock, and gap
++    # Increased liquidity shock influence to reduce correlation with momentum style.
++    raw_signal = (0.5 * trend - 0.3 * amihud_shock + 0.2 * gap_signal) * vol_dampener
+ 
+-    # 6. Final signal construction: Ensemble for stability
+-    # Weights balanced to emphasize trend and risk-premium while damping microstructure noise
+-    raw_signal = (0.35 * trend_signal + 0.2 * liq_risk + 0.15 * macro_signal + 0.1 * yield_signal + 0.1 * gap_signal - 0.1 * cs_spread)
+-
+-    # Final ranking with DECAYLINEAR to ensure smooth decay of information
+-    return RANK(DECAYLINEAR(raw_signal, 40))+    # 6. Final cross-sectional ranking
++    # Removed redundant DECAYLINEAR to improve lag and hit recency targets.
++    return RANK(raw_signal)

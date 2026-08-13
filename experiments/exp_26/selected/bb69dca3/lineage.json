@@ -1,0 +1,17 @@
+{
+  "id": "bb69dca3",
+  "chain_to_seed": [
+    {
+      "id": "bb69dca3",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a101_038",
+      "mutation": null,
+      "roles": {},
+      "fitness": -1.0205837144785237
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

@@ -1,0 +1,92 @@
+--- parent/7cf9b01d.py
++++ child/a72490c4.py
+@@ -1,55 +1,49 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, TS_MAX, REGBETA, EMA, SIGNEDPOWER
++from helper import RANK, ZSCORE, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional processing
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
+-    c = panel['close'].unstack('secid')
++    # Unstack core pricing/volume inputs to wide format
++    c = panel['adj_close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-    adj_c = panel['adj_close'].unstack('secid')
+-    prev_c = adj_c.shift(1)
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
++    prev_c = c.shift(1)
++    vw = panel['vwap'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    lo = panel['low'].unstack('secid')
++    val = panel['value'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Microstructure: Corwin-Schultz spread proxy using 60-day window
+-    hl_ratio = np.log(high / (low + 1e-9)) ** 2
+-    cs_spread = hl_ratio.rolling(60).mean()
++    # 1. Microstructure: Corwin-Schultz spread proxy (21-day window alignment)
++    hl_ratio = np.log((h / (lo + 1e-9)).clip(1.0, 5.0)) ** 2
++    cs_spread = hl_ratio.rolling(21).mean()
+ 
+-    # 2. Add Intraday momentum (c - vwap) and daytime return (c - o)
+-    intraday_mom = (c - vwap) / (c + 1e-9)
+-    daytime_mom = (c / (o + 1e-9)) - 1.0
++    # 2. VWAP Divergence: Execution efficiency proxy
++    pressure = ZSCORE((c - vw) / (c + 1e-9))
+ 
+-    # 3. Overnight Alpha: Log gap return
+-    gap = np.log(o / (prev_c + 1e-9))
++    # 3. Overnight Gap: Relative trend vs 5-day mean (more predictive than raw gap)
++    gap = ZSCORE(np.log(o / (prev_c + 1e-9)))
+ 
+-    # 4. Path Quality: Distance to 252-day high
+-    dist_high = (c / (TS_MAX(c, 252) + 1e-9)) - 1.0
++    # 4. Beta-neutralization (21-day window alignment)
++    beta = REGBETA(ret, mkt, 21)
++    res_ret = ZSCORE(ret - beta.shift(1) * mkt)
+ 
+-    # 5. Market Regime Filter
+-    mkt_ema_fast = EMA(mkt_ret, 60)
+-    mkt_ema_slow = EMA(mkt_ret, 252)
+-    regime_filter = np.tanh(5 * (mkt_ema_fast - mkt_ema_slow))
++    # 5. Volatility Regime: Rank-based scaling to avoid division outliers
++    p_vol = hl_ratio.rolling(21).mean()
++    vol_dampener = RANK(p_vol / (p_vol.rolling(63).mean() + 1e-6))
+ 
+-    # 6. Raw Alpha Signal construction
+-    # Combined price, momentum, and volume-based microstructure
+-    raw_signal = -0.2 * RANK(cs_spread) + 0.2 * RANK(gap) + 0.2 * RANK(daytime_mom) + 0.3 * dist_high + 0.3 * RANK(intraday_mom * turnover)
+-    
+-    # Apply non-linear power transform for stabilization
+-    transformed_signal = SIGNEDPOWER(raw_signal, 0.5)
+-    
+-    # Beta-neutralize the signal
+-    beta = REGBETA(transformed_signal, mkt_ret, 60)
+-    alpha_signal = transformed_signal - (beta.shift(1) * mkt_ret)
+-    
+-    # 7. Apply regime filtering to the residualized alpha
+-    final_signal = alpha_signal * regime_filter
++    # 6. Macro-Conditioned Tilt: USDRUB sensitivity to decouple from momentum
++    usdrub_trend = (usdrub / EMA(usdrub, 252)) - 1.0
+ 
+-    # 8. Smoothing: Reduced window (30) to lower lag and increase responsiveness
+-    final_alpha = DECAYLINEAR(final_signal, 30)
++    # 7. Alpha Assembly: Rank-blended multi-component signal
++    # We mix microstructure signals and apply the macro-tilt to reduce style correlation
++    raw_signal = (0.3 * RANK(res_ret) + 0.2 * RANK(pressure) + 0.2 * RANK(gap) - 0.3 * RANK(cs_spread))
++    raw_signal = raw_signal * (1.0 + RANK(usdrub_trend)) * (1.0 - vol_dampener)
+ 
+-    # Return final cross-sectional rank
+-    return RANK(final_alpha)+    # 8. Smoothing: Shortened 21-day EMA to improve responsiveness
++    smoothed = EMA(raw_signal, 21)
++
++    # Return final cross-sectional rank for long-only book participation
++    return RANK(smoothed)

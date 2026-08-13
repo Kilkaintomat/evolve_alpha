@@ -1,0 +1,88 @@
+--- parent/01ae5e4a.py
++++ child/2620c6d4.py
+@@ -1,49 +1,45 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, EMA, REGBETA, RSQUARE_T
++from helper import RANK, DECAYLINEAR, ZSCORE, CORR, TS_MEAN, TS_STD, SIGNEDPOWER
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unpack primitives for signal construction
++    c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    c = panel['close'].unstack('secid')
++    v = panel['volume'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    prev_c = c.shift(1)
+-    ret = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-    
+-    # Parkinson vol (20d) for responsive microstructure scaling
+-    parkinson_vol = (np.log(h / (l + 1e-9))**2) / (4 * np.log(2))
+-    vol_adj = parkinson_vol.rolling(20).mean().pow(0.5) + 1e-6
+-    
+-    # Intraday pressure normalized to isolate directional bias from noise
+-    intraday_pressure = (c - o) / (vol_adj + 1e-6)
+-    
+-    # Overnight Gap component to capture directional overnight jump information
+-    overnight_gap = (o / (prev_c + 1e-9)) - 1
+-    
+-    # Price-volume divergence (VWAP-Close) as a stable microstructure indicator
+-    # This replaces the noise-heavy Amihud shock, stabilizing the signal ranking
+-    pv_divergence = (c - vwap) / (c + 1e-6)
+-    
+-    # Beta Residualization isoloates idiosyncratic skill over 250d to match simulator beta
+-    # Alignment ensures consistency and reduces estimation noise in the residual component
+-    beta = REGBETA(ret, mkt, 250)
+-    residual = ret - beta.shift(1) * mkt
+-    
+-    # Trend quality using R-squared (20d) acts as a signal reliability filter
+-    trend_consistency = RSQUARE_T(c, 20)
+-    
+-    # Composite Alpha: Combine microstructure, gap, residual, and price-volume divergence.
+-    # We scale by inverse volatility to penalize risky regimes and prioritize stable alpha.
+-    raw_signal = (intraday_pressure + overnight_gap + ZSCORE(residual) + pv_divergence) * trend_consistency
+-    vol_scaled_signal = raw_signal / (vol_adj + 1e-6)
+-    
+-    # Temporal Smoothing: Use EMA(60) to balance signal persistence and turnover reduction.
+-    # This targets the high signal_turnover_ann penalty by dampening short-term noise.
+-    smoothed = EMA(vol_scaled_signal, 60)
+-    
+-    # Return cross-sectional rank for stable projection into the beta-neutral book.
+-    return RANK(smoothed)+    turnover = panel['turnover'].unstack('secid')
++    c_prev = c.shift(1)
++
++    # 1. Microstructure Exhaustion: VWAP deviation signal
++    # Captures institutional execution pressure over a 20-bar horizon
++    vwap_pressure = (c - vwap) / (c + 1e-9)
++
++    # 2. Institutional Conviction: Vol-shock adjusted flow conviction
++    # Normalize volume by its 60-day mean to capture liquidity shocks
++    vol_norm = v / (TS_MEAN(v, 60) + 1e-9)
++    flow_conviction = CORR(ret, vol_norm, 20)
++
++    # 3. Overnight Risk Premia: Intraday gap reflection
++    # Differentiates overnight news reaction from pure noise
++    gap = (o / c_prev.clip(lower=1e-6)) - 1.0
++
++    # 4. Composite Alpha generation
++    # Non-linear amplification via SIGNEDPOWER focuses the signal on the tails
++    liquidity_filter = 1.0 / (turnover + 1e-9)
++    raw_signal = SIGNEDPOWER((vwap_pressure + gap) * flow_conviction * RANK(liquidity_filter), 0.5)
++
++    # 5. Risk-Managed Scaling
++    # Normalize by trailing 60-bar volatility to suppress signal during vol-shocks
++    vola_scale = TS_STD(ret, 60) + 1e-9
++    scaled_signal = raw_signal / vola_scale
++
++    # 6. Temporal Smoothing: Reduced window to 25 to improve signal responsiveness
++    # This targets the high signal_turnover_ann by reducing processing lag
++    smoothed = DECAYLINEAR(scaled_signal, 25)
++
++    # 7. Final cross-sectional rank for stable beta-neutral projection
++    # ZSCORE(RANK) ensures the output is centered and bounded for the projection layer
++    return ZSCORE(RANK(smoothed))

@@ -1,0 +1,82 @@
+--- parent/95de52fc.py
++++ child/5a782c31.py
+@@ -1,51 +1,50 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA, TS_STD
++from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack base data for cross-sectional processing
+     close = panel['close'].unstack('secid')
+     open_p = panel['open'].unstack('secid')
++    prev_close = close.shift(1)
++    vwap = panel['vwap'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+-    close_prev = close.shift(1)
+ 
+-    # 1. Microstructure: Corwin-Schultz spread proxy for liquidity friction
+-    # Captured via high/low log ratio to identify execution stress
+-    hl_ratio = np.log(high / (low + 1e-6))
+-    spread = np.sqrt(hl_ratio * hl_ratio.shift(1))
++    # 1. Component Alpha: Overnight vs Intraday Gap
++    overnight_ret = (open_p / (prev_close + 1e-9)) - 1.0
++    intraday_ret = (close / (open_p + 1e-9)) - 1.0
++    gap_alpha = overnight_ret - intraday_ret
+ 
+-    # 2. Liquidity Premium: Amihud illiquidity proxy
+-    # Identifies expensive, illiquid names that should be avoided
+-    amihud = ret.abs() / (val + 1e-6)
+-    liq_cost = amihud.rolling(20).median()
++    # 2. Institutional pressure: Price-VWAP imbalance
++    price_imb = (close / (vwap + 1e-9) - 1.0) * RANK(val)
+ 
+-    # 3. Dynamic Alpha: Residual momentum over a 50-day window
+-    # Shortened window improves responsiveness to recent market regimes
++    # 3. Residual Momentum: Reactive 20/40 blend
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    momentum = DECAYLINEAR(resid_ret, 50)
++    momentum = 0.5 * DECAYLINEAR(resid_ret, 20) + 0.5 * DECAYLINEAR(resid_ret, 40)
+ 
+-    # 4. Overnight Gap: Anomalous behavior between sessions
+-    # Captures microstructure inefficiencies (mean reversion or drift)
+-    gap = np.log(open_p / (close_prev + 1e-6))
++    # 4. Microstructure: Smooth Corwin-Schultz spread estimator to penalize illiquidity
++    spread = np.log(high / (low + 1e-9)).rolling(20).mean()
+ 
+-    # 5. Regime Scaling: Parkinson range volatility dampening
+-    # Replaces macro FX proxy with stock-specific volatility
+-    parkinson = np.log(high / (low + 1e-6))**2
+-    vol_gate = 1.0 / (1.0 + RANK(parkinson.rolling(20).mean()))
++    # 5. Non-linear Liquidity Interaction: Continuous Sigmoid conditioning (instead of binary)
++    amihud = (ret.abs() / (val + 1e-9))
++    amihud_rel = amihud / amihud.rolling(60).mean()
++    # Using sigmoid to scale participation between 0 and 1
++    liquidity_scale = 1.0 / (1.0 + np.exp(10 * (amihud_rel - 1.0)))
++    conditioned_momentum = RANK(momentum) * liquidity_scale
+ 
+-    # 6. Composite signal integration
+-    # Combining momentum, liquidity costs, and gap effects, weighted by volatility
+-    raw_signal = (momentum - 0.3 * liq_cost - 0.2 * spread + 0.2 * gap) * vol_gate
+-    
+-    # 7. Final responsive smoothing (EMA 5) and normalization
+-    # Balancing information decay and signal turn
+-    smoothed_signal = EMA(raw_signal, 5)
+-    
+-    # Final cross-sectional ranking to ensure consistent long-only book harness interface
+-    return RANK(ZSCORE(smoothed_signal))+    # 6. Combined signal construction
++    raw_signal = conditioned_momentum - 0.3 * RANK(price_imb) + 0.3 * RANK(gap_alpha) - 0.2 * RANK(spread)
++
++    # 7. Regime gating: Parkinson proxy to adjust for high-volatility regimes
++    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
++    vol_proxy = DECAYLINEAR(parkinson, 60)
++    regime_gate = 1.0 / (1.0 + ZSCORE(vol_proxy).clip(0, None))
++
++    # 8. Final scaling: EMA for reactivity and RANK to stabilize cross-sectional turnover
++    return RANK(EMA(raw_signal * regime_gate, 10))

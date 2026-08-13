@@ -1,0 +1,62 @@
+--- parent/3adc06e7.py
++++ child/0546b62d.py
+@@ -1,37 +1,34 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, CORR, DECAYLINEAR, TS_MEAN, TS_STD
++from helper import RANK, DECAYLINEAR, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract pricing and volume data to compute microstructure and flow triggers
+-    c = panel['close'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
++    # Extract pricing components for microstructure analysis
++    close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+ 
+-    # 1. Price-VWAP divergence: Capture relative pressure against daily benchmark
+-    # Divergence between close price and VWAP indicates exhaustion or accumulation
+-    price_pressure = (c - vwap) / (c + 1e-9)
++    # 1. Overnight Gap with Parkinson-range volatility adjustment
++    # Range measures intraday volatility to normalize the gap signal
++    range_vol = (high - low) / (close + 1e-9)
++    gap = (open_p - close.shift(1)) / (close.shift(1) + 1e-9)
++    gap_normalized = gap / (TS_MEAN(range_vol, 20) + 1e-9)
+ 
+-    # 2. Abnormal Volume: Detect transient flow anomalies to refine signal entry
+-    # High relative volume to mean indicates institutional interest or liquidity rotation
+-    avg_vol = TS_MEAN(v, 60)
+-    abnormal_vol = v / (avg_vol + 1e-9)
++    # 2. VWAP divergence as a measure of micro-friction
++    # Divergence between close and VWAP indicates exhaustion; normalized to RANK
++    vwap_divergence = (close - vwap) / (vwap + 1e-9)
+ 
+-    # 3. Volume-Price Interplay: Strength-of-trend confirmation
+-    # Use correlation of returns and volume to identify trend conviction
+-    v_p_conviction = CORR(RANK(ret), RANK(v), 30)
++    # 3. Apply decay to components separately to balance signal lag
++    # Longer 60-day decay for the gap adds persistence, while 20-day for divergence keeps it reactive
++    gap_signal = DECAYLINEAR(gap_normalized, 60)
++    pressure_signal = DECAYLINEAR(vwap_divergence, 20)
+ 
+-    # 4. Multi-factor synthesis
+-    # Combine pressure signals with volume conviction and normalized flow intensity
+-    # A long-only bias is maintained by targeting consistent price-to-vwap recovery
+-    raw_alpha = price_pressure * v_p_conviction * abnormal_vol
++    # 4. Integrate components using additive rank to ensure robustness
++    # Rank summation prevents single-component outliers from dominating the cross-section
++    raw_alpha = RANK(gap_signal) + RANK(pressure_signal)
+ 
+-    # 5. Long-horizon smoothing to reduce turnover regularizer penalty
+-    # 180-day decay is chosen to target the internal target turnover < 10
+-    smoothed_alpha = DECAYLINEAR(raw_alpha, 180)
+-
+-    # 6. Cross-sectional ranking for the final decision
+-    # Final output preserves the cross-sectional distribution using RANK
+-    return RANK(smoothed_alpha)+    # 5. Return the cross-sectional rank of the combined signal
++    return RANK(raw_alpha)

@@ -1,0 +1,147 @@
+{
+  "id": "2383335c",
+  "chain_to_seed": [
+    {
+      "id": "2383335c",
+      "generation": 30,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "3be4629f",
+        "explore": "e1c40b14",
+        "inspirations": [
+          "6b0a8eb3",
+          "a6fd7e09"
+        ]
+      },
+      "fitness": 3.0643134275490627
+    },
+    {
+      "id": "3be4629f",
+      "generation": 23,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "f2d19a4d",
+        "explore": "107474c9",
+        "inspirations": [
+          "d01b05a3",
+          "ef9dbd23"
+        ]
+      },
+      "fitness": 2.284191624989128
+    },
+    {
+      "id": "f2d19a4d",
+      "generation": 22,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "9dde0518",
+        "explore": "6605082b",
+        "inspirations": [
+          "7db99463",
+          "c5f5d208"
+        ]
+      },
+      "fitness": 2.6554270534611444
+    },
+    {
+      "id": "9dde0518",
+      "generation": 21,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "e7439d5d",
+        "explore": "44bc2643",
+        "inspirations": [
+          "b9d5d384",
+          "6b9a7402"
+        ]
+      },
+      "fitness": 2.6643554666981006
+    },
+    {
+      "id": "e7439d5d",
+      "generation": 2,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "e0684924",
+        "explore": "7d7e9a87",
+        "inspirations": [
+          "d1e10707",
+          "71884152"
+        ]
+      },
+      "fitness": 2.125824847570679
+    },
+    {
+      "id": "e0684924",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_low0",
+      "mutation": null,
+      "roles": {},
+      "fitness": 1.1159560430549202
+    }
+  ],
+  "parents": [
+    "3be4629f",
+    "e1c40b14"
+  ],
+  "children": [
+    "3e96f453",
+    "abbff58d",
+    "ea3e1b82",
+    "9fb1ee41",
+    "e164b8ea",
+    "37995a64",
+    "9a5a6902",
+    "df6d9a98",
+    "03803722",
+    "18cdd87a",
+    "355afec5",
+    "bdba1ed8",
+    "c30158a3",
+    "628a3c00",
+    "c829e5c0",
+    "23d60ce5",
+    "39e9f3cb",
+    "5351e9d4",
+    "f68c5265",
+    "fa896200",
+    "9e1f550c",
+    "53c26ba9",
+    "6ef796d3",
+    "0e5963e7",
+    "aaa51812",
+    "f7e66b3d",
+    "d5a19a12",
+    "b01b9f6d",
+    "c9a8b4b6",
+    "0242aefd",
+    "dec1847d",
+    "48f19fe5",
+    "2ba3142c",
+    "b1a57424",
+    "29fca89f",
+    "4f48e52c",
+    "cbd0be23",
+    "70e23822",
+    "b4ad2805"
+  ],
+  "roles": {
+    "exploit": "3be4629f",
+    "explore": "e1c40b14",
+    "inspirations": [
+      "6b0a8eb3",
+      "a6fd7e09"
+    ]
+  }
+}

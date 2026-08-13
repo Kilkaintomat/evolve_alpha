@@ -1,0 +1,34 @@
+{
+  "id": "dfde4524",
+  "chain_to_seed": [
+    {
+      "id": "dfde4524",
+      "generation": 2,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "ba950efc",
+        "explore": "4dae2173",
+        "inspirations": [
+          "598c0f6a",
+          "e8386fe8"
+        ]
+      },
+      "fitness": -4.778383357707148
+    }
+  ],
+  "parents": [
+    "ba950efc",
+    "4dae2173"
+  ],
+  "children": [],
+  "roles": {
+    "exploit": "ba950efc",
+    "explore": "4dae2173",
+    "inspirations": [
+      "598c0f6a",
+      "e8386fe8"
+    ]
+  }
+}

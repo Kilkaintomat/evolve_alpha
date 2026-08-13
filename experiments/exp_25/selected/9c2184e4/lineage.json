@@ -1,0 +1,32 @@
+{
+  "id": "9c2184e4",
+  "chain_to_seed": [
+    {
+      "id": "9c2184e4",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntd60",
+      "mutation": null,
+      "roles": {},
+      "fitness": -3.5533887777155004
+    }
+  ],
+  "parents": [],
+  "children": [
+    "a8d7143e",
+    "60a7db82",
+    "15926140",
+    "143f9c52",
+    "0c445bd3",
+    "29fa01c4",
+    "79e71138",
+    "227e7338",
+    "81868bf1",
+    "cd91c266",
+    "32bf0f03",
+    "0ee35a3a",
+    "dc7b240d",
+    "66cfc607"
+  ],
+  "roles": {}
+}

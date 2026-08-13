@@ -1,0 +1,98 @@
+{
+  "id": "3c4c1aa5",
+  "chain_to_seed": [
+    {
+      "id": "3c4c1aa5",
+      "generation": 15,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "25e6b831",
+        "explore": "477e0e80",
+        "inspirations": [
+          "64d429af",
+          "f62dea91"
+        ]
+      },
+      "fitness": 1.6674345312000907
+    },
+    {
+      "id": "25e6b831",
+      "generation": 10,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "3f6bbff0",
+        "explore": "41c1405e",
+        "inspirations": [
+          "342dcb53",
+          "5f69cdb7"
+        ]
+      },
+      "fitness": 2.2113143586875883
+    },
+    {
+      "id": "3f6bbff0",
+      "generation": 9,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "518b9a42",
+        "explore": "7e1614de",
+        "inspirations": [
+          "7163e5d4",
+          "483aa695"
+        ]
+      },
+      "fitness": 2.4474880323350536
+    },
+    {
+      "id": "518b9a42",
+      "generation": 2,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "0a29ef8a",
+        "explore": "7a0e14d5",
+        "inspirations": [
+          "59f63c06",
+          "ae6c6a0d"
+        ]
+      },
+      "fitness": 1.34348522997622
+    },
+    {
+      "id": "0a29ef8a",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_111",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.4912010109747261
+    }
+  ],
+  "parents": [
+    "25e6b831",
+    "477e0e80"
+  ],
+  "children": [
+    "cbed8dd7",
+    "fd9ccecb",
+    "75dac587",
+    "c023065e",
+    "ffe0b4bf",
+    "76729902"
+  ],
+  "roles": {
+    "exploit": "25e6b831",
+    "explore": "477e0e80",
+    "inspirations": [
+      "64d429af",
+      "f62dea91"
+    ]
+  }
+}

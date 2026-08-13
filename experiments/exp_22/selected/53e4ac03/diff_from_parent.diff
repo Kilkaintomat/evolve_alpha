@@ -1,0 +1,71 @@
+--- parent/4cb576fd.py
++++ child/53e4ac03.py
+@@ -1,44 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, SIGN, DELTA, WMA_CN, CORR
++from helper import RANK, EMA, REGBETA, TS_STD, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack primitive market data for cross-sectional processing
++    # Unstacking primitives for vector processing across the security universe
+     c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Macro-Conditioning: Smoothed USDRUB regime weight (252d trend)
+-    # Captures broader macro-cycles to bias the momentum signal without introducing high-freq churn
+-    usd_regime = EMA(DELTA(np.log(usdrub), 252), 60)
++    # 1. Residual Momentum: 30-day window for faster trend capture, beta-neutralized
++    # Uses 30d rolling mean to capture short-term trend strength.
++    beta = REGBETA(ret, mkt_ret, 60).shift(1)
++    res_ret = ret - beta * mkt_ret
++    trend = res_ret.rolling(30).mean() / (res_ret.rolling(30).std() + 1e-9)
+ 
+-    # 2. Dual-Horizon Volatility Dampener: Combining 20d (reactive) and 252d (structural)
+-    # Prevents signal saturation in volatile regimes by scaling conviction based on stability
++    # 2. Volatility Dampener: 10d Parkinson range for quicker regime-adaptive scaling
++    # Shortened window from 20d to 10d to reduce lag in volatility assessment.
+     park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_dampener = 1.0 / (np.log1p(EMA(park, 20) + EMA(park, 252)) + 1.0)
++    vol_dampener = 1.0 / (EMA(park, 10) + 1e-9)
+ 
+-    # 3. Structural Momentum: Rank-based beta-neutral trend
+-    # Using a 252d lookback for residual returns to favor longer-term trend persistence
+-    beta = REGBETA(ret, mkt_ret, 252).shift(1)
+-    res_ret = ret - beta * mkt_ret
+-    trend = RANK(EMA(res_ret, 252) / (TS_STD(res_ret, 252) + 1e-9))
++    # 3. Microstructure: Amihud liquidity shock
++    # Measures idiosyncratic liquidity risk to isolate structural microstructure anomalies.
++    amihud = (res_ret.abs() / v.replace(0, 1e-9)).replace([np.inf, -np.inf], np.nan)
++    amihud_shock = (amihud / TS_MEAN(amihud.fillna(method='ffill'), 60)) - 1.0
+ 
+-    # 4. Liquidity-Momentum Filter: Price-Volume Correlation (20d)
+-    # Captures institutional accumulation/distribution patterns to refine trend signals
+-    pv_corr = CORR(ret, v, 20)
+-    
+-    # 5. Composite Signal Construction: Weighted for stability and alpha source diversity
+-    # Combining trend and conviction (PV correlation) scaled by the vol_dampener
+-    raw_signal = (0.6 * trend + 0.4 * RANK(pv_corr)) * vol_dampener * SIGN(usd_regime)
++    # 4. Overnight Gap: Capture panic-selling reversals
++    # Diversifies alpha away from trend-following by looking at overnight price gaps.
++    gap = (o / c.shift(1)) - 1.0
++    gap_signal = RANK(EMA(gap, 20))
+ 
+-    # 6. Final Smoothing: WMA_CN(60) to reduce high-frequency rank jitter
+-    # Higher smoothing window actively targets the 57.0 annual turnover issue found in lineage
+-    smoothed_signal = WMA_CN(raw_signal, 60)
++    # 5. Composite signal construction: blend momentum, liquidity-shock, and gap
++    # Volatility-dampened trend combined with liquidity risk and overnight signals.
++    raw_signal = (0.5 * trend - 0.25 * amihud_shock + 0.25 * gap_signal) * vol_dampener
+ 
+-    # Final cross-sectional ranking ensures alpha remains book-neutral and stable
+-    return RANK(smoothed_signal)+    # 6. Final cross-sectional ranking
++    # Direct ranking without secondary smoothing to maximize signal information horizon.
++    return RANK(raw_signal)

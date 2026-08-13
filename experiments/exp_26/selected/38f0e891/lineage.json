@@ -1,0 +1,34 @@
+{
+  "id": "38f0e891",
+  "chain_to_seed": [
+    {
+      "id": "38f0e891",
+      "generation": 5,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "39c17fc3",
+        "explore": "193db457",
+        "inspirations": [
+          "2550512d",
+          "6b335e01"
+        ]
+      },
+      "fitness": -0.030332579475913418
+    }
+  ],
+  "parents": [
+    "39c17fc3",
+    "193db457"
+  ],
+  "children": [],
+  "roles": {
+    "exploit": "39c17fc3",
+    "explore": "193db457",
+    "inspirations": [
+      "2550512d",
+      "6b335e01"
+    ]
+  }
+}

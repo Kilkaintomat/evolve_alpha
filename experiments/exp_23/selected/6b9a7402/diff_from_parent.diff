@@ -1,0 +1,65 @@
+--- parent/51e8dc94.py
++++ child/6b9a7402.py
+@@ -6,6 +6,8 @@
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack data for cross-sectional operations
+     close = panel['close'].unstack('secid')
++    prev_close = close.shift(1)
++    open_p = panel['open'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+@@ -14,39 +16,36 @@
+     val = panel['value'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Volume-Weighted Price Pressure Imbalance (Institutional flow proxy)
+-    # Captures short-term price deviations against institutional execution baseline
++    # 1. Overnight Gap Anomaly: Captures information diffusion and overnight frictions
++    gap = np.log(open_p / prev_close)
++    
++    # 2. Volume-Weighted Price Pressure Imbalance
+     price_imbalance = (close / (vwap + 1e-6) - 1.0) * RANK(val)
+     
+-    # 2. Path-Quality: Parkinson range with regime-switching volatility component
+-    # Measures intraday price noise to identify high-quality trend periods
++    # 3. Path-Quality: Parkinson range vol component
+     parkinson = (np.log(np.maximum(high / (low + 1e-8), 1.0001))**2)
+-    vol_shock = parkinson.rolling(10).std()
+-    vol_proxy = DECAYLINEAR(parkinson, 60) + 0.5 * vol_shock
++    vol_proxy = DECAYLINEAR(parkinson, 60)
+     
+-    # 3. Residual Momentum: Stable structural momentum with reduced lag
+-    # 120-day window balances persistence with responsiveness to recent shifts
++    # 4. Residual Momentum: Stable structural momentum with increased decay (252) to reduce turnover
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    momentum = DECAYLINEAR(resid_ret, 120)
++    momentum = DECAYLINEAR(resid_ret, 252)
+ 
+-    # 4. Macro-Regime Filter: FX volatility constraint with 20-day fast window
+-    # Captures intraday/daily volatility regimes to avoid signal inversion
++    # 5. Macro-Regime Filter: FX volatility constraint
+     fx_ret = (usdrub / usdrub.shift(1) - 1.0)
+     fx_vol = fx_ret.rolling(20).std()
+     regime_adj = 1.0 / (fx_vol + 1e-6)
+ 
+-    # 5. Integration: Combine momentum with volume-imbalance
+-    # RANK(vol_proxy) eliminates regime-dependent amplitude noise across the cross-section
+-    raw_signal = (momentum - 0.2 * price_imbalance) * regime_adj
++    # 6. Integration: Combine gap, momentum, and volume-imbalance
++    # The gap anomaly provides a unique microstructure signal
++    raw_signal = (momentum - 0.2 * price_imbalance + 0.3 * gap) * regime_adj
+     scaled_signal = raw_signal / (RANK(vol_proxy) + 0.1)
+ 
+-    # 6. Smooth Liquidity Filter: Amihud impact measure
+-    # Prevents binary threshold churn through a sigmoidal liquidity-risk decay
++    # 7. Smooth Liquidity Filter: Amihud impact measure to ensure high-quality execution
+     amihud = (ret.abs() / (val + 1e-6)).rolling(20).median()
+     liq_filter = 1.0 / (1.0 + np.exp(10 * (amihud - amihud.rolling(60).median())))
+     
+     final_signal = scaled_signal * liq_filter
+ 
+-    # 7. Final cross-sectional normalization provides stable, rank-ordered output
++    # ZSCORE provides the standard cross-sectional ranking required
+     return ZSCORE(final_signal)

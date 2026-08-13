@@ -1,0 +1,27 @@
+{
+  "parents": [],
+  "children": [
+    "ab5a6922-fa96-4e3d-8775-64f8662705a3",
+    "78618d11-9be4-4e3f-abb6-8ed7c8246f2c",
+    "bd6c82fe-b71d-4dd8-8253-b8e5b47bce7c",
+    "8e60e628-1b82-4fcb-af40-398ccdea7774",
+    "fca5bafe-1b8b-4129-920d-7926c0946a51",
+    "48f87633-1ccb-4ff5-a895-33dfb2f360e2",
+    "59a348c3-1099-43e5-877d-e11cb47cc77f",
+    "a83ca5c5-e90c-4507-9f7d-3a100cc39673",
+    "e7ba6b09-8e1c-41d5-af5e-529ee8765619",
+    "c1032199-98eb-4671-820b-3eaf1189bc16",
+    "6d018533-995e-4e8a-9645-d06fd5188edf",
+    "f89b9fcb-fd09-4bcf-9dec-d370c51af59d",
+    "c8be8609-736d-43d3-ba3f-98ee8209dd14",
+    "a8f1a12b-3ced-46bc-91c0-f269a3974900",
+    "05621aa7-6b5e-433f-9a1e-2bed19842b39",
+    "3264ea9d-e18a-4255-90fa-807e939cf7e0",
+    "beef9b50-6c35-4d73-a4c0-dd1ad0e0533f",
+    "276b2606-d0c7-478c-a862-f16ed11413dd",
+    "79eb1f37-aab3-4398-aa89-d6230e5c22e1",
+    "f852122b-7def-4ed4-abc6-824c72da9e0d"
+  ],
+  "mutation": null,
+  "generation": 1
+}

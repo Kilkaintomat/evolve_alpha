@@ -1,0 +1,79 @@
+--- parent/61c9ee8e.py
++++ child/73a66489.py
+@@ -1,42 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, REGBETA, TS_STD
++from helper import RANK, ZSCORE, EMA, REGBETA, DECAYLINEAR, TS_CORR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking core signals for cross-sectional processing
+-    adj_close = panel['adj_close'].unstack('secid')
++    # Unstacking for cross-sectional operations
++    c = panel['adj_close'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++
++    # 1. Microstructure: Normalized range positioning (c-l)/(h-l)
++    # Provides a measure of relative intra-day price strength
++    range_pos = (c - l) / (h - l + 1e-9)
++    micro_signal = ZSCORE(range_pos)
++
++    # 2. Residual Performance: 30-day dynamic beta neutralization
++    # Tighter window tracks systemic correlation shifts
++    beta = REGBETA(ret, mkt, 30)
++    res_ret = ZSCORE(ret - beta.shift(1) * mkt)
++
++    # 3. Volatility Term Structure Filter
++    # Ratio of short-term (5d) to long-term (40d) Parkinson range
++    # throttles signal when short-term vol spikes relative to long-term volatility regime
++    park = np.log(h / (l + 1e-9))**2
++    vol_term_structure = park.rolling(5).mean() / (park.rolling(40).mean() + 1e-9)
++    stability_scaler = 1.0 / (1.0 + vol_term_structure)
++
++    # 4. Signal Synthesis
++    # Combine residuals and microstructure with the volatility-term throttle
++    base_alpha = res_ret + 0.4 * micro_signal
++    conditioned_alpha = base_alpha * stability_scaler
+     
+-    # 1. Idiosyncratic Residual Trend: Beta-neutralize returns over 63 bars
+-    # Captured using a shorter window to stay responsive to regime changes
+-    beta = REGBETA(ret, mkt_ret, 63)
+-    resid_ret = ret - beta.shift(1) * mkt_ret
+-    trend_signal = resid_ret.rolling(60).mean() / (resid_ret.rolling(60).std() + 1e-9)
++    # 5. Turnover Control: Increased smoothing + autoregressive penalty
++    # DECAYLINEAR reduces churn compared to simple EMA; 0.4 weight on autocorr penalty
++    smoothed = DECAYLINEAR(conditioned_alpha, 60)
++    signal_autocorr = TS_CORR(smoothed, smoothed.shift(1), 10)
++    final_signal = smoothed - 0.4 * RANK(signal_autocorr)
+ 
+-    # 2. VWAP Price Pressure: Close relative to volume-weighted average price
+-    # Captures microstructure divergence without relying on raw volume volatility
+-    v_pressure = (adj_close - vwap) / (adj_close + 1e-9)
+-
+-    # 3. Cross-sectional Volatility Normalization: Dampen alpha in volatile states
+-    # TS_STD of the residual returns helps stabilize the alpha during regime shifts
+-    vol_norm = 1.0 / (TS_STD(resid_ret, 60) + 1e-9)
+-
+-    # 4. Macro Regime Filter: Cross-sectional FX sensitivity proxy
+-    # Dampen signals when USD-RUB volatility exceeds rolling norm
+-    usd_delta = (usdrub - usdrub.shift(20)).abs() / (usdrub.rolling(60).std() + 1e-9)
+-    regime_filter = 1.0 / (1.0 + usd_delta)
+-
+-    # 5. Combined Alpha: Balance momentum, microstructure, and volatility guards
+-    raw_alpha = (0.5 * trend_signal + 0.5 * v_pressure) * vol_norm
+-    filtered_alpha = raw_alpha * regime_filter
+-
+-    # 6. Smoothing: Moderate decay linear window (40 bars)
+-    # Reduces turnover while keeping the information horizon fresh
+-    smoothed_alpha = DECAYLINEAR(filtered_alpha, 40)
+-
+-    # Final cross-sectional rank for long-only book participation
+-    return RANK(smoothed_alpha)+    # Final cross-sectional ranking for long-only book participation
++    return RANK(final_signal)

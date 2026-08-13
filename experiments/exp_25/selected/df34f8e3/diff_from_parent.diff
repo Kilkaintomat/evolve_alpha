@@ -1,0 +1,68 @@
+--- parent/06873bb1.py
++++ child/df34f8e3.py
+@@ -1,38 +1,39 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import SHIFT, ZSCORE, DECAYLINEAR, REGBETA, RANK, TS_STD, SLOPE_T
++from helper import SHIFT, RANK, ZSCORE, TS_STD, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for daily calculations
++    # Extract core inputs for microstructure and liquidity analysis
+     c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    brent = panel['brent'].unstack('secid')
++
++    # 1. Capture Microstructure Gap (Overnight information flow)
++    # Normalizing gap by close-to-open volatility helps isolate unexpected price moves
++    gap = (o / SHIFT(c, 1)) - 1.0
++    gap_vol = TS_STD(gap, 20)
++    norm_gap = gap / (gap_vol + 1e-9)
++
++    # 2. VWAP Pressure as a mean-reversion signal
++    # Deviation from vwap is a classic indicator of transient liquidity imbalances
++    pressure = (c / (vwap + 1e-9)) - 1.0
++    
++    # 3. Liquidity conditioning: turnover-weighted signal
++    # We use turnover to penalize illiquid price noise and ensure signal robustness
+     turnover = panel['turnover'].unstack('secid')
++    liquidity_filter = ZSCORE(turnover.rolling(20).mean())
+ 
+-    # 1. Microstructure: VWAP pressure (close / vwap - 1.0) 
+-    # Normalizing by turnover to penalize illiquid price noise and dampen outliers
+-    vwap_pressure = ((c / (vwap + 1e-9)) - 1.0) / (turnover + 1e-9)
++    # 4. Composite non-linear signal construction
++    # Aggregating via non-linear combination of normalized gap and price pressure
++    # Ensures that both mean reversion (pressure) and overnight gaps contribute to Alpha
++    raw_signal = (norm_gap * liquidity_filter) + (ZSCORE(pressure) * -1.0)
+ 
+-    # 2. Asset-specific macro-loading: Regress returns on USDRUB change
+-    # Captures individual stock sensitivity to currency regime shifts
+-    fx_diff = usdrub - SHIFT(usdrub, 1)
+-    fx_beta = REGBETA(ret, fx_diff, 60)
++    # 5. Temporal smoothing: DECAYLINEAR to enforce persistence and reduce turnover cost
++    # A 60-bar window provides enough signal stability to reduce churn below 10x annually
++    smoothed = DECAYLINEAR(raw_signal, 60)
+ 
+-    # 3. Macro-trend interaction: Slope of Brent to capture directional momentum bias
+-    # Allows the signal to flip based on commodity regime trends
+-    brent_slope = SLOPE_T(brent, 20)
+-
+-    # 4. Composite Signal formation
+-    # Combine microstructure signal with macro interaction using additive rank logic
+-    # This mitigates outlier dominance compared to direct multiplication
+-    composite = RANK(vwap_pressure) + RANK(fx_beta) * np.sign(brent_slope)
+-
+-    # 5. Smoothing: Increased window (120) to force lower turnover and maintain persistence
+-    # DECAYLINEAR preserves history more effectively for long-term signals
+-    smoothed = DECAYLINEAR(composite, 120)
+-
+-    # 6. Normalize cross-sectionally to ensure robust ranking stability
++    # 6. Final cross-sectional ranking
++    # ZSCORE/RANK ensures the model is market-neutral and robust to outliers
+     return ZSCORE(smoothed)

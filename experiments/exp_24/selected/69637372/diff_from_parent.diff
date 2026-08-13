@@ -1,0 +1,72 @@
+--- parent/2f1c28af.py
++++ child/69637372.py
+@@ -1,30 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import SHIFT, TS_STD, REGBETA
+-from seed_pools.ops import SMA_CN
++import numpy as np
++from helper import RANK, ZSCORE, EMA, REGBETA, TS_STD, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking raw data for cross-sectional operations
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    c = panel['close'].unstack('secid')
++    # Core data extraction for alpha construction
++    c = panel['adj_close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    vw = panel['vwap'].unstack('secid')
+     v = panel['volume'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
++    prev_c = c.shift(1)
+ 
+-    # Calculate raw signal: price-volume interaction
+-    # Captures intraday range-based anomalous price movement relative to volume
+-    raw_signal = ((h + l) / 2 - (SHIFT(h, 1) + SHIFT(l, 1)) / 2) * (h - l) / (v + 1e-12)
+-    
+-    # Apply heavy smoothing to reduce turnover and align with low-churn requirements
+-    smoothed_signal = SMA_CN(raw_signal, 30, 2)
+-    
+-    # Normalize by trailing 20-day volatility to manage drawdowns (improving martin_recency)
+-    vol = TS_STD(ret, 20)
+-    volatility_scaled = smoothed_signal / (vol + 1e-12)
+-    
+-    # Compute 250-bar rolling beta to filter out market exposure
+-    beta = REGBETA(ret, mkt, 250)
+-    residual_alpha = volatility_scaled - beta.shift(1) * mkt
+-    
+-    return residual_alpha+    # 1. Beta-Neutral Alpha Component
++    # Using 60-day window to strip market exposure from idiosyncratic returns
++    beta = REGBETA(ret, mkt, 60)
++    res_ret = ret - beta.shift(1) * mkt
++
++    # 2. Overnight vs Intraday Spread Mechanism
++    # Captures microstructure information asymmetry as per parent lineage
++    overnight = (o - prev_c) / (prev_c + 1e-9)
++    intraday = (c - o) / (o + 1e-9)
++    spread = ZSCORE(overnight - intraday)
++
++    # 3. Volume-Weighted Microstructure VWAP Divergence
++    # Filtered by abnormal volume to focus on institutional activity
++    abnormal_vol = v / (TS_MEAN(v, 20) + 1e-9)
++    pressure = ZSCORE((c - vw) / (c + 1e-9)) * abnormal_vol
++
++    # 4. Multi-Component Alpha Assembly
++    # Combine idiosyncratic residual return, spread, and weighted pressure
++    raw_signal = (0.4 * ZSCORE(res_ret) + 0.3 * spread + 0.3 * pressure)
++
++    # 5. Volatility Scaling (Risk Tuning)
++    # Divide by trailing volatility to penalize high-volatility regimes (Martin ratio improvement)
++    vol_adj = raw_signal / (TS_STD(ret, 20) + 1e-9)
++
++    # 6. Improved Recursive Smoothing for Signal Agility
++    # Reduced windows (10, 40) compared to parent to improve IC decay horizon
++    smoothed = EMA(EMA(vol_adj, 10), 40)
++
++    # 7. Final Ranking
++    # Cross-sectional ordering for the long-only book harness
++    return RANK(smoothed)

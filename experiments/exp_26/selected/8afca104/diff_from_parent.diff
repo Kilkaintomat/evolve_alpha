@@ -1,0 +1,85 @@
+--- parent/cca90676.py
++++ child/8afca104.py
+@@ -1,42 +1,55 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import ZSCORE, EMA, CORR, RANK, TS_STD, DECAYLINEAR
++from helper import ZSCORE, EMA, RANK, REGBETA, DECAYLINEAR, TS_SUM, TS_RANK, TS_CORR, TS_STD
++
++def get_parkinson_vol(high, low, window=60):
++    # Parkinson Volatility uses high/low ranges to estimate price volatility without noise from overnight gaps
++    log_range = (np.log(high) - np.log(low)) ** 2
++    return np.sqrt(TS_SUM(log_range, window) / (4.0 * np.log(2.0) * window)) + 1e-9
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract core market data for cross-sectional operations
++    # Unstacking primitives for cross-sectional operations
+     c = panel['adj_close'].unstack('secid')
+     o = panel['open'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
+     v = panel['volume'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    c_lag = c.shift(1)
++    mkt = panel['mkt_ret'].unstack('secid')
+     
+-    # 1. Microstructure Friction: Volume-Price Correlation
+-    # Measures the conviction of intraday moves; high correlation suggests trend continuation.
+-    pv_conviction = CORR(ret, v, 60)
++    # 1. Decomposition: Capture overnight vs intraday momentum components
++    # Overnight gap vs intraday drift provides independent alpha sources
++    overnight = (o / c.shift(1)) - 1.0
++    intraday = (c / o) - 1.0
++    gap_mismatch = np.sign(overnight) * -np.sign(intraday)
+     
+-    # 2. Overnight Gap Asymmetry
+-    # Captured as (Open - PrevClose) vs (Close - Open) to isolate overnight vs intraday bias.
+-    # This provides a source of alpha distinct from standard momentum.
+-    overnight_gap = np.log(o / c_lag.replace(0, np.nan))
+-    intraday_gap = np.log(c / o)
+-    gap_asymmetry = overnight_gap - intraday_gap
++    # 2. Volume-trend correlation: Identify conviction-driven moves using rank-based correlation
++    conviction = TS_CORR(RANK(intraday), RANK(v), 20)
++    raw_mom = (intraday + overnight) * conviction * (1.0 + gap_mismatch)
++
++    # 3. Refined Liquidity conditioning with volatility regime filter
++    # Only tilt when market is not overly volatile to avoid noise accumulation
++    mkt_vol_regime = TS_STD(mkt, 60)
++    vol_regime_gate = 1.0 / (1.0 + RANK(mkt_vol_regime))
++    adv_ratio = v / EMA(v, 60)
++    liq_tilt = (1.0 / (1.0 + RANK(adv_ratio))) * vol_regime_gate
++
++    # 4. Signal smoothing (60-bar window)
++    # Extended window to 60 bars to reduce turnover and increase signal persistence
++    signal = DECAYLINEAR(raw_mom * liq_tilt, 60)
+     
+-    # 3. Liquidity-Volume Interaction
+-    # Uses volume as a weight for returns to identify informed participation.
+-    # 1e-9 used to prevent division by zero in turnover-thin periods.
+-    vol_weight = v / (v.rolling(60).mean() + 1e-9)
+-    vol_adj_ret = ret * vol_weight
++    # 5. Beta-neutralization using weighted regression window
++    # Averaging short and medium windows to stabilize beta estimates
++    beta_short = REGBETA(ret, mkt, 20)
++    beta_long = REGBETA(ret, mkt, 120)
++    beta = 0.5 * beta_short + 0.5 * beta_long
++    neutral_alpha = signal - (beta.shift(1) * mkt)
+     
+-    # 4. Composite Signal Construction
+-    # Normalize each component via ZSCORE to maintain cross-sectional consistency.
+-    raw_signal = ZSCORE(pv_conviction) + ZSCORE(gap_asymmetry) + ZSCORE(vol_adj_ret)
++    # 6. Volatility-relative scaling
++    p_vol = get_parkinson_vol(h, l, 60)
++    vol_gate = 1.0 / (1.0 + TS_RANK(p_vol, 63))
++    final_alpha = neutral_alpha * vol_gate
+     
+-    # 5. Signal Smoothing
+-    # Use DECAYLINEAR to maximize information persistence while reducing turnover.
+-    # A 60-day window balances responsiveness with the need for low-turnover decay.
+-    smoothed_signal = DECAYLINEAR(raw_signal, 60)
+-    
+-    # 6. Final Ranking
+-    # Return raw signal values as a continuous factor for the harness to rank.
+-    return smoothed_signal+    # Cross-sectional ZSCORE to ensure consistent ranking output
++    return ZSCORE(final_alpha)

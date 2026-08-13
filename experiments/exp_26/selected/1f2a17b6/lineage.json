@@ -1,0 +1,111 @@
+{
+  "id": "1f2a17b6",
+  "chain_to_seed": [
+    {
+      "id": "1f2a17b6",
+      "generation": 3,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "1f604913",
+        "explore": "a131d2f8",
+        "inspirations": [
+          "1ed12cfa",
+          "a0fe1db4"
+        ]
+      },
+      "fitness": 1.2246642774888288
+    },
+    {
+      "id": "1f604913",
+      "generation": 2,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "55476013",
+        "explore": "2b547bd7",
+        "inspirations": [
+          "ac2d905b",
+          "f9df3cc0"
+        ]
+      },
+      "fitness": 0.8375471466923041
+    },
+    {
+      "id": "55476013",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_beta30",
+      "mutation": null,
+      "roles": {},
+      "fitness": 1.0724561377286852
+    }
+  ],
+  "parents": [
+    "1f604913",
+    "a131d2f8"
+  ],
+  "children": [
+    "697652f2",
+    "85598337",
+    "6456396f",
+    "22ea25e7",
+    "891b78da",
+    "22456c1d",
+    "d52e6009",
+    "4f1a89a9",
+    "aaddc3a3",
+    "39056369",
+    "f355bbc2",
+    "1d91e39b",
+    "506fbefb",
+    "d41cb579",
+    "853033a4",
+    "9909e5dd",
+    "cb9a9468",
+    "ed4087af",
+    "19fc26d8",
+    "f53076b8",
+    "bb57c03d",
+    "0b176106",
+    "6b30cbf5",
+    "638ea359",
+    "8554751c",
+    "e2e02619",
+    "5cca5c8e",
+    "fac4e4ec",
+    "1f693e56",
+    "e38d2500",
+    "4914c43e",
+    "8d62bfcf",
+    "1ddb030f",
+    "76794763",
+    "f7dfbad2",
+    "ee3043db",
+    "1814cd91",
+    "9fe9b69b",
+    "f6f9b26c",
+    "d11279c1",
+    "a87d24a1",
+    "eba38d00",
+    "70bd8941",
+    "3774f567",
+    "c3e39c4a",
+    "249598b1",
+    "76163652",
+    "35f361ec",
+    "04389048",
+    "e56c88f0",
+    "ea09462f"
+  ],
+  "roles": {
+    "exploit": "1f604913",
+    "explore": "a131d2f8",
+    "inspirations": [
+      "1ed12cfa",
+      "a0fe1db4"
+    ]
+  }
+}

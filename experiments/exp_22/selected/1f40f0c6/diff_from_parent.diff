@@ -1,0 +1,80 @@
+--- parent/df0306e1.py
++++ child/1f40f0c6.py
+@@ -1,42 +1,47 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, TS_STD, RANK, ZSCORE
++from helper import RANK, TS_MAX, TS_MIN, EMA, ZSCORE, SIGNEDPOWER, TS_CORR, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract panel series; unstack to wide format for cross-sectional operations
++    # Unstack data for cross-sectional processing
++    # Using adj_close for momentum and close/open for gap analysis
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
++    shifted_c = c.shift(1)
++
++    # 1. Trend component: Position relative to 30-day range
++    rng = (TS_MAX(h, 30) - TS_MIN(l, 30)).replace(0.0, np.nan)
++    trend_pos = (c - TS_MIN(l, 30)) / rng
+     
+-    # 1. Microstructure: Intraday VWAP-Close pressure
+-    # Normalize pressure via ZSCORE to ensure invariance to price magnitude
+-    vwap_pressure = ZSCORE((vwap - c) / (c + 1e-9))
++    # 2. Microstructure component: Close relative to VWAP
++    pressure = c / vwap
+ 
+-    # 2. Overnight component: Gap risk (Open/Close shift)
+-    # Captures overnight news impact, orthogonal to intraday trends
+-    overnight_gap = (o / c.shift(1)) - 1.0
++    # 3. Overnight Gap Component
++    gap = (o / shifted_c) - 1.0
++    
++    # 4. Liquidity-beta correction: Sensitivity to market shocks
++    # Measures return correlation to market moves as a liquidity proxy
++    beta = REGBETA(ret, mkt_ret, 60)
++    res_ret = ret - beta.shift(1) * mkt_ret
++    liq_beta = TS_CORR(res_ret, mkt_ret, 20)
+ 
+-    # 3. Liquidity weighting: Volume turnover depth
+-    # Normalize volume by shares outstanding (via turnover) to identify conviction
+-    turnover = panel['turnover'].unstack('secid')
+-    conviction = RANK(turnover)
+-
+-    # 4. Momentum trend: DecayLinear(40) for directional persistence
+-    # Shortened from 60 to 40 to increase signal responsiveness
+-    up_day = (c > c.shift(1)).astype(float)
+-    dn_day = (c < c.shift(1)).astype(float)
+-    trend_signal = DECAYLINEAR(up_day - dn_day, 40)
+-
+-    # 5. Composite signal: Combine anomalies and weight by conviction
+-    # Integrated overnight gap and microstructure pressure with momentum
+-    raw_signal = (trend_signal + vwap_pressure + overnight_gap) * conviction
+-
+-    # 6. Risk-management: Scale factor by inverse 252-day trailing volatility
+-    # Down-weights unstable regimes to improve drawdown consistency
+-    hist_vol = TS_STD(ret, 252).replace(0.0, np.nan)
+-    final_factor = RANK(raw_signal) / (hist_vol + 1e-9)
+-
+-    return RANK(final_factor)+    # 5. Volatility normalization: Parkinson range volatility
++    # Increased window to 25 to reduce noise, as suggested by lineage stats
++    parkinson_vol = (np.log(h / l) ** 2) / (4 * np.log(2))
++    vol_norm = EMA(parkinson_vol, 25).pow(0.5)
++    
++    # 6. Combined signal with liquidity-beta adjustment
++    # Subtracting liq_beta avoids assets highly sensitive to market shocks
++    raw_signal = (RANK(trend_pos) - RANK(pressure) + RANK(gap) - RANK(liq_beta)) / (vol_norm + 1e-9)
++    
++    # 7. Sharpening: concave SIGNEDPOWER to stabilize tails
++    sharpened_signal = SIGNEDPOWER(raw_signal, 0.5)
++    
++    # 8. Smoothing: Faster EMA(10) to reduce decay lag and turnover
++    return ZSCORE(EMA(sharpened_signal, 10))

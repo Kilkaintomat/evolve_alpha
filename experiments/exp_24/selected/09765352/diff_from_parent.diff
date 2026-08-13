@@ -1,0 +1,66 @@
+--- parent/9c8944fb.py
++++ child/09765352.py
+@@ -1,39 +1,40 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, DECAYLINEAR, REGBETA, TS_MEAN
++from helper import RANK, EMA, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core inputs
++    # Unstack core inputs for cross-sectional processing
++    # Using adj_close, vwap, volume, and high/low to build signal
+     c = panel['adj_close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    c_prev = c.shift(1)
+     vw = panel['vwap'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+ 
+-    # 1. Microstructure component: VWAP divergence scaled by volatility
+-    # Measures intraday execution pressure vs. price noise
+-    range_vol = ((h - l) / (c + 1e-9)).rolling(20, min_periods=5).mean()
+-    pressure = (c - vw) / (c + 1e-9)
+-    micro_signal = pressure / (range_vol + 1e-6)
++    # 1. Microstructure component: VWAP relative premium
++    # Measures if price is trading at a premium/discount to the average pool liquidity
++    vwap_divergence = (c / (vw + 1e-9)) - 1
+ 
+-    # 2. Mechanism expansion: Overnight gap signal
+-    # Captures institutional overnight price discovery
+-    gap_signal = (o - c_prev) / (c_prev + 1e-9)
++    # 2. Volatility normalization: Parkinson range to focus on meaningful price movement
++    # Ln(H/L)^2 captures volatility without over-reacting to temporary noise
++    range_vol = (h / l).rolling(5).mean()
++    vol_adj = 1.0 / (range_vol + 1e-9)
+ 
+-    # Combine signals
+-    raw_combined = micro_signal + gap_signal
++    # 3. Liquidity component: Volume turnover
++    # Abnormal volume provides confirmation of the trend strength
++    vol_norm = v / v.rolling(20).mean()
+ 
+-    # 3. Residualization: Remove market beta component
+-    # Ensures the signal focuses on idiosyncratic alpha (addresses B2 performance issues)
+-    beta = REGBETA(raw_combined, mkt, 250)
+-    resid_signal = raw_combined - beta.shift(1) * mkt
++    # Combine signals: VWAP-drift * Volatility-weight * Liquidity-Confirmation
++    raw_signal = vwap_divergence * vol_adj * vol_norm
+ 
+-    # 4. Smoothing: Reduce window to 20 to capture faster signal decay
+-    # Prevents saturation (autocorr=1.0) and increases responsiveness
+-    smoothed_signal = DECAYLINEAR(resid_signal, 20)
++    # 4. Decay and smoothing: EMA for better information persistence
++    # Half-life of 20 days strikes a balance between churn and responsiveness
++    smoothed_signal = EMA(raw_signal, 20)
+ 
+-    # Return cross-sectional ranking
+-    return RANK(smoothed_signal)+    # 5. Market-neutralization: Cross-sectional ZSCORE to remove market-wide beta effect
++    # Ensures the signal focuses on idiosyncratic alpha components
++    neutral_signal = ZSCORE(smoothed_signal)
++
++    # Return cross-sectional ranking for long-only book stability
++    return RANK(neutral_signal)

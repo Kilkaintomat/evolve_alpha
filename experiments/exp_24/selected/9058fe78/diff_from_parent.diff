@@ -1,0 +1,78 @@
+--- parent/7cf4b230.py
++++ child/9058fe78.py
+@@ -1,39 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import SHIFT, TS_STD, RANK, EMA
++import numpy as np
++from helper import RANK, ZSCORE, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract raw data
++    # Unstack core inputs to wide format (begin x secid)
++    c = panel['adj_close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    prev_c = c.shift(1)
++    vw = panel['vwap'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
+     h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    c = panel['close'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
++    lo = panel['low'].unstack('secid')
+ 
+-    # 1. Microstructure: Range-based movement normalized by volume
+-    # Captures intraday price pressure via volume-scaled range; (h-l)/v proxies liquidity-driven price discovery
+-    ohlc_signal = ((h + l) / 2 - (SHIFT(h, 1) + SHIFT(l, 1)) / 2) * (h - l) / (v + 1e-6)
++    # 1. Microstructure: Normalized VWAP divergence
++    # ZSCORE prevents outlier dominance across varying liquidity profiles
++    pressure = ZSCORE((c - vw) / (c + 1e-9))
+ 
+-    # 2. Exogenous Filter: USDRUB trend to modulate risk preference
+-    # Capture macro-regime sensitivity to differentiate from pure momentum
+-    usdrub_trend = (usdrub - usdrub.shift(10)) / (usdrub.rolling(60).std() + 1e-6)
+-    
+-    # 3. Liquidity Shock Adjustment: Relative turnover ratio
+-    # Favor stocks with tightening liquidity; low volume relative to median often precedes price moves
+-    med_turnover = turnover.rolling(60).median()
+-    liq_weight = med_turnover / (turnover + 1e-6)
++    # 2. Overnight Alpha: Sign-normalized gap return to reduce volatility noise
++    # Using sign() limits extreme overnight moves from dictating the ranking
++    gap = np.sign((o - prev_c) / (prev_c + 1e-9))
+ 
+-    # 4. Volatility Scaling and Regime Normalization
+-    # Normalize by 20-day volatility to manage drawdown, then dampen by 60-day signal volatility
+-    vol_adj = TS_STD(c, 20)
+-    scaled_signal = (ohlc_signal / (vol_adj + 1e-6)) * liq_weight * (1.0 + 0.1 * usdrub_trend)
+-    
+-    # Volatility normalization of the signal itself to ensure stability across regimes
+-    signal_vol = TS_STD(scaled_signal, 60)
+-    norm_signal = scaled_signal / (signal_vol + 1e-6)
++    # 3. Idiosyncratic Alpha: Beta-neutral residual return
++    # Standardized 20-day estimation window balances stability and lag
++    beta = REGBETA(ret, mkt, 20)
++    res_ret = ZSCORE(ret - beta.shift(1) * mkt)
+ 
+-    # 5. Long-Horizon Smoothing: 210-day EMA to strictly limit annual turnover
+-    # Aggressive smoothing forces rank stability to minimize turnover penalty
+-    ranked = RANK(norm_signal)
+-    return EMA(ranked, 210)+    # 4. Dynamic Volatility Regime: 20-day Parkinson range stability
++    # Using 20 days instead of 5 to dampen signal sensitivity to transient spikes
++    p_vol = (np.log(h / (lo + 1e-9))**2).rolling(20, min_periods=5).mean()
++    vol_dampener = p_vol / (p_vol.rolling(60, min_periods=20).mean() + 1e-6)
++
++    # 5. Alpha Assembly: Weighted combination with regime conditioning
++    # Equal weights on components provide a balanced idiosyncratic exposure
++    raw_signal = (0.4 * res_ret + 0.3 * pressure + 0.3 * gap)
++    scaled_signal = raw_signal / (vol_dampener + 0.5)
++
++    # 6. Smoothing: 150-day EMA significantly reduces turnover compared to initial 30-day window
++    # This forces slow, structural signal evolution consistent with low-churn constraints
++    smoothed = EMA(scaled_signal, 150)
++
++    # Final cross-sectional rank for long-only book participation
++    return RANK(smoothed)

@@ -1,0 +1,17 @@
+{
+  "id": "346fe260",
+  "chain_to_seed": [
+    {
+      "id": "346fe260",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_std60",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.812761120461356
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

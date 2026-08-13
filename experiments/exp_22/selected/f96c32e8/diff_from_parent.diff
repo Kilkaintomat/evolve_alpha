@@ -1,0 +1,76 @@
+--- parent/0ec27c92.py
++++ child/f96c32e8.py
+@@ -1,44 +1,42 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, TS_STD, ZSCORE, RANK, TS_MAX, EMA, TS_MEAN
++from helper import RANK, ZSCORE, EMA, DECAYLINEAR, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data efficiently for cross-sectional processing
++    # Unstacking primitives for cross-sectional operations
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    val = panel['value'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    v = panel['volume'].unstack('secid')
++    prev_c = c.shift(1)
+ 
+-    # 1. Microstructure: VWAP-Close pressure normalized by ZSCORE
++    # 1. Microstructure: Corwin-Schultz spread proxy
++    # Measures intraday price range as a proxy for liquidity-driven friction; high ranges indicate higher costs
++    hl_ratio = (np.log(h / l) ** 2) / (4.0 * np.log(2.0))
++    spread_friction = RANK(EMA(hl_ratio, 10))
++
++    # 2. Volume-conditioned overnight momentum conviction
++    # Captures sentiment divergence at open, weighted by relative volume to filter noise
++    gap = (o / prev_c) - 1.0
++    rel_vol = v / TS_MEAN(v, 60).replace(0.0, np.nan)
++    sentiment = RANK(gap) * RANK(rel_vol)
++
++    # 3. Regime-aware volatility suppression
++    # Parkinson vol captures intraday range; dampens speculative lottery-stock noise
++    parkinson = (np.log(h / l) ** 2) / (4.0 * np.log(2.0))
++    vol_dampener = 1.0 / (1.0 + RANK(EMA(parkinson, 21)))
++
++    # 4. Intraday price action reversal
+     # Captures mean-reversion pressure; ZSCORE makes it robust to magnitude scale
+-    vwap_pressure = ZSCORE((vwap - c) / (c + 1e-9))
++    reversal = -ZSCORE((c / o) - 1.0)
+ 
+-    # 2. Overnight component: Gap risk filtered by relative volume
+-    # Scaling by relative volume ensures we only trade high-conviction overnight moves
+-    gap = (o / c.shift(1)) - 1.0
+-    rel_vol = val / TS_MEAN(val, 60).replace(0.0, np.nan)
+-    overnight_gap = RANK(gap) * RANK(rel_vol)
++    # 5. Multiplicative Signal Construction
++    # Combining structural anomalies to ensure directional confirmation
++    # We use a multiplicative structure to force alignment between sentiment and reversal
++    raw_signal = (sentiment + reversal) * vol_dampener - spread_friction
+ 
+-    # 3. Momentum trend: Increased window to 60 to capture more stable, persistent trends
+-    # Using a simpler signal to avoid redundancy
+-    trend_signal = RANK(ret.rolling(60).sum())
+-
+-    # 4. Long-term trend anchor: Distance to 252-day high
+-    dist_to_high = RANK((c / TS_MAX(h, 252).replace(0.0, np.nan)) - 1.0)
+-
+-    # 5. Composite signal: additive combination of structural signals
+-    # Standardized components ensure equal contribution to cross-sectional ranks
+-    raw_signal = trend_signal + vwap_pressure + overnight_gap + dist_to_high
+-
+-    # 6. Regime-aware volatility scaling (252-day)
+-    # Scaling prevents regime-bias in high volatility environments
+-    hist_vol = TS_STD(ret, 252).replace(0.0, np.nan)
+-    vol_adjusted = raw_signal / (hist_vol + 1e-9)
+-
+-    # 7. Final factor: EMA smoothing with 10 bars for improved responsiveness
+-    # Removed hard clipping to allow tail information to influence the rank
+-    final_factor = DECAYLINEAR(ZSCORE(vol_adjusted), 10)
+-    return final_factor+    # 6. Signal Smoothing: Responsive decay window
++    # Reduced to 20 bars to improve responsiveness and reduce turnover compared to 60-bar parent
++    return RANK(DECAYLINEAR(raw_signal, 20))

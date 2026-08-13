@@ -1,0 +1,63 @@
+--- parent/160bad77.py
++++ child/034aaa93.py
+@@ -1,37 +1,33 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, DECAYLINEAR, TS_MEAN, CORR, ZSCORE
++from helper import RANK, ZSCORE, EMA, SIGNEDPOWER, TS_MAX, TS_MIN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract core inputs: Prices for technicals, Volume/Value for Liquidity, USDRUB for macro regime
+-    c = panel['close'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    val = panel['value'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
++    # Extract core inputs for microstructure and volatility analysis
++    close = panel['close'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
+     
+-    # 1. Amihud-inspired illiquidity penalty
+-    # High Price Range / Value turnover indicates microstructure friction
+-    illiquidity = (h - l) / (val + 1e-9)
+-    liquidity_score = RANK(illiquidity)
++    # 1. Microstructure pressure: VWAP divergence as proxy for liquidity friction
++    vwap_div = (vwap / (close + 1e-9)) - 1.0
+     
+-    # 2. Price momentum conditioned on abnormal volume
+-    # Capture persistence while scaling by liquidity to avoid trapping the book
+-    adv60 = TS_MEAN(v, 60)
+-    abn_vol = v / (adv60 + 1e-9)
+-    price_mom = RANK(c / c.shift(20) - 1.0)
+-    signal = price_mom * RANK(abn_vol)
++    # 2. Parkinson Volatility: Capture structural risk using high/low range
++    # Parkinson range is a more efficient volatility estimator than returns
++    parkinson = (high / (low + 1e-9)).apply(lambda x: x.pow(2)).rolling(20).mean()
+     
+-    # 3. Macro regime conditioning
+-    # Interact signal with USDRUB sensitivity to capture macro-beta
+-    macro_sensitivity = TS_MEAN(CORR(ret, usdrub, 30), 20)
++    # 3. Liquidity conviction: EMA of turnover to weigh the signal
++    liq_conviction = EMA(turnover, 20)
+     
+-    # 4. Final alpha integration and turnover control
+-    # Apply 120-day decay to enforce persistence (low churn)
+-    raw_alpha = signal * (1.0 - 0.5 * liquidity_score) * macro_sensitivity
+-    smoothed_alpha = DECAYLINEAR(raw_alpha, 120)
++    # 4. Integrate signals using non-linear interactions
++    # Use SIGNEDPOWER to prevent extreme outliers from dominating the cross-section
++    # Interactions capture the relationship between liquidity, volatility, and price pressure
++    raw_signal = SIGNEDPOWER(vwap_div, 0.5) * SIGNEDPOWER(parkinson, 0.5) * liq_conviction
+     
+-    # 5. Cross-sectional ranking for long-only book selection
+-    return RANK(smoothed_alpha)+    # 5. Final stabilization: 40-bar smoothing to manage churn
++    # Reduced window from 80 to 40 to decrease autocorrelation and capture alpha faster
++    smoothed_signal = EMA(raw_signal, 40)
++    
++    # 6. Rank cross-sectionally for stable long-only book formation
++    return RANK(smoothed_signal)

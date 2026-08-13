@@ -1,0 +1,17 @@
+{
+  "id": "24f177c3",
+  "chain_to_seed": [
+    {
+      "id": "24f177c3",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntn10",
+      "mutation": null,
+      "roles": {},
+      "fitness": -3.389511583070651
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

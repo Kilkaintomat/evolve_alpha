@@ -1,0 +1,79 @@
+--- parent/5b11679a.py
++++ child/37200a39.py
+@@ -1,52 +1,38 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, RSQUARE_T, DECAYLINEAR, TS_STD, EMA
++from helper import RANK, ZSCORE, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core pricing and volume inputs for cross-sectional operations
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
++    # Core data extraction
+     c = panel['adj_close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    vw = panel['vwap'].unstack('secid')
++    prev_c = c.shift(1)
+ 
+-    # 1. Microstructure: Normalized overnight gap signal
+-    # Log-gap z-score helps isolate price pressure from overnight events
+-    prev_c = c.shift(1)
+-    overnight_gap = ZSCORE(np.log((o / (prev_c + 1e-9)).clip(0.95, 1.05)))
++    # 1. Beta-Neutral Alpha Construction: 60-day window to strip market exposure
++    beta = REGBETA(ret, mkt, 60)
++    res_ret = ret - beta.shift(1) * mkt
+ 
+-    # 2. Path Quality: Parkinson-vol-normalized trend consistency
+-    # Parkinson range gives more info on intraday volatility than simple returns
+-    log_range = np.log((high / (low + 1e-9)).clip(1, 10))**2
+-    # Using EMA for volatility dampening as per insight to improve martin_recency
+-    parkinson_ema = EMA(log_range, 60)
+-    trend_consistency = RANK(RSQUARE_T(c, 60) / (parkinson_ema + 1e-9))
++    # 2. Microstructure: Overnight vs Intraday Spread Mechanism
++    # Captured as ZSCORE to normalize cross-sectional differences
++    overnight = (o - prev_c) / (prev_c + 1e-9)
++    intraday = (c - o) / (o + 1e-9)
++    spread = ZSCORE(overnight - intraday)
+ 
+-    # 3. Liquidity-Conditioned Momentum
+-    # Log-rank transformation of turnover stabilizes the abnormal turnover signal
+-    avg_turnover = turnover.rolling(20).mean() + 1e-9
+-    abnormal_turnover = np.log(1.0 + turnover / avg_turnover)
+-    mom = (c / c.shift(60) - 1)
+-    mom_weighted = RANK(mom) * RANK(abnormal_turnover)
++    # 3. Microstructure VWAP Divergence: Execution benchmark pressure
++    pressure = ZSCORE((c - vw) / (c + 1e-9))
+ 
+-    # 4. Adaptive Regime Filter
+-    # Tanh helps map market-wide volatility metrics into a smooth participation filter
+-    mkt_trend = mkt_ret.rolling(60).mean() / (TS_STD(mkt_ret, 60) + 1e-9)
+-    regime_mask = np.tanh(mkt_trend * 2.0)
++    # 4. Multi-Component Alpha Assembly
++    # Rank-transforming individual components ensures robustness against extreme outliers
++    raw_signal = (0.4 * RANK(res_ret) + 0.3 * RANK(spread) + 0.3 * RANK(pressure))
+ 
+-    # 5. Combined Alpha Synthesis
+-    # Balancing momentum and structural quality factors
+-    raw_signal = (0.4 * trend_consistency + 0.4 * mom_weighted + 0.2 * overnight_gap)
+-    
+-    # 6. Smoothing and Vol-Dampening
+-    # Reduced decay horizon to 150 to improve reactivity to recent alpha
+-    smoothed_signal = DECAYLINEAR(raw_signal, 150) * regime_mask
+-    
+-    # Final dampening by Parkinson volatility EMA to manage tail risk
+-    final_signal = smoothed_signal / (1.0 + RANK(parkinson_ema))
+-    
+-    return RANK(final_signal)+    # 5. Recursive Smoothing for Turnover Reduction
++    # Reduced the 80-bar smoothing to 30-bar EMA to improve signal agility
++    # and decrease extreme rank autocorrelation while keeping the turnover low
++    smoothed = EMA(EMA(raw_signal, 20), 30)
++
++    # 6. Final Ranking for the cross-sectional harness
++    return RANK(smoothed)

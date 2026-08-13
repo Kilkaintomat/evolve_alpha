@@ -1,0 +1,58 @@
+--- parent/2570b99c.py
++++ child/af7ff4ff.py
+@@ -1,33 +1,35 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import SHIFT, ZSCORE, EMA
++from helper import RANK, TS_MAX, TS_MIN, DECAYLINEAR, EMA, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for cross-sectional operations
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
++    # Unstack primitives needed for microstructure and macro-context
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    prev_c = SHIFT(c, 1)
++    c = panel['close'].unstack('secid')
++    fx = panel['usdrub'].unstack('secid')
+ 
+-    # Calculate overnight gap (open/prev_close) vs intraday displacement (close/open)
+-    # Overnight gaps capture microstructure information gaps often overlooked by daily momentum
+-    overnight_gap = (o - prev_c) / (prev_c + 1e-9)
+-    intraday_ret = (c - o) / (o + 1e-9)
++    # 1. Corwin-Schultz spread proxy: Use the log ratio of high/low as a liquidity measure
++    # Higher spread indicates higher transaction costs/liquidity risk
++    spread = np.log(h / (l + 1e-9))
++    
++    # 2. Smooth the spread over a long horizon to identify structural liquidity regimes
++    # Expansion to 60 days improves stability over the previous 12-bar window
++    avg_spread = EMA(spread, 60)
+ 
+-    # Use Parkinson range as volatility scalar to favor stable trends over noisy ones
+-    # Parkinson range proxy: ln(H/L)^2
+-    parkinson = np.square(np.log(h / (l + 1e-9))) / (4 * np.log(2) + 1e-9)
++    # 3. Macro-trend conditioning: Calculate the local trend in USDRUB FX
++    # FX movements often drive institutional flows on MOEX
++    fx_trend = (fx - SHIFT(fx, 20)) / (SHIFT(fx, 20) + 1e-9)
+ 
+-    # Combine gap and momentum relative to volatility
+-    # This interaction prioritizes trends with high conviction (price move) relative to intraday noise
+-    signal = (overnight_gap + intraday_ret) / (parkinson + 1e-9)
++    # 4. Synthesize alpha: Inverse liquidity-spread (lower spread = higher alpha) 
++    # conditioned by the macro-regime trend
++    # This captures a 'quality' alpha that favors liquid, macro-aligned stocks
++    alpha = (1.0 / (avg_spread + 1e-9)) * fx_trend
+ 
+-    # EMA(8) window is chosen to balance signal responsiveness with turnover costs
+-    # A shorter window captures alpha faster, reducing the lag in the T+1 execution model
+-    smoothed_signal = EMA(signal, 8)
++    # 5. Decay-linear smoothing to enforce high rank autocorrelation (>0.9)
++    # Reduces turnover significantly, addressing the high turnover regularizer penalty
++    smoothed_alpha = DECAYLINEAR(alpha, 120)
+ 
+-    # Return cross-sectional ZSCORE to normalize the factor distribution
+-    # This ensures the ranking is stable and respects cross-sectional constraints without liquidity bias
+-    return ZSCORE(smoothed_signal)+    # 6. Final cross-sectional ranking to produce the alpha factor
++    return RANK(smoothed_alpha)

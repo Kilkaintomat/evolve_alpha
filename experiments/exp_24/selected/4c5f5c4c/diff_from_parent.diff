@@ -1,0 +1,94 @@
+--- parent/5674f80f.py
++++ child/4c5f5c4c.py
+@@ -1,51 +1,51 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, RSQUARE_T, DECAYLINEAR, TS_STD
++from helper import RANK, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core inputs for cross-sectional processing
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
++    # Unstack core data structures and ensure liquidity focus
+     c = panel['adj_close'].unstack('secid')
+     o = panel['open'].unstack('secid')
++    c_prev = c.shift(1)
++    v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    val = panel['value'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++
++    # 1. Momentum: VWAP relative price drift
++    momentum = (c / (vwap + 1e-12)) - 1
++
++    # 2. Overnight Gap: capture microstructure inefficiency
++    overnight_gap = np.log(o / (c_prev + 1e-9))
++
++    # 3. Microstructure Liquidity Quality: Corwin-Schultz Spread Proxy
++    # Measures cost pressure; using 60-bar lookback for stability
++    spread_proxy = (np.log(h / (l + 1e-9)))**2
++    liquidity_quality = 1.0 / (1.0 + spread_proxy.rolling(60).mean().rank(axis=1))
++
++    # 4. Amihud illiquidity interaction: penalize high cost-of-execution
++    amihud = ret.abs() / (v + 1e-6)
++    liquidity_penalty = 1.0 / (1.0 + amihud.rank(axis=1))
++
++    # 5. Volatility-of-Volatility Dampener: Parkinson range stabilization
++    # Prevents signal explosion during extreme market stress
++    parkinson = np.log((h / (l + 1e-9)).clip(1, 10))**2
++    vol_dampener = 1.0 / (1.0 + parkinson.rolling(60).std().clip(0, 2))
++
++    # 6. Hybrid Signal: Combined momentum, gap, and liquidity quality
++    raw_signal = (0.5 * momentum + 0.5 * overnight_gap) * liquidity_quality * liquidity_penalty * vol_dampener
++
++    # 7. Smoothing: Increase EMA window to 252 to reduce turnover regularizer penalty
++    # Aligns signal horizon with the fitness function's half-life
++    ema_smooth = EMA(raw_signal, 252)
+     
+-    # 1. Microstructure: Normalized overnight gap signal
+-    prev_c = c.shift(1)
+-    overnight_gap = ZSCORE(np.log((o / (prev_c + 1e-9)).clip(0.9, 1.1)))
++    # 8. Beta-neutralization: Isolate idiosyncratic alpha
++    # A 126-day window provides a balanced regime-adaptation speed
++    beta = REGBETA(ret, mkt, 126)
++    residual_alpha = ema_smooth - beta.shift(1) * mkt
+ 
+-    # 2. Path Quality: Parkinson-vol-normalized trend consistency
+-    log_range = np.log((high / (low + 1e-9)).clip(1, 10))**2
+-    parkinson = log_range.rolling(60, min_periods=20).mean()
+-    trend_consistency = RANK(RSQUARE_T(c, 60) / (parkinson + 1e-9))
+-
+-    # 3. New Mechanism: Corwin-Schultz spread proxy (high/low price ratio volatility)
+-    # Measures liquidity-driven cost pressure; 2-day window for microstructure signal
+-    gamma = np.log(high.rolling(2).max() / low.rolling(2).min())**2
+-    beta_cs = (np.log(high/low)**2).rolling(2).sum()
+-    spread = (2 * (np.exp(np.sqrt(beta_cs)) - 1)) / (1 + np.exp(np.sqrt(beta_cs)))
+-    liquidity_factor = RANK(-spread)
+-
+-    # 4. Regime Filter: Z-score normalized market momentum dampener
+-    # Prevents signal sign-flip by using a magnitude dampener instead of tanh
+-    mkt_vol = TS_STD(mkt_ret, 60) + 1e-9
+-    mkt_mom = mkt_ret.rolling(20).mean()
+-    regime_mask = (mkt_mom / mkt_vol).clip(-2, 2) / 2.0
+-
+-    # 5. Signal Synthesis: Combined trend, gap, and liquidity components
+-    raw_signal = (0.35 * trend_consistency + 0.3 * overnight_gap + 0.35 * liquidity_factor)
+-
+-    # 6. Recursive Smoothing: Increased windows to 252/504 to reduce turnover
+-    # This aligns the internal horizon with the primary fitness recency weight
+-    smoothed_signal = (0.5 * DECAYLINEAR(raw_signal, 252) + 0.5 * DECAYLINEAR(raw_signal, 504)) * regime_mask
+-
+-    # 7. Final Tail-Risk Management: 60-day vol adjust
+-    # Protects against holding high-volatility, low-liquidity stocks
+-    std_adj = ret.rolling(60, min_periods=20).std() + 1e-9
+-    final_signal = smoothed_signal / std_adj
+-
+-    # Cross-sectional rank return for long-only book participation
+-    return RANK(final_signal)+    # Final cross-sectional ranking for orderly long-only book participation
++    return RANK(residual_alpha)

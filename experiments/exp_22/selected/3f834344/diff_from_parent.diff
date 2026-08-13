@@ -1,0 +1,67 @@
+--- parent/05d678b1.py
++++ child/3f834344.py
+@@ -1,43 +1,39 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, DECAYLINEAR, DELTA, SIGNEDPOWER
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, CORR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack primitives for cross-section
+     c = panel['close'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    v = panel['value'].unstack('secid').replace(0, 1e-6)
+-    vwap = panel['vwap'].unstack('secid')
++    vol = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Macro-Conditioning: Scaled FX trend for regime sensitivity
+-    usd_trend = EMA(DELTA(np.log(usdrub), 1), 63)
+-    usd_regime = np.tanh(usd_trend * 5.0) # Reduced scaling to preserve nuance
+-
+-    # 2. Risk Control: Parkinson range volatility dampener, aligned with 63d window
+-    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_dampener = 1.0 / (np.log1p(EMA(park, 63)) + 1.0)
+-
+-    # 3. Residual Trend: 63d decay-linear residual momentum
++    # 1. Beta-Residual Momentum (252-day window for stability)
++    # Explicit beta estimation ensures neutral exposure to market movements
+     beta = REGBETA(ret, mkt_ret, 252).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    trend = DECAYLINEAR(res_ret / (TS_STD(res_ret, 63) + 1e-9), 63)
++    # Trend momentum computed as signal quality over stability
++    trend = EMA(res_ret, 63) / (TS_STD(res_ret, 63) + 1e-9)
+ 
+-    # 4. Microstructure: VWAP pressure component
+-    vwap_pressure = (c / vwap.replace(0, 1e-6) - 1.0)
++    # 2. Cross-sectional Lead-Lag (capturing market information diffusion)
++    # Sensitivity to market returns lagged by one bar
++    lead_lag = CORR(ret, mkt_ret.shift(1), 60)
+ 
+-    # 5. Liquidity: Amihud liquidity shock, 63d window matching the momentum signal
+-    amihud = (ret.abs() / v).replace([np.inf, -np.inf], np.nan)
+-    liq_shock = (amihud - TS_MEAN(amihud, 63)) / (TS_STD(amihud, 63) + 1e-9)
++    # 3. Liquidity Shock (Amihud measure relative to 63-day mean)
++    # Captures liquidity risk premia to differentiate quality in the cross-section
++    amihud = (ret.abs() / vol.replace(0, 1e-6))
++    liq_shock = (amihud / TS_MEAN(amihud, 63).replace(0, 1)) - 1.0
+ 
+-    # 6. Composite Construction: Blend trend, microstructure pressure, and liquidity shock
+-    raw_signal = (0.5 * trend * usd_regime + 0.3 * vwap_pressure - 0.2 * liq_shock) * vol_dampener
++    # 4. Composite Signal Construction
++    # Combining residual trend with lead-lag and liquidity adjustments
++    raw_signal = (0.5 * trend + 0.3 * lead_lag - 0.2 * liq_shock)
+ 
+-    # 7. Non-linear activation: Reduced exponent 1.2 and smoothing 20 to improve responsiveness
+-    final_signal = SIGNEDPOWER(DECAYLINEAR(raw_signal, 20), 1.2)
++    # 5. Temporal Decay / Smoothing to control turnover
++    # Reducing the signal volatility directly limits the rank-turnover penalty
++    smoothed_signal = EMA(raw_signal, 10)
+ 
+-    return RANK(final_signal)+    # 6. Final Ranking
++    # Cross-sectional normalization ensures a valid distribution for the long-only book
++    return RANK(smoothed_signal)

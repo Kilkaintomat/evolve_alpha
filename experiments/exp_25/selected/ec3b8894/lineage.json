@@ -1,0 +1,24 @@
+{
+  "id": "ec3b8894",
+  "chain_to_seed": [
+    {
+      "id": "ec3b8894",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_qtlu20",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.776592514972
+    }
+  ],
+  "parents": [],
+  "children": [
+    "c2c1053b",
+    "e51706ac",
+    "aff1ec17",
+    "4211697a",
+    "1c9447fc",
+    "5d48fbe3"
+  ],
+  "roles": {}
+}

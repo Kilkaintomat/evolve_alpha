@@ -1,0 +1,57 @@
+--- parent/05e6332a.py
++++ child/422ec655.py
+@@ -1,35 +1,37 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, IMAX, TS_STD
++from helper import RANK, IMAX, TS_STD, REGBETA, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract panel series for cross-sectional operations
++    # Unpack necessary data components
+     c = panel['close'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+ 
+-    # Trend component: Time since the 30-day high (IMAX recency).
+-    # Reduced window from 60 to 30 to increase agility/reactivity.
+-    # IMAX counts days since the high, /30 normalizes to [0,1].
++    # 1. Structural Trend: IMAX(h, 30) measures price persistence.
++    # Using 30 days provides responsiveness without excessive noise.
+     trend_signal = IMAX(h, 30) / 30.0
+ 
+-    # Microstructure component: Close/VWAP ratio captures intraday pressure.
+-    # Mean-reverting signal helps smooth out the trend entry points.
+-    pressure = c / vwap.replace(0.0, np.nan)
++    # 2. Microstructure Signal: VWAP/Close ratio measures price pressure.
++    # Measures execution friction relative to the daily average.
++    pressure = (vwap / c.replace(0.0, np.nan)) - 1.0
++
++    # 3. Alpha Component: Market-residualized returns for cleaner idiosyncratic signal.
++    # Estimate beta over 252 days to ensure robust market neutrality.
++    beta = REGBETA(ret, mkt_ret, 252)
++    res_ret = ret - beta.shift(1) * mkt_ret
+     
+-    # Combine trend and pressure to create a hybrid signal.
+-    # This balances long-term trend following with short-term reversal.
+-    raw_signal = RANK(trend_signal) - RANK(pressure)
+-
+-    # Volatility scaling: Scale by inverse 20-day realized volatility.
+-    # This stabilizes the cross-section by filtering out high-vol noise.
++    # 4. Volatility Scaling: Dampen high-volatility noise.
+     vol = TS_STD(ret, 20).replace(0.0, np.nan)
+     vol_scaler = 1.0 / (vol + 1e-9)
+     
+-    # Final ranking for stable cross-sectional positioning.
+-    # Multiplying by vol_scaler prioritizes lower-volatility stocks.
+-    final_factor = RANK(raw_signal * RANK(vol_scaler))
++    # 5. Composite signal synthesis.
++    # Combine trend, microstructure pressure, and momentum residual.
++    raw_signal = (RANK(trend_signal) - RANK(pressure) + RANK(res_ret)) * vol_scaler
+ 
+-    return final_factor+    # 6. Smoothing: Apply EMA with 20-bar window to reduce churn and turnover costs.
++    # This stabilizes the ranking and improves rank_ic persistence.
++    return EMA(raw_signal, 20)

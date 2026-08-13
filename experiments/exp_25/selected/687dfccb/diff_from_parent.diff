@@ -1,0 +1,58 @@
+--- parent/268c61e7.py
++++ child/687dfccb.py
+@@ -1,30 +1,35 @@
+ from __future__ import annotations
++import numpy as np
+ import pandas as pd
+-from helper import ZSCORE, EMA, TS_MEAN
++from helper import TS_MEAN, ZSCORE, SIGN, LOG
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract pricing and liquidity metrics for illiquidity measure
+-    # Using turnover (volume/shares) and absolute returns as standard inputs
+-    ret = panel['ret'].unstack('secid')
+-    val = panel['value'].unstack('secid')
+-    fx = panel['usdrub'].unstack('secid')
++    # Extract pricing, liquidity, and context for microstructure modeling
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    prev_c = c.shift(1)
++    vwap = panel['vwap'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
+     
+-    # Amihud illiquidity: absolute return / ruble turnover
+-    # This captures the price impact per unit of liquidity, a structural friction measure
+-    # Median liquidity over 30 days provides stable regime estimation
+-    iliq = TS_MEAN(abs(ret) / (val + 1e-9), 30)
++    # Intraday pressure: deviation of close from vwap, normalized by price
++    # This captures liquidity imbalances occurring throughout the trading session
++    intraday_pressure = (c - vwap) / (c + 1e-9)
+     
+-    # Macro-conditioning: scale illiquidity by the 30-day FX trend
+-    # High illiquidity in a weakening FX context (rising USDRUB) often signals risk aversion
+-    fx_trend = fx / TS_MEAN(fx, 30)
++    # Overnight gap: returns from previous close to current open
++    # Captures the overnight information reaction orthogonal to the intraday trend
++    overnight_gap = (o - prev_c) / (prev_c + 1e-9)
+     
+-    # Calculate raw signal: combine illiquidity with macro-sensitivity
+-    # Use ZSCORE to keep the signal continuous and rank-invariant
+-    raw_signal = ZSCORE(iliq * fx_trend)
++    # Aggregate microstructure signals: weight by turnover to focus on liquid, high-conviction moves
++    # Combining both components reduces the reliance on a single price-volume axis
++    raw_combined = (intraday_pressure + overnight_gap) * turnover
+     
+-    # Apply EMA smoothing to reduce daily noise and portfolio turnover
+-    # 20-bar window acts as a low-pass filter to improve signal persistence
+-    smoothed = EMA(raw_signal, 20)
++    # Apply non-linear dampening to prevent outliers from dominating the cross-section
++    # SIGN(x)*LOG(ABS(x)+1) keeps the sign information while compressing extreme values
++    dampened = SIGN(raw_combined) * LOG(np.abs(raw_combined) + 1.0)
+     
+-    # Return ZSCORE to ensure a robust cross-sectional ordering
++    # Smooth using 20-day mean to maintain information horizon while filtering daily noise
++    smoothed = TS_MEAN(dampened, 20)
++    
++    # Final cross-sectional normalization to ensure the signal is stationary
++    # ZSCORE forces the factor to occupy the same distribution every bar
+     return ZSCORE(smoothed)

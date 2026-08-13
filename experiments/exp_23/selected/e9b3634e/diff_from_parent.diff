@@ -1,0 +1,53 @@
+--- parent/4bfed465.py
++++ child/e9b3634e.py
+@@ -1,19 +1,36 @@
+-"""Alpha#2 (Kakushadze 2016): (-1 * correlation(rank(delta(log(volume), 2)), rank(((close - open) / open)), 6)).
+-
+-Data: open, close, volume.
+-Source: arXiv:1601.00991 Appendix A.
+-"""
+ from __future__ import annotations
+-
+ import pandas as pd
+-
+-from helper import RANK, DELTA, TS_CORR, LOG
+-
++from helper import RANK, ZSCORE, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    o = panel["open"].unstack("secid")  # цены открытия
+-    c = panel["close"].unstack("secid")  # цены закрытия
+-    v = panel["volume"].unstack("secid")  # объёмы в штуках
+-    a = RANK(DELTA(LOG(v), 2))  # ранг 2-дн. изменения лог-объёма
+-    b = RANK((c - o) / o)  # ранг внутридневной доходности
+-    return -1.0 * TS_CORR(a, b, 6)  # минус 6-дн. корреляция рангов объёма и доходности+    # Extract pricing and volume data
++    c = panel['adj_close'].unstack('secid')
++    v = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++
++    # 1. Microstructure friction: Price vs VWAP divergence
++    # Divergence from VWAP helps identify stocks trading away from liquidity-neutral price
++    divergence = (c / v - 1)
++
++    # 2. Abnormal volume: detect information influx
++    # Normalized volume ratio captures trading conviction
++    vol_avg = vol.rolling(60).mean()
++    vol_norm = vol / (vol_avg + 1e-8)
++
++    # 3. Combine initial signal with volume intensity
++    raw_signal = divergence * vol_norm
++
++    # 4. Beta-neutralize to isolate idiosyncratic alpha
++    # 252-day trailing beta removes systemic market risk
++    beta = REGBETA(ret, mkt, 252)
++    neutralized = raw_signal - (beta.shift(1) * mkt)
++
++    # 5. Smooth the signal to reduce turnover
++    # EMA with span=20 provides a low-pass filter for the signal path
++    smoothed = EMA(neutralized, 20)
++
++    # 6. Final normalization
++    # ZSCORE ensures robust ranking and cross-sectional consistency
++    return ZSCORE(smoothed)

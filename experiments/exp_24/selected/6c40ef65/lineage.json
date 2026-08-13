@@ -1,0 +1,17 @@
+{
+  "id": "6c40ef65",
+  "chain_to_seed": [
+    {
+      "id": "6c40ef65",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_roc10",
+      "mutation": null,
+      "roles": {},
+      "fitness": -1.7360591064641016
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

@@ -1,0 +1,62 @@
+--- parent/511177cb.py
++++ child/b1ac8588.py
+@@ -1,26 +1,41 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import EMA, TS_MAX, TS_MIN
++import numpy as np
++from helper import TS_MEAN, TS_STD, SHIFT, TS_MAX, TS_MIN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract basic price data for range calculation
+-    h = panel["high"].unstack("secid")
+-    lo = panel["low"].unstack("secid")
+-    c = panel["close"].unstack("secid")
+-    v = panel["volume"].unstack("secid")
++    # Extract necessary price, volume, and open data for signal construction
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    prev_c = SHIFT(c, 1)
++    vwap = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
+     
+-    # Normalize price within the rolling 30-day high-low range to capture mean-reversion potential
+-    # Adding small epsilon to avoid division by zero during flat market periods
+-    hl_range = TS_MAX(h, 30) - TS_MIN(lo, 30)
+-    raw_oscillator = (c - TS_MIN(lo, 30)) / (hl_range + 1e-8)
++    # 1. Microstructure component: VWAP divergence (volume-heavy price pressure)
++    micro = (vwap - c) / (c + 1e-6)
+     
+-    # Incorporate relative volume to weight the oscillator by liquidity,
+-    # capturing price-volume divergence (anomalous volume at price extremes)
+-    # Using a 20-day mean of volume for the normalization base
+-    volume_ratio = v / v.rolling(20, min_periods=10).mean()
+-    weighted_signal = raw_oscillator * volume_ratio
++    # 2. Directional component: turnover-weighted directional count (40-day trend intensity)
++    up = (c > prev_c).astype(float) * vol
++    dn = (c < prev_c).astype(float) * vol
++    trend = TS_MEAN(up, 40) - TS_MEAN(dn, 40)
++
++    # 3. New Mechanism: Overnight gap behavior (Gap vs Intra-day move)
++    # Captures mean-reversion or momentum following overnight information
++    gap = (o / prev_c) - 1.0
++    intra = (c / o) - 1.0
++    gap_signal = gap * -1.0 # Simple mean reversion on gaps
+     
+-    # Apply EMA smoothing to reduce signal churn and transaction costs,
+-    # targeting the high turnover issues seen in raw signal variants.
+-    # Decay factor set to 0.1 for balanced information horizon.
+-    return EMA(weighted_signal, 20)+    # 4. Volatility dampening: Parkinson Range Volatility (High-Low range)
++    # Provides a more robust regime-switch scalar than return std
++    parkinson = (np.log(h / (l + 1e-9)) ** 2).rolling(20, min_periods=10).mean()
++    vol_scale = parkinson + 1e-6
++    
++    # Combined signal construction:
++    # Using a composite of trend, micro-divergence, and overnight gap behavior
++    # Weighted for moderate responsiveness and style diversification
++    raw_signal = (trend * 0.5 + micro * 0.3 + gap_signal * 0.2)
++    
++    # Final signal normalization by Parkinson range to stabilize drawdown consistency
++    return raw_signal / vol_scale

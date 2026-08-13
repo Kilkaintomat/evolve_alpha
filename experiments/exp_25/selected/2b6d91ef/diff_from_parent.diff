@@ -1,0 +1,63 @@
+--- parent/7a570f2c.py
++++ child/2b6d91ef.py
+@@ -1,29 +1,42 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import TS_STD, ZSCORE, CORR, DECAYLINEAR
++from helper import SHIFT, RANK, TS_STD, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract core inputs: returns, volume, and closing prices for signal construction
++    # Extract panel data for components
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    c_prev = SHIFT(c, 1)
++    prev_c = SHIFT(c, 20)
++    v = panel['turnover'].unstack('secid')
+     r = panel['ret'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
++
++    # 1. Microstructure signal decomposition
++    # Momentum: 20-day price trend
++    trend = c - prev_c
++    # Intraday: price change during the day
++    intraday = c - o
++    # Overnight: gap between close and open
++    overnight = o - c_prev
++
++    # 2. Risk-adjusted liquidity weighting
++    # Use RANK to keep turnover impact bounded and stable across the cross-section
++    liq_weight = RANK(v)
+     
+-    # 1. Capture exhaustion/continuation via price-volume divergence
+-    # Institutional buying/selling often shows up as correlation between return and volume
+-    # 60-bar window provides enough depth to identify persistent patterns
+-    pv_divergence = CORR(r, v, 60)
++    # 3. Composite Signal Construction
++    # Combine components with liquidity weighting to prioritize high-liquidity names
++    # Add overnight component to diversify away from intraday-only momentum
++    raw_signal = (trend * 0.5 + intraday * 0.3 + overnight * 0.2) * liq_weight
+     
+-    # 2. Normalize by longer-term volatility to ensure stability
+-    # 90-bar window avoids the high-churn sensitivites seen in 20-bar windows
+-    # Add 1e-9 to prevent division by zero
+-    vol_scale = TS_STD(r, 90)
+-    signal = pv_divergence / (vol_scale + 1e-9)
++    # 4. Volatility Weighting
++    # Penalize high-volatility names to improve risk-adjusted performance and Martin ratio
++    vol_adj = 1.0 / (TS_STD(r, 20) + 1e-9)
++    vol_weighted_signal = raw_signal * vol_adj
+     
+-    # 3. Apply heavy linear decay to anchor the signal
+-    # DECAYLINEAR (60) forces a slower churn, reducing the turnover regularizer penalty 
+-    # and improving the RankIC information horizon
+-    smoothed = DECAYLINEAR(signal, 60)
++    # 5. Smoothing and Standardization
++    # DECAYLINEAR (30) provides a balance between information density and churn
++    smoothed = DECAYLINEAR(vol_weighted_signal, 30)
+     
+-    # 4. Final cross-sectional ranking
+-    # ZSCORE transforms the smoothed signal into a stable cross-sectional ranking
+-    return ZSCORE(smoothed)+    # Return RANK to ensure cross-sectional robustness
++    return RANK(smoothed)

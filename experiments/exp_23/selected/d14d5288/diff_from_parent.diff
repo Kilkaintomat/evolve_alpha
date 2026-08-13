@@ -1,0 +1,54 @@
+--- parent/e788db0b.py
++++ child/d14d5288.py
+@@ -1,29 +1,30 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, TS_MEAN, TS_STD, DECAYLINEAR, ZSCORE
++import numpy as np
++from helper import RANK, TS_MEAN, TS_STD, DECAYLINEAR, ZSCORE, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking data to wide format for cross-sectional operations
++    # Unstacking needed data for vectorized computation
+     c = panel['adj_close'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    
+-    # Calculate liquidity-adjusted return momentum (Amihud-style liquidity proxy)
+-    # We use volume as a proxy for liquidity, penalizing large returns on low volume
+-    # This captures microstructure friction better than simple price momentum
+-    momentum = c - c.shift(20)
+-    avg_vol = TS_MEAN(v, 20)
+-    liquidity_signal = momentum / (avg_vol + 1e-9)
+-    
+-    # Normalize by trailing return volatility to ensure signal stability across regimes
+-    # This prevents high-volatility periods from dominating the ranking
++    mkt = panel['mkt_ret'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
++
++    # 1. Calculate beta-residual momentum to isolate idiosyncratic alpha
++    # Uses 252-day window to maintain stable beta estimation
++    beta = REGBETA(ret, mkt, 252)
++    resid_ret = ret - beta.shift(1) * mkt
++    momentum = resid_ret.rolling(20).mean()
++
++    # 2. Normalize by turnover to adjust for liquidity-driven price impact
++    # Uses turnover ratio instead of absolute volume to avoid size bias
++    # Adding small constant for numerical stability
+     volatility = TS_STD(ret, 20)
+-    scaled_signal = liquidity_signal / (volatility + 1e-9)
+-    
+-    # Aggregate and smooth the signal using linear decay to reduce churn
+-    # A 20-bar window provides a balance between information decay and turnover costs
+-    smoothed_signal = DECAYLINEAR(scaled_signal, 20)
+-    
+-    # Return the Z-scored signal to enforce cross-sectional stability
+-    # The resulting factor ranks stocks by their volume-adjusted momentum quality
++    liquidity_adj_signal = momentum / (turnover + 1e-9) / (volatility + 1e-9)
++
++    # 3. Apply a shorter 10-bar DECAYLINEAR to improve signal decay horizon
++    # This balance aims to reduce turnover costs while keeping signal fresh
++    smoothed_signal = DECAYLINEAR(liquidity_adj_signal, 10)
++
++    # 4. Final ZSCORE to standardize cross-sectional impact
+     return ZSCORE(smoothed_signal)

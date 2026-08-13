@@ -1,0 +1,80 @@
+--- parent/f34ac6b2.py
++++ child/2ea89340.py
+@@ -1,42 +1,45 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, REGBETA, TS_MEAN, TS_STD, ZSCORE
++from helper import ZSCORE, EMA, RANK, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack primitives
++    # Unpack core data for microstructure and macro-conditioning
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
+-    t = panel['turnover'].unstack('secid')
++    cp = c.shift(1)
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    val = panel['value'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+-    
+-    # 1. Microstructure: Normalized VWAP divergence
+-    # Captures mean-reversion potential relative to volume-weighted pricing
+-    divergence = (c - vw) / (vw + 1e-9)
+-    
+-    # 2. Overnight component: Captures gap risk/opportunity
+-    # Shifted to avoid look-ahead; uses yesterday's close to today's open
+-    gap = (o / c.shift(1)) - 1.0
+-    
+-    # 3. Microstructure Risk: Amihud liquidity proxy
+-    # Penalizes illiquidity (high return volatility per unit of value traded)
+-    amihud = (ret.abs()) / (val + 1e-9)
+-    
+-    # 4. Signal Integration: Combine pressure, gap, and liquidity friction
+-    # ZSCORE standardizes components before blending for cross-sectional stability
+-    combined = ZSCORE(divergence) + ZSCORE(gap) - ZSCORE(amihud)
+-    
+-    # 5. Market-neutralization: Focus on stock-specific alpha
+-    # Use 60-bar window for beta to better track current volatility regimes
+-    beta_est = REGBETA(combined, mkt, 60)
+-    residual = combined - (beta_est.shift(1) * mkt)
+-    
+-    # 6. Persistence: 20-bar EMA to capture faster alpha signals
+-    # Reducing window from 126 to 20 avoids masking transient but profitable signals
+-    smoothed = EMA(residual, 20)
+-    
+-    # 7. Final ranking for cross-sectional stability
+-    return RANK(smoothed)+
++    # 1. Microstructure: Parkinson range volatility (60-day EMA)
++    # Captures intraday price variance with lower noise than raw returns
++    parkinson_vol = (np.log(h / l) ** 2) / (4 * np.log(2))
++    vol_smooth = EMA(parkinson_vol, 60)
++
++    # 2. Microstructure: Amihud liquidity proxy (60-day EMA)
++    # Measures cost of trading relative to liquidity
++    amihud_proxy = abs(ret) / (turnover + 1e-9)
++    liq_smooth = EMA(amihud_proxy, 60)
++
++    # 3. Overnight Reversal: Captures gap mean-reversion
++    # Helps capture initial session price discovery alpha
++    gap_signal = -1.0 * (o / cp - 1.0)
++
++    # 4. Microstructure Alpha: Combine risk and liquidity
++    # Liquidity risk premium: assets that are expensive to trade relative to their volatility
++    micro_signal = liq_smooth / (vol_smooth + 1e-9)
++
++    # 5. Macro-regime: 60-day relative strength vs market
++    # Replaced sluggish 252-bar trend with a more responsive 60-bar signal
++    price_ma = c.rolling(60).mean()
++    rel_strength = np.sign(c / price_ma - 1.0)
++
++    # 6. Integrated Alpha Construction
++    # Combine microstructure risk with directional regime tilt and overnight reversal
++    raw_alpha = (micro_signal * rel_strength) + (ZSCORE(gap_signal) * 0.5)
++
++    # 7. Standardize and return for stable cross-sectional ranking
++    return ZSCORE(raw_alpha)

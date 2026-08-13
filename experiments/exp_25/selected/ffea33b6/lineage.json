@@ -1,0 +1,17 @@
+{
+  "id": "ffea33b6",
+  "chain_to_seed": [
+    {
+      "id": "ffea33b6",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_rank60",
+      "mutation": null,
+      "roles": {},
+      "fitness": -1.810853302141631
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

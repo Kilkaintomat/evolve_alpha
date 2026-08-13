@@ -1,0 +1,17 @@
+{
+  "id": "de0550b1",
+  "chain_to_seed": [
+    {
+      "id": "de0550b1",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_094",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.5936242388910999
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

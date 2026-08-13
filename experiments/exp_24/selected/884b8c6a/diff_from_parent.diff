@@ -1,0 +1,66 @@
+--- parent/cc5d9ff1.py
++++ child/884b8c6a.py
+@@ -1,37 +1,40 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, EMA, DECAYLINEAR, REGBETA
++from helper import SHIFT, TS_STD, DECAYLINEAR, RANK, REGBETA, SIGNEDPOWER
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    """
+-    Market-neutral microstructure alpha using volume-weighted liquidity dynamics.
+-    Combines Amihud-style impact with relative volume intensity to capture
+-    transient price pressure while suppressing market-driven momentum.
+-    """
++    # Unstack data and cache for computation
+     c = panel['close'].unstack('secid')
+-    v = panel['value'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+     
+-    # 1. Microstructure Signal: Volume-weighted return impact
+-    # Amihud proxy: Absolute return scaled by dollar volume
+-    # Captured as (abs_ret / value) to identify liquidity-strained price movement
+-    raw_liquidity = (ret.abs() / (v + 1e-6))
++    # 1. Overnight vs Intraday Decomposition
++    # Overnight gap captures different microstructure frictions than intraday pressure
++    gap = (o - SHIFT(c, 1)) / SHIFT(c, 1)
+     
+-    # 2. Market Neutralization: Remove market beta exposure
+-    # Use 250-day rolling beta to ensure the signal is idiosyncratic
++    # 2. Beta-Neutralization
++    # Explicitly remove market-correlated returns to isolate idiosyncratic liquidity-strain
+     beta = REGBETA(ret, mkt_ret, 250)
+-    neutral_signal = ret - beta.shift(1) * mkt_ret
++    resid_ret = ret - beta.shift(1) * mkt_ret
+     
+-    # Interaction of liquidity strain and residual returns
+-    # High liquidity strain + divergence from beta-neutral expectations
+-    signal = neutral_signal * raw_liquidity
++    # 3. Microstructure Strain
++    # Measure liquidity strain on residual returns using volume-normalized range
++    # SIGNEDPOWER dampens extreme outliers to keep the factor robust
++    strain = SIGNEDPOWER(resid_ret / (v + 1e-6), 0.5)
+     
+-    # 3. Two-Stage Smoothing
+-    # Stage A: Decay-linear to prioritize recent microstructure shocks (10 days)
+-    decayed = DECAYLINEAR(signal, 10)
++    # 4. Volatility Normalization
++    # Target downside risk to stabilize the signal during drawdowns
++    vol_scale = TS_STD(ret.mask(ret > 0, 0), 20) + 1e-9
+     
+-    # Stage B: Cross-sectional rank then long-term EMA for persistence (60 days)
+-    # Reduces turnover by anchoring the rank in a slower moving average
+-    ranked = RANK(decayed)
+-    return EMA(ranked, 60)+    # 5. Combined Signal Construction
++    # Interaction of overnight information, residual returns, and liquidity
++    base_signal = (gap * resid_ret) + strain
++    scaled_signal = base_signal / vol_scale
++    
++    # 6. Optimized Smoothing
++    # Reduced window (45 -> 30) to improve recency-weighted RankICIR and reduce lag
++    return DECAYLINEAR(RANK(scaled_signal), 30)

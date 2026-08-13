@@ -1,0 +1,113 @@
+{
+  "id": "6d4d93e4",
+  "chain_to_seed": [
+    {
+      "id": "6d4d93e4",
+      "generation": 35,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "7ebecf96",
+        "explore": "b12578d6",
+        "inspirations": [
+          "3936fa58",
+          "ea10b78c"
+        ]
+      },
+      "fitness": 0.12805527286227258
+    },
+    {
+      "id": "7ebecf96",
+      "generation": 34,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "372753ca",
+        "explore": "5ee490db",
+        "inspirations": [
+          "e7482ed0",
+          "374997cf"
+        ]
+      },
+      "fitness": -1.5281563156914364
+    },
+    {
+      "id": "372753ca",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_152",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.4944259045541996
+    }
+  ],
+  "parents": [
+    "7ebecf96",
+    "b12578d6"
+  ],
+  "children": [
+    "c4691a02",
+    "5a38c952",
+    "de3c6397",
+    "a76a88fe",
+    "aff18540",
+    "726443e0",
+    "83d9205c",
+    "d1c5ef8c",
+    "43cc08d0",
+    "c4927d02",
+    "af63e693",
+    "daa6a8c0",
+    "a2420b8d",
+    "837f1719",
+    "aa178376",
+    "8234d54c",
+    "5afff5b6",
+    "9f8e2bb8",
+    "7958eada",
+    "a99b0e91",
+    "8c5f1d3e",
+    "365e3fac",
+    "841ae484",
+    "2b6a2e0a",
+    "ebf135c7",
+    "3b91fe24",
+    "973ef43f",
+    "271f85aa",
+    "9473d717",
+    "eed0f04f",
+    "7324dbf8",
+    "6a3e0de0",
+    "9adf1046",
+    "8d57c035",
+    "b80c94aa",
+    "056d03e0",
+    "46696e48",
+    "084cc291",
+    "fb6321b4",
+    "0b5521cc",
+    "4e4ef407",
+    "503c3963",
+    "b1ec8dfb",
+    "68d4f0c0",
+    "25af1f9c",
+    "dccc0f30",
+    "4c506314",
+    "c3828850",
+    "de1f8b60",
+    "1bd679ac",
+    "e5e7009f",
+    "f756f6d5",
+    "cd5be4eb"
+  ],
+  "roles": {
+    "exploit": "7ebecf96",
+    "explore": "b12578d6",
+    "inspirations": [
+      "3936fa58",
+      "ea10b78c"
+    ]
+  }
+}

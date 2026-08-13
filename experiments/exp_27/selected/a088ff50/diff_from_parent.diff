@@ -1,0 +1,80 @@
+--- parent/9b91aada.py
++++ child/a088ff50.py
+@@ -1,39 +1,47 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, CORR, ZSCORE, DECAYLINEAR, TS_RANK
++from helper import RANK, CORR, ZSCORE, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unpack primitives for cross-sectional processing
+     close = panel['close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    prev_close = close.shift(1)
++    ret = panel['ret'].unstack('secid')
++    val = panel['value'].unstack('secid')
+     vol = panel['volume'].unstack('secid')
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-
+-    # 1. Flow Proxy: Capture institutional volume-price divergence responsiveness
+-    # Using a 20-bar window to capture short-term regime liquidity shifts
+-    flow_proxy = RANK(CORR(ret, vol, 20))
+-
+-    # 2. Volatility-Adjusted VWAP Pressure: Price-Volume interaction
+-    # Parkinson range volatility captures intraday noise to filter price divergence
+-    log_range = (np.log(high / low + 1e-9)**2) / (4 * np.log(2))
+-    vol_adj = log_range.rolling(20).median().pow(0.5) + 1e-9
+-    vwap_pressure = RANK(((close / vwap) - 1) / vol_adj)
+-
+-    # 3. Microstructure Signal: Intraday price discovery proxy
+-    # Replaces the rigid 252-day trend with a shorter-term mean-reversion component
+-    micro_drift = RANK(ret.rolling(5).mean())
+-
+-    # 4. Additive Composite: Rank-based blending for outlier robustness
+-    # Blending components using ranks ensures consistent cross-sectional distribution
+-    raw_signal = flow_proxy + vwap_pressure + 0.5 * micro_drift
+-
+-    # 5. Temporal Smoothing: Apply moderate decay to stabilize turnover
+-    # 30-bar decay balances signal churn with responsiveness to alpha decay
+-    smoothed = DECAYLINEAR(raw_signal, 30)
+-
+-    # 6. Cross-sectional Ranking: Standardizes intensities for the beta-neutral book
+-    # Outputting RANK ensures the projection engine consumes uniform signal magnitudes
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    
++    # 1. Residualized Return for beta-neutral alignment
++    beta = REGBETA(ret, mkt_ret, 250)
++    resid_ret = ret - beta.shift(1) * mkt_ret
++    
++    # 2. Institutional Flow Proxy: Multi-window correlation captures trend persistence
++    # Increased window to 60/120 to favour structural signals over daily noise
++    flow_short = CORR(resid_ret, val, 60)
++    flow_long = CORR(resid_ret, val, 120)
++    flow = flow_short + 0.5 * flow_long
++    
++    # 3. Microstructure: Gap vs Drift decomposition
++    # Captured as independent alpha sources
++    overnight_gap = (open_p / prev_close) - 1
++    intraday_drift = (close / open_p) - 1
++    noise_decomp = overnight_gap + intraday_drift
++    
++    # 4. Liquidity Shock Signal: Amihud-style proxy (Value/Return)
++    # Captures liquidity demand/supply imbalance; replaces the volatile Parkinson filter
++    amihud = val / (ret.abs() + 1e-9)
++    liquidity_shock = RANK(amihud.rolling(20).mean())
++    
++    # 5. Composite Alpha Mechanism: Multiplicative interaction
++    # Using tanh to squash outliers and keep the signal bounded for more consistent ranking
++    raw_signal = np.tanh(flow * noise_decomp * liquidity_shock)
++    
++    # 6. Temporal Smoothing: 60-bar EMA to lower churn and turnover penalty
++    # EMA provides a smoother transit between ranks than simple raw signals
++    smoothed = EMA(raw_signal, 60)
++    
++    # 7. Final Cross-Sectional Ranking
++    # Output ranking enforces cross-sectional consistency for the beta-neutral book
+     return RANK(smoothed)

@@ -1,0 +1,61 @@
+--- parent/164def90.py
++++ child/cff97a67.py
+@@ -1,32 +1,38 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, DECAYLINEAR, REGBETA, SHIFT
++from helper import RANK, ZSCORE, DECAYLINEAR, SHIFT, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract necessary inputs for return and risk calculation
++    # Unstack data for cross-sectional operations
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    prev_c = SHIFT(c, 1)
++    vwap = panel['vwap'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    brent = panel['brent'].unstack('secid') # Exogenous macro context: oil price
+     
+-    # Estimate beta relative to market for residualization
+-    # Using a standard 250-bar rolling window to ensure stability
+-    beta = REGBETA(ret, mkt_ret, 250)
++    # 1. Microstructure pressure: (Close - VWAP) / Close
++    # Captured as a proxy for liquidity imbalances; use small epsilon to prevent division by zero
++    pressure = (c - vwap) / (c + 1e-9)
+     
+-    # Calculate beta-neutral residual returns to isolate stock-specific alpha
+-    # Using a 1-bar lag for beta to prevent look-ahead bias
+-    residual_ret = ret - (beta.shift(1) * mkt_ret)
++    # 2. Overnight gap: (Open - PrevClose) / PrevClose
++    # Captures overnight news and positioning risk; crucial for alpha outside core market hours
++    gap = (o - prev_c) / (prev_c + 1e-9)
+     
+-    # Capture macro-trend interaction: Brent oil price momentum
+-    # Linking stock residuals to oil macro trends improves regime robustness
+-    oil_trend = (brent / SHIFT(brent, 20)) - 1.0
++    # 3. Volatility adjustment factor: 1 / TS_STD(ret, 20)
++    # Normalizes signal across assets to penalize high-volatility, noisy regimes
++    vol_adj = 1.0 / (TS_STD(ret, 20) + 1e-9)
+     
+-    # Combine residual returns with oil-trend sensitivity
+-    # This interaction identifies alpha sensitive to commodity-driven shocks
+-    composite = residual_ret * oil_trend
++    # Normalize components cross-sectionally to ensure equal contribution to signal power
++    z_pressure = ZSCORE(pressure)
++    z_gap = ZSCORE(gap)
+     
+-    # Apply DECAYLINEAR smoothing to the signal to enforce persistence
+-    # A 126-bar window reduces rank churn, keeping turnover costs low
+-    smoothed = DECAYLINEAR(composite, 126)
++    # 4. Combine components and apply volatility scaling
++    # Scaling by vol_adj stabilizes the signal across different asset profiles
++    combined = (z_pressure + z_gap) * vol_adj
+     
+-    # Rank across cross-section to standardize and stabilize signals
++    # 5. Smooth using DECAYLINEAR to reduce noise and enhance persistence
++    # Increased window to 60 bars to lower signal turnover and improve rank autocorrelation
++    smoothed = DECAYLINEAR(combined, 60)
++    
++    # Final ranking for cross-sectional signal generation
+     return RANK(smoothed)

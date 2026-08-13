@@ -1,0 +1,17 @@
+{
+  "id": "9cc92021",
+  "chain_to_seed": [
+    {
+      "id": "9cc92021",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_roc30",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.8665697449575877
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

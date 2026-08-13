@@ -1,0 +1,17 @@
+{
+  "id": "9075d932",
+  "chain_to_seed": [
+    {
+      "id": "9075d932",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sump60",
+      "mutation": null,
+      "roles": {},
+      "fitness": 1.890623211005376
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

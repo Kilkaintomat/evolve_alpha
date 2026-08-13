@@ -1,0 +1,17 @@
+{
+  "id": "4601deb6",
+  "chain_to_seed": [
+    {
+      "id": "4601deb6",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntn20",
+      "mutation": null,
+      "roles": {},
+      "fitness": -1.750492810279394
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

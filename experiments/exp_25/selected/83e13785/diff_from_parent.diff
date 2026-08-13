@@ -1,0 +1,33 @@
+--- parent/fcb9c4cf.py
++++ child/83e13785.py
+@@ -1,14 +1,21 @@
+-"""Alpha158 CORD10: correlation of the price ratio with the log volume ratio over 10 bars. qlib Alpha158DL.get_feature_config() feature; change-vs-change price-volume link. Data: close, volume."""
+ from __future__ import annotations
+-
+ import pandas as pd
+-
+-from helper import TS_CORR, LOG, SHIFT
+-
++from helper import EMA, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    c = panel["close"].unstack("secid")   # цены закрытия
+-    v = panel["volume"].unstack("secid")  # объёмы в штуках
+-    pr = c / SHIFT(c, 1)                # дневное отношение цен
+-    vr = LOG(v / SHIFT(v, 1) + 1)       # лог-отношение объёмов
+-    return TS_CORR(pr, vr, 10)  # итоговый признак Alpha158 (wide begin x secid)+    # Extract primary liquidity and price data
++    c = panel['close'].unstack('secid')
++    v = panel['vwap'].unstack('secid')
++    # Macro context to provide non-momentum signal source
++    usdrub = panel['usdrub'].unstack('secid')
++    # Calculate liquidity-based price pressure: deviation from VWAP
++    # High relative price to VWAP indicates excess demand or liquidity exhaustion
++    pressure = (c - v) / c
++    # Integrate macro-trend to modulate the factor signal
++    # Using 60-day trend of USDRUB to condition the pressure signal
++    macro_trend = usdrub / SHIFT(usdrub, 60)
++    # Combine pressure with macro context
++    raw_signal = pressure * macro_trend
++    # Apply heavy EWMA smoothing to reduce signal turnover (halflife 60)
++    # This addresses the high turnover regularizer identified in parent analysis
++    return EMA(raw_signal, 60)

@@ -1,0 +1,29 @@
+{
+  "id": "2f11b1b9",
+  "chain_to_seed": [
+    {
+      "id": "2f11b1b9",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_beta30",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.8758655176674837
+    }
+  ],
+  "parents": [],
+  "children": [
+    "2db3882c",
+    "fc83df9f",
+    "a1b6756c",
+    "7d9df2b6",
+    "84c90dd2",
+    "704e679d",
+    "9982bb79",
+    "73f34f09",
+    "7fcc245e",
+    "d5c0d24d",
+    "f97f0750"
+  ],
+  "roles": {}
+}

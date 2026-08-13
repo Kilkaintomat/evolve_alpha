@@ -1,0 +1,9 @@
+{
+  "parents": [
+    "d35bbcb6-c0cc-45dd-a1db-1fcf4cf6c850",
+    "71a55c47-ba22-4331-867b-ba5858862532"
+  ],
+  "children": [],
+  "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+  "generation": 3
+}

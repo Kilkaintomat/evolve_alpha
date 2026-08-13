@@ -1,0 +1,78 @@
+--- parent/487d579e.py
++++ child/856b7297.py
+@@ -1,34 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import TS_MEAN, TS_STD, ZSCORE
++import numpy as np
++from helper import TS_MEAN, SHIFT, REGBETA, EMA, RANK, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract key data frames unstacked by security
+-    c = panel['close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    val = panel['value'].unstack('secid')
+-    
+-    # 1. Capture price pressure: relative deviation from the daily VWAP
+-    # This measures whether price is trading at a premium or discount to the day's volume benchmark
+-    vwap_pressure = (c / vwap) - 1.0
+-    
+-    # 2. Capture price trend: 20-day return
+-    # Using a 20-bar window provides a balance between persistence and reactivity
+-    ret20 = c / c.shift(20) - 1.0
+-    
+-    # 3. Liquidity Weighting: smooth recent turnover to use as a signal filter
+-    # We use the mean value (turnover in rubles) over 20 days to identify persistently liquid names
+-    adv20 = TS_MEAN(val, 20)
+-    
+-    # Combine the signals: pressure and trend, weighted by the log of liquidity
+-    # log(adv20) normalizes the impact of liquidity across the cross-section
+-    # We add a small constant to log to ensure stability
+-    combined_signal = (vwap_pressure + ret20) * (adv20 + 1e6).apply(lambda x: x.apply(lambda y: 0.0 if y <= 0 else 1.0))
+-    
+-    # 4. Volatility Normalization
+-    # Dampen signal weight in high-volatility regimes using a 60-day rolling standard deviation
+-    # This addresses the negative Martin recency by reducing exposure during unstable periods
+-    v_norm = combined_signal / TS_STD(c, 60)
+-    
+-    # Return cross-sectional Z-score to produce a robust, rank-based factor
+-    return ZSCORE(v_norm)+    # Unstack data for cross-sectional processing
++    close = panel['close'].unstack('secid')
++    open_price = panel['open'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++    volume = panel['volume'].unstack('secid')
++    value = panel['value'].unstack('secid')
++
++    # 1. Idiosyncratic alpha: Beta-neutral residual return
++    # Uses 252-day regression to identify stock-specific price path
++    beta = REGBETA(ret, mkt_ret, 252)
++    residual_ret = ret - beta.shift(1) * mkt_ret
++
++    # 2. Microstructure: Overnight Gap Return
++    # Captures price action during the non-trading hours, distinct from daily momentum
++    prev_close = close.shift(1)
++    overnight_gap = (open_price / prev_close) - 1.0
++
++    # 3. Volatility: Parkinson range-based volatility
++    # Log range squared as a proxy for intraday noise; normalized by rolling sum
++    log_range_sq = (np.log(high / low))**2
++    parkinson_vol = log_range_sq.rolling(20).sum() / (4 * 20 * np.log(2))
++
++    # 4. Liquidity: Rank-transformed Amihud illiquidity
++    # Using RANK suppresses outliers and forces a uniform signal distribution for robustness
++    illiquidity = RANK((residual_ret.abs() / (value + 1e-9)).rolling(60).median())
++
++    # 5. Combined Mechanism
++    # Mix momentum, gaps, and liquidity control; rank-based components ensure stability
++    momentum = residual_ret.rolling(20).mean()
++    raw_signal = (momentum + 0.5 * overnight_gap) / (parkinson_vol + 1e-9) * illiquidity
++
++    # 6. Turnover reduction
++    # Apply decay-based smoothing to reduce high-frequency rank shifts (turnover)
++    # This increases autocorrelations and lowers the turnover penalty
++    smoothed_signal = DECAYLINEAR(raw_signal, 10)
++
++    return RANK(smoothed_signal)

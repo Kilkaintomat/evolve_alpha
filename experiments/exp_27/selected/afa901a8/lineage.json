@@ -1,0 +1,42 @@
+{
+  "id": "afa901a8",
+  "chain_to_seed": [
+    {
+      "id": "afa901a8",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_010",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.087922898359279
+    }
+  ],
+  "parents": [],
+  "children": [
+    "c3020be0",
+    "75ff6be4",
+    "a9ddfad1",
+    "ca9747c2",
+    "285d1996",
+    "d3e86d9f",
+    "7ae8aff5",
+    "5a073994",
+    "3b6c7d26",
+    "12fe6898",
+    "3eb2e77a",
+    "ee3ee794",
+    "6f88c213",
+    "fdbe5eb1",
+    "70f8b39d",
+    "622641fe",
+    "d3b6f354",
+    "02aa952d",
+    "6fedab9d",
+    "d16dca82",
+    "c8856ed3",
+    "f1a4db94",
+    "60ec458c",
+    "f99f6acf"
+  ],
+  "roles": {}
+}

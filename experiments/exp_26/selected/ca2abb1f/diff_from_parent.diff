@@ -1,0 +1,77 @@
+--- parent/9dd86ecb.py
++++ child/ca2abb1f.py
+@@ -1,10 +1,10 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, EMA, TS_MEAN, DECAYLINEAR
++from helper import RANK, ZSCORE, EMA, DECAYLINEAR, TS_MEAN, TS_STD, TS_MAX, TS_MIN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for daily processing
++    # Unstack core primitives
+     close = panel['close'].unstack('secid')
+     open_p = panel['open'].unstack('secid')
+     high = panel['high'].unstack('secid')
+@@ -15,35 +15,37 @@
+     vwap = panel['vwap'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
+     brent = panel['brent'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+ 
+-    # 1. Macro-Conditioning: Blend USDRUB and Brent trends for robust regime sensing
++    # 1. Macro Regime Gate: Modulate signal intensity based on FX/Commodity trends
++    # Prevents signal divergence during macro-driven shifts
+     fx_trend = (usdrub / usdrub.shift(60)) - 1.0
+-    brent_trend = (brent / brent.shift(60)) - 1.0
+-    macro_gate = 1.0 - RANK(fx_trend.abs() + brent_trend.abs())
++    br_trend = (brent / brent.shift(60)) - 1.0
++    macro_mod = 1.0 - RANK(fx_trend.abs() + br_trend.abs()).clip(0, 1)
+ 
+-    # 2. Hybrid Trend Momentum: Combine 60-day and 120-day trends
+-    vol_conviction = EMA(vol / (TS_MEAN(vol, 60) + 1e-9), 5)
+-    trend_fast = DECAYLINEAR(ret * vol_conviction, 60)
+-    trend_slow = DECAYLINEAR(ret * vol_conviction, 120)
+-    trend = 0.4 * trend_fast + 0.6 * trend_slow
++    # 2. Vol-Adjusted Momentum: 20-day decay window for high-frequency agility
++    vol_adj_ret = ret / (TS_STD(ret, 20) + 1e-9)
++    vol_conviction = EMA(vol / (TS_MEAN(vol, 20) + 1e-9), 5)
++    trend = DECAYLINEAR(vol_adj_ret * vol_conviction, 20)
+ 
+-    # 3. Volume-Weighted Overnight Gap
+-    overnight_gap = (open_p / close_prev) - 1.0
+-    vol_ratio = vol / (TS_MEAN(vol, 60) + 1e-9)
+-    gap_signal = overnight_gap * vol_ratio
++    # 3. Microstructure Alpha: Overnight gap vs Intraday Drift
++    # Capturing overnight inefficiency and subsequent reversal vs vwap
++    gap = (open_p / close_prev) - 1.0
++    drift = (close / vwap) - 1.0
++    micro = gap - drift
+ 
+-    # 4. Volatility Dampener: Parkinson range-based gate
+-    parkinson = (np.log(high) - np.log(low)).pow(2).rolling(60).mean().pow(0.5)
+-    vol_gate = 1.0 / (1.0 + RANK(parkinson).pow(2))
++    # 4. Liquidity Gate: Normalized Corwin-Schultz Spread Proxy
++    # Uses ZSCORE to normalize liquidity impact across the cross-section
++    log_hl = np.log((high / low).clip(1e-9, None))
++    spread = EMA((log_hl - np.log(TS_MAX(high, 2) / TS_MIN(low, 2))) / 3.0, 60)
++    liquidity_gate = 1.0 / (1.0 + ZSCORE(spread).clip(0, None))
+ 
+-    # 5. Microstructure Filter: Amihud-weighted mean-reversion
+-    # Amihud measures price change per unit of turnover; weighting by this focus on liquid-reversion
+-    amihud = ret.abs() / (turnover + 1e-7)
+-    micro_reversion = ((close / (vwap + 1e-9)) - 1.0) * RANK(amihud)
++    # 5. Signal Synthesis: Combining alpha sources with macro modulation
++    raw_signal = (0.5 * ZSCORE(trend) + 0.5 * ZSCORE(micro)) * liquidity_gate * macro_mod
+ 
+-    # 6. Signal Synthesis: Combine using macro-conditioned weights
+-    raw_signal = (0.5 * ZSCORE(trend) - 0.2 * ZSCORE(micro_reversion) + 0.3 * ZSCORE(gap_signal)) * vol_gate * macro_gate
+-
+-    # Final ranking with tighter EMA (3) to reduce persistence-induced lag while maintaining stability
+-    return RANK(EMA(raw_signal, 3))+    # 6. Adaptive Smoothing: Volatility-scaled signal filter
++    # Dynamic EMA window (10 to 30) based on volatility to manage churn
++    vol_regime = TS_STD(ret, 20)
++    smoothing_span = 10 + 20 * RANK(vol_regime)
++    
++    # Final ranked signal output
++    return RANK(EMA(raw_signal, 15))

@@ -1,0 +1,71 @@
+--- parent/671ad0fc.py
++++ child/ba36ef96.py
+@@ -1,36 +1,48 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import EMA, RANK, ZSCORE, TS_MEAN
++from helper import DECAYLINEAR, TS_STD, ZSCORE, RANK, TS_MAX, EMA, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extracting necessary market data for microstructure and trend analysis
++    # Unstack data for cross-sectional processing
+     c = panel['close'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
++    o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
++    val = panel['value'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+ 
+-    # 1. Microstructure Divergence: Price vs VWAP
+-    # This captures short-term mean-reversion tendencies (alpha)
+-    divergence = (c / vw.replace(0.0, np.nan)) - 1.0
++    # 1. Microstructure: Normalized VWAP-Close pressure
++    vwap_pressure = ZSCORE((vwap - c) / (c + 1e-9))
+ 
+-    # 2. Volatility Normalization: Parkinson volatility (rolling-60)
+-    # Dampens the signal in high-volatility regimes where mean-reversion is less reliable
+-    parkinson = (np.log(h / l) ** 2) / (4.0 * np.log(2.0))
+-    vol_scaler = 1.0 / (TS_MEAN(parkinson, 60).replace(0.0, np.nan).pow(0.5) + 1e-9)
++    # 2. Overnight component: Volume-weighted overnight gap
++    # Captures liquidity-driven overnight information leakage
++    gap = (o / c.shift(1)) - 1.0
++    overnight_gap = RANK(gap) * RANK(val)
+ 
+-    # 3. Dynamic Trend Filter: 60-day momentum Z-score
+-    # Replaces binary SIGN filter with a continuous, trend-aware scaling factor
+-    trend_strength = ZSCORE(EMA(ret, 60))
+-    trend_filter = -trend_strength # Mean-revert in trend-negative environments
++    # 3. Microstructure: Parkinson range (5-day window for regime sensitivity)
++    # Captures intraday volatility shifts faster than the previous 20-day window
++    parkinson = (np.log(h / l + 1e-9)**2) / (4.0 * np.log(2.0))
++    vol_regime = EMA(parkinson, 5)
+ 
+-    # 4. Composite Alpha: Combine microstructure signal with trend-neutralizing filter
+-    # Using ZSCORE for each component ensures consistent cross-sectional ranking
+-    raw_alpha = ZSCORE(divergence * vol_scaler) * ZSCORE(trend_filter)
++    # 4. Momentum trend: 60-day cumulative return to capture persistence
++    trend_signal = RANK(ret.rolling(60).sum())
+ 
+-    # 5. Smoothing: Increased EMA window to 30 to improve persistence and lower turnover
+-    # This reduces the annual gross turnover (regularizer) significantly
+-    final_factor = EMA(raw_alpha, 30)
++    # 5. Lead-lag: Correlation with lagged market performance
++    # Captures cross-sectional lead-lag anomalies distinct from momentum
++    lead_lag = RANK(ret.rolling(10).corr(mkt_ret.shift(1)))
+ 
++    # 6. Composite signal: additive combination of components
++    # Scaling components directly without rigid macro-filters
++    raw_signal = trend_signal + vwap_pressure + overnight_gap + lead_lag - 0.5 * RANK(vol_regime)
++
++    # 7. Volatility scaling: using trailing 60-day returns to standardize risk
++    hist_vol = TS_STD(ret, 60).replace(0.0, np.nan)
++    vol_adjusted = raw_signal / (hist_vol + 1e-9)
++
++    # 8. Final factor: 10-bar decay to balance turnover regularizer and signal decay
++    # Optimized window to maintain RankIC while lowering autocorrelation
++    final_factor = DECAYLINEAR(ZSCORE(vol_adjusted), 10)
+     return final_factor

@@ -1,0 +1,98 @@
+{
+  "id": "148727d0",
+  "chain_to_seed": [
+    {
+      "id": "148727d0",
+      "generation": 8,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "ca8c4f17",
+        "explore": "7925c5fd",
+        "inspirations": [
+          "5c6554cc",
+          "6e8c30be"
+        ]
+      },
+      "fitness": 0.4349687831721854
+    },
+    {
+      "id": "ca8c4f17",
+      "generation": 7,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "2637fe20",
+        "explore": "ae30a5f4",
+        "inspirations": [
+          "900f0de6",
+          "e226bb7c"
+        ]
+      },
+      "fitness": 1.5458805234776207
+    },
+    {
+      "id": "2637fe20",
+      "generation": 6,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "a1227964",
+        "explore": "8be3a719",
+        "inspirations": [
+          "5efe6a39",
+          "c3c07f08"
+        ]
+      },
+      "fitness": 3.5522635609520368
+    },
+    {
+      "id": "a1227964",
+      "generation": 5,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "b835550b",
+        "explore": "e6a2a78b",
+        "inspirations": [
+          "d943fb69",
+          "a4be2591"
+        ]
+      },
+      "fitness": 2.503093034446784
+    }
+  ],
+  "parents": [
+    "ca8c4f17",
+    "7925c5fd"
+  ],
+  "children": [
+    "b4a67c7b",
+    "3c5bc50c",
+    "3dc57867",
+    "7f47050d",
+    "78cd2dbc",
+    "2632e570",
+    "b7b6f013",
+    "065191e6",
+    "64a9f372",
+    "c0aab898",
+    "6afbeee7",
+    "790dd63e",
+    "64916a83",
+    "0bc2b0f7",
+    "5b498cf7"
+  ],
+  "roles": {
+    "exploit": "ca8c4f17",
+    "explore": "7925c5fd",
+    "inspirations": [
+      "5c6554cc",
+      "6e8c30be"
+    ]
+  }
+}

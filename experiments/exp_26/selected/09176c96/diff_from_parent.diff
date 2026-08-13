@@ -1,0 +1,65 @@
+--- parent/9ebba314.py
++++ child/09176c96.py
+@@ -1,30 +1,38 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import IMAX, EMA
++from helper import EMA, RANK, TS_MEAN, TS_RANK, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract primary signals for recency and liquidity-based filtering
+-    h = panel['high'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    c = panel['close'].unstack('secid')
++    # Unstacking components for cross-sectional processing
++    # Using adj_close for returns and close for price-based liquidity measures
++    close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++
++    # 1. Microstructure: Parkinson Volatility adjustment for intraday momentum
++    # Dividing by range reduces noise from daily volatility spikes
++    parkinson_vol = (high / (low + 1e-9)).apply(lambda x: x**2).rolling(20).mean()
++    intraday_momentum = (close / open_p - 1) / (parkinson_vol + 1e-9)
++
++    # 2. Liquidity: Rank-normalized relative volume to stabilize signal
++    # Liquidity weighting ensures participation in institutional-conviction moves
++    avg_vol = TS_MEAN(vol, 60)
++    rel_vol = vol / (avg_vol + 1e-9)
++    liq_factor = TS_RANK(rel_vol, 60)
++
++    # 3. Residualization: Remove beta exposure to focus on stock-specific alpha
++    # Estimating beta with a 252-window to ensure robustness
++    beta = REGBETA(ret, mkt_ret, 252)
++    # Apply lag to avoid look-ahead bias in beta-neutralization
++    alpha_signal = intraday_momentum * liq_factor - (beta.shift(1) * mkt_ret)
++
++    # 4. Smoothing: EMA ensures persistence and reduces trade turnover
++    # Using a 10-day window to balance decay horizon and turnover costs
++    smoothed = EMA(alpha_signal, 10)
+     
+-    # 1. Recency signal: Aroon-style high recency (IMAX is the position of max in window)
+-    # This captures the 'new high' anomaly in a cross-sectional ranking
+-    recency = IMAX(h, 30) / 30.0
+-    
+-    # 2. Abnormal volume filter: confirm high-recency moves with trading conviction
+-    # Conditioning on volume reduces microstructure noise
+-    avg_vol = EMA(v, 60)
+-    abnormal_vol = v / (avg_vol + 1e-9)
+-    
+-    # 3. Path quality constraint: Rolling 252-bar drawdown penalty
+-    # Penalizing names that are significantly below their historical peak improves consistency
+-    rolling_max = h.rolling(252).max()
+-    path_quality = c / (rolling_max + 1e-9)
+-    
+-    # 4. Integrate components to form a liquidity-confirmed, quality-checked anomaly
+-    # The combination filters out lottery-like 'highs' that lack volume support
+-    factor = recency * abnormal_vol * path_quality
+-    
+-    # Return the wide factor (begin x secid) for cross-sectional ranking
+-    return factor+    # Return cross-sectional rank for the long-short book construction
++    return RANK(smoothed)

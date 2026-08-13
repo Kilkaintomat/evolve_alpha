@@ -1,0 +1,75 @@
+--- parent/d824a586.py
++++ child/33fe0951.py
+@@ -1,45 +1,42 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, TS_STD, ZSCORE, RANK, TS_MAX
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, DELTA, DECAYLINEAR, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data efficiently for cross-sectional processing
++    # Unstack primitives for calculation
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
++    val = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid')
++
++    # 1. Stable beta estimation using 252-day window
++    beta = REGBETA(ret, mkt, 252).shift(1)
++    res_ret = ret - beta * mkt
+     
+-    # 1. Microstructure: VWAP-Close pressure (normalized ZSCORE)
+-    # Captures intraday mean-reversion pressure, robust to magnitude via normalization
+-    vwap_pressure = ZSCORE((vwap - c) / (c + 1e-9))
++    # 2. Amihud illiquidity to capture institutional order flow
++    amihud = (res_ret.abs() / (val + 1e-6)).replace([np.inf, -np.inf], np.nan)
++    liq_factor = RANK(EMA(amihud, 60))
+ 
+-    # 2. Overnight component: Gap risk filtered by recent trend
+-    # Aligning gaps with 5-day momentum reduces noise from overnight volatility
+-    gap = (o / c.shift(1)) - 1.0
+-    trend_5d = (c / c.shift(5)) - 1.0
+-    overnight_gap = gap * np.sign(trend_5d)
++    # 3. Microstructure indicator: VWAP vs Close price pressure
++    # Captures intraday mean-reversion friction; normalized for cross-sectional comparison
++    price_pressure = ZSCORE((vwap - c) / (c + 1e-9))
+ 
+-    # 3. Momentum trend: Longer decay window (40) to reduce turnover and focus on persistence
+-    up_day = (c > c.shift(1)).astype(float)
+-    dn_day = (c < c.shift(1)).astype(float)
+-    trend_signal = DECAYLINEAR(up_day - dn_day, 40)
++    # 4. Continuous Macro Regime Filter (USDRUB)
++    # Using tanh to smooth the transition between regimes compared to binary sign()
++    usd_delta = DELTA(np.log(usdrub), 60)
++    usd_regime = np.tanh(usd_delta * 10.0)
+ 
+-    # 4. Long-term trend anchor: Distance to 252-day high
+-    # Captures mean reversion or trend following features distinct from momentum
+-    dist_to_high = (c / TS_MAX(h, 252).replace(0.0, np.nan)) - 1.0
++    # 5. Trend Component
++    # 40-day EMA of residual returns for moderate persistence
++    trend = RANK(EMA(res_ret, 40))
+ 
+-    # 5. Composite signal creation: Additive combination
+-    # Combine structural gaps, momentum, microstructure pressure, and dist-to-high
+-    raw_signal = trend_signal + vwap_pressure + overnight_gap + RANK(dist_to_high)
++    # 6. Composite signal construction
++    # Combining momentum, liquidity, and microstructure pressure adjusted by macro regime
++    raw_alpha = usd_regime * (0.5 * trend - 0.3 * liq_factor + 0.2 * price_pressure)
+ 
+-    # 6. Risk-management: Volatility scaling (252-day)
+-    # Normalizes cross-sectional signals by trailing volatility to ensure regime robustness
+-    hist_vol = TS_STD(ret, 252).replace(0.0, np.nan)
+-    vol_adjusted = raw_signal / (hist_vol + 1e-9)
+-
+-    # 7. Final factor output: ZSCORE + Clipping (3 std) 
+-    # Improves tail stability and cross-sectional cross-comparison over simple rank-based methods
+-    final_factor = ZSCORE(vol_adjusted)
+-    return final_factor.clip(-3, 3)+    # 7. Final ranking with adaptive smoothing
++    # Using 5-day DECAYLINEAR to improve responsiveness to recent alpha signals
++    return RANK(DECAYLINEAR(raw_alpha, 5))

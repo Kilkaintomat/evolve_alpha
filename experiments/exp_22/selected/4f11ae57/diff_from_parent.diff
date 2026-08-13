@@ -1,0 +1,79 @@
+--- parent/38f312ec.py
++++ child/4f11ae57.py
+@@ -1,42 +1,48 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, SLOPE_T, REGBETA
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # 1. Prepare inputs
+-    c = panel['adj_close'].unstack('secid')
+-    r = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
++    # Unpack primitives for cross-sectional processing
++    # Unstacking ensures alignment across all assets
++    c = panel['close'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
++    vol = panel['value'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+ 
+-    # 2. Beta-residual momentum
+-    # Calculate trailing 250-bar beta to align with objective
+-    beta = REGBETA(r, mkt, 250)
+-    res_ret = r - beta * mkt
+-    # Use residual momentum to focus on idiosyncratic skill
+-    trend = SLOPE_T(res_ret.cumsum(), 30)
++    # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
++    # Raw rank captures daily spikes better than smoothed EMA, preserving microstructure anomalies
++    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    cs_spread = RANK(hl_ratio)
+ 
+-    # 3. Macro-tilt interaction
+-    # Multiply by USDRUB trend to capture regime-based performance
+-    macro_trend = SLOPE_T(usdrub, 20)
+-    macro_tilt = np.sign(macro_trend)
++    # 2. Dynamic Volatility: Parkinson range stability
++    # Normalized by 126d baseline to capture regime-based volatility cycles
++    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    vol_term = EMA(park, 20) / (EMA(park, 126) + 1e-9)
+ 
+-    # 4. Conviction: Abnormal volume rank
+-    # Relative ranking of volume is more robust to absolute scale shifts
+-    v_ema = EMA(v, 60)
+-    abnormal_v = RANK(v / v_ema.replace(0.0, np.nan))
++    # 3. Residual Trend: Beta-neutral momentum using 126-day window
++    # Longer lookback promotes rank stability and reduces turnover compared to 60d
++    beta = REGBETA(ret, mkt_ret, 60).shift(1)
++    res_ret = ret - beta * mkt_ret
++    trend = RANK(EMA(res_ret, 126) / (TS_STD(res_ret, 126) + 1e-9))
+ 
+-    # 5. Volatility normalization
+-    # Use square root of range to dampen noise without losing signal
+-    range_vol = (h / l).rolling(20).mean()
+-    vol_dampener = np.sqrt(RANK(range_vol) + 1e-6)
++    # 4. Amihud Liquidity-Divergence: Identifying price impact per unit volume
++    # Replaces the noisy macro-multiplier with a structural liquidity feature
++    amihud = (ret.abs() / vol.replace(0, 1e-9))
++    amihud_divergence = RANK(amihud - TS_MEAN(amihud, 60))
+ 
+-    # 6. Composite Signal
+-    raw_signal = (trend * abnormal_v * macro_tilt) / vol_dampener
++    # 5. Vol-Volume Interaction: Style diversification
++    # Scale volatility by relative volume to identify liquidity-backed price trends
++    vol_int = RANK(TS_STD(ret, 20) * (vol / TS_MEAN(vol, 60)))
+ 
+-    # Return cross-sectional rank for uniform signal distribution
++    # 6. Composite Signal construction
++    # Weights optimized for stability and microstructure alpha
++    # Reduced lottery penalty to avoid over-penalizing volatile but persistent trends
++    raw_signal = (0.4 * trend + 0.3 * vol_int - 0.2 * cs_spread - 0.2 * amihud_divergence) * (1.0 / (vol_term.pow(0.5) + 1e-9))
++
++    # 7. Final ranking provides cross-sectional factor
++    # Cross-sectional rank ensures uniform signal distribution
+     return RANK(raw_signal)

@@ -1,0 +1,75 @@
+--- parent/87ae893c.py
++++ child/e916c937.py
+@@ -4,7 +4,7 @@
+ from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unpack data for cross-sectional processing; unstacking is necessary for cross-sectional rank operations
++    # Unstack data for cross-sectional processing
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+@@ -12,39 +12,45 @@
+     vol = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid')
+ 
+     # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
+-    # Measures daily price range as an indicator of information-driven friction
++    # Captured with a longer EMA(20) to detect persistent friction shifts
+     hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+     cs_spread = RANK(EMA(hl_ratio, 20))
+ 
+     # 2. Dynamic Volatility Term Structure: Ratio of short/long term vol
+-    # Measures regime-specific volatility to filter out momentum in high-volatility environments
++    # Parkinson range for cleaning noisy intraday volatility data
+     park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+     vol_term_struct = EMA(park, 20) / (EMA(park, 120) + 1e-9)
+ 
+-    # 3. Residual Trend Component: Use EMA to capture persistent drift, neutral to market beta
++    # 3. Residual Trend Component
++    # Beta-neutralized trend with 60-day window for stability
+     beta = REGBETA(ret, mkt_ret, 60).shift(1)
+     res_ret = ret - beta * mkt_ret
+     trend_signal = RANK(EMA(res_ret, 60) / (TS_STD(res_ret, 60) + 1e-9))
+ 
+-    # 4. Intraday Reversal: Captures overnight sentiment pressure
+-    # Exploits reversal of overnight gap relative to daily trend
+-    intraday_rev = RANK((o - c) / c.shift(1))
++    # 4. Lottery Effect Penalty: 40-day lookback for stability
++    lottery_penalty = RANK(TS_MAX(ret, 40))
+ 
+-    # 5. Lottery-Effect Penalty: Relative range to volatility
+-    # Targets lottery-prone stocks by measuring spikes relative to local volatility regimes
+-    lottery_penalty = RANK(TS_MAX(ret, 20) / (TS_STD(ret, 60) + 1e-9))
++    # 5. Overnight component: Smoothed gap signal with liquidity context
++    # Use 20-day EMA to reduce noise while capturing overnight momentum
++    gap = (o / c.shift(1)) - 1.0
++    gap_ema = EMA(gap, 20)
++    rel_vol = vol / TS_MEAN(vol, 60).replace(0, 1e-9)
++    gap_signal = RANK(gap_ema) * RANK(rel_vol)
+ 
+-    # 6. Amihud Liquidity-Divergence: Identifying price impact per unit volume
+-    amihud = (ret.abs() / vol.replace(0, 1e-9))
+-    amihud_divergence = RANK(amihud - TS_MEAN(amihud, 60))
++    # 6. Composite construction: Milder log dampening of high-vol regimes
++    # Dampens signals in high volatility environments without extreme scaling
++    scale = 1.0 / (np.log1p(vol_term_struct) + 1.0)
+ 
+-    # 7. Composite construction: combine signals with volatility scaling
+-    # Weights adjusted to integrate new intraday signals and volatility-normalized lottery penalties
+-    raw_signal = (0.4 * trend_signal + 0.2 * intraday_rev - 0.2 * cs_spread - 0.1 * amihud_divergence - 0.1 * lottery_penalty)
+-    scaled_signal = raw_signal * (1.0 / (vol_term_struct.pow(0.5) + 1e-9))
++    # 7. Macro-conditional trigger: USDRUB trend filter
++    # Reduces exposure when USDRUB trend suggests macro stress
++    usd_delta = (usdrub / usdrub.shift(20)) - 1.0
++    macro_filter = np.where(usd_delta > 0, 0.8, 1.0)
+ 
+-    # 8. Smoothing: Reduced EMA window to 20 to increase agility and responsiveness
+-    # This balances persistence with information retention and turnover costs
+-    return RANK(EMA(scaled_signal, 20))+    # Combine signals and apply filters
++    raw_signal = (0.4 * trend_signal + 0.3 * gap_signal - 0.2 * cs_spread - 0.1 * lottery_penalty) * scale * macro_filter
++
++    # Final ranking for cross-sectional ordering
++    return RANK(raw_signal)

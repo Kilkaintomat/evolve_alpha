@@ -1,0 +1,62 @@
+--- parent/975c4f25.py
++++ child/04b08d0c.py
+@@ -1,38 +1,36 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, TS_MEAN, CORR, DECAYLINEAR, DELTA
++from helper import RANK, ZSCORE, TS_MEAN, DELTA, DECAYLINEAR, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # 1. Data extraction
++    # Extract panel data for microstructure calculation
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+-    cp = c.shift(1)
+     v = panel['volume'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid') # Context variable provided in panel
+ 
+-    # 2. Microstructure features
+-    # Price-VWAP divergence captures mean-reversion pressure
+-    price_pressure = (c - vwap) / (c + 1e-9)
+-    # Overnight gap captures institutional information flow
+-    gap = np.log(o / (cp + 1e-9))
+-    # Abnormal volume detects transient liquidity shocks
++    # 1. Microstructure: Normalized overnight gap to measure overnight sentiment
++    gap = (o / SHIFT(c, 1)) - 1.0
++    
++    # 2. Microstructure: Price-VWAP divergence (mean-reversion pressure)
++    # We use a 1e-9 epsilon to prevent division by zero gracefully
++    price_pressure = (c - vwap) / (vwap + 1e-9)
++
++    # 3. Liquidity: Abnormal turnover smoothed and capped to prevent spikes
++    # CLIP ensures that extreme volume days do not skew the cross-sectional rank
+     avg_vol = TS_MEAN(v, 60)
+-    abnormal_vol = v / (avg_vol + 1e-9)
++    abnormal_vol = (v / (avg_vol + 1e-9)).clip(0, 5.0)
+ 
+-    # 3. Macro-regime tilt
+-    # Use USDRUB trend to condition signal strength in different regimes
+-    macro_trend = DELTA(usdrub, 60)
+-    
+-    # 4. Additive fusion
+-    # Standardizes features independently to avoid multiplicative skew
+-    raw_alpha = ZSCORE(price_pressure) + ZSCORE(gap) + ZSCORE(abnormal_vol)
++    # 4. Composite signal creation: Multiplicative interaction
++    # We weight the gap and price pressure by the abnormal volume rank
++    # This ensures signals are high-conviction only when volume deviates from the norm
++    liquidity_weight = RANK(abnormal_vol)
++    raw_signal = (ZSCORE(gap) + ZSCORE(price_pressure)) * liquidity_weight
+ 
+-    # 5. Apply macro-regime conditioning and smooth
+-    # Multiplicative macro filter adjusts signal conviction; 90-bar decay improves responsiveness
+-    combined_alpha = raw_alpha * macro_trend
+-    smoothed_alpha = DECAYLINEAR(combined_alpha, 90)
++    # 5. Temporal smoothing: DECAYLINEAR(40) maintains responsiveness
++    # Lower window than previous 90 to improve IC decay horizon
++    smoothed_alpha = DECAYLINEAR(raw_signal, 40)
+ 
+-    # Return cross-sectional rank for stable long-only book
++    # 6. Return cross-sectional rank for stable long-only book execution
+     return RANK(smoothed_alpha)

@@ -1,0 +1,58 @@
+--- parent/29172755.py
++++ child/0f5c5a79.py
+@@ -1,23 +1,37 @@
+-"""Alpha#88 (Kakushadze 2016): min(rank(decay_linear(((rank(open) + rank(low)) - (rank(high) + rank(close))), 8.06882)), Ts_Rank(decay_linear(correlation(Ts_Rank(close, 8.44728), Ts_Rank(adv60, 20.6966), 8.01266), 6.65053), 2.61957)).
+-
+-Data: open, close, high, low, value (adv60).
+-Source: arXiv:1601.00991 Appendix A. adv{d} = TS_MEAN(value, d).
+-"""
+ from __future__ import annotations
+-
+ import pandas as pd
+-
+-from helper import RANK, TS_MEAN, TS_RANK, DECAYLINEAR, TS_CORR
+-from seed_pools.ops import LESS
+-
++import numpy as np
++from helper import RANK, TS_MEAN, DECAYLINEAR, CORR, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    o = panel["open"].unstack("secid")  # цены открытия
+-    c = panel["close"].unstack("secid")  # цены закрытия
+-    h = panel["high"].unstack("secid")  # внутридневные максимумы
+-    lo = panel["low"].unstack("secid")  # внутридневные минимумы
+-    val = panel["value"].unstack("secid")  # рублёвый оборот дня (база для adv)
+-    adv60 = TS_MEAN(val, 60)
+-    a = RANK(DECAYLINEAR((RANK(o) + RANK(lo)) - (RANK(h) + RANK(c)), 8))
+-    b = TS_RANK(DECAYLINEAR(TS_CORR(TS_RANK(c, 8), TS_RANK(adv60, 20), 8), 6), 2)
+-    return LESS(a, b)  # минимум сглаженной структуры OHLC-рангов и корреляции close/adv+    # Unpack core data for cross-sectional operations
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    v = panel['volume'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++
++    # 1. Microstructure: Price-VWAP divergence (pressure vs value)
++    # Normalizing with (c+1e-9) to avoid division by zero.
++    price_pressure = (c - vwap) / (c + 1e-9)
++
++    # 2. Abnormal Volume: Liquidity-flow anomaly
++    # TS_MEAN(v, 60) gives a baseline for structural liquidity.
++    avg_vol = TS_MEAN(v, 60)
++    abnormal_vol = v / (avg_vol + 1e-9)
++
++    # 3. Overnight Gap: Mean-reversion signal
++    # Captures the overnight information decay not present in intraday VWAP.
++    gap_signal = o / (c.shift(1) + 1e-9) - 1
++
++    # 4. Additive Alpha Synthesis: Combining rank-normalized signals 
++    # Using additive ranking ensures no single signal dominates via skewness.
++    alpha_sum = RANK(price_pressure) + RANK(abnormal_vol) - RANK(gap_signal)
++
++    # 5. Smoothing: Persistence enforcement
++    # EMA(20) forces the ranking to be more stable, reducing signal turnover.
++    # Decaylinear(180) emphasizes longer-term structural conviction over noise.
++    smoothed_alpha = DECAYLINEAR(EMA(alpha_sum, 20), 180)
++
++    # 6. Final Ranking: Cross-sectional projection for book selection
++    return RANK(smoothed_alpha)

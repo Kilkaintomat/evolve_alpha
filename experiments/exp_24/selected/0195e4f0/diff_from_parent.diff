@@ -1,0 +1,85 @@
+--- parent/aed4bbf9.py
++++ child/0195e4f0.py
+@@ -1,54 +1,44 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, EMA, REGBETA, DECAYLINEAR, TS_MEAN
++from helper import RANK, EMA, REGBETA, TS_MEAN, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack inputs for cross-sectional processing
+-    # Using adj_close for momentum and vwap for micro-structure pressure
++    # Core data unstacking for cross-sectional processing
+     c = panel['adj_close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-    fx = panel['usdrub'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    dy = panel['div_yield'].unstack('secid')
+ 
+-    # 1. Microstructure: VWAP-Close divergence & Corwin-Schultz-like friction
+-    # Capture intraday mean-reversion and liquidity cost dynamics
+-    vwap_pressure = ZSCORE((c - vwap) / (c + 1e-9))
+-    hl_spread = np.log(h / (l + 1e-9))**2
+-    friction = RANK(hl_spread.rolling(20).mean())
++    # 1. Responsive Beta-neutralization (30-day EWM instead of rigid 63-day)
++    # Captures current market correlations more effectively than fixed windows
++    beta = REGBETA(ret, mkt_ret, 30)
++    res_ret = ret - beta.shift(1) * mkt_ret
+ 
+-    # 2. Residual Performance: Beta neutralization
+-    # Using dynamic DECAYLINEAR weights for beta to adapt to systemic changes
+-    beta = REGBETA(ret, mkt, 60)
+-    res_ret = ZSCORE(ret - beta.shift(1) * mkt)
++    # 2. Amihud liquidity-adjusted momentum penalty
++    # Dividing residuals by volume proxy to filter out liquidity-driven noise
++    amihud_score = res_ret / (v + 1e-9)
+ 
+-    # 3. Path Quality: Volatility-regime dampener
+-    # Adaptive scaler for signal intensity based on trailing volatility
+-    range_vol_20 = (np.log(h / (l + 1e-9))**2).rolling(20, min_periods=5).mean()
+-    range_vol_60 = (np.log(h / (l + 1e-9))**2).rolling(60, min_periods=5).mean()
+-    path_quality = range_vol_20 / (range_vol_60 + 1e-9)
++    # 3. Volatility-of-Volatility dampener (Parkinson range stable filter)
++    # Helps suppress names with unstable price paths, improving Martin_recency
++    parkinson = np.log(h / (l + 1e-9))**2
++    vol_of_vol = parkinson.rolling(20).std()
++    vol_dampener = 1.0 / (1.0 + ZSCORE(vol_of_vol).clip(0, 5))
+ 
+-    # 4. Macro Conditioning: Volatility-adjusted FX trend
+-    # Scaling by FX volatility ensures macro conviction
+-    fx_trend = (EMA(fx, 60) - EMA(fx, 20))
+-    fx_vol = fx.rolling(20).std() + 1e-9
+-    fx_conviction = ZSCORE(fx_trend / fx_vol)
++    # 4. Dividend Seasonality Anchor
++    # Adds a structural macro-like anchor to reduce style correlation with pure momentum
++    div_anchor = dy / (dy.rolling(60).mean() + 1e-9)
+ 
+-    # 5. Signal Synthesis: Combine alpha and friction factors
+-    # Increased responsiveness by lowering decay window to 30d
+-    alpha_factor = DECAYLINEAR(res_ret + 0.3 * vwap_pressure - 0.3 * friction, 30)
+-    
+-    # Apply path dampening and macro scaling
+-    # Dampening factor reduced to 0.3 to avoid over-suppression of valid signals
+-    raw_signal = alpha_factor * (1.0 - 0.3 * RANK(path_quality))
+-    conditioned_signal = raw_signal * (1.0 + 0.3 * fx_conviction)
+-    
+-    # Final smoothing
+-    smoothed = EMA(conditioned_signal, 30)
++    # 5. Signal Synthesis
++    # Multi-component blending to balance momentum, liquidity, and stability
++    combined_signal = amihud_score * vol_dampener * (1.0 + 0.2 * RANK(div_anchor))
+ 
+-    # Final cross-sectional rank for long-only participation
+-    return RANK(smoothed)+    # 6. Adaptive Smoothing
++    # 63-bar EMA acts as a low-pass filter to dampen turnover costs
++    smoothed_trend = EMA(combined_signal, 63)
++
++    # Final cross-sectional rank for orderly long-only book participation
++    return RANK(smoothed_trend)

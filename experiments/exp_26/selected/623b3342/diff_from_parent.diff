@@ -1,0 +1,68 @@
+--- parent/557e9a8c.py
++++ child/623b3342.py
+@@ -4,37 +4,39 @@
+ from helper import RANK, ZSCORE, EMA, DECAYLINEAR, TS_MEAN, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core market primitives for cross-sectional calculation
++    # Unstack core primitives for daily processing
+     close = panel['close'].unstack('secid')
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
+     vol = panel['volume'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    value = panel['value'].unstack('secid')
++    
++    # 1. Microstructure: Improved overnight vs Intraday decomposition
++    # Uses log returns for additive properties and clip for robustness against fat tails
++    overnight = np.log(open_p / close.shift(1).clip(1e-9, None))
++    intraday = np.log(close / open_p.clip(1e-9, None))
++    # Capture VWAP pressure as an additional microstructure indicator
++    vwap_pressure = (close / vwap.clip(1e-9, None)) - 1.0
++    
++    # 2. Trend Momentum: Vol-adjusted trend persistence
++    # Use 20-day window to remain responsive to short-term trends
++    vol_adj_ret = ret / (TS_STD(ret, 20) + 1e-9)
++    trend = DECAYLINEAR(vol_adj_ret, 20)
+ 
+-    # 1. Momentum Component: 40-day decay window with volume-adj return for stability
+-    vol_adj_ret = ret / (TS_STD(ret, 20) + 1e-9)
+-    vol_conviction = EMA(vol / (TS_MEAN(vol, 60) + 1e-9), 5)
+-    trend = DECAYLINEAR(vol_adj_ret * vol_conviction, 40)
++    # 3. Dynamic Liquidity Interaction: Amihud shock transformation
++    # Identifies liquidity-stressed periods to manage the alpha signal
++    amihud = ret.abs() / (turnover + 1e-9)
++    norm_amihud = amihud / (TS_MEAN(amihud, 60) + 1e-9)
++    liquidity_tilt = -RANK(norm_amihud) # Tilt away from high-impact liquidity shocks
+ 
+-    # 2. Mean-Reversion Component: 5-day reversal for short-term alpha balance
+-    reversal = -RANK(ret.rolling(5).sum())
++    # 4. Volatility Scaling: Suppression of high-volatility regimes
++    vol_gate = 1.0 / (1.0 + RANK(TS_STD(ret, 60)))
+ 
+-    # 3. Microstructure Pressure: Amihud-liquidity adjusted VWAP divergence
+-    # Use Amihud proxy to condition the reversion strength based on liquidity reliability
+-    amihud = (ret.abs() / (value + 1e-6)).rolling(60).mean()
+-    parkinson = (np.log(high) - np.log(low)).pow(2).rolling(20).mean().pow(0.5)
+-    # Divergence from VWAP weighted by liquidity quality (inverse Amihud)
+-    pressure = -((close / (vwap + 1e-9)) - 1.0) / (parkinson + 1e-9) * (1.0 / (1.0 + RANK(amihud)))
++    # 5. Synthesis: Combined alpha signal
++    # Apply additive interaction to maintain alpha-depth through liquidity regimes
++    raw_signal = (0.3 * ZSCORE(trend) + 0.3 * ZSCORE(overnight) - 0.2 * ZSCORE(intraday) + 0.2 * ZSCORE(vwap_pressure)) * vol_gate + 0.1 * ZSCORE(liquidity_tilt)
+ 
+-    # 4. Adaptive Volatility Gate: Regime-switching filter using rolling range volatility
+-    # This replaces the static Parkinson filter to handle market regime shifts better
+-    vol_regime = parkinson.rolling(60).std()
+-    vol_gate = 1.0 / (1.0 + RANK(vol_regime))
+-
+-    # 5. Signal Synthesis: Combined components with adaptive volatility gating
+-    raw_signal = (0.45 * ZSCORE(trend) + 0.25 * ZSCORE(reversal) + 0.3 * ZSCORE(pressure)) * vol_gate
+-
+-    # 6. Smoothing: 30-day EMA to curb excessive annual turnover and align decay dynamics
+-    return RANK(EMA(raw_signal, 30))+    # 6. Smoothing: Faster 10-day EMA to improve recency-weighted metrics
++    # Optimization for information horizon vs signal churning
++    return RANK(EMA(raw_signal, 10))

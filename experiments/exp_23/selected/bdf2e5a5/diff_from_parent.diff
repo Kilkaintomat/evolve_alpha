@@ -1,0 +1,59 @@
+--- parent/8a2b5977.py
++++ child/bdf2e5a5.py
+@@ -1,33 +1,31 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, TS_STD, DECAYLINEAR
++from helper import DECAYLINEAR, TS_STD, RANK, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking liquid data for cross-sectional operations
++    # Map pricing and ret inputs for signal construction
+     c = panel['close'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    ret = c.pct_change(fill_method=None)
+-
+-    # Calculate liquidity-adjusted volatility regime
+-    # Using rolling standard deviation of returns as a proxy for volatility
+-    # min_periods=10 ensures we start generating signals only after sufficient data
+-    vol_regime = TS_STD(ret, 20)
+-
+-    # Calculate relative volume ratio to identify abnormal liquidity activity
+-    # Abnormal volume often precedes regime shifts or trend reversals
+-    vol_ratio = v / v.rolling(20, min_periods=10).mean()
+-
+-    # Construct a liquidity-conditioned signal
+-    # We bias the signal by volume to highlight high-conviction trends,
+-    # and utilize the volatility regime to de-weight high-risk, unstable periods
+-    # Adding 1e-6 epsilon to prevent division issues
+-    signal = vol_ratio / (vol_regime + 1e-6)
+-
++    o = panel['open'].unstack('secid')
++    r = panel['ret'].unstack('secid')
++    # Use the previous close to calculate the overnight gap
++    c_prev = SHIFT(c, 1)
++    
++    # Overnight gap captures sentiment that occurs outside standard trading hours
++    # This is a different anomaly than intraday mean reversion
++    gap = o - c_prev
++    
++    # Robust 20-day volatility scaling to normalize signal across different regimes
++    # Epsilon prevents division by zero in periods of extremely low volatility
++    vol = TS_STD(r, 20) + 1e-9
++    
++    # Normalize the gap by volatility to ensure a risk-adjusted signal
++    raw_signal = gap / vol
++    
+     # Apply DECAYLINEAR smoothing to enhance signal persistence and reduce turnover
+-    # 60-day window chosen to balance information horizon with noise reduction
+-    smoothed = DECAYLINEAR(signal, 60)
+-
+-    # Final ranking across the cross-section to ensure stationarity
+-    # This creates a robust signal suitable for long-only book ranking
++    # A 20-day window balances signal speed with the need to dampen noise
++    smoothed = DECAYLINEAR(raw_signal, 20)
++    
++    # Return the cross-sectional rank of the signal to ensure stationarity
++    # Ranking is robust to outliers and suitable for the long-only simulator
+     return RANK(smoothed)

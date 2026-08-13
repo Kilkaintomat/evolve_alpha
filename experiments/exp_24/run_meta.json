@@ -1,0 +1,79 @@
+{
+  "name": "exp24",
+  "exp_id": 24,
+  "fitness": "f4_ricir",
+  "fitness_book": "b1",
+  "seed_pool": "alpha_448",
+  "model": "google/gemini-3.1-flash-lite",
+  "epochs": 100,
+  "candidates_per_generation": 40,
+  "max_in_flight": 25,
+  "max_concurrent_dags": 12,
+  "redis_port": 6405,
+  "redis_runtime": "/home/kulichenko/trading/evolve_alpha/.redis_runtime_exp24",
+  "contract_dir": "/home/kulichenko/trading/evolve_alpha/src/alpha_factors_run/exp24",
+  "algorithm": "factor_3d_roles_wide",
+  "pipeline": "with_context_prefix",
+  "market_provider": "imoex",
+  "target_mode": "market",
+  "book": "long",
+  "resume": false,
+  "open_holdout": false,
+  "started_at": "2026-07-29T06:01:07+0300",
+  "run_log": "experiments/logs/exp24_run.log",
+  "repo": {
+    "commit": "6163c203184fad93b6886aa5d4c140e2066f09fc",
+    "branch": "fix/pipeline-audit-2026-07",
+    "dirty": false,
+    "dirty_files": 0
+  },
+  "panel": {
+    "dir": "data/panel",
+    "parts": {
+      "train": {
+        "sha256": "4fccfaf1aaaebeb2ea147abad595ed2a26bac4387968128b42c66a5dbbb7a0f8",
+        "bytes": 10847290,
+        "rows": 139834,
+        "names": 66,
+        "bars": 2499,
+        "first_bar": "2013-01-08",
+        "last_bar": "2022-12-30"
+      },
+      "val": {
+        "sha256": "644d0b2adb791abb49cac0cee7d17be7e5f8732b9f8277e66a57b29c7e10cb8a",
+        "bytes": 2976705,
+        "rows": 33374,
+        "names": 71,
+        "bars": 510,
+        "first_bar": "2023-01-03",
+        "last_bar": "2024-12-30"
+      },
+      "test": {
+        "sha256": "1bd177f9945eec96511f5fd275dd61641a17d11ae287b1e642c024625dd8f181",
+        "bytes": 2281532,
+        "rows": 25314,
+        "names": 71,
+        "bars": 357,
+        "first_bar": "2025-01-03",
+        "last_bar": "2026-06-01"
+      }
+    },
+    "digest": "a0703cabf88add090b643e1a75b38225764f6bfd7b1b0050266de3482222872f"
+  },
+  "constants": {
+    "ALPHA_TURNOVER_PENALTY": 0.0025,
+    "ALPHA_MARTIN_LAMBDA_D": 1.5,
+    "ALPHA_BOOK_CAPITAL": 1000000.0,
+    "ALPHA_ADV_PARTICIPATION": 0.05,
+    "ALPHA_MAX_WEIGHT": 0.2,
+    "ALPHA_UNIVERSE_MAX_NAMES": 50,
+    "ALPHA_UNIVERSE_MIN_ADV": 1000000.0,
+    "ALPHA_UNIVERSE_ADV_WINDOW": 60,
+    "ALPHA_UNIVERSE_MIN_HISTORY": 250,
+    "ALPHA_UNIVERSE_MIN_TRADED": 0.9,
+    "ALPHA_TK_TOPK": 10,
+    "ALPHA_TK_NDROP": 1,
+    "ALPHA_TK_FEE": 0.0003,
+    "eval_protocol": "beta_window_bars=250|combiner=rolling_linear|exec_lag_bars=2|factor_window=rolling_no_fixation|horizon_bars=1|lag=decide_t_trade_t1_close|normalization=rolling_zscore|resample=1d|residual_beta=rolling_no_fixation"
+  }
+}

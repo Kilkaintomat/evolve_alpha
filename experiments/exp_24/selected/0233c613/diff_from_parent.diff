@@ -1,0 +1,71 @@
+--- parent/3a2fef9f.py
++++ child/0233c613.py
+@@ -1,10 +1,10 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, REGBETA, TS_SUM, SIGNEDPOWER
++from helper import RANK, DECAYLINEAR, REGBETA, TS_SUM, SIGNEDPOWER, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract basic price and volume data
++    # Unstack core components for computation
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     c_prev = c.shift(1)
+@@ -12,29 +12,34 @@
+     lo = panel['low'].unstack('secid')
+     v = panel['volume'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+-    
+-    # Parkinson Volatility: Capture intraday range information rather than just close-to-close deviation
+-    log_hl = (h / lo).apply(np.log)
+-    parkinson_vol = TS_SUM(log_hl**2, 60) / (4 * 60 * np.log(2))
+-    
+-    # Microstructure pressure signal calculation: combine VWAP pressure with overnight gap info
+-    # Overnight gap captures discontinuous information flow
++    imoex = panel['imoex'].unstack('secid')
++
++    # 1. Overnight and Intraday decomposition
++    # Captured via gap and intraday pressure
+     gap = (o / c_prev) - 1
+     rng = (h - lo).replace(0.0, np.nan).fillna(method='ffill')
+     pressure = (((c - lo) - (h - c)) / rng) * v
+-    
+-    # Combine pressure and gap with non-linear scaling to favor higher-conviction mean reversion
+-    combined_pressure = SIGNEDPOWER(pressure + gap, 1.2)
+-    
+-    # Volatility normalization via Parkinson range to improve risk-adjusted returns
+-    norm_signal = combined_pressure / (parkinson_vol + 1e-6)
+-    
+-    # Beta calculation to target beta-residual alpha; isolate idiosyncratic component
++
++    # 2. Combined signal with non-linear scaling
++    # Emphasize conviction while maintaining signal directionality
++    combined = SIGNEDPOWER(pressure + gap, 1.1)
++
++    # 3. Regime Conditioning
++    # Condition on 5-bar IMOEX trend to target trending regimes
++    market_trend = (imoex / imoex.shift(5)) - 1
++    regime_filter = np.sign(market_trend)
++
++    # 4. Volatility Normalization
++    # Use 60-day volatility to smooth the denominator vs high-frequency noise
++    parkinson_vol = TS_SUM((h/lo).apply(np.log)**2, 60) / (4 * 60 * np.log(2))
++    norm_signal = (combined * regime_filter) / (parkinson_vol + 1e-6)
++
++    # 5. Beta-residualization
++    # Isolate idiosyncratic alpha components
+     beta = REGBETA(panel['ret'].unstack('secid'), mkt, 252)
+-    beta_neutral_signal = norm_signal * (1 - beta.abs())
+-    
+-    # Rank signals cross-sectionally for stable ordering
+-    ranked_signal = RANK(beta_neutral_signal)
+-    
+-    # Apply 120-day DECAYLINEAR smoothing to reduce turnover and meet 10x target
+-    return DECAYLINEAR(ranked_signal, 120)+    alpha = norm_signal * (1 - beta.abs())
++
++    # 6. Smoothing and Ranking
++    # 40-day decay is chosen to balance information horizon with turnover costs
++    smoothed = DECAYLINEAR(alpha, 40)
++    return RANK(smoothed)

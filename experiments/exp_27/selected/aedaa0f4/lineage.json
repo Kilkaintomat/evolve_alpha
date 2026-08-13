@@ -1,0 +1,32 @@
+{
+  "id": "aedaa0f4",
+  "chain_to_seed": [
+    {
+      "id": "aedaa0f4",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntp5",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.989805020821778
+    }
+  ],
+  "parents": [],
+  "children": [
+    "4b291cc0",
+    "e7e7aa8b",
+    "bd7dcc86",
+    "bcbf38cb",
+    "49609f46",
+    "73d7e15d",
+    "b47d0b3e",
+    "0a6c3275",
+    "504e0d88",
+    "b70aca9b",
+    "dbf2d6e2",
+    "222b2f27",
+    "213cb2c1",
+    "4d6af68e"
+  ],
+  "roles": {}
+}

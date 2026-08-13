@@ -1,0 +1,77 @@
+--- parent/ad3e7366.py
++++ child/630512e3.py
+@@ -1,46 +1,41 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import ZSCORE, EMA, CORR, RANK, REGBETA
++from helper import TS_CORR, EMA, ZSCORE, TS_STD, DECAYLINEAR, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract core signals
+-    c = panel['adj_close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    val = panel['value'].unstack('secid')
++    # Extract necessary price, volume, and microstructure data
++    close = panel['close'].unstack('secid')
++    adj_close = panel['adj_close'].unstack('secid')
++    open_px = panel['open'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++    volume = panel['volume'].unstack('secid')
++    value = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    brent = panel['brent'].unstack('secid')
++    close_lag = close.shift(1)
+ 
+-    # 1. Microstructure Signal: Intraday Trend
+-    intraday = np.log(c / o)
+-    conviction = CORR(ret, v, 60)
+-    raw_mom = intraday * conviction
++    # 1. Price-Volume Correlation: microstructure conviction proxy
++    price_ret = adj_close / adj_close.shift(1) - 1.0
++    pv_corr = TS_CORR(price_ret, volume, 60)
+ 
+-    # 2. Amihud-based Liquidity Scaling: Normalize by return per unit of ruble volume
+-    # Reduces sensitivity to illiquid names that cause rank churn
+-    amihud = abs(ret) / (val + 1e-9)
+-    liq_adj = 1.0 / (1.0 + RANK(amihud.rolling(60).mean()))
++    # 2. Overnight Gap Factor: captures intraday versus overnight behavior, smoothed
++    overnight_gap = np.log(open_px / close_lag.replace(0, np.nan))
++    gap_signal = EMA(overnight_gap, 20)
+ 
+-    # 3. Macro Regime Gate: Combined USDRUB & BRENT trend
+-    # Using RANK across time to create a regime-neutral signal
+-    macro_sig = (usdrub / usdrub.shift(60) + brent / brent.shift(60)) / 2.0
+-    regime_gate = RANK(macro_sig)
++    # 3. Volatility-Adjusted Momentum: normalize return by 60d volatility
++    ret20 = adj_close / adj_close.shift(20) - 1.0
++    vol_adj_mom = ret20 / (TS_STD(ret20, 60) + 1e-9)
+ 
+-    # 4. Composite Signal Construction: Multiply components for non-linear alpha
+-    # Combine momentum with liquidity and macro sensitivity
+-    raw_signal = raw_mom * liq_adj * regime_gate
+-    
+-    # 5. Signal Smoothing: Extended window to reduce signal turnover.
+-    # EMA(120) significantly reduces the churn observed in previous iterations.
+-    smoothed_signal = EMA(raw_signal, 120)
++    # 4. Microstructure friction: 20-day median Amihud illiquidity to capture faster transitions
++    illiquidity = (ret.abs() / (value + 1e-9)).rolling(20).median()
+ 
+-    # 6. Beta-Neutralization: Remove market beta component to isolate alpha.
+-    # Using 60-day lag-adjusted rolling regression
+-    beta = REGBETA(ret, mkt, 60)
+-    neutral_signal = smoothed_signal - (beta.shift(1) * mkt)
++    # 5. Volatility regime differentiation: (High-Low)/Close range avoids pure momentum/reversal clones
++    range_vol = (high - low) / (close + 1e-9)
+ 
+-    # Final cross-sectional standardization for stable ranking
+-    return ZSCORE(neutral_signal)+    # 6. Composite Factor Synthesis: additive ZSCORE components for balanced contribution
++    # Includes range_vol component to reduce style correlation with established momentum/reversal factors
++    raw_factor = ZSCORE(pv_corr) + ZSCORE(gap_signal) + ZSCORE(vol_adj_mom) + ZSCORE(illiquidity) - ZSCORE(range_vol)
++
++    # 7. Apply DECAYLINEAR (20) smoothing to maximize persistence and lower turnover cost
++    return DECAYLINEAR(raw_factor, 20)

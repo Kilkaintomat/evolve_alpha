@@ -1,0 +1,17 @@
+{
+  "id": "dda2eb3f",
+  "chain_to_seed": [
+    {
+      "id": "dda2eb3f",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_klow",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.067765559424889
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

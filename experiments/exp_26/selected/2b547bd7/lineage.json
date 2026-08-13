@@ -1,0 +1,31 @@
+{
+  "id": "2b547bd7",
+  "chain_to_seed": [
+    {
+      "id": "2b547bd7",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a101_031",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.08754291274951237
+    }
+  ],
+  "parents": [],
+  "children": [
+    "6886d2c1",
+    "e3af3539",
+    "82485644",
+    "6b335e01",
+    "255db73f",
+    "cd72e23f",
+    "27aa5994",
+    "8c061dfb",
+    "16a9f5c6",
+    "b4ff0a00",
+    "1f604913",
+    "874959d5",
+    "7ccbd369"
+  ],
+  "roles": {}
+}

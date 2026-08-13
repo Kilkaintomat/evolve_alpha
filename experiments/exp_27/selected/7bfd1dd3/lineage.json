@@ -1,0 +1,125 @@
+{
+  "id": "7bfd1dd3",
+  "chain_to_seed": [
+    {
+      "id": "7bfd1dd3",
+      "generation": 36,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "57a45479",
+        "explore": "6d4d93e4",
+        "inspirations": [
+          "19fc8e7b",
+          "309389b7"
+        ]
+      },
+      "fitness": -2.7453955309713054
+    },
+    {
+      "id": "57a45479",
+      "generation": 34,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "b12578d6",
+        "explore": "912df488",
+        "inspirations": [
+          "3936fa58",
+          "481f8e50"
+        ]
+      },
+      "fitness": 0.11574611768489657
+    },
+    {
+      "id": "b12578d6",
+      "generation": 33,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "81ec65e2",
+        "explore": "8686e5da",
+        "inspirations": [
+          "5435b286",
+          "e883a301"
+        ]
+      },
+      "fitness": -0.2350059616186958
+    },
+    {
+      "id": "81ec65e2",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_106",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.011123705076141938
+    }
+  ],
+  "parents": [
+    "57a45479",
+    "6d4d93e4"
+  ],
+  "children": [
+    "3010ebb6",
+    "e2a6e534",
+    "a9370759",
+    "9d19c6cb",
+    "3a5a29d0",
+    "53190ae6",
+    "d3b099ad",
+    "2dcadec3",
+    "454b9b34",
+    "8274261d",
+    "322e4e20",
+    "f7274f48",
+    "da00c4db",
+    "787130ed",
+    "1705332c",
+    "a0349263",
+    "e784d3d5",
+    "7bb445c9",
+    "e589b77b",
+    "399995d7",
+    "1a726aa4",
+    "23556497",
+    "054f0f06",
+    "2244e230",
+    "645a1fc6",
+    "d7482456",
+    "a0bee526",
+    "772835c2",
+    "c9b3128c",
+    "6b732603",
+    "e5cf07ed",
+    "18486a08",
+    "3711690f",
+    "603fefb1",
+    "9c93dcfd",
+    "3f52ad9a",
+    "9295b0cc",
+    "034cb5fa",
+    "416d45f2",
+    "0ccfeed5",
+    "34a9061f",
+    "adbff919",
+    "86bd3c12",
+    "0bf33990",
+    "dfbf24cd",
+    "bc9527c8",
+    "6beefc54",
+    "edbe049d",
+    "1e955c5e"
+  ],
+  "roles": {
+    "exploit": "57a45479",
+    "explore": "6d4d93e4",
+    "inspirations": [
+      "19fc8e7b",
+      "309389b7"
+    ]
+  }
+}
