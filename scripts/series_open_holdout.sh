@@ -10,7 +10,7 @@
 #
 #   tmux new-session -d -s e3_open 'bash scripts/series_open_holdout.sh 2>&1 | tee experiments/logs/e3_open_holdout.log'
 set -u
-B=/home/kulichenko/trading/evolve_alpha
+B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 PY=.venv/bin/python
 

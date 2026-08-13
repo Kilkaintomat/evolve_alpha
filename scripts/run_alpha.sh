@@ -22,7 +22,7 @@
 #   scripts/run_alpha.sh --name exp30 --model google/gemini-3.1-flash-lite \
 #     --epochs 100 --candidates 40 --parallel 25 --fitness ic
 set -u
-B=/home/kulichenko/trading/evolve_alpha
+B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 PYBIN=.venv/bin/python
 RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"

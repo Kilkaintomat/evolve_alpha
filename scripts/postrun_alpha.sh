@@ -25,7 +25,7 @@
 #        --exp 20 --fitness rank_ic --redis-port 6400 \
 #        --contract-dir src/alpha_factors_run/exp20 2>&1 | tee experiments/logs/postrun_20.log'
 set -u
-B=/home/kulichenko/trading/evolve_alpha
+B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 PY=.venv/bin/python
 log(){ echo "[postrun $(date '+%m-%d %H:%M:%S')] $*"; }
