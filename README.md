@@ -44,24 +44,30 @@ ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 
 ```mermaid
 flowchart TD
-    P["build_panel.py<br>панель данных"] -->|data/panel| B["run_alpha.sh<br>эволюция"]
-    B -->|redis| X["build_experiment<br>снимок архива"]
-    B -->|redis| F["plot_*.py<br>графики"]
-    X -->|all_elites/| C["run_stage2.py<br>гейты отбора"]
-    C -->|stage2_report| D["run_stage3.py<br>комбинация"]
-    C -->|stage2_report| S["export_selected.py<br>досье факторов"]
-    S -->|selected/| E["backtest.py<br>книга b2"]
+    P["build_panel.py"] -->|data/panel| B["run_alpha.sh"]
+    B -->|redis| X["build_experiment.py"]
+    B -->|redis| F["plot_epoch_metrics.py"]
+    X -->|all_elites/| C["run_stage2.py"]
+    C -->|stage2_report.json| D["run_stage3.py"]
+    C -->|stage2_report.json| S["export_selected.py"]
+    S -->|selected/| E["backtest.py"]
 ```
+
+Подпись стрелки это артефакт, который шаг отдаёт следующему. `run_alpha.sh` ведёт эволюцию
+и держит архив в Redis, `build_experiment.py` выкладывает архив на диск,
+`run_stage2.py` отсеивает кандидатов статистическими гейтами, `export_selected.py` собирает
+досье допущенных, `backtest.py` торгует их комбинацию книгой b2 (k=3, n_drop=2),
+`run_stage3.py` строит свою комбинацию `champion/` и на этом его ветка кончается.
 
 Кандидат это детерминированная функция `entrypoint(panel) -> factor[begin, secid]` без
 обучаемых параметров, ранжирование кросс-секционное на каждом баре. Конвейер загружает пул
 альфа-факторов (Alpha101/158/191) как стартовое поколение, в цикле отбирает родителей из
 архива, просит LLM переписать их код и оценивает каждого кандидата одним проходом книги.
-Всё после эволюции запускается автоматически (`scripts/postrun_alpha.sh`): stage2
-фильтрует архив на выборке, которая в эволюции не участвовала, stage3 и бэктест работают
-со списком допущенных. Панель данных читают все шаги через `src/foundation/panel_loader.py`,
-на схеме эта стрелка показана один раз. Отложенная выборка 2025+ вскрывается один раз на
-номер эксперимента, запрет действует на уровне загрузчика данных.
+Всю цепочку после эволюции запускает `scripts/postrun_alpha.sh`, гейты работают на выборке,
+которая в эволюции не участвовала. Панель данных читают все шаги через
+`src/foundation/panel_loader.py`, на схеме эта стрелка показана один раз. Отложенная выборка
+2025+ вскрывается один раз на номер эксперимента, запрет действует на уровне загрузчика
+данных.
 
 ## Установка
 
