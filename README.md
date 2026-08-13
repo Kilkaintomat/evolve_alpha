@@ -44,20 +44,18 @@ ls  experiments/exp_22/backtest/b2/fig_equity_*.pdf
 
 ```mermaid
 flowchart TD
-    P["build_panel.py"] -->|data/panel| B["run_alpha.sh"]
-    B -->|redis| X["build_experiment.py"]
-    B -->|redis| F["plot_epoch_metrics.py"]
-    X -->|all_elites/| C["run_stage2.py"]
-    C -->|stage2_report.json| D["run_stage3.py"]
-    C -->|stage2_report.json| S["export_selected.py"]
-    S -->|selected/| E["backtest.py"]
+    P["build_panel.py, панель данных"] -->|data/panel| B["run_alpha.sh, эволюция"]
+    B -->|redis| X["build_experiment.py, архив"]
+    B -->|redis| F["plot_*.py, графики эволюции"]
+    X -->|all_elites/| C["run_stage2.py, гейты отбора"]
+    C -->|stage2_report.json| D["run_stage3.py, комбинация"]
+    C -->|stage2_report.json| S["export_selected.py, досье"]
+    S -->|selected/| E["backtest.py, книга b2"]
 ```
 
-Подпись стрелки это артефакт, который шаг отдаёт следующему. `run_alpha.sh` ведёт эволюцию
-и держит архив в Redis, `build_experiment.py` выкладывает архив на диск,
-`run_stage2.py` отсеивает кандидатов статистическими гейтами, `export_selected.py` собирает
-досье допущенных, `backtest.py` торгует их комбинацию книгой b2 (k=3, n_drop=2),
-`run_stage3.py` строит свою комбинацию `champion/` и на этом его ветка кончается.
+Подпись стрелки это артефакт, который шаг отдаёт следующему. Бэктест торгует комбинацию
+допущенных факторов книгой b2 (k=3, n_drop=2) из каталога `selected/`; `run_stage3.py`
+собирает свою комбинацию в `champion/`, и на этом его ветка кончается.
 
 Кандидат это детерминированная функция `entrypoint(panel) -> factor[begin, secid]` без
 обучаемых параметров, ранжирование кросс-секционное на каждом баре. Конвейер загружает пул
