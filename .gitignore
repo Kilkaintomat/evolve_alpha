@@ -154,3 +154,13 @@ docs/report_src3/*.log
 
 # файл блокировки выбора порта redis (scripts/run_alpha.sh)
 .redis_port.lock
+
+# База знаний: публикуются конспекты и индексы, не исходники (см. knowledge/INDEX.md)
+# клоны чужих репозиториев — восстанавливаются по knowledge/repos/MANIFEST.md
+/knowledge
+
+# Ноутбуки с экспериментами и разбором репозитория
+/notebooks
+
+# Claude skills
+.claude/skills/

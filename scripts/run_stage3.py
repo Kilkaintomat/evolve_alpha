@@ -73,6 +73,13 @@ def _entrypoint(code: str):
 def _factor_wide(code: str, panel: pd.DataFrame) -> pd.DataFrame:
     F = _entrypoint(code)(panel)
     F = F.unstack("secid") if isinstance(F, pd.Series) else F
+    # A factor that returns a Series gets "secid" from the unstack; one that returns a wide
+    # frame directly may leave the column axis unnamed (2 of exp_14's 36 admitted do). Mixing
+    # both in one design matrix drops the level name, and every ladder arm then dies in
+    # Combiner._to_X on unstack("secid"). Naming it here cannot change any number: it only
+    # labels an axis that already held secids.
+    if F.columns.name is None:
+        F = F.rename_axis(columns="secid")
     return F.astype(float)
 
 
