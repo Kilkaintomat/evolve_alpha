@@ -1,0 +1,98 @@
+
+\documentclass{article}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+
+% единый шрифт документа: PT Serif (полная кириллица; OFL-копии лежат рядом в fonts/)
+\setmainfont{PT Serif}[
+  Path=fonts/,
+  UprightFont=PTSerif-Regular.ttf, BoldFont=PTSerif-Bold.ttf,
+  ItalicFont=PTSerif-Italic.ttf, BoldItalicFont=PTSerif-BoldItalic.ttf,
+  Script=Cyrillic ]
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{ragged2e}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage[a4paper,top=2.0cm,bottom=2.1cm,left=2.1cm,right=2.1cm]{geometry}
+\usepackage{pdflscape}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+
+\definecolor{lgreen}{HTML}{DCEDE5}
+\definecolor{lamber}{HTML}{FBEAD0}
+
+% --- единая палитра: чёрный текст, один акцент для схем/графиков ---
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{accent}{HTML}{2E7D5B}
+\definecolor{panel}{HTML}{F1F3F4}
+\definecolor{panelline}{HTML}{D7DBDD}
+\definecolor{sigGreen}{HTML}{2E7D5B}
+\definecolor{sigGrey}{HTML}{9AA0A6}
+\definecolor{sigRed}{HTML}{C0392B}
+\definecolor{amber}{HTML}{D98A12}
+\color{ink}
+
+% заголовки: только жирный шрифт, без линий и подчёркиваний
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{13pt}{5pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+
+\setlist[itemize]{leftmargin=1.3em,itemsep=1.5pt,topsep=2pt,
+  label=\textcolor{accent}{\raisebox{0.12ex}{\scriptsize$\blacktriangleright$}}}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=1.5pt,topsep=2pt}
+
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{6pt}
+\newcommand{\hd}[1]{\textbf{#1}}
+
+% --- стили схем (единое оформление) ---
+\tikzset{
+  box/.style={rectangle, rounded corners=3pt, fill=panel, draw=panelline,
+    line width=0.6pt, align=center, inner sep=6pt, font=\footnotesize, text=ink},
+  hbox/.style={rectangle, rounded corners=3pt, fill=accent, text=white,
+    align=center, inner sep=5pt, font=\footnotesize\bfseries},
+  arrow/.style={-{Stealth[length=5pt,width=5pt]}, line width=1.0pt, ink},
+  elabel/.style={font=\scriptsize, text=ink, fill=white, inner sep=1.5pt},
+  grp/.style={rounded corners=5pt, draw=accent, line width=0.9pt, dashed, inner sep=9pt},
+}
+
+% --- стили детальной схемы пайплайна ---
+\tikzset{
+  blk/.style={rectangle, rounded corners=3pt, fill=panel, draw=panelline,
+    line width=0.7pt, align=center, inner sep=6pt, font=\small, text=ink},
+  blkg/.style={blk, fill=lgreen, draw=accent, line width=1.0pt},
+  cont/.style={rectangle, rounded corners=7pt, draw=accent, line width=1.4pt, inner sep=12pt},
+  chip/.style={rectangle, rounded corners=7pt, fill=lgreen, draw=accent!60,
+    line width=0.6pt, align=left, inner sep=4pt, font=\footnotesize, text=ink},
+  pstep/.style={rectangle, rounded corners=3pt, fill=white, draw=panelline,
+    line width=0.7pt, align=left, inner sep=5pt, font=\footnotesize, text=ink},
+  qrow/.style={rectangle, rounded corners=2pt, fill=white, draw=panelline,
+    line width=0.5pt, align=center, inner sep=3pt, font=\scriptsize, text=ink},
+  band/.style={rectangle, rounded corners=5pt, fill=panel, draw=accent,
+    line width=1.0pt, align=center, inner sep=8pt, font=\footnotesize, text=ink},
+  fl/.style={-{Stealth[length=6pt,width=6pt]}, line width=1.3pt, ink},
+  fld/.style={-{Stealth[length=6pt,width=6pt]}, line width=1.1pt, accent, dashed},
+  fllab/.style={font=\scriptsize\itshape, fill=white, inner sep=1.6pt, text=ink},
+}
+
+% без колонтитулов, простой номер страницы
+\pagestyle{plain}
+
+% мягкая верстка justified-текста с латинскими токенами
+\tolerance=1800
+\emergencystretch=2.5em
+\hbadness=4000

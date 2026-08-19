@@ -1,0 +1,64 @@
+--- parent/24897946.py
++++ child/ebbd9cde.py
+@@ -1,36 +1,32 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, DECAYLINEAR, SHIFT
++from helper import ZSCORE, DECAYLINEAR, SHIFT, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking to wide format for cross-sectional operations
+-    # c = Close price, o = Open price, v = VWAP, h = High, l = Low
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    v = panel['vwap'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
++    # Unstack data for cross-sectional analysis
++    close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    volume = panel['volume'].unstack('secid')
+ 
+-    # 1. Microstructure signal components: Overnight and Intraday reversal
+-    # Overnight gap return (prev close to open) and Intraday momentum (open to close)
+-    overnight_ret = (o / SHIFT(c, 1)) - 1
+-    intraday_ret = (c / o) - 1
++    # Calculate overnight gap: (open - prev_close) / prev_close
++    # This captures the price dislocation occurring during the non-trading session
++    prev_close = SHIFT(close, 1)
++    gap = (open_p - prev_close) / prev_close.replace(0, 1e-6)
++
++    # Normalize volume to identify abnormal trading intensity
++    # A high ZSCORE of volume suggests high institutional involvement or liquidity events
++    avg_vol = TS_MEAN(volume, 60)
++    volume_ratio = volume / (avg_vol + 1e-9)
+     
+-    # 2. Liquidity-based reversal pressure
+-    # Divergence between close and vwap suggests institutional execution pressure
+-    pressure = (c / v) - 1
+-    
+-    # Raw alpha: combine reversal components
+-    raw_alpha = - (overnight_ret + intraday_ret + pressure)
+-    
+-    # 3. Volatility scaling using Parkinson range
+-    # High/Low ratio serves as a proxy for intraday volatility to normalize signal noise
+-    parkinson_vol = (h / l).rolling(20).mean()
+-    scaled_alpha = raw_alpha / (parkinson_vol + 1e-6)
+-    
+-    # 4. Low-pass filter for signal persistence
+-    # DECAYLINEAR(60) reduces signal churn significantly compared to EMA(20)
+-    smoothed_alpha = DECAYLINEAR(scaled_alpha, 60)
+-    
+-    # 5. Final cross-sectional normalization for stability
+-    return ZSCORE(smoothed_alpha)+    # Mechanism: Reversal of overnight gap conditioned by volume-based liquidity
++    # We bet against the gap, penalizing the signal when volume is abnormally high
++    # This targets mean reversion while avoiding noise-heavy, high-volume regimes
++    raw_signal = -1.0 * gap / (1.0 + volume_ratio)
++
++    # Smooth the signal with a long-horizon DECAYLINEAR to improve persistence
++    # Longer windows help address the 1.0-bar decay horizon problem and reduce turnover
++    smoothed_signal = DECAYLINEAR(raw_signal, 90)
++
++    # Normalize via ZSCORE for cross-sectional ranking
++    # Essential for stable portfolio construction in a 50-stock long-only universe
++    return ZSCORE(smoothed_signal)

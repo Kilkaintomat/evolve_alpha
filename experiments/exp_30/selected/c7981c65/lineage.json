@@ -1,0 +1,91 @@
+{
+  "id": "c7981c65",
+  "chain_to_seed": [
+    {
+      "id": "c7981c65",
+      "generation": 7,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "a2c789b9",
+        "explore": "f5f70a89",
+        "inspirations": [
+          "b9e1567e",
+          "93006e8d"
+        ]
+      },
+      "fitness": -0.2079531419376771
+    },
+    {
+      "id": "a2c789b9",
+      "generation": 6,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "083fe757",
+        "explore": "91deef92",
+        "inspirations": [
+          "66b503d3",
+          "a7f41ecb"
+        ]
+      },
+      "fitness": -0.31938791898278773
+    },
+    {
+      "id": "083fe757",
+      "generation": 5,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "ab9b9cc9",
+        "explore": "b65b2140",
+        "inspirations": [
+          "d0adbe5d",
+          "f4527a45"
+        ]
+      },
+      "fitness": 0.20993464794407934
+    },
+    {
+      "id": "ab9b9cc9",
+      "generation": 2,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "9cbed0db",
+        "explore": "64c94fd4",
+        "inspirations": [
+          "88a25a35",
+          "b3a86318"
+        ]
+      },
+      "fitness": -0.21709863199455126
+    },
+    {
+      "id": "9cbed0db",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_135",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.041296746827869546
+    }
+  ],
+  "parents": [
+    "a2c789b9",
+    "f5f70a89"
+  ],
+  "children": [],
+  "roles": {
+    "exploit": "a2c789b9",
+    "explore": "f5f70a89",
+    "inspirations": [
+      "b9e1567e",
+      "93006e8d"
+    ]
+  }
+}

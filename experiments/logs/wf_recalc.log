@@ -1,0 +1,32 @@
+=== wf base 347 ===
+lightgbm_wf: книга B2 k=3 n_drop=2, комиссия 3 бп, train 100 / val 100 / apply 30 / trials 20
+панель panel_holdout_202603_202607: 2013-01-08..2026-07-31, 3409 баров
+  вайды: 50/347
+  вайды: 100/347
+  вайды: 150/347
+  вайды: 200/347
+  вайды: 250/347
+  вайды: 300/347
+  вайды: 347/347
+вайдов: 347 за 2с
+X: (259084, 347), skip=2, за 22с
+  wf 1/107: мало обучающих строк (train 0, val 2687), пропуск
+  wf 10/107: применение 2014-11-19..2014-12-30, inner_ic=+0.034, 136с
+  wf 20/107: применение 2016-02-03..2016-03-16, inner_ic=+0.026, 362с
+  wf 30/107: применение 2017-04-11..2017-05-25, inner_ic=+0.028, 570с
+  wf 40/107: применение 2018-06-20..2018-07-31, inner_ic=+0.066, 753с
+  wf 50/107: применение 2019-08-26..2019-10-04, inner_ic=+0.029, 919с
+  wf 60/107: применение 2020-11-05..2020-12-16, inner_ic=+0.010, 1115с
+  wf 70/107: применение 2022-01-11..2022-02-21, inner_ic=+0.045, 1309с
+  wf 80/107: применение 2023-04-14..2023-05-29, inner_ic=+0.036, 1497с
+  wf 90/107: применение 2024-06-20..2024-07-31, inner_ic=+0.055, 1709с
+  wf 100/107: применение 2025-08-22..2025-10-02, inner_ic=+0.003, 1935с
+  wf 107/107: применение 2026-06-23..2026-07-31, inner_ic=+0.027, 2089с
+композит (3149, 76) за 2089с, кэш /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2/composite_lightgbm_wf.parquet
+Traceback (most recent call last):
+  File "/home/kulichenko/trading/evolve_alpha/scripts/combiners_b2_k3n2_wf.py", line 342, in <module>
+    main()
+  File "/home/kulichenko/trading/evolve_alpha/scripts/combiners_b2_k3n2_wf.py", line 327, in main
+    f"на внутренней валидации {INNER_VAL_BARS} бар, применение "
+                               ^^^^^^^^^^^^^^
+NameError: name 'INNER_VAL_BARS' is not defined

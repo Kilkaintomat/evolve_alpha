@@ -165,3 +165,9 @@ experiments/**/__pycache__/
 experiments/**/.nfs*
 !data/**
 data/panel_backup_*/
+
+# 2026-08-19: кэш вайдов факторов (382 МБ) пересобирается из selected/ и панели
+# первым же запуском scripts/combiners_b2_k3n2.py, в git не публикуется
+experiments/holdout26_combiners/wides/
+# фигуры, которые скрипт по ошибке клал в корень репозитория
+/fig_*.png

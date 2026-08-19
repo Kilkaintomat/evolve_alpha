@@ -1,0 +1,56 @@
+--- parent/88afc093.py
++++ child/1f4cdd3a.py
+@@ -1,26 +1,36 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, TS_MEAN, TS_CORR, SHIFT
++from helper import ZSCORE, EMA, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract prices and volumes for liquidity metrics
+-    c = panel['close'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    val = panel['value'].unstack('secid')
++    # Unstack data into wide format for cross-sectional operations
++    close = panel['close'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    volume = panel['volume'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+     
+-    # USDRUB trend for macro-conditioning (structural alpha)
+-    usdrub = panel['usdrub'].groupby(level='begin').first()
+-    fx_trend = usdrub.rolling(60).mean().pct_change(20)
++    # 1. Residual Momentum: capture stock-specific alpha relative to market
++    # We use a 20-bar EMA to smooth the residuals and ensure persistence
++    residuals = ret - mkt_ret
++    mom = EMA(residuals, 20)
+     
+-    # Amihud Illiquidity: |ret| / volume_rubles, smoothed over 60 bars
+-    # Captures structural liquidity frictions rather than price noise
+-    ret = panel['ret'].unstack('secid')
+-    amihud = (ret.abs() / val.replace(0, 1e-6)).rolling(60).mean()
++    # 2. Microstructure Price-Volume Discrepancy: capture liquidity-based reversal
++    # A persistent divergence between price and VWAP signals mean reversion
++    price_pressure = (close / vwap) - 1
++    # We use a 20-bar EMA to avoid daily noise while keeping the signal responsive
++    reversal = -EMA(price_pressure, 20)
+     
+-    # Interaction: Liquidity friction * FX macro trend
+-    # We flip the sign for ranking to identify under-priced liquidity premiums
+-    factor = -1.0 * amihud.mul(fx_trend, axis=0)
++    # 3. Liquidity weighting: modulate the reversal strength by volume turnover
++    # This ensures the signal is most active in liquid, tradeable regimes
++    turnover_vol = volume / volume.rolling(60).median()
+     
+-    # Normalize via ZSCORE to provide a continuous, cross-sectional ranking
+-    # Avoids the binary thresholding which leads to high turnover/poor tail separation
++    # Combine the components into a single alpha factor
++    # Reversal (microstructure) + Residual Mom (directional)
++    combined_alpha = reversal + 0.5 * mom
++    
++    # Apply liquidity modulation for stability
++    factor = combined_alpha * turnover_vol
++    
++    # Final cross-sectional normalization for rank-based book consistency
+     return ZSCORE(factor)

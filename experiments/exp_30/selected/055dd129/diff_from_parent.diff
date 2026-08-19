@@ -1,0 +1,47 @@
+--- parent/e01d99ff.py
++++ child/055dd129.py
+@@ -1,22 +1,35 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, TS_SUM, REGBETA, ZSCORE, TS_MEAN
++from helper import RANK, REGBETA, EMA, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack primary data structures for cross-sectional operations
++    # Unstack primary data fields
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
++    # Use turnover ratio as a stable liquidity proxy
+     vol = panel['turnover'].unstack('secid')
+-    # Estimate rolling beta to isolate idiosyncratic return components
++    
++    # Estimate rolling beta to isolate idiosyncratic components
+     beta = REGBETA(ret, mkt, 250)
+-    # Beta-neutralize returns to reduce market-wide PnL dependency
++    
++    # Beta-neutralize returns
+     resi_ret = ret - beta.shift(1) * mkt
+-    # Calculate overnight gap as a signal of overnight sentiment
++    
++    # Calculate gap as a signal for overnight sentiment
+     gap = (o / c.shift(1)) - 1
+-    # Combine idiosyncratic return and gap information, scaled by liquidity
+-    # We use a 60-bar window for stability to reduce signal turnover
+-    signal = TS_MEAN(resi_ret + gap, 60) / (TS_MEAN(vol, 60) + 1e-9)
+-    # Rank cross-sectionally to output a continuous, beta-neutral factor
+-    return RANK(signal)+    
++    # Combine idiosyncratic return and gap
++    # Use EMA to smooth the signal and reduce churn (lookback ~20 bars)
++    raw_signal = EMA(resi_ret + gap, 20)
++    
++    # Normalize by ranked liquidity to prevent turnover noise
++    # RANK() creates a stable divisor range [0, 1]
++    liq_adj = RANK(EMA(vol, 60))
++    
++    # Construct final factor, ZSCORE ensures cross-sectional stationarity
++    factor = ZSCORE(raw_signal / (liq_adj + 0.01))
++    
++    # Return the final ranked signal
++    return RANK(factor)

@@ -1,0 +1,17 @@
+{
+  "id": "d21b6f81",
+  "chain_to_seed": [
+    {
+      "id": "d21b6f81",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_resi60",
+      "mutation": null,
+      "roles": {},
+      "fitness": -3.629431578253576
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

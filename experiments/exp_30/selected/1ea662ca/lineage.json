@@ -1,0 +1,17 @@
+{
+  "id": "1ea662ca",
+  "chain_to_seed": [
+    {
+      "id": "1ea662ca",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_kup2",
+      "mutation": null,
+      "roles": {},
+      "fitness": -7.128257197501064
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

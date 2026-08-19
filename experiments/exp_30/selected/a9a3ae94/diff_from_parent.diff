@@ -1,0 +1,51 @@
+--- parent/ebbd9cde.py
++++ child/a9a3ae94.py
+@@ -1,32 +1,35 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, DECAYLINEAR, SHIFT, TS_MEAN
++from helper import ZSCORE, DECAYLINEAR, SHIFT, TS_MEAN, TS_MAX
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack data for cross-sectional analysis
+     close = panel['close'].unstack('secid')
+     open_p = panel['open'].unstack('secid')
+     volume = panel['volume'].unstack('secid')
++    high = panel['high'].unstack('secid')
+ 
+     # Calculate overnight gap: (open - prev_close) / prev_close
+-    # This captures the price dislocation occurring during the non-trading session
++    # Captures price dislocation during non-trading hours
+     prev_close = SHIFT(close, 1)
+     gap = (open_p - prev_close) / prev_close.replace(0, 1e-6)
+ 
+-    # Normalize volume to identify abnormal trading intensity
+-    # A high ZSCORE of volume suggests high institutional involvement or liquidity events
++    # Normalize volume for abnormal institutional intensity
++    # 60-bar window provides a stable baseline for liquidity events
+     avg_vol = TS_MEAN(volume, 60)
+     volume_ratio = volume / (avg_vol + 1e-9)
+     
+-    # Mechanism: Reversal of overnight gap conditioned by volume-based liquidity
+-    # We bet against the gap, penalizing the signal when volume is abnormally high
+-    # This targets mean reversion while avoiding noise-heavy, high-volume regimes
+-    raw_signal = -1.0 * gap / (1.0 + volume_ratio)
++    # Distance-to-high component: captures medium-term momentum/reversal anchor
++    # This helps break reliance on noisy overnight gaps alone
++    dist_to_high = close / TS_MAX(high, 252).replace(0, 1e-6)
+ 
+-    # Smooth the signal with a long-horizon DECAYLINEAR to improve persistence
+-    # Longer windows help address the 1.0-bar decay horizon problem and reduce turnover
+-    smoothed_signal = DECAYLINEAR(raw_signal, 90)
++    # Mechanism: Combine gap reversal with trend-relative momentum
++    # We bet against the gap, modulated by liquidity, and add a trend anchor
++    raw_signal = -1.0 * gap / (1.0 + volume_ratio) + 0.5 * dist_to_high
+ 
+-    # Normalize via ZSCORE for cross-sectional ranking
+-    # Essential for stable portfolio construction in a 50-stock long-only universe
++    # Smooth with an expanded 120-bar DECAYLINEAR window
++    # This addresses high signal turnover (parent turnover was 230+)
++    smoothed_signal = DECAYLINEAR(raw_signal, 120)
++
++    # Return ZSCORE to provide a stable, cross-sectionally ranked signal
+     return ZSCORE(smoothed_signal)

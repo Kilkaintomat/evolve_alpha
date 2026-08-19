@@ -1,0 +1,51 @@
+--- parent/88afc093.py
++++ child/5f9c05c9.py
+@@ -1,26 +1,27 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, TS_MEAN, TS_CORR, SHIFT
++from helper import EMA, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract prices and volumes for liquidity metrics
+-    c = panel['close'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    val = panel['value'].unstack('secid')
+-    
+-    # USDRUB trend for macro-conditioning (structural alpha)
+-    usdrub = panel['usdrub'].groupby(level='begin').first()
+-    fx_trend = usdrub.rolling(60).mean().pct_change(20)
+-    
+-    # Amihud Illiquidity: |ret| / volume_rubles, smoothed over 60 bars
+-    # Captures structural liquidity frictions rather than price noise
+-    ret = panel['ret'].unstack('secid')
+-    amihud = (ret.abs() / val.replace(0, 1e-6)).rolling(60).mean()
+-    
+-    # Interaction: Liquidity friction * FX macro trend
+-    # We flip the sign for ranking to identify under-priced liquidity premiums
+-    factor = -1.0 * amihud.mul(fx_trend, axis=0)
+-    
+-    # Normalize via ZSCORE to provide a continuous, cross-sectional ranking
+-    # Avoids the binary thresholding which leads to high turnover/poor tail separation
+-    return ZSCORE(factor)+    # Extract pricing and turnover data to construct liquidity-sensitive signals
++    close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    close_lag = close.shift(1)
++    turnover = panel['turnover'].unstack('secid')
++
++    # Calculate overnight gap: (open - prev_close) / prev_close
++    # This captures the sentiment shift during the closed-market hours
++    gap = (open_p - close_lag) / close_lag.replace(0, 1e-6)
++
++    # Interaction: Overnight gap * rolling average turnover
++    # High turnover during the gap signal indicates stronger institutional conviction
++    # and higher predictability of the following intraday price drift
++    raw_signal = gap * turnover.rolling(20).mean()
++
++    # Smooth the signal with a 60-bar EMA to reduce noise and lower churn
++    # High-turnover signals fail due to commission, so we enforce persistence
++    smoothed_signal = EMA(raw_signal, 60)
++
++    # Normalize via ZSCORE to generate a cross-sectional ranking
++    # Ensures the factor is rank-neutral and focuses on relative performance
++    return ZSCORE(smoothed_signal)

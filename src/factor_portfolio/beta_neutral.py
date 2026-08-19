@@ -187,7 +187,8 @@ def membership_weights(longs, shorts, beta_row: np.ndarray,
 
 def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
                           sim_start=None, sim_stop=None,
-                          top_k: int = TOP_K, n_drop: int = N_DROP) -> BetaNeutralResult:
+                          top_k: int = TOP_K, n_drop: int = N_DROP,
+                          fee: float = FEE) -> BetaNeutralResult:
     """Книга B2: хвосты top-k/bottom-k с drop-n, ребаланс только при смене состава.
 
     До 2026-07-29 книга решала веса заново КАЖДЫЙ бар из полного вектора центрированных
@@ -335,7 +336,7 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     # RUONIA на короткий гросс, то есть был превышением над ставкой, тогда как net_pnl
     # книги B1 это полная доходность. Сравнение двух книг шло между разными величинами.
     # Теперь обе книги отчитываются полной доходностью за вычетом одной и той же комиссии.
-    net = gross_ret - FEE * dw
+    net = gross_ret - fee * dw
     net_rebate = net
     if sim_start is not None:
         keep = net.index >= pd.Timestamp(sim_start)
@@ -370,7 +371,7 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
         "forced_exits": float(purged),
         # доля мнения, пережившего нейтрализацию: см. membership_weights
         "signal_retention": float(np.mean(retentions)) if retentions else 0.0,
-        "top_k": float(top_k), "n_drop": float(n_drop),
+        "top_k": float(top_k), "n_drop": float(n_drop), "fee": float(fee),
         # Годовые ставки каждой ноги: сырая и за вычетом СВОЕЙ рыночной части (гросс ноги
         # умножить на доходность рынка). Односторонний фактор виден расхождением знаков.
         "long_ann": float(leg["long"].mean() * ANNUAL_BARS) if len(leg) else 0.0,

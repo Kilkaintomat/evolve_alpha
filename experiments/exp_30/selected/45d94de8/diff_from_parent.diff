@@ -1,0 +1,59 @@
+--- parent/9160d41e.py
++++ child/45d94de8.py
+@@ -1,30 +1,34 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import REGBETA, EMA, ZSCORE, SHIFT, RANK
++from helper import ZSCORE, DECAYLINEAR, SHIFT, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional operations
+-    ret = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
++    # Unstack data for cross-sectional analysis
+     close = panel['close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    volume = panel['volume'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
+     
+-    # Use a shorter window for beta estimation (60 bars) to adapt to shifting regimes
+-    beta = REGBETA(ret, mkt, 60)
+-    resi_ret = ret - beta.shift(1) * mkt
++    # Calculate overnight gap and Parkinson volatility for intraday range context
++    prev_close = SHIFT(close, 1)
++    gap = (open_p - prev_close) / prev_close.replace(0, 1e-6)
++    parkinson_vol = (high / (low + 1e-9)).rolling(20).mean()
++
++    # Normalize volume to identify abnormal trading intensity
++    # Use non-linear square root scaling to prevent over-dampening high-conviction events
++    avg_vol = TS_MEAN(volume, 60)
++    volume_ratio = (volume / (avg_vol + 1e-9)).clip(0, 5)
++    vol_filter = volume_ratio.pow(0.5)
+     
+-    # Microstructure pressure: volume-price divergence, capturing liquidity-sensitive price moves
+-    # Using volume-weighted average price difference normalized by price
+-    vwap_divergence = (close - vwap) / (close + 1e-9)
+-    
+-    # Compute a cross-sectionally stable signal by combining idiosyncratic return and microstructure pressure
+-    # Use RANK to keep the signal distribution consistent and reduce sensitivity to extreme returns
+-    alpha_raw = RANK(resi_ret) - RANK(vwap_divergence)
+-    
+-    # Apply EMA smoothing to balance information decay and turnover costs
+-    # The window is set to 40 to strike a balance between decay horizon and churn
+-    smoothed_signal = EMA(alpha_raw, 40)
+-    
+-    # Final cross-sectional ranking to ensure neutrality and stable book exposure
++    # Mechanism: Reversal of overnight gap conditioned by volume and volatility
++    # Dividing by Parkinson vol stabilizes signal in high-noise regimes
++    raw_signal = -1.0 * gap / (1.0 + vol_filter * parkinson_vol)
++
++    # Smooth the signal with a longer-horizon DECAYLINEAR to improve persistence
++    # 120-bar window balances responsiveness with reduced annual turnover
++    smoothed_signal = DECAYLINEAR(raw_signal, 120)
++
++    # Normalize via ZSCORE for robust cross-sectional ranking
++    # Prevents extreme outliers from dominating the 50-stock long-only book
+     return ZSCORE(smoothed_signal)

@@ -1,0 +1,17 @@
+{
+  "id": "43d03c86",
+  "chain_to_seed": [
+    {
+      "id": "43d03c86",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_min10",
+      "mutation": null,
+      "roles": {},
+      "fitness": -1.1710944822310676
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

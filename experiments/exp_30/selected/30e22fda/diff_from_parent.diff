@@ -1,0 +1,49 @@
+--- parent/57160801.py
++++ child/30e22fda.py
+@@ -1,28 +1,30 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, EMA, SHIFT
++from helper import ZSCORE, EMA, SHIFT, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking columns to wide format for cross-sectional operations
++    # Unstacking for cross-sectional operations
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+     v = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
+     
+-    # Overnight gap return (previous close to open)
+-    overnight_ret = (o / SHIFT(c, 1)) - 1
+-    # Intraday momentum (open to current close)
+-    intraday_ret = (c / o) - 1
++    # Calculate volume-weighted price pressure (close vs vwap)
++    # A positive deviation suggests short-term buying exhaustion, a negative one suggests selling exhaustion
++    price_pressure = (c / v) - 1
+     
+-    # Price pressure: relative gap between close and vwap (liquidity-based reversal)
+-    # A negative pressure (c < vwap) often predicts a snap-back in liquidity
+-    pressure = (c / v) - 1
++    # Use USDRUB to normalize signal intensity based on macro regime
++    # High FX volatility often correlates with higher intraday noise in MOEX stocks
++    usdrub = panel['usdrub'].unstack('secid')
++    macro_vol = TS_STD(usdrub, 20)
+     
+-    # Combined alpha: combine overnight gap reversal and intraday pressure
+-    # We inverse the components to capture reversal dynamics
+-    raw_alpha = - (overnight_ret + intraday_ret + pressure)
++    # Apply a volatility-weighted mean reversion filter
++    # We focus on the deviation from VWAP, filtered by the macro environment
++    # The inverse sign is used for mean reversion
++    raw_signal = - (price_pressure / (macro_vol + 1e-9))
+     
+-    # Exponential smoothing to lower turnover and autocorrelation (decay 20 bars)
+-    smoothed_alpha = EMA(raw_alpha, 20)
++    # Smoothing the signal with a 40-bar EMA to reduce turnover and align with commission costs
++    # This addresses the high turnover of the original RSI-like approach
++    smoothed_signal = EMA(raw_signal, 40)
+     
+-    # Final cross-sectional normalization for stable rankings
+-    return ZSCORE(smoothed_alpha)+    # Normalize across the cross-section to maintain stable rank dynamics
++    return ZSCORE(smoothed_signal)

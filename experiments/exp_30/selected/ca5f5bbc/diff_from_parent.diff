@@ -1,0 +1,29 @@
+--- parent/82579af3.py
++++ child/ca5f5bbc.py
+@@ -1,13 +1,18 @@
+-"""GTJA #187: Guotai-Junan Alpha191 factor. Data: o h."""
+ from __future__ import annotations
+-
+ import pandas as pd
+-
+-from helper import TS_SUM, SHIFT
+-from seed_pools.ops import GREATER
+-
++from helper import ZSCORE, DECAYLINEAR, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    o = panel["open"].unstack("secid")
+-    h = panel["high"].unstack("secid")
+-    return TS_SUM(GREATER(h - o, o - SHIFT(o, 1)).where(o > SHIFT(o, 1), 0.0), 20)+    # Extract volume to identify liquidity-driven momentum shifts
++    v = panel['volume'].unstack('secid')
++    # Extract open and high to capture price movement dynamics
++    o = panel['open'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    # Calculate price momentum relative to open
++    price_mom = (h - o) / o.replace(0, 1)
++    # Compute volume differential using decaylinear to prioritize recent activity while smoothing
++    vol_diff = DECAYLINEAR(v - SHIFT(v, 1), 10)
++    # Combine price momentum with volume differential to capture liquidity-validated price shifts
++    raw_factor = price_mom * vol_diff
++    # Apply ZSCORE to normalize the signal cross-sectionally for consistent ranking
++    return ZSCORE(raw_factor)

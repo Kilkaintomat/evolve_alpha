@@ -1,0 +1,67 @@
+--- parent/93006e8d.py
++++ child/4a4a0338.py
+@@ -1,34 +1,37 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import DECAYLINEAR, REGBETA
++from helper import ZSCORE, DECAYLINEAR, REGBETA, SHIFT, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract prices and macro indicators
++    # Unstacking data into wide frames for cross-sectional processing
++    adj_c = panel['adj_close'].unstack('secid')
+     c = panel['close'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
++    o = panel['open'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    usdrub = panel['usdrub'].groupby(level='begin').first()
+-
+-    # Calculate Microstructure Divergence: VWAP vs Close pressure
+-    # Normalizing by Parkinson range (H/L) makes the signal volatility-invariant
+-    parkinson = (h / l).rolling(20).mean()
+-    raw_signal = ((vw / c) - 1.0) / (parkinson + 1e-6)
+-
+-    # Macro-Conditioning: FX trend interaction
+-    # USDRUB 60-bar mean trend signals shifts in systemic liquidity
+-    fx_trend = usdrub.rolling(60).mean().pct_change(20).reindex(c.index, axis=0)
+-    macro_signal = raw_signal.mul(fx_trend, axis=0)
+-
+-    # Market Neutralization: Residualize against market beta
+-    # Lagged beta ensures no forward-looking bias during execution
+-    beta = REGBETA(ret, mkt, 250)
+-    residual = macro_signal - (beta.shift(1) * mkt)
+-
+-    # Temporal Smoothing: DECAYLINEAR reduces signal churn
+-    # Enforces lower turnover compared to EMA, preserving capital against execution costs
+-    final_signal = DECAYLINEAR(residual, 60)
+-
+-    return final_signal+    turnover = panel['turnover'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    
++    # Calculate beta-residual returns to isolate idiosyncratic momentum
++    # Using 250-bar window as per standard risk-neutralization
++    beta = REGBETA(ret, mkt_ret, 250)
++    res_ret = ret - beta.shift(1) * mkt_ret
++    
++    # Apply longer-horizon smoothing to res_ret to reduce noise and improve signal stability
++    # 120-bar window aligns better with the information decay horizon
++    smoothed_momentum = DECAYLINEAR(res_ret, 120)
++    
++    # Decompose overnight gap into signed components to capture asymmetric news/liquidity reactions
++    gap = (o / SHIFT(c, 1)) - 1
++    gap_pos = gap.where(gap > 0, 0)
++    gap_neg = gap.where(gap < 0, 0)
++    
++    # Replace Amihud with a relative turnover-volatility ratio for better liquidity robustness
++    # This captures the interaction between volume activity and price volatility
++    vol_scaler = turnover / (TS_STD(ret, 20) + 1e-9)
++    
++    # Combine idiosyncratic momentum with asymmetric gap signals
++    # The gap components are scaled by the inverse of turnover-volatility to penalize noise
++    raw_signal = smoothed_momentum - (gap_pos + gap_neg) / (vol_scaler + 1e-9)
++    
++    # Return ZSCORE to ensure robust, stable cross-sectional ranking
++    return ZSCORE(raw_signal)

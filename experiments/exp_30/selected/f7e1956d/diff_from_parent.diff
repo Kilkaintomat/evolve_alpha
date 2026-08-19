@@ -1,0 +1,63 @@
+--- parent/63cc1482.py
++++ child/f7e1956d.py
+@@ -1,27 +1,38 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, TS_MEAN, TS_CORR, EMA
++from helper import EMA, REGBETA, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract prices and macro context; adjust_close is preferred for return consistency
+-    c = panel['adj_close'].unstack('secid')
+-    usdrub = panel['usdrub'].groupby(level='begin').first()
+-    
+-    # Calculate 60-bar rolling return for stocks and USDRUB trend (approx 3 months)
+-    # This captures a more persistent structural trend than 48-bar cumulative noise
+-    ret_stock = c.pct_change(60)
+-    usdrub_trend = usdrub.pct_change(60)
+-    
+-    # Align macro trend with the cross-section
+-    usdrub_trend = usdrub_trend.reindex(ret_stock.index)
+-    
+-    # Mechanism: Alpha is defined as the correlation between stock returns and 
+-    # the macro trend, ranked cross-sectionally to identify stocks that respond
+-    # structurally to FX fluctuations.
+-    # Using rolling correlation over 60 bars stabilizes the information horizon.
+-    factor = TS_CORR(ret_stock, usdrub_trend, 60)
+-    
+-    # ZSCORE transforms the signal into a cross-sectional ranking,
+-    # ensuring that we pick the top names while accounting for volatility
+-    # and avoiding binary thresholding issues.
+-    return ZSCORE(factor)+    # Unstacking relevant series to cross-sectional space
++    close = panel['close'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++
++    # 1. Microstructure signal: VWAP-to-Close divergence
++    # Indicates potential price pressure or institutional flow
++    price_pressure = (vwap / close) - 1.0
++
++    # 2. Volatility normalization using Parkinson range
++    # High volatility names are often lottery stocks; dampen their signal
++    # Range is high/low to capture intraday volatility
++    parkinson_vol = (high / low).rolling(20).mean()
++
++    # 3. Residualizing momentum signal
++    # Isolate idiosyncratic return by removing market beta exposure
++    beta = REGBETA(ret, mkt, 250)
++    resi_ret = ret - beta.shift(1) * mkt
++    momentum = resi_ret.rolling(20).sum()
++
++    # 4. Combining signals and applying volatility filter
++    # Interaction of price pressure and momentum, adjusted by inverse volatility
++    raw_signal = (price_pressure + momentum) / (parkinson_vol + 1e-9)
++
++    # 5. EMA smoothing to reduce turnover and increase persistence
++    # 30-bar window provides stability while maintaining responsiveness
++    smoothed_factor = EMA(raw_signal, 30)
++
++    # Final cross-sectional ranking to ensure robust tail performance
++    return ZSCORE(smoothed_factor)

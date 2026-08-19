@@ -1,0 +1,27 @@
+книга B2 k=3 n_drop=2, комиссия 3 бп (env ALPHA_TK_FEE_BPS=не задан)
+панель panel_holdout_202603_202607: 2013-01-08..2026-07-31, 3409 баров
+  вайды: 50/263
+  вайды: 100/263
+  вайды: 150/263
+  вайды: 200/263
+  вайды: 250/263
+  вайды: 263/263
+вайдов: 263 за 2с
+train xy: (131727, 263) за 15с
+equal_rank_fit: fit=+35.1% val=+97.6% w202501=+41.9% w202601=+14.5% w202603=+18.5% (11с)
+ic_blend: fit=+51.7% val=+74.4% w202501=+46.7% w202601=+26.4% w202603=+31.1% (52с)
+ridge: fit=+310.0% val=+29.7% w202501=-12.7% w202601=-12.6% w202603=-17.3% (80с)
+elasticnet: fit=+23.1% val=+35.8% w202501=+38.7% w202601=+14.3% w202603=+7.1% (86с)
+lightgbm: fit=+355.5% val=+101.5% w202501=+38.7% w202601=+28.6% w202603=+16.7% (79с)
+xgboost: fit=+1198.0% val=+31.7% w202501=+29.1% w202601=+6.2% w202603=+2.4% (86с)
+/home/kulichenko/trading/evolve_alpha/.venv/lib/python3.12/site-packages/sklearn/linear_model/_logistic.py:1403: FutureWarning: 'penalty' was deprecated in version 1.8 and will be removed in 1.10. To avoid this warning, leave 'penalty' set to its default value and use 'l1_ratio' or 'C' instead. Use l1_ratio=0 instead of penalty='l2', l1_ratio=1 instead of penalty='l1', l1_ratio set to a float between 0 and 1 instead of penalty='elasticnet', and C=np.inf instead of penalty=None.
+  warnings.warn(
+logreg: fit=+297.4% val=+45.7% w202501=+8.9% w202601=-3.4% w202603=-4.6% (88с)
+lambdarank: fit=+1200.0% val=+13.0% w202501=-18.4% w202601=-9.7% w202603=-14.5% (80с)
+alstm: fit=+238.4% val=+95.1% w202501=+14.5% w202601=+0.9% w202603=+2.4% (186с)
+паритет equal_rank_fit fit: backtest=+35.0770% got=+35.0770% OK
+паритет equal_rank_fit val: backtest=+97.6171% got=+97.6171% OK
+паритет equal_rank_fit w202501: backtest=+41.9029% got=+41.9029% OK
+паритет equal_rank_fit w202601: backtest=+14.5391% got=+14.5391% OK
+паритет equal_rank_fit w202603: backtest=+18.5453% got=+18.5453% OK
+выход: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2_strong

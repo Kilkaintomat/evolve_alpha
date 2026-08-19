@@ -108,7 +108,13 @@ def main() -> None:
                          "val: знаки паспорта П-21")
     ap.add_argument("--out", default=None,
                     help="куда писать (дефолт experiments/exp_<N>/backtest)")
+    ap.add_argument("--with-ruonia", action="store_true",
+                    help="только b2: третий ряд net_ruonia = честный бэктест + "
+                         "перекладка свободных денег (капитал минус длинная "
+                         "нога) в RUONIA; выручка шорта не зарабатывает")
     args = ap.parse_args()
+    if args.with_ruonia and args.book != "b2":
+        raise SystemExit("--with-ruonia реализован только для книги b2")
 
     win_names = [w.strip() for w in args.windows.split(",") if w.strip()]
     need_test = any(w != "val" for w in win_names)
@@ -246,7 +252,11 @@ def main() -> None:
     imoex_full = panel["imoex"].groupby(level="begin").first()
 
     # --- симуляция по окнам -----------------------------------------------------------
+    # fee_bps*1e-4 и fee_bps/1e4 различаются последним битом float; b1 всегда считался
+    # с первым вариантом, b2 со вторым (env-дефолт ALPHA_TK_FEE_BPS в beta_neutral.py).
+    # Оба сохранены ради побитовой воспроизводимости прошлых прогонов.
     fee = args.fee_bps * 1e-4
+    fee_b2 = args.fee_bps / 1e4
     combo = f"{args.book} k={args.k} n_drop={args.n_drop} fee={args.fee_bps:g}бп"
     plt.rcParams.update({
         "figure.dpi": 150, "savefig.bbox": "tight", "pdf.fonttype": 42,
@@ -273,7 +283,7 @@ def main() -> None:
             from factor_portfolio.beta_neutral import simulate_beta_neutral
             res = simulate_beta_neutral(comp, panel_win, sim_start=start,
                                         sim_stop=stop, top_k=args.k,
-                                        n_drop=args.n_drop)
+                                        n_drop=args.n_drop, fee=fee_b2)
             net = res.net
             equity = (1.0 + net).cumprod()
             path = equity.to_numpy()
@@ -296,6 +306,87 @@ def main() -> None:
                       "martin": float((cagr - ruo_cagr) / max(ulcer, 1e-3)),
                       "sortino": sortino,
                       "calmar": float(calmar_from_path(path))})
+            # Честный ряд net_honest поверх net (конвенция 2026-08-14): реальные издержки
+            # короткой ноги — заём бумаг по спреду ALPHA_BORROW_SPREAD (2% годовых) на
+            # короткий гросс, ACT/365, плюс полный дивиденд с шорта (панель списывает
+            # только 0.87, доплата 0.13). Упущенная ставка на выручку НЕ вычитается
+            # (rebate_proceeds=True). Базовый net и его метрики не меняются.
+            # weights книги: строка t = позиция ПОСЛЕ сделки бара t, доходность и заём
+            # она несёт на баре t+1, поэтому shift(1) под контракт ls_frictions
+            # (строка весов t умножается на строку доходности t).
+            from factor_portfolio.ls_frictions import (short_carry_cost,
+                                                       short_div_penalty)
+            w_exec = res.weights.shift(1).reindex(net.index)
+            carry = short_carry_cost(w_exec, panel_win,
+                                     rebate_proceeds=True).fillna(0.0)
+            divpen = short_div_penalty(w_exec, panel_win).fillna(0.0)
+            net_honest = net - carry - divpen
+            hp = (1.0 + net_honest).cumprod()
+            hraw = net_honest.to_numpy()
+            hpath = hp.to_numpy()
+            hpeak = hp.cummax()
+            hdown = hraw[hraw < 0]
+            hcagr = (float(hpath[-1] ** (ANNUAL_BARS / n_days) - 1.0)
+                     if len(hpath) else 0.0)
+            hulcer = float(_ulcer_index(hpath))
+            m.update({
+                "net_pnl_honest": float(hp.iloc[-1] - 1.0) if len(hp) else 0.0,
+                "cagr_honest": hcagr,
+                "sharpe_honest": float(hraw.mean() / hraw.std(ddof=1)
+                                       * np.sqrt(ANNUAL_BARS))
+                if len(hraw) > 2 and float(hraw.std(ddof=1)) > 1e-12 else float("nan"),
+                "sortino_honest": float(hraw.mean() / hdown.std(ddof=1)
+                                        * np.sqrt(ANNUAL_BARS))
+                if hdown.size > 2 and float(hdown.std(ddof=1)) > 1e-12
+                else float("nan"),
+                "max_drawdown_honest": float((1.0 - hp / hpeak).max())
+                if len(hp) else 0.0,
+                "ulcer_honest": hulcer,
+                "martin_honest": float((hcagr - ruo_cagr) / max(hulcer, 1e-3)),
+                "calmar_honest": float(calmar_from_path(hpath)),
+                "short_carry_ann": float(carry.mean() * ANNUAL_BARS) if len(carry) else 0.0,
+                "short_div_ann": float(divpen.mean() * ANNUAL_BARS) if len(divpen) else 0.0,
+            })
+            if args.with_ruonia:
+                # Перекладка свободных денег в RUONIA поверх честного ряда:
+                # зарабатывает капитал минус длинная нога (1 - long_gross ~ 0.5
+                # при гроссе 1). Выручка от короткой продажи НЕ зарабатывает:
+                # она лежит обеспечением у брокера, ребейта в РФ нет (ресёрч
+                # 2026-08-14). Начисление то же, что у займа: ставка x
+                # календарный зазор / 365 (ls_frictions.ruonia_daily).
+                from factor_portfolio.ls_frictions import ruonia_daily
+                gl = w_exec.clip(lower=0.0).sum(axis=1)
+                cash_frac = (1.0 - gl).clip(lower=0.0)
+                ruo_gain = (ruonia_daily(panel_win, net.index) * cash_frac).fillna(0.0)
+                net_ruo = net_honest + ruo_gain
+                rp = (1.0 + net_ruo).cumprod()
+                rraw = net_ruo.to_numpy()
+                rpath = rp.to_numpy()
+                rpeak = rp.cummax()
+                rdown = rraw[rraw < 0]
+                rcagr = (float(rpath[-1] ** (ANNUAL_BARS / n_days) - 1.0)
+                         if len(rpath) else 0.0)
+                rulcer = float(_ulcer_index(rpath))
+                m.update({
+                    "net_pnl_ruonia": float(rp.iloc[-1] - 1.0) if len(rp) else 0.0,
+                    "cagr_ruonia": rcagr,
+                    "sharpe_ruonia": float(rraw.mean() / rraw.std(ddof=1)
+                                           * np.sqrt(ANNUAL_BARS))
+                    if len(rraw) > 2 and float(rraw.std(ddof=1)) > 1e-12
+                    else float("nan"),
+                    "sortino_ruonia": float(rraw.mean() / rdown.std(ddof=1)
+                                            * np.sqrt(ANNUAL_BARS))
+                    if rdown.size > 2 and float(rdown.std(ddof=1)) > 1e-12
+                    else float("nan"),
+                    "max_drawdown_ruonia": float((1.0 - rp / rpeak).max())
+                    if len(rp) else 0.0,
+                    "ulcer_ruonia": rulcer,
+                    "martin_ruonia": float((rcagr - ruo_cagr) / max(rulcer, 1e-3)),
+                    "calmar_ruonia": float(calmar_from_path(rpath)),
+                    "cash_frac_mean": float(cash_frac.mean()) if len(cash_frac) else 0.0,
+                    "ruonia_gain_ann": float(ruo_gain.mean() * ANNUAL_BARS)
+                    if len(ruo_gain) else 0.0,
+                })
 
         strat = equity / equity.iloc[0]
         idx = net.index
@@ -310,6 +401,12 @@ def main() -> None:
             "imoex": imoex / imoex.iloc[0],
             "ruonia": (1.0 + ruo).cumprod(),
         })
+        if args.book == "b2":
+            paths.insert(2, "net_honest", net_honest)
+            paths.insert(3, "strategy_honest", hp / hp.iloc[0])
+            if args.with_ruonia:
+                paths.insert(4, "net_ruonia", net_ruo)
+                paths.insert(5, "strategy_ruonia", rp / rp.iloc[0])
         paths.to_csv(out_dir / f"equity_{win}.csv")
 
         for name in ("mcftrr", "imoex", "ruonia"):
@@ -320,15 +417,20 @@ def main() -> None:
               f"mdd={m['max_drawdown']:.2%} mcftrr={m['mcftrr_net_pnl']:+.2%} "
               f"ruonia={m['ruonia_net_pnl']:+.2%}", flush=True)
 
+        def _lab(col: str, text: str) -> str:
+            return f"{text} {float(paths[col].iloc[-1]) - 1.0:+.1%}"
+
+        # цифры легенды стратегий = net_pnl метрик (включая первый бар окна);
+        # у нормированных кривых итог отличается на доходность первого бара
         fig, ax = plt.subplots(figsize=(7.2, 3.4))
-        ax.plot(paths.index, paths["strategy"], color="#2F6DA3", lw=1.4,
-                label=f"стратегия ({combo})")
-        ax.plot(paths.index, paths["mcftrr"], color="#7A1F12", lw=1.0,
-                label="MCFTRR (IMOEX полной доходности)")
-        ax.plot(paths.index, paths["imoex"], color="#1F3A6E", lw=0.9, ls="--",
-                label="IMOEX (ценовой)")
-        ax.plot(paths.index, paths["ruonia"], color="#1E5631", lw=1.0,
-                label="RUONIA")
+        ax.plot(paths.index, paths["strategy"], color="#1F77B4", lw=1.4,
+                label=f"стратегия ({combo}) {m['net_pnl']:+.1%}")
+        ax.plot(paths.index, paths["mcftrr"], color="#D62728", lw=1.0, ls="--",
+                label=_lab("mcftrr", "MCFTRR (IMOEX полной доходности)"))
+        ax.plot(paths.index, paths["imoex"], color="#7F7F7F", lw=0.9, ls="-.",
+                label=_lab("imoex", "IMOEX (ценовой)"))
+        ax.plot(paths.index, paths["ruonia"], color="#2CA02C", lw=1.0, ls=":",
+                label=_lab("ruonia", "RUONIA"))
         ax.set_title(f"exp_{args.exp}, знаки {args.signs}, окно {win} "
                      f"{start.date()}..{stop.date()}")
         ax.set_ylabel("капитал, х от старта окна")
@@ -338,6 +440,54 @@ def main() -> None:
             fig.savefig(out_dir / f"fig_equity_{win}.{ext}")
         plt.close(fig)
 
+        if args.book == "b2":
+            # честный бэктест: та же книга за вычетом займа бумаг и полного
+            # дивиденда шорта; базовая кривая (3 бп) рядом пунктиром
+            fig, ax = plt.subplots(figsize=(7.2, 3.4))
+            ax.plot(paths.index, paths["strategy_honest"], color="#1F77B4", lw=1.5,
+                    label=f"честная стратегия ({combo} + заём 2% + полный "
+                          f"дивиденд) {m['net_pnl_honest']:+.1%}")
+            ax.plot(paths.index, paths["strategy"], color="#FF7F0E", lw=1.0,
+                    ls="--",
+                    label=f"стратегия только с комиссией 3 бп {m['net_pnl']:+.1%}")
+            ax.plot(paths.index, paths["mcftrr"], color="#D62728", lw=1.0, ls="--",
+                    label=_lab("mcftrr", "MCFTRR (IMOEX полной доходности)"))
+            ax.plot(paths.index, paths["imoex"], color="#7F7F7F", lw=0.9, ls="-.",
+                    label=_lab("imoex", "IMOEX (ценовой)"))
+            ax.plot(paths.index, paths["ruonia"], color="#2CA02C", lw=1.0, ls=":",
+                    label=_lab("ruonia", "RUONIA"))
+            ax.set_title(f"exp_{args.exp}, знаки {args.signs}, окно {win} "
+                         f"{start.date()}..{stop.date()}, честные издержки")
+            ax.set_ylabel("капитал, х от старта окна")
+            ax.grid(True, axis="y")
+            ax.legend(frameon=False, fontsize=8)
+            for ext in ("pdf", "png"):
+                fig.savefig(out_dir / f"fig_net_honest_{win}.{ext}")
+            plt.close(fig)
+
+        if args.book == "b2" and args.with_ruonia:
+            fig, ax = plt.subplots(figsize=(7.2, 3.4))
+            ax.plot(paths.index, paths["strategy_ruonia"], color="#1F77B4", lw=1.5,
+                    label=f"честная + свободные деньги в RUONIA "
+                          f"{m['net_pnl_ruonia']:+.1%}")
+            ax.plot(paths.index, paths["strategy_honest"], color="#FF7F0E", lw=1.0,
+                    ls="--", label=f"честная без перекладки {m['net_pnl_honest']:+.1%}")
+            ax.plot(paths.index, paths["mcftrr"], color="#D62728", lw=1.0, ls="--",
+                    label=_lab("mcftrr", "MCFTRR (IMOEX полной доходности)"))
+            ax.plot(paths.index, paths["imoex"], color="#7F7F7F", lw=0.9, ls="-.",
+                    label=_lab("imoex", "IMOEX (ценовой)"))
+            ax.plot(paths.index, paths["ruonia"], color="#2CA02C", lw=1.0, ls=":",
+                    label=_lab("ruonia", "RUONIA"))
+            ax.set_title(f"exp_{args.exp}, знаки {args.signs}, окно {win} "
+                         f"{start.date()}..{stop.date()}, честные издержки, "
+                         f"кэш в RUONIA (доля {m['cash_frac_mean']:.0%})")
+            ax.set_ylabel("капитал, х от старта окна")
+            ax.grid(True, axis="y")
+            ax.legend(frameon=False, fontsize=8)
+            for ext in ("pdf", "png"):
+                fig.savefig(out_dir / f"fig_net_ruonia_{win}.{ext}")
+            plt.close(fig)
+
     # --- сводка ------------------------------------------------------------------
     payload = {
         "exp": args.exp, "fitness": meta.get("fitness"),
@@ -346,6 +496,7 @@ def main() -> None:
         "signal": "композит П-21: центрированный pct-ранг x знак / n; знаки "
                   + ("sign(rank_icir) на FIT 2014-2022, без look-ahead"
                      if args.signs == "fit" else "паспорта П-21 (rank_icir_val)"),
+        "with_ruonia": bool(args.with_ruonia),
         "factors_dir": str(factors_dir), "panel_dir": args.panel,
         "partition": partition,
         "sim_stop": str(sim_stop.date()),
@@ -353,8 +504,16 @@ def main() -> None:
     }
     (out_dir / "metrics.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=1))
-    cols = ["start", "stop", "n_days", "net_pnl", "cagr", "sharpe", "sortino",
-            "calmar", "max_drawdown", "ulcer", "martin", "turnover_ann",
+    cols = ["start", "stop", "n_days", "net_pnl", "net_pnl_honest",
+            "net_pnl_ruonia", "cagr", "cagr_honest", "cagr_ruonia",
+            "sharpe", "sharpe_honest", "sharpe_ruonia",
+            "sortino", "sortino_honest", "sortino_ruonia",
+            "calmar", "calmar_honest", "calmar_ruonia",
+            "max_drawdown", "max_drawdown_honest", "max_drawdown_ruonia",
+            "ulcer", "ulcer_honest", "ulcer_ruonia",
+            "martin", "martin_honest", "martin_ruonia",
+            "short_carry_ann", "short_div_ann", "cash_frac_mean",
+            "ruonia_gain_ann", "turnover_ann",
             "mcftrr_net_pnl", "imoex_net_pnl", "ruonia_net_pnl"]
     df = pd.DataFrame.from_dict(win_metrics, orient="index")
     df = df.reindex(columns=[c for c in cols if c in df.columns])

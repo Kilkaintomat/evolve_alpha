@@ -1,0 +1,54 @@
+--- parent/9160d41e.py
++++ child/23c4b61f.py
+@@ -1,6 +1,6 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import REGBETA, EMA, ZSCORE, SHIFT, RANK
++from helper import ZSCORE, DECAYLINEAR, REGBETA, SHIFT, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack data for cross-sectional operations
+@@ -8,23 +8,27 @@
+     mkt = panel['mkt_ret'].unstack('secid')
+     close = panel['close'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
+-    
+-    # Use a shorter window for beta estimation (60 bars) to adapt to shifting regimes
++    op = panel['open'].unstack('secid')
++    prev_close = SHIFT(close, 1)
++
++    # Beta-neutralize residual returns using a 60-bar rolling regression
+     beta = REGBETA(ret, mkt, 60)
+     resi_ret = ret - beta.shift(1) * mkt
+-    
+-    # Microstructure pressure: volume-price divergence, capturing liquidity-sensitive price moves
+-    # Using volume-weighted average price difference normalized by price
++
++    # Microstructure pressure: close vs vwap divergence captures liquidity-sensitive price moves
++    # Normalized by price to keep it cross-sectionally stable
+     vwap_divergence = (close - vwap) / (close + 1e-9)
+-    
+-    # Compute a cross-sectionally stable signal by combining idiosyncratic return and microstructure pressure
+-    # Use RANK to keep the signal distribution consistent and reduce sensitivity to extreme returns
+-    alpha_raw = RANK(resi_ret) - RANK(vwap_divergence)
+-    
+-    # Apply EMA smoothing to balance information decay and turnover costs
+-    # The window is set to 40 to strike a balance between decay horizon and churn
+-    smoothed_signal = EMA(alpha_raw, 40)
+-    
+-    # Final cross-sectional ranking to ensure neutrality and stable book exposure
++
++    # Overnight gap reversal: exploit structural liquidity shifts occurring during the close-to-open window
++    overnight_gap = (op / prev_close) - 1
++
++    # Combined Alpha: Residual momentum, microstructure pressure, and overnight reversal
++    # We subtract divergence and gap to capture reversal properties observed in MOEX microstructure
++    alpha_raw = RANK(resi_ret) - RANK(vwap_divergence) - RANK(overnight_gap)
++
++    # Apply 120-bar DECAYLINEAR to enforce persistence and reduce turnover costs
++    # This stabilizes the cross-sectional ranking significantly
++    smoothed_signal = DECAYLINEAR(alpha_raw, 120)
++
++    # ZSCORE ensures the signal is normalized and centered for the long-only book
+     return ZSCORE(smoothed_signal)

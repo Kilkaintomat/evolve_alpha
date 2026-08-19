@@ -19,11 +19,13 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib import font_manager
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "experiments" / "holdout26_b2" / "trades_2026"
 BENCH = ROOT / "experiments" / "holdout26_b2" / "sweep_fit" / "benchmarks_w202601.csv"
-FIGS = ROOT / "docs" / "holdout26_b2_k3n2_src" / "figs"
+SRC = ROOT / "docs" / "holdout26_b2_k3n2_src"
+FIGS = SRC / "figs"
 
 INK = "#20242B"
 MUT = "#6A7280"
@@ -33,13 +35,24 @@ C_RED = "#7A1F12"
 C_GREEN = "#1E5631"
 C_NAVY = "#1F3A6E"
 
+# шрифт документа: PT Serif из fonts/ каталога отчёта, единый со схемами
+_FAMILY = "DejaVu Sans"
+for _ttf in sorted((SRC / "fonts").glob("PTSerif-*.ttf")):
+    font_manager.fontManager.addfont(str(_ttf))
+    _FAMILY = "PT Serif"
+
 plt.rcParams.update({
     "figure.dpi": 150, "savefig.bbox": "tight", "pdf.fonttype": 42,
-    "font.size": 9, "axes.titlesize": 10, "axes.labelsize": 9,
+    "font.family": _FAMILY, "font.size": 9,
+    "mathtext.fontset": "custom", "mathtext.rm": _FAMILY,
+    "mathtext.it": f"{_FAMILY}:italic", "mathtext.bf": f"{_FAMILY}:bold",
+    "mathtext.cal": f"{_FAMILY}:italic", "mathtext.sf": _FAMILY,
+    "mathtext.tt": "Ubuntu Mono", "mathtext.default": "it",
+    "axes.titlesize": 9.5, "axes.labelsize": 8.8,
     "axes.edgecolor": MUT, "axes.linewidth": 0.7,
     "axes.spines.top": False, "axes.spines.right": False,
-    "xtick.color": MUT, "ytick.color": MUT,
-    "text.color": INK, "axes.labelcolor": INK,
+    "xtick.color": MUT, "ytick.color": MUT, "xtick.labelsize": 8,
+    "ytick.labelsize": 8, "text.color": INK, "axes.labelcolor": INK,
     "grid.color": GRID, "grid.linewidth": 0.6,
 })
 
@@ -192,171 +205,6 @@ def fig_beta() -> None:
     _save(fig, "fig_beta_2026.pdf")
 
 
-def fig_signal() -> None:
-    """Качественная схема сигнала: значения -> ранги -> центрирование ->
-    смесь 347 факторов. Данные условные, картинка поясняющая."""
-    rng = np.random.default_rng(3)
-    n = 8
-    raw = np.array([0.2, 0.9, 1.4, 2.1, 2.6, 3.4, 4.2, 11.0])
-    order = np.arange(n)
-    ranks = (order + 1) / (n + 1)
-    centered = ranks - ranks.mean()
-
-    fig, (ax0, ax1, ax2) = plt.subplots(
-        1, 3, figsize=(8.8, 3.3), gridspec_kw={"width_ratios": [1, 1, 1.35]})
-
-    # Панель 1: значения одного фактора -> процентильные ранги
-    y_raw = raw / raw.max()
-    y_rank = ranks
-    for i in range(n):
-        ax0.plot([0, 1], [y_raw[i], y_rank[i]], color=MUT, lw=0.8)
-        ax0.plot([0], [y_raw[i]], marker="o", ms=4, color=INK)
-        ax0.plot([1], [y_rank[i]], marker="o", ms=4, color=C_NAVY)
-    ax0.text(0, 1.13, "значения\nфактора", ha="center", fontsize=8.5,
-             color=INK)
-    ax0.text(1, 1.13, "ранги\n$p$", ha="center", fontsize=8.5, color=C_NAVY)
-    ax0.annotate("выброс сжат: ранг не знает\nвеличину, только порядок",
-                 xy=(0.03, 1.0), xytext=(0.34, 0.86), fontsize=7.5,
-                 color=INK,
-                 arrowprops=dict(arrowstyle="->", color=MUT, lw=0.8))
-    ax0.set_xlim(-0.35, 1.35)
-    ax0.set_ylim(-0.06, 1.24)
-    ax0.set_xticks([])
-    ax0.set_yticks([])
-    for sp in ax0.spines.values():
-        sp.set_visible(False)
-    ax0.set_title("шаг 1: ранжирование бумаг", fontsize=9)
-
-    # Панель 2: центрирование рангов
-    xs = np.arange(n)
-    ax1.bar(xs, centered, width=0.62,
-            color=[C_BLUE if v > 0 else C_RED for v in centered])
-    ax1.axhline(0, color=MUT, lw=0.8)
-    ax1.annotate("$p - \\bar p$: выше среднего плюс,\nниже минус; сумма = 0",
-                 (0.03, 0.86), xycoords="axes fraction", fontsize=7.5,
-                 color=INK)
-    ax1.set_xticks([])
-    ax1.set_yticks([-0.4, 0, 0.4])
-    ax1.set_xlabel("бумаги, по возрастанию ранга")
-    ax1.set_ylim(-0.55, 0.62)
-    ax1.grid(axis="y", alpha=0.6)
-    ax1.set_axisbelow(True)
-    ax1.set_title("шаг 2: центрирование", fontsize=9)
-
-    # Панель 3: смесь = среднее центрированных рангов 347 факторов
-    strength = np.linspace(-0.30, 0.30, n) + rng.normal(0, 0.02, n)
-    strength.sort()
-    for i in range(n):
-        dots = np.clip(strength[i] + rng.normal(0, 0.16, 30), -0.5, 0.5)
-        ax2.plot(np.full(30, i) + rng.uniform(-0.16, 0.16, 30), dots,
-                 ls="none", marker=".", ms=2.4, color=MUT, alpha=0.55)
-    cols = [C_RED] * 3 + ["#B9BEC6"] * (n - 6) + [C_BLUE] * 3
-    ax2.bar(xs, strength, width=0.56, color=cols, zorder=3)
-    ax2.axhline(0, color=MUT, lw=0.8)
-    ax2.annotate("продажа:\nтройка снизу", (0.4, -0.43), fontsize=7.5,
-                 color=C_RED)
-    ax2.annotate("покупка:\nтройка сверху", (n - 3.4, 0.38), fontsize=7.5,
-                 color=C_BLUE)
-    ax2.annotate("точки: вклады отдельных факторов\nстолбик: их среднее,"
-                 " сигнал $s_i$", (0.02, 0.03), xycoords="axes fraction",
-                 fontsize=7.5, color=INK)
-    ax2.set_xticks([])
-    ax2.set_yticks([-0.4, 0, 0.4])
-    ax2.set_xlabel("бумаги, по возрастанию сигнала")
-    ax2.set_ylim(-0.62, 0.62)
-    ax2.grid(axis="y", alpha=0.6)
-    ax2.set_axisbelow(True)
-    ax2.set_title("шаг 3: смесь 347 факторов", fontsize=9)
-
-    fig.tight_layout()
-    _save(fig, "fig_signal_2026.pdf")
-
-
-def fig_projection() -> None:
-    """Геометрия весов: проекция на нейтральную прямую и нормировка длины.
-    Схема в координатах весов двух бумаг, подписи разнесены по пустым зонам."""
-    import numpy as _np
-    u = _np.array([_np.cos(_np.radians(18)), _np.sin(_np.radians(18))])
-    x = _np.array([0.35, 1.05])
-    wt = float(x @ u) * u
-
-    fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(8.8, 4.2))
-
-    # ---- левая панель: проекция -----------------------------------------
-    ax = ax0
-    ax.plot([-1.40 * u[0], 1.75 * u[0]], [-1.40 * u[1], 1.75 * u[1]],
-            color=MUT, lw=1.1)
-    ax.annotate("", xy=tuple(x), xytext=(0, 0),
-                arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.7))
-    ax.annotate("", xy=tuple(wt), xytext=(0, 0),
-                arrowprops=dict(arrowstyle="-|>", color=C_GREEN, lw=2.0))
-    ax.plot([x[0], wt[0]], [x[1], wt[1]], color=C_RED, ls="--", lw=1.2)
-    n_hat = (x - wt) / _np.linalg.norm(x - wt)
-    c0 = wt - 0.10 * u
-    ax.plot([c0[0], c0[0] + 0.10 * n_hat[0], wt[0] + 0.10 * n_hat[0]],
-            [c0[1], c0[1] + 0.10 * n_hat[1], wt[1] + 0.10 * n_hat[1]],
-            color=MUT, lw=0.8)
-    ax.plot([0], [0], marker="o", ms=3, color=INK)
-
-    ax.text(0.33, 1.12, "$x$: желаемые позиции", ha="center", va="bottom",
-            fontsize=8.5, color=INK)
-    ax.text(0.64, 0.70, "проекция: кратчайший сдвиг,\nубирающий связь с рынком",
-            ha="left", va="center", fontsize=8.5, color=C_RED)
-    ax.text(0.78, 0.02, "$\\tilde w$: нейтральный портфель",
-            ha="left", va="top", fontsize=8.5, color=C_GREEN)
-    ax.text(-1.40, -0.58, "прямая $N$: все нейтральные\nпортфели "
-            "(из уравнений шага 4)", ha="left", va="top",
-            fontsize=8.5, color=INK)
-    ax.set_xlim(-1.55, 1.95)
-    ax.set_ylim(-1.05, 1.50)
-    ax.set_title("Шаг 4. Проекция: убираем зависимость от рынка",
-                 fontsize=9.5)
-
-    # ---- правая панель: нормировка ---------------------------------------
-    ax = ax1
-    d = _np.array([[1, 0], [0, 1], [-1, 0], [0, -1], [1, 0]], dtype=float)
-    ax.fill(d[:4, 0], d[:4, 1], color=GRID, alpha=0.5, lw=0)
-    ax.plot(d[:, 0], d[:, 1], color=MUT, lw=1.1)
-    wt2 = 1.55 * u
-    w2 = u / _np.abs(u).sum()
-    ax.plot([-1.30 * u[0], 1.80 * u[0]], [-1.30 * u[1], 1.80 * u[1]],
-            color=MUT, lw=0.7, ls=":")
-    ax.annotate("", xy=tuple(wt2), xytext=(0, 0),
-                arrowprops=dict(arrowstyle="-|>", color=C_GREEN, lw=2.0))
-    ax.annotate("", xy=tuple(w2), xytext=(0, 0),
-                arrowprops=dict(arrowstyle="-|>", color=C_NAVY, lw=2.3))
-    ax.annotate("", xy=(w2[0] + 0.04, w2[1] + 0.10),
-                xytext=(wt2[0] - 0.03, wt2[1] + 0.08),
-                arrowprops=dict(arrowstyle="->", color=MUT, lw=0.9,
-                                connectionstyle="arc3,rad=0.22"))
-    # все подписи колонкой справа от рисунка, на самом графике текста нет
-    legend = [
-        ("$\\tilde w$: до нормировки", C_GREEN),
-        ("$w$: итог, задействован\nровно весь капитал", C_NAVY),
-        ("серая стрелка: длина\nсжимается, направление\nне меняется", MUT),
-        ("ромб: портфели, целиком\nиспользующие капитал\nбез плеча", INK),
-    ]
-    y = 1.00
-    for txt, col in legend:
-        ax.text(1.75, y, txt, ha="left", va="top", fontsize=8.5, color=col)
-        y -= 0.20 * (txt.count("\n") + 1) + 0.16
-    ax.set_xlim(-1.35, 3.35)
-    ax.set_ylim(-1.30, 1.10)
-    ax.set_title("Шаг 5. Нормировка: размер под весь капитал",
-                 fontsize=9.5)
-
-    for ax in (ax0, ax1):
-        ax.set_aspect("equal")
-        ax.axhline(0, color=GRID, lw=0.8)
-        ax.axvline(0, color=GRID, lw=0.8)
-        ax.set_xticks([])
-        ax.set_yticks([])
-        for sp in ax.spines.values():
-            sp.set_visible(False)
-        ax.set_xlabel("вес бумаги 1", fontsize=8, color=MUT)
-        ax.set_ylabel("вес бумаги 2", fontsize=8, color=MUT)
-    fig.tight_layout()
-    _save(fig, "fig_projection_2026.pdf")
 
 
 def fig_positions() -> None:
@@ -365,32 +213,59 @@ def fig_positions() -> None:
     if trades is None or eq is None:
         return
     t0, t1 = eq.index[0], eq.index[-1]
-    order = (trades.groupby("ticker")["entry_date"].min().sort_values().index.tolist())
+    # порядок: от самой прибыльной бумаги к самой убыточной
+    contrib = trades.groupby("ticker")["net_pnl_pct"].sum().sort_values(
+        ascending=False)
+    order = contrib.index.tolist()
     ypos = {t: i for i, t in enumerate(order)}
-    fig, ax = plt.subplots(figsize=(8.4, 0.22 * len(order) + 1.2))
+    n_ep = trades.groupby("ticker").size()
+
+    fig, (ax, axc) = plt.subplots(
+        1, 2, figsize=(8.6, 0.235 * len(order) + 1.6), sharey=True,
+        gridspec_kw={"width_ratios": [1, 0.42], "wspace": 0.03})
+
     for tr in trades.itertuples():
         y = ypos[tr.ticker]
         a = max(tr.entry_date, t0)
         b = tr.exit_date if pd.notna(tr.exit_date) else t1
         c = C_BLUE if tr.side == "long" else C_RED
-        ax.plot([a, b], [y, y], color=c, lw=3.2, solid_capstyle="butt")
-        if not tr.entered_before_window:
-            ax.plot([a], [y], marker="|", color=INK, ms=7, mew=1.2)
+        ax.plot([a, b], [y, y], color=c, lw=3.4, solid_capstyle="butt")
     ax.set_yticks(range(len(order)))
-    ax.set_yticklabels(order, fontsize=7)
-    ax.set_ylim(-0.8, len(order) - 0.2)
+    ax.set_yticklabels(order, fontsize=7.2)
+    ax.set_ylim(-0.9, len(order) - 0.1)
     ax.invert_yaxis()
     ax.set_xlim(t0, t1)
     _month_axis(ax)
     ax.set_xlabel("2026 год, месяц")
-    ax.grid(axis="x", alpha=0.7)
+    ax.grid(axis="x", alpha=0.6)
     ax.set_axisbelow(True)
     from matplotlib.lines import Line2D
     ax.legend(handles=[Line2D([], [], color=C_BLUE, lw=3, label="длинная позиция"),
                        Line2D([], [], color=C_RED, lw=3, label="короткая позиция")],
               frameon=False, fontsize=8, ncol=2, loc="lower left",
-              bbox_to_anchor=(0.0, 1.005))
-    ax.set_title(f"Эпизоды позиций, top k=3 drop n=2, {PERIOD}", fontsize=9, pad=22)
+              bbox_to_anchor=(0.0, 1.002))
+    ax.set_title("когда бумага была в портфеле", fontsize=9, pad=20, loc="left")
+
+    # правая панель: сколько бумага принесла за период
+    vals = contrib.to_numpy()
+    yy = np.arange(len(order))
+    axc.barh(yy, vals, height=0.58, color=C_NAVY, zorder=3)
+    lim = float(np.abs(vals).max()) * 1.9
+    for y, v, tk in zip(yy, vals, order):
+        axc.annotate(f"{v:+.1f}", (v, y), xytext=(4 if v >= 0 else -4, 0),
+                     textcoords="offset points", fontsize=6.8, color=INK,
+                     va="center", ha="left" if v >= 0 else "right")
+        axc.annotate(f"{n_ep[tk]}", (lim * 0.98, y), fontsize=6.6, color=MUT,
+                     va="center", ha="right")
+    axc.axvline(0, color=MUT, lw=0.8, zorder=2)
+    axc.set_xlim(-lim, lim)
+    axc.set_xticks([-5, 0, 5])
+    axc.set_xlabel("вклад, п.п.")
+    axc.grid(axis="x", alpha=0.6)
+    axc.set_axisbelow(True)
+    axc.tick_params(labelsize=7)
+    axc.set_title("итог за период и число эпизодов (серым)", fontsize=9,
+                  pad=20, loc="left")
     _save(fig, "fig_positions_2026.pdf")
 
 
@@ -442,8 +317,9 @@ def fig_stocks() -> None:
 
 
 if __name__ == "__main__":
-    fig_signal()
-    fig_projection()
+    # fig_signal переехала в holdout26_b2_k3n2_explain_figs.py вместе с
+    # остальными схемами; геометрическая fig_projection заменена там же на
+    # fig_neutralize с реальным составом книги.
     fig_equity()
     fig_dd()
     fig_legs()
