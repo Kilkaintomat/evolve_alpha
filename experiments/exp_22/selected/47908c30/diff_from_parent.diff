@@ -1,0 +1,74 @@
+--- parent/c03d8f02.py
++++ child/47908c30.py
+@@ -1,37 +1,47 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, SCALE, DECAYLINEAR, EMA
++from helper import RANK, ZSCORE, EMA, DECAYLINEAR, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for cross-sectional processing
++    # Core data extraction
+     adj_c = panel['adj_close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     c = panel['close'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     val = panel['value'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid')
++
++    # Returns for residualization and momentum
++    ret = adj_c.pct_change(fill_method=None)
++
++    # 1. Beta-Residualized Momentum
++    # Estimate beta to remove market exposure, ensuring pure idiosyncratic alpha
++    beta = REGBETA(ret, mkt_ret, 60)
++    res_ret = ret - beta.shift(1) * mkt_ret
++    mom = EMA(res_ret, 20)
++
++    # 2. Parkinson Volatility for dampening
++    # Captures intraday range to filter lottery stocks and noise
++    parkinson = np.log(h / l) ** 2
++    vol_damp = EMA(parkinson, 20) ** 0.5
++
++    # 3. Overnight Gap and Amihud Liquidity
++    # Gap captures overnight sentiment; Amihud penalizes illiquidity
++    gap = (o / c.shift(1)) - 1.0
++    amihud = (ret.abs() / (val + 1e-6))
+     
+-    # 1. Amihud-Liquidity-Adjusted Reversal
+-    # Measures return relative to ruble turnover; helps identify stocks with microstructure constraints.
+-    ret = adj_c.pct_change(fill_method=None)
+-    amihud = ret.abs() / (val + 1e-6)
+-    reversal = -1.0 * RANK(ret / (EMA(amihud, 20) + 1e-9))
+-    
+-    # 2. Parkinson Volatility-Normalized Momentum
+-    # Parkinson range uses H/L to capture intraday volatility more effectively than TS_STD.
+-    parkinson_vol = (np.log(h / l) ** 2) / (4.0 * np.log(2.0))
+-    vol_damp = 1.0 / (EMA(parkinson_vol, 20).replace(0.0, np.nan)**0.5 + 1e-9)
+-    mom = RANK(ret.rolling(20).sum() * vol_damp)
+-    
+-    # 3. Overnight Gap Component
+-    # Captures overnight sentiment independent of the 20-day return trend.
+-    gap = (o - c.shift(1)) / c.shift(1)
+-    
+-    # 4. Composite signal construction
+-    # Combining reversal, volatility-adjusted momentum, and overnight gap.
+-    raw_signal = reversal + mom + RANK(gap)
+-    
+-    # 5. Final decay smoothing
+-    # Using DECAYLINEAR to minimize turnover while maintaining responsiveness to information.
+-    return DECAYLINEAR(SCALE(raw_signal), 20)+    # 4. Regime Interaction
++    # Use SIGN of USDRUB trend for robust regime conditioning
++    usd_trend = np.sign(EMA(usdrub.pct_change(fill_method=None), 60))
++
++    # 5. Composite signal construction
++    # Combine momentum, gap, and liquidity, dampened by Parkinson vol
++    raw_signal = (RANK(mom) + RANK(gap) - RANK(amihud)) * usd_trend
++    dampened_signal = raw_signal / (vol_damp + 1e-9)
++
++    # 6. Final smoothing
++    # Shorten decay window to 5 to prioritize responsiveness over excessive smoothness
++    return DECAYLINEAR(ZSCORE(dampened_signal), 5)

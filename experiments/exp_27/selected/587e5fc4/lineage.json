@@ -1,0 +1,43 @@
+{
+  "id": "587e5fc4",
+  "chain_to_seed": [
+    {
+      "id": "587e5fc4",
+      "generation": 9,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "3ee71a4b",
+        "explore": "e6bd35be",
+        "inspirations": [
+          "731c41a7",
+          "ab7dba7b"
+        ]
+      },
+      "fitness": -4.967401036882776
+    },
+    {
+      "id": "3ee71a4b",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_kup2",
+      "mutation": null,
+      "roles": {},
+      "fitness": -1.536261930012063
+    }
+  ],
+  "parents": [
+    "3ee71a4b",
+    "e6bd35be"
+  ],
+  "children": [],
+  "roles": {
+    "exploit": "3ee71a4b",
+    "explore": "e6bd35be",
+    "inspirations": [
+      "731c41a7",
+      "ab7dba7b"
+    ]
+  }
+}

@@ -1,0 +1,68 @@
+--- parent/722270d6.py
++++ child/38ddea99.py
+@@ -1,41 +1,38 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import SHIFT, DECAYLINEAR, ZSCORE, REGBETA
++from helper import ZSCORE, DECAYLINEAR, REGBETA, SHIFT, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data to wide format for cross-sectional operations
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    v = panel['vwap'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
++    # Unstack data for cross-sectional operations
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
++    close = panel['close'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    op = panel['open'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
++    prev_close = SHIFT(close, 1)
+ 
+-    # 1. Beta-residualization: compute trailing 250-bar beta to target idiosyncratic performance
+-    # This ensures the ranking reflects stock-specific skill rather than market exposure.
+-    beta = REGBETA(ret, mkt, 250)
++    # 1. Residual momentum: target idiosyncratic returns to strip beta exposure
++    beta = REGBETA(ret, mkt, 60)
+     resi_ret = ret - beta.shift(1) * mkt
+ 
+-    # 2. Overnight vs Intraday decomposition
+-    # Capture gap-fill anomalies and microstructure pressure independently
+-    overnight_ret = (o / SHIFT(c, 1)) - 1
+-    intraday_ret = (c / o) - 1
+-    pressure = (c / v) - 1
++    # 2. Microstructure pressure: close vs vwap divergence normalized by price
++    vwap_divergence = (close - vwap) / (close + 1e-9)
+ 
+-    # 3. Combine components into a mean-reversion alpha
+-    # We target the residual return to strip out market beta
+-    raw_alpha = -(resi_ret + overnight_ret + intraday_ret + pressure)
++    # 3. Overnight gap reversal: exploit microstructure shifts at the open
++    overnight_gap = (op / prev_close) - 1
+ 
+-    # 4. Parkinson range volatility normalization (120-bar window)
+-    # Longer lookback stabilizes the noise-scaling coefficient across market regimes.
+-    parkinson_vol = (h / (l + 1e-9)).rolling(120).mean()
+-    scaled_alpha = raw_alpha / (parkinson_vol + 1e-6)
++    # 4. Normalize components via ZSCORE before combination to prevent scale imbalances
++    # This ensures that residual momentum, pressure, and gaps contribute equally to the ranking
++    alpha_raw = ZSCORE(resi_ret) - ZSCORE(vwap_divergence) - ZSCORE(overnight_gap)
+ 
+-    # 5. Low-pass filter for persistence
+-    # DECAYLINEAR(60) reduces churn and lowers the turnover regularizer penalty.
+-    smoothed_alpha = DECAYLINEAR(scaled_alpha, 60)
++    # 5. Liquidity-weighted scaling: penalize alpha in low-liquidity regimes using turnover-based proxy
++    # This helps prioritize assets with more robust price formation
++    scaled_alpha = alpha_raw * RANK(turnover)
+ 
+-    # 6. Final cross-sectional ZSCORE to produce the ranking
+-    # ZSCORE ensures stable, continuous ordinal output across the cross-section.
+-    return ZSCORE(smoothed_alpha)+    # 6. Apply 250-bar DECAYLINEAR to enforce long-term persistence and minimize turnover costs
++    # A longer window is chosen specifically to lower signal churn (turnover_reg reduction)
++    smoothed_signal = DECAYLINEAR(scaled_alpha, 250)
++
++    # Final cross-sectional ranking ensures stability and long-only feasibility
++    return ZSCORE(smoothed_signal)

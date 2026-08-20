@@ -1,0 +1,63 @@
+--- parent/def4d358.py
++++ child/5d671900.py
+@@ -1,33 +1,33 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, EMA, RANK, SHIFT
++from helper import ZSCORE, EMA, RANK, TS_STD, SHIFT, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking necessary price and volume components
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    prev_c = SHIFT(c, 1)
+-    vol = panel['volume'].unstack('secid')
++    # Unstacking primitives for vector processing
++    close = panel['close'].unstack('secid')
++    open_price = panel['open'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-
+-    # Intraday momentum: close/open - 1
+-    # Overnight gap: open/previous close - 1
+-    intraday_p = (c / o) - 1
+-    overnight_p = (o / prev_c) - 1
+-
+-    # Price pressure relative to VWAP
+-    price_pressure = (c / vwap) - 1
+-
+-    # Combine components with liquidity weight (volume inverse proxy)
+-    # Normalizing by volume helps suppress noise in low-liquidity bars
+-    # We use a simple aggregate to capture the price-volume interplay
+-    # Signal = (Intraday + Overnight + Pressure) / (1 + log(volume))
+-    combined = (intraday_p + overnight_p + price_pressure) / (1 + vol.apply(lambda x: x.apply(lambda y: 0 if y <= 0 else 0.1 * y)))
+-
+-    # Smoothing the signal ensures persistence (low turnover)
+-    # A 40-bar EMA reduces noise spikes and helps survive T+1 execution lag
+-    smoothed = EMA(combined, 40)
+-
+-    # ZSCORE standardizes the signal across the universe
+-    # This ensures consistency for the book projection process
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    
++    # 1. Microstructure signal: VWAP pressure
++    # Measures price deviation from the volume-weighted average; normalized by 20-day volatility
++    vol_norm = TS_STD(close, 20) + 1e-9
++    vwap_pressure = ((close / vwap) - 1) / vol_norm
++    
++    # 2. Structural inefficiency: Overnight gap mean reversion
++    # Captures sentiment-driven gaps, conditioned on recent market trends (mkt_ret)
++    # sign(EMA(mkt_ret, 20)) captures the prevailing market regime for conditioning
++    regime_trend = EMA(mkt_ret, 20)
++    gap = ((open_price / SHIFT(close, 1)) - 1) * (-1 * regime_trend.apply(lambda x: x.apply(lambda y: 1 if y > 0 else -1)))
++    
++    # 3. Non-linear synthesis
++    # Combine microstructure and conditioned gap
++    raw_signal = vwap_pressure + gap
++    
++    # 4. Smoothing for persistence
++    # 60-bar EMA reduces noise and turnover costs compared to 40-bar
++    smoothed = EMA(raw_signal, 60)
++    
++    # 5. Cross-sectional normalization
++    # ZSCORE ensures stable ranking for the beta-neutral projection
+     return ZSCORE(smoothed)

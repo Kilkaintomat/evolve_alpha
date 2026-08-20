@@ -1,0 +1,77 @@
+--- parent/d000a747.py
++++ child/af52efe2.py
+@@ -1,44 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, TS_MAX, TS_MIN, EMA, ZSCORE, SIGNEDPOWER
++from helper import RANK, EMA, ZSCORE, TS_MAX, TS_MIN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional processing
+-    # Using adj_close for momentum and close/open for gap analysis
++    # Unstack data efficiently for cross-sectional processing
++    # Using adjusted/raw prices for microstructure capture
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    shifted_c = c.shift(1)
++    prev_c = c.shift(1)
+ 
+-    # 1. Trend component: Position relative to 30-day range
+-    # Captures price momentum within a normalized range for cross-sectional stability
+-    rng = (TS_MAX(h, 30) - TS_MIN(l, 30)).replace(0.0, np.nan)
+-    trend_pos = (c - TS_MIN(l, 30)) / rng
+-    
+-    # 2. Microstructure component: Close relative to VWAP
+-    # Captures short-term mean-reverting pressure
+-    pressure = c / vwap
++    # 1. Microstructure: Mean reversion to VWAP
++    # Deviation from vwap captures short-term over/underpricing
++    vwap_dev = c / vwap - 1.0
+ 
+-    # 3. Overnight Gap Component: Capture the open-to-close inefficiency
+-    # Adding this component to capture structural gap anomalies
+-    gap = (o / shifted_c) - 1.0
+-    
+-    # 4. Volatility normalization: Parkinson range volatility
+-    # Reactive 10-bar window improves responsiveness to lottery-like risk
+-    parkinson_vol = (np.log(h / l) ** 2) / (4 * np.log(2))
+-    vol_norm = EMA(parkinson_vol, 10).pow(0.5)
+-    
+-    # Combine signals: Use RANK for robustness
+-    # Signal = (Trend - Pressure + Gap) / Volatility
+-    raw_signal = (RANK(trend_pos) - RANK(pressure) + RANK(gap)) / (vol_norm + 1e-9)
+-    
+-    # 5. Sharpen tails using SIGNEDPOWER to improve RankIC
+-    # Non-linear scaling boosts the separation of extreme tails
+-    sharpened_signal = SIGNEDPOWER(raw_signal, 2)
+-    
+-    # 6. Smoothing: EMA(20) to manage turnover and improve persistence
+-    # This balances consistency with reactivity as per lineage intelligence
+-    return ZSCORE(EMA(sharpened_signal, 20))+    # 2. Overnight Gap: Intraday/Overnight decomposition
++    # Gap captures structural inefficiency at the open relative to previous close
++    gap = (o / prev_c) - 1.0
++
++    # 3. Path Quality: Distance to rolling high
++    # Captures trend strength independent of simple time-series rank
++    dist_high = c / TS_MAX(h, 20) - 1.0
++
++    # 4. Liquidity proxy: Parkinson-like spread measure
++    # Volatility range captures liquidity stress independent of momentum
++    liq_spread = (np.log(h / l) ** 2)
++
++    # Combine into a composite signal
++    # Use rank-based combination to ensure cross-sectional robustness
++    # Signs chosen based on historical microstructure intuition (negative return to vwap)
++    raw_signal = (RANK(-vwap_dev) + RANK(gap) + RANK(dist_high) - RANK(liq_spread))
++
++    # 5. Smoothing: EMA(10) to balance signal decay and turnover
++    # Prevents high-frequency noise from generating excessive trade signals
++    smoothed = EMA(raw_signal, 10)
++
++    # Final normalization into a cross-sectional ZSCORE
++    # Ensures the factor is ready for ranking in the long-only engine
++    return ZSCORE(smoothed)

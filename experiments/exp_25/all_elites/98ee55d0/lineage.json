@@ -1,0 +1,32 @@
+{
+  "parents": [
+    "2f52a0ce-7a14-4b60-b141-53903cc90291",
+    "2e8bf5cc-46d6-4921-8759-37ad3ab0806f"
+  ],
+  "children": [
+    "70433492-bbbe-42d8-976f-161e3b84f0bf",
+    "743a28ab-087e-49b1-b4ae-1e797aaf5515",
+    "634bb1c7-08fe-4553-a3be-9eafa4eb7c7f",
+    "78c29017-3b16-4b3a-860d-9169b1a932c2",
+    "42464d27-8343-4bfa-8baf-a9e25572f1f6",
+    "b5df01a8-5ca8-48e8-9001-e40496382379",
+    "b4d34b48-0985-4d55-8be0-c7e41f0ffbe6",
+    "a6045a85-7eb1-4095-aacd-4da86bcf8628",
+    "9f0f8467-ae51-4835-b59e-38300a046589",
+    "328f5ac4-fead-4433-879b-9612a0a453fd",
+    "1c8a70c8-d7b2-4988-b0bb-468c566e8c39",
+    "109c0fd3-e3dc-4555-a200-aacdbf0b1eb6",
+    "a03d490f-b904-4153-9ed0-7f28ad24f2ea",
+    "0be226d9-6883-4b66-960b-7b2cdf3291c3",
+    "a4ac9b5a-a69b-4f7f-96b8-560ef125e69c",
+    "9bcee094-cc0a-4eb0-b600-b6db182f0bcf",
+    "337f460b-e5b3-4c86-802b-ee94405bb011",
+    "a8cec979-7133-4c03-9da0-5fa39e54c8c7",
+    "60f9fb28-3a2d-4c13-b653-5aa3855790c3",
+    "b730465b-6d64-4e96-9e23-ff6cfec11013",
+    "9953e96a-27e3-4c04-afa3-b1bbe7403531",
+    "b5409c25-8ce8-425d-ab41-eaf4c2e63ebe"
+  ],
+  "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+  "generation": 6
+}

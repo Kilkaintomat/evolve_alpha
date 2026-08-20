@@ -1,0 +1,100 @@
+{
+  "id": "5bcf9b99",
+  "chain_to_seed": [
+    {
+      "id": "5bcf9b99",
+      "generation": 27,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "69e21568",
+        "explore": "8a7f9905",
+        "inspirations": [
+          "8ee0e312",
+          "9bc9d05a"
+        ]
+      },
+      "fitness": 1.2120577189117563
+    },
+    {
+      "id": "69e21568",
+      "generation": 22,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "6ec6ba8e",
+        "explore": "921a1e7b",
+        "inspirations": [
+          "82651b54",
+          "e601c2ed"
+        ]
+      },
+      "fitness": 2.800461152477554
+    },
+    {
+      "id": "6ec6ba8e",
+      "generation": 21,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "d662eb15",
+        "explore": "b08b95a3",
+        "inspirations": [
+          "0195e4f0",
+          "26767fd3"
+        ]
+      },
+      "fitness": 2.8258389959323735
+    },
+    {
+      "id": "d662eb15",
+      "generation": 19,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "7ad2a159",
+        "explore": "2f23d608",
+        "inspirations": [
+          "d47af0b4",
+          "619733cd"
+        ]
+      },
+      "fitness": 3.127811475090301
+    }
+  ],
+  "parents": [
+    "69e21568",
+    "8a7f9905"
+  ],
+  "children": [
+    "2cdbe108",
+    "2dea3b9f",
+    "25438916",
+    "540018f3",
+    "403b261d",
+    "7d776123",
+    "f285ce54",
+    "41571a74",
+    "2b29ce27",
+    "f28d3bce",
+    "5926d82e",
+    "038d74f8",
+    "704d7b20",
+    "a2c7fb06",
+    "42ee6290",
+    "0808cdb1",
+    "336dd4b6"
+  ],
+  "roles": {
+    "exploit": "69e21568",
+    "explore": "8a7f9905",
+    "inspirations": [
+      "8ee0e312",
+      "9bc9d05a"
+    ]
+  }
+}

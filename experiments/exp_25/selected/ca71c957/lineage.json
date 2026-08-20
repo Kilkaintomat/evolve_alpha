@@ -1,0 +1,17 @@
+{
+  "id": "ca71c957",
+  "chain_to_seed": [
+    {
+      "id": "ca71c957",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_033",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.853146514722444
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

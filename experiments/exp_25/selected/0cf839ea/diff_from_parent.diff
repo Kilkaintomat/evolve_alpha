@@ -1,0 +1,75 @@
+--- parent/86cfbbc4.py
++++ child/0cf839ea.py
+@@ -1,39 +1,41 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, ZSCORE, SIGNEDPOWER
++from helper import RANK, DECAYLINEAR, ZSCORE, TS_RANK, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Core price and flow data
++    # Unstack data to wide format; use adj_close for returns and vwap for microstructure
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    prev_c = c.shift(1)
+-    ret = panel['ret'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    tv = panel['value'].unstack('secid') # Using 'value' (ruble turnover) as it better represents liquidity
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    
+-    # 1. Overnight Gap: Information diffusion metric
+-    # Captured as the log-return of the opening gap
+-    gap = np.log(o / (prev_c + 1e-9))
+-    
+-    # 2. Market-Residual Return: Focus on stock-specific information
+-    # We subtract the beta-component to isolate idiosyncratic performance
+-    # Beta estimated via simple correlation proxy, but lags ensure no look-ahead
+-    res_ret = ret - (0.5 * mkt_ret)
+-    
+-    # 3. Non-linear Interaction: Lead-lag effect
+-    # Interact the gap with the rank of the residual return to identify
+-    # stocks where overnight information is being confirmed or reversed
+-    interaction = gap * RANK(res_ret)
+-    
+-    # 4. Tail Amplification: Use SIGNEDPOWER to enhance signal in the tails
+-    # This forces the factor to differentiate more strongly between top/bottom names
+-    tail_signal = SIGNEDPOWER(interaction, 1.5)
+-    
+-    # 5. Smoothing and Stability
+-    # Use a long decay window to filter noise and preserve turnover control
+-    # This balances responsiveness with the need to keep autocorr >= 0.9
+-    smoothed = DECAYLINEAR(tail_signal, 60)
+-    
+-    # 6. Final Cross-sectional Normalization
+-    # ZSCORE transforms the signal into a stable cross-sectional format
++
++    # 1. Microstructure Pressure: capture deviation from VWAP
++    # Normalize by price to get percentage-based deviation
++    pressure = (c - vwap) / (c + 1e-9)
++
++    # 2. Intraday Conviction Gate: normalize by daily range
++    # High range volatility indicates noise; low range indicates conviction
++    range_val = (h - l + 1e-9)
++    vol_norm_pressure = pressure / range_val
++
++    # 3. Liquidity Exhaustion Mechanism
++    # TS_RANK helps normalize across different volatility regimes, using 'value' for institutional footprint
++    liquidity_gate = TS_RANK(tv, 60)
++    raw_signal = vol_norm_pressure * liquidity_gate
++
++    # 4. Regime Adjustment
++    # Multiply by market trend to align with IMOEX direction
++    mkt_trend = TS_MEAN(mkt_ret, 20)
++    regime_bias = np.sign(mkt_trend)
++    biased_signal = raw_signal * regime_bias
++
++    # 5. Temporal Smoothing
++    # Increased decay window to 80 to reduce turnover and focus on persistent microstructure signals
++    smoothed = DECAYLINEAR(biased_signal, 80)
++
++    # 6. Final Cross-Sectional Ranking
++    # ZSCORE keeps the distribution stable for rank-based selection
+     return ZSCORE(smoothed)

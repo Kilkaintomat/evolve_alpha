@@ -22,7 +22,7 @@ class TestStreamMetrics:
         rng = np.random.default_rng(5)
         idx = pd.bdate_range("2021-01-01", periods=500)
         pnl = pd.Series(rng.normal(0.0004, 0.012, 500), index=idx)
-        mine = stream_metrics(pnl, None)
+        mine = stream_metrics(pnl)
         # path metrics: tz normalizes equity by its first element, so give the
         # reference a leading day-zero row (equity 1.0, zero return)
         idx0 = pd.bdate_range(end=idx[0] - pd.Timedelta(days=1), periods=1)
@@ -41,12 +41,32 @@ class TestStreamMetrics:
         for key in ("sharpe", "sortino"):
             assert mine[key] == pytest.approx(ref_ret[key], rel=1e-9), key
 
-    def test_ruonia_excess_lowers_sharpe_of_cash(self):
+    def test_risk_ratios_are_raw_not_excess_over_cash(self):
+        """Ни Sharpe, ни Sortino не вычитают ставку (решение 2026-07-30).
+
+        Прежняя конвенция вычитала RUONIA, и поток, стоящий в деньгах, получал
+        Sharpe около -3 при положительном net_pnl. Тест держит новую формулу:
+        оба отношения считаются от самого потока, а sharpe_raw это синоним.
+        """
+        rng = np.random.default_rng(11)
+        idx = pd.bdate_range("2021-01-01", periods=400)
+        pnl = pd.Series(rng.normal(0.0006, 0.01, 400), index=idx)
+        card = stream_metrics(pnl)
+
+        want_sharpe = pnl.mean() / pnl.std(ddof=0) * np.sqrt(252)
+        assert card["sharpe"] == pytest.approx(want_sharpe, rel=1e-9)
+        assert card["sharpe_raw"] == pytest.approx(card["sharpe"], rel=1e-12)
+
+        down = pnl[pnl < 0]
+        want_sortino = pnl.mean() / down.std(ddof=1) * np.sqrt(252)
+        assert card["sortino"] == pytest.approx(want_sortino, rel=1e-9)
+
+    def test_cash_like_stream_keeps_positive_sharpe(self):
+        """Поток, зарабатывающий примерно ставку, больше не штрафуется за это."""
+        rng = np.random.default_rng(12)
         idx = pd.bdate_range("2021-01-01", periods=300)
-        ruonia = pd.Series(0.0005, index=idx)
-        pnl = pd.Series(0.0005, index=idx)         # earns exactly the cash rate
-        card = stream_metrics(pnl, ruonia)
-        assert card["sharpe"] == pytest.approx(-10.0)   # zero excess -> sentinel
+        pnl = pd.Series(rng.normal(0.0005, 0.0002, 300), index=idx)
+        assert stream_metrics(pnl)["sharpe"] > 0
 
 
 class TestAccuracy:

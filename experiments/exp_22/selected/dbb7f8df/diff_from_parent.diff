@@ -1,0 +1,61 @@
+--- parent/bc3d0f34.py
++++ child/dbb7f8df.py
+@@ -4,35 +4,38 @@
+ from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking core data for cross-sectional operations; using adjusted prices for momentum consistency
++    # Unstacking key metrics for cross-sectional analysis
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     vol = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    c_prev = c.shift(1)
+ 
+-    # 1. Beta-neutralized trend component with extended window (60) to increase signal persistence
++    # 1. Residual Trend Component: Beta-neutral momentum
++    # Using 60-day window for stability consistent with Parent 1
+     beta = REGBETA(ret, mkt_ret, 60).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    # Using EMA(60) to capture long-term drift while reducing turnover
+-    trend_signal = RANK(EMA(res_ret, 60) / (TS_STD(res_ret, 60) + 1e-9))
++    trend = EMA(res_ret, 60)
+ 
+-    # 2. Parkinson persistence: Ratio of 20 to 120-day volatility to detect structural regime changes
+-    # This replaces the brittle TS_MAX penalty with a regime-aware volatility dampener
+-    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_persistence = EMA(park, 20) / (EMA(park, 120) + 1e-9)
++    # 2. Price-Volume Interaction: Intraday VWAP pressure
++    # Captures exhaustion: price significantly above vwap is often mean-reverting
++    vwap_pressure = (c / vwap.replace(0, 1e-9)) - 1.0
+ 
+-    # 3. Liquidity-weighted overnight gap with 20-day smoothing to avoid fast-response noise
+-    gap = (o / c_prev) - 1.0
+-    gap_signal = RANK(EMA(gap, 20)) * RANK(vol / TS_MEAN(vol, 60).replace(0, 1e-9))
++    # 3. Volatility-of-Volatility Filter: Risk-Management Gate
++    # Filter out names with unstable risk regimes (high volatility of volatility)
++    # This directly addresses historical martin_recency issues
++    daily_vol = TS_STD(ret, 20)
++    vov = TS_STD(daily_vol, 60)
+ 
+-    # 4. Composite signal construction
+-    # Combining trend and gap signals with a regime-aware volatility dampener
+-    # We use a softer dampener (vol_persistence) to maintain cross-sectional coverage
+-    raw_signal = (0.6 * trend_signal + 0.4 * gap_signal) / (np.log1p(vol_persistence) + 1.0)
++    # 4. Liquidity-Weighted Conviction
++    # Normalize by relative turnover to isolate high-conviction participation
++    adv = TS_MEAN(vol, 60)
++    rel_vol = vol / adv.replace(0, 1e-9)
+ 
+-    # 5. Final ranking with stability-focused decay to keep signal turnover low
++    # 5. Composite Construction
++    # Combine trend and pressure, filtered by relative volume and stability gate
++    raw_signal = (RANK(trend) * 0.5 + RANK(vwap_pressure) * -0.5) * RANK(rel_vol) / (vov.fillna(method='ffill') + 1e-9)
++
++    # 6. Final Ranking: Aggregate into final alpha score
++    # Using RANK to ensure stable cross-sectional cross-section
+     return RANK(raw_signal)

@@ -1,0 +1,64 @@
+--- parent/91548c68.py
++++ child/60412476.py
+@@ -1,39 +1,36 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, TS_STD, DECAYLINEAR, ZSCORE
++from helper import RANK, ZSCORE, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional operations
++    # Unstack relevant series for cross-sectional operations
++    # Using adj_close, high, low, and volume to construct microstructure-aware signals
+     c = panel['adj_close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+ 
+-    # 1. Overnight Gap Anomaly: capture idiosyncratic movement between close and open
+-    # This provides a source of alpha distinct from daytime momentum.
+-    gap = (o - c.shift(1)) / c.shift(1)
++    # 1. Amihud-style illiquidity proxy: measures price impact relative to volume.
++    # Anomalies here reveal structural frictions which often precede reversals.
++    # Replaced simple return-to-value with this normalized liquidity metric.
++    amihud = abs(ret) / (v / TS_MEAN(v, 60) + 1e-9)
+ 
+-    # 2. Microstructure: Parkinson Range volatility as a liquidity friction proxy
+-    # More robust than simple High/Low ratios for intraday volatility estimation.
+-    parkinson = (np.log(h / l) ** 2) / (4.0 * np.log(2.0))
+-    
+-    # 3. Momentum: 30-day lookback for trend consistency
+-    mom = ret.rolling(30).mean()
++    # 2. Parkinson Range Volatility: a robust measure of intraday volatility.
++    # High range volatility often indicates noisy momentum or incoming drawdowns.
++    parkinson = np.log(h / l)
+ 
+-    # 4. Volatility Normalization: scale signals by 20-bar rolling standard deviation
+-    # Standardizing prevents high-beta junk from dominating the cross-section.
+-    vol = TS_STD(ret, 20)
+-    scaled_mom = mom / (vol + 1e-9)
+-    
+-    # 5. Composite Alpha construction
+-    # Combining trend, microstructure, and overnight gap behavior.
+-    # Using ZSCORE for stable cross-sectional comparison across the universe.
+-    raw_signal = ZSCORE(scaled_mom) - ZSCORE(parkinson) + ZSCORE(gap)
++    # 3. Momentum: 60-day trend, rank-normalized to prevent outlier dominance.
++    # Higher lookback (60) is preferred over 20 to reduce turnover and focus on persistent trends.
++    mom = (c / c.shift(60)) - 1.0
+ 
+-    # 6. Temporal Smoothing: DECAYLINEAR to improve reactivity over static EMA
+-    # This reduces signal churn (improving turnover) while adapting to regime shifts.
+-    final_factor = DECAYLINEAR(raw_signal, 20)
+-    
+-    return final_factor+    # 4. Construct Composite Alpha:
++    # We prioritize momentum but penalize illiquidity and high intraday range.
++    # Using RANK to ensure stable cross-sectional comparability.
++    # This combination avoids the overfitting risk of the previous USDRUB macro trend.
++    raw_signal = RANK(mom) - RANK(amihud) - RANK(parkinson)
++
++    # 5. Final output: Rank the composite signal to yield a stable, well-behaved factor.
++    # Rank-based output acts as a natural stabilizer and improves RankIC stability.
++    return RANK(raw_signal)

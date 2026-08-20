@@ -1,0 +1,74 @@
+--- parent/41b2adb7.py
++++ child/361b3515.py
+@@ -1,39 +1,41 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, ZSCORE, TS_RANK
++from helper import RANK, EMA, CORR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract primitive signals for cross-sectional processing
+-    ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
++    # Unstack core market primitives for cross-sectional processing
+     c = panel['adj_close'].unstack('secid')
+     o = panel['open'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
+     v = panel['volume'].unstack('secid')
+-    c_lag = c.shift(1)
+-    
+-    # 1. Overnight Sentiment: Captures gap-based mean reversion
+-    # Split from intraday trends to isolate specific information horizons
+-    gap = (o - c_lag) / (c_lag + 1e-9)
+-    
+-    # 2. Intraday Momentum: Captures session-long drift
+-    intra = (c / o) - 1.0
+-    
+-    # 3. Volume-Weighted Trend: Persistent alpha mechanism
+-    # Using volume-weighted returns provides a measure of conviction
+-    vw_trend = EMA(ret * v, 40) / (EMA(v, 40) + 1e-9)
+-    
+-    # 4. Signal Synthesis: Combine mechanisms with distinct horizons
+-    # Reversal component (gap/intra) vs trend component (vw_trend)
+-    raw_signal = -RANK(gap) - RANK(intra) + RANK(vw_trend)
+-    
+-    # 5. Volatility Normalization: Relative regime gating
+-    # Scaling by relative market volatility prevents signal blow-up in high-vol regimes
+-    mkt_vol = mkt_ret.rolling(20).std()
+-    regime_gate = 1.0 - TS_RANK(mkt_vol, 252)
+-    
+-    # 6. Final signal processing
+-    # Apply gate and use ZSCORE to enforce cross-sectional stationarity
+-    final_signal = raw_signal * regime_gate
+-    
+-    return ZSCORE(final_signal)+    c_prev = c.shift(1)
++
++    # 1. Microstructure Filter: Corwin-Schultz Spread (5d)
++    # Identifies liquidity friction; acts as a noise filter for low-conviction names
++    ratio = (np.log(h / (l + 1e-9)))**2
++    beta = ratio.rolling(5).mean()
++    gamma = (np.log(h.rolling(2).max().clip(1e-9) / l.rolling(2).min().clip(1e-9)))**2
++    # Corwin-Schultz estimate of the bid-ask spread
++    spread = (np.sqrt(8 * beta) - np.sqrt(beta)) / (3 - 2 * np.sqrt(2)) - np.sqrt(gamma.clip(0) / (3 - 2 * np.sqrt(2)))
++
++    # 2. Flow Conviction: Volume-Return Correlation (60d)
++    # Tracks institutional flow persistence as a sentiment proxy
++    ret = (c / c_prev) - 1.0
++    conviction = CORR(ret, v, 60)
++
++    # 3. Intraday Drift and Momentum components
++    gap = np.log(o / c_prev)
++    intraday = np.log(c / o)
++
++    # 4. Refined Alpha Synthesis: Interaction between flow conviction and microstructure friction
++    # Using spread as a non-linear gate for conviction signals to improve IC reliability
++    raw_alpha = (RANK(conviction) - RANK(gap) - RANK(intraday)) / (1.0 + RANK(spread))
++
++    # 5. Smoothing: 10-day EMA to improve signal agility vs 60d
++    # Captures faster alpha decay and improves RankIC stability
++    smoothed_alpha = EMA(raw_alpha, 10)
++
++    # 6. Final cross-sectional normalization via RANK for stable execution
++    return RANK(smoothed_alpha)

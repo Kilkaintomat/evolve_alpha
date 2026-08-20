@@ -1,0 +1,75 @@
+--- parent/50713119.py
++++ child/9e71cb36.py
+@@ -1,43 +1,36 @@
+ from __future__ import annotations
++import numpy as np
+ import pandas as pd
+-import numpy as np
+-from helper import RANK, ZSCORE, DECAYLINEAR, CORR, TS_MEAN
++from helper import RANK, ZSCORE, DECAYLINEAR, SHIFT, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Core primitives for microstructure and volume processing
++    # Unstack primitives
+     c = panel['close'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
+-    hi = panel['high'].unstack('secid')
+-    lo = panel['low'].unstack('secid')
+-    # Turnover ratio proxy using turnover column to capture relative liquidity
+-    turnover = panel['turnover'].unstack('secid') 
+-    fx_ret = panel['usdrub'].unstack('secid').pct_change()
++    o = panel['open'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    v = panel['turnover'].unstack('secid')
++    prev_c = SHIFT(c, 1)
++
++    # 1. Microstructure: Corwin-Schultz inspired range volatility
++    # This captures liquidity premium effectively compared to raw volume/price metrics
++    range_vol = (np.log(h / l).clip(lower=1e-6) ** 2)
+     
+-    # 1. Parkinson Range Volatility: high/low range to estimate intraday volatility
+-    log_range_sq = (np.log(hi / lo).clip(lower=1e-6) ** 2) / (4 * np.log(2))
+-    parkinson_vol = TS_MEAN(log_range_sq, 20).pow(0.5)
+-    
+-    # 2. Institutional demand: VWAP pressure scaled by turnover ratio
+-    # Using turnover isolates pressure relative to outstanding shares
+-    pressure = (c / vw - 1) * RANK(turnover)
+-    
+-    # 3. Short-term Trend and Reversal mix
+-    # Momentum (20-day) balanced by short-term (3-day) reversal
+-    ret3 = c.pct_change(3)
+-    trend_signal = (c / c.shift(20) - 1) / (parkinson_vol + 1e-6)
+-    reversal_penalty = -1.0 * RANK(ret3)
+-    
+-    # 4. Non-linear kernel interaction
+-    raw_interact = (np.sign(pressure) * (np.abs(pressure) ** 0.5)) + (trend_signal * 0.5) + (reversal_penalty * 0.3)
+-    
+-    # 5. Macro-conditioning: FX correlation filter to dampen macro-noised periods
+-    fx_corr = CORR(c.pct_change(), fx_ret, 40)
+-    conditioned_signal = raw_interact * (1 + ZSCORE(fx_corr))
+-    
+-    # 6. Smoothing: 30-bar window for responsiveness without excessive turnover penalty
+-    # Reduced from 126 to 30 following performance analysis of decay horizon
+-    smoothed = DECAYLINEAR(conditioned_signal, 30)
+-    
+-    # 7. Final cross-sectional rank for stable B2 projection
++    # 2. Information flow: Intraday and overnight returns normalized by range
++    # Decomposing return features to isolate specific microstructure regimes
++    intraday_ret = (c / o) - 1
++    overnight_ret = (o / prev_c) - 1
++    raw_signal = (intraday_ret + overnight_ret) / (range_vol + 1e-4)
++
++    # 3. Relative turnover: Capturing abnormal volume shocks
++    # Focuses on liquidity anomalies rather than static size effects
++    rel_turnover = v / (TS_MEAN(v, 20) + 1e-9)
++    weighted_signal = raw_signal * rel_turnover
++
++    # 4. Temporal smoothing (30-bar window)
++    # Shortened window to reduce persistence (autocorrelation) and improve responsiveness
++    smoothed = DECAYLINEAR(weighted_signal, 30)
++
++    # 5. Cross-sectional stability
++    # Final ranking for B2 projection stability
+     return ZSCORE(RANK(smoothed))

@@ -1,0 +1,49 @@
+--- parent/1e725c2a.py
++++ child/abbf3d34.py
+@@ -1,28 +1,31 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import SHIFT, EMA, ZSCORE
++from helper import SHIFT, EMA, ZSCORE, RANK, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract primary price and liquidity data
++    # Extract core market and macro data
+     c = panel['close'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    brent = panel['brent'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+     
+-    # 1. Define liquidity-based price pressure: deviation of close from VWAP
+-    # This captures microstructure friction where price reverts toward volume-weighted average
++    # 1. Microstructure friction: use close-vwap divergence as a mean-reversion signal
++    # This captures short-term liquidity imbalances that tend to mean-revert.
+     price_pressure = (vwap - c) / c
+     
+-    # 2. Define macro-regime filter using 20-bar trend of Brent
+-    # This modulates the strategy performance based on energy-sector macro signals
+-    brent_trend = brent - SHIFT(brent, 20)
++    # 2. Dynamic beta estimation to differentiate cross-sectional sensitivity
++    # Using a 250-day window to capture stable security-specific beta
++    stock_beta = REGBETA(ret, mkt_ret, 250)
+     
+-    # 3. Combine signals: apply macro trend to the price pressure signal
+-    raw_signal = price_pressure * brent_trend
++    # 3. Macro-context integration
++    # Modulate pressure by beta to differentiate how different stocks react to market-wide themes
++    # Use RANK to keep the signal distribution stable
++    regime_modulated_signal = ZSCORE(price_pressure) * RANK(stock_beta)
+     
+-    # 4. Smooth signal using EMA to reduce turnover and stabilize the cross-sectional ranking
+-    # Turnover penalty in fitness function makes smoothness critical
+-    smoothed_signal = EMA(raw_signal, 20)
++    # 4. Smoothing: Increased EMA window to 60 to reduce signal churn
++    # This addresses the high turnover regularizer penalty observed in the parent.
++    smoothed_signal = EMA(regime_modulated_signal, 60)
+     
+-    # 5. Apply cross-sectional ZSCORE to normalize values and improve stability
+-    # Normalized rankings reduce the impact of outliers on book weights
++    # 5. Final cross-sectional normalization
++    # ZSCORE improves robustness for the long-only selection book
+     return ZSCORE(smoothed_signal)

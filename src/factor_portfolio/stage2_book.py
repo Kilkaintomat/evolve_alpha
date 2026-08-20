@@ -30,8 +30,8 @@ long-book ``selection_series`` reduces to the exact ``ret - mkt`` identity
 
 Per-test-window results (2026-07-28): the top-k book reports ``blocks`` and the
 two aggregates ``block_pos_frac`` / ``worst_block_mdd`` over the span it is run
-on, so the stage-2 stability gate (pool.block_consistency_gate) can judge either
-book layer. Window geometry comes from the same three variables the tz book
+on, as per-window diagnostics of either book layer (гейт по ним удалён из кода
+2026-08-13). Window geometry comes from the same three variables the tz book
 reads (ALPHA_WF_LOOKBACK / ALPHA_WF_TEST / ALPHA_WF_STEP, via the module
 attributes of foundation.tz_walkforward), and each window is rebased at its own
 first bar exactly as run_walkforward does, so the two numbers mean the same
@@ -55,18 +55,6 @@ import foundation.tz_walkforward as tzwf
 from factor_portfolio.topk_sim import simulate_topk_dropout
 
 _STAGE2_BOOKS = ("tz", "topk")
-
-# Book layers that produce block_pos_frac / worst_block_mdd. Kept separate from
-# _STAGE2_BOOKS on purpose: a book layer added later is absent from this tuple
-# until someone teaches it to emit the two fields, so run_stage2's capability
-# check (require_block_metric_book) exits loudly instead of gating on missing
-# values.
-BOOKS_WITH_BLOCK_METRICS = ("tz", "topk")
-
-
-def book_emits_block_metrics(book: str) -> bool:
-    """True when book layer ``book`` reports block_pos_frac / worst_block_mdd."""
-    return book in BOOKS_WITH_BLOCK_METRICS
 
 
 def stage2_book(mode: str | None = None) -> str:
@@ -123,13 +111,12 @@ def equity_blocks(equity: pd.Series, *, minitest: int, step: int,
 
 
 def block_metrics(blocks: list[dict]) -> dict:
-    """The two aggregates the stability gate reads, with tz's definitions.
+    """The two per-window aggregates, with tz's definitions.
 
     block_pos_frac = share of windows that end net positive, worst_block_mdd =
     the deepest single-window drawdown. Both fall back to 0.0 on an empty block
-    list, the same fallback run_walkforward applies. That fallback is a
-    rejection: 0.0 < ALPHA_BLOCK_POS_MIN (0.55), so pool.block_consistency_gate
-    turns an unsplittable span into a failed candidate instead of a passed one.
+    list, the same fallback run_walkforward applies. Диагностика: гейт по этим
+    величинам удалён из кода 2026-08-13.
     """
     if not blocks:
         return {"block_pos_frac": 0.0, "worst_block_mdd": 0.0}

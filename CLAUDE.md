@@ -39,7 +39,7 @@
 - Linux (observed kernel 5.15.0-1044-nvidia; NVIDIA-patched kernel implies GPU-capable host, see Platform Requirements).
 - `uv` (version 0.11.3 per `.venv/pyvenv.cfg`). `pyproject.toml` sets `[tool.uv] package = false` and `[tool.uv.sources] gigaevo = { path = "src/gigaevo_core", editable = true }` — the evolution engine is installed editable from the local `src/gigaevo_core` subtree, not from PyPI.
 - Lockfile: no `uv.lock` at repo root. Instead, `requirements.lock.txt` is an exact `pip freeze` snapshot (194 pinned packages) — README states "точный срез — `requirements.lock.txt` (pip freeze)".
-- `requirements.txt` is a second, looser manifest documented as being for a sibling `gigaevo_env` virtualenv setup (`scripts/setup_env.sh` referenced in its header comment, not present in this repo) — largely redundant with `pyproject.toml`'s `dependencies` list.
+- `requirements.txt` was a stale scaffold leftover for the sibling `evolve_strategies` repo (loose versions, referenced a `scripts/setup_env.sh` absent here); removed 2026-08-13 — `pyproject.toml` is the loose manifest, `requirements.lock.txt` the exact pin.
 ## Frameworks
 - `gigaevo` (`src/gigaevo_core`, editable local package, `src/gigaevo_core/gigaevo/`) — the MAP-Elites + LLM-driven code-mutation evolution engine. Entry point `src/gigaevo_core/run.py`. Treated as a frozen "core-v1" dependency per `docs/ARCHITECTURE.md`.
 - Hydra (`hydra-core>=1.3`, `omegaconf>=2.3`) — composes every run's configuration from `src/gigaevo_core/config/` (constants, experiment, llm, redis, memory, logging, algorithm, evolution, pipeline, runner, scheduling, loader, prompts, migration_bus, ideas_tracker); overridden via CLI dot-path args, e.g. `redis.db=16 max_generations=100 llm=gemini35_flash`.
@@ -57,7 +57,7 @@
 - `scikit-learn>=1.3` — lazily imported (`from sklearn.linear_model import Ridge, ElasticNet`, `from sklearn.preprocessing import StandardScaler`) in `src/factor_portfolio/combiner.py:202-203` for the Ridge/ElasticNet factor-combiner variants.
 - `lightgbm>=4.0` — lazily imported (`import lightgbm as lgb`) in `src/factor_portfolio/combiner.py:238,276` for the gradient-boosted combiner variants.
 - `optuna>=3.4` — hyperparameter search, imported in `src/foundation/walkforward.py`.
-- `cma>=4.0` — CMA-ES optimizer, declared as a `gigaevo_core` auxiliary dependency (always imported at startup per `requirements.txt` comment) though not directly imported by the `src/alpha_factors*`/`foundation`/`factor_*` research code.
+- `cma>=4.0` — CMA-ES optimizer, declared as a `gigaevo_core` auxiliary dependency (always imported at startup per the removed `requirements.txt` comment) though not directly imported by the `src/alpha_factors*`/`foundation`/`factor_*` research code.
 - `redis>=5.0` / `fakeredis>=2.0` — evolution archive storage and its test double.
 - `requests` — MOEX ISS HTTP client, used only in `scripts/fetch_ohlcv.py` and `scripts/fetch_market_indices.py` (not a declared top-level dependency in `pyproject.toml`; pulled in transitively, e.g. via `openai`/`langchain`).
 - `httpx>=0.25` — async HTTP transport underlying the LangChain OpenAI-compatible LLM clients.
@@ -75,7 +75,7 @@
 - A large family of `ALPHA_*` environment variables configures the alpha-factor problem's fitness/book/partition behavior at runtime (read directly via `os.environ`/`os.getenv` in `src/alpha_factors/validate.py`, `src/foundation/*`, `src/factor_portfolio/tz_sim.py`), including: `ALPHA_FITNESS_METRIC` (calmar/sharpe/rank_ic/net_pnl/ricir/martin), `ALPHA_BOOK` (long/long_short), `ALPHA_PARTITION` (locks TRAIN/VAL/TEST access), `ALPHA_WEIGHTS`, `ALPHA_OVERLAY_SIDE`, `ALPHA_TARGET_MODE`, `ALPHA_MARKET_PROVIDER`, `ALPHA_MARKET_CLEAN`, `ALPHA_REDIS_PORT`, `ALPHA_REDIS_DB`, `ALPHA_PANEL_DIR`, `ALPHA_RAW_DIR`/`ALPHA_RAW_ZIP`, `ALPHA_RUONIA_HAIRCUT`, `ALPHA_BORROW_SPREAD`, `ALPHA_TURNOVER_PENALTY`, `ALPHA_CLONE_CACHE`/`ALPHA_CLONE_CORR`. Full list and semantics are documented inline in `docs/history/RUNBOOK.md` and `README.md`.
 - Numeric-library thread pinning is enforced by the launcher to avoid oversubscription under high DAG concurrency: `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1` (`scripts/run_alpha.sh`, RUN_ENV).
 - `pyproject.toml` — primary dependency manifest (`uv`-based, editable `gigaevo_core`).
-- `requirements.txt` / `requirements.lock.txt` — secondary/legacy manifest and exact pip-freeze snapshot.
+- `requirements.lock.txt` — exact pip-freeze snapshot, the only requirements file (stale `requirements.txt` removed 2026-08-13).
 - Hydra YAML config tree at `src/gigaevo_core/config/` — this is the actual build/run configuration surface (see ARCHITECTURE-relevant note: `configs/experiment_factor.yaml` at repo root is explicitly marked `DEPRECATED` in its own header comment; the live experiment config is `src/gigaevo_core/config/experiment/alpha_factors.yaml`).
 - No `.eslintrc`/`.prettierrc`-equivalent linter config was found (no `ruff.toml`, `.flake8`, or `[tool.ruff]`/`[tool.black]` section in `pyproject.toml`); `.ruff_cache/` is gitignored but no ruff config exists, so if ruff is used it runs on defaults only.
 ## Platform Requirements

@@ -1,0 +1,17 @@
+{
+  "id": "06cc50cd",
+  "chain_to_seed": [
+    {
+      "id": "06cc50cd",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_klow",
+      "mutation": null,
+      "roles": {},
+      "fitness": -8.263138809818203
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

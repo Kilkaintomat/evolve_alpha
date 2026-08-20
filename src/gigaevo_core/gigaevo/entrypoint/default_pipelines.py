@@ -439,6 +439,7 @@ class ContextPipelineBuilder(DefaultPipelineBuilder):
                 path=problem_ctx.problem_dir / ProblemLayout.CONTEXT_FILE,
                 function_name="build_context",
                 timeout=DEFAULT_SIMPLE_STAGE_TIMEOUT,
+                max_output_size=MAX_OUTPUT_SIZE,
             ),
         )
 
@@ -548,6 +549,7 @@ class CMAOptPipelineBuilder(DefaultPipelineBuilder):
                 path=problem_ctx.problem_dir / ProblemLayout.CONTEXT_FILE,
                 function_name="build_context",
                 timeout=DEFAULT_SIMPLE_STAGE_TIMEOUT,
+                max_output_size=MAX_OUTPUT_SIZE,
             ),
         )
         self.add_data_flow_edge("AddContext", "CallProgramFunction", "context")
@@ -674,6 +676,7 @@ class OptunaOptPipelineBuilder(DefaultPipelineBuilder):
                 path=problem_ctx.problem_dir / ProblemLayout.CONTEXT_FILE,
                 function_name="build_context",
                 timeout=DEFAULT_SIMPLE_STAGE_TIMEOUT,
+                max_output_size=MAX_OUTPUT_SIZE,
             ),
         )
         self.add_data_flow_edge("AddContext", "CallProgramFunction", "context")

@@ -12,19 +12,28 @@ hyperparameters. The factor evaluation code stays identical in both stages.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
+
+# Контур intraday_hour (лончер run_alpha.sh --contour intraday_hour) переключает рабочий
+# горизонт на часовые бары: resample=1h, lag=decide_t_trade_t1_open (сигнал по закрытию
+# часа h, исполнение по открытию часа h+1). Числовые параметры протокола (beta_window_bars,
+# horizon_bars, exec_lag_bars) НЕ меняются: панель контура кодирует ret как total-return
+# открытие-к-открытию, и сдвиги в барах означают там ровно требуемый тайминг.
+_RESAMPLE = os.environ.get("ALPHA_EVAL_RESAMPLE", "1d")
+_LAG = os.environ.get("ALPHA_EVAL_LAG", "decide_t_trade_t1_close")
 
 
 @dataclass(frozen=True)
 class EvalProtocol:
     """Shared evaluation methods and parameters for evolution and backtest."""
 
-    resample: str = "1d"                         # working horizon: daily bars (MOEX EOD)
+    resample: str = _RESAMPLE                    # working horizon: 1d (MOEX EOD) or 1h
     factor_window: str = "rolling_no_fixation"   # recompute the factor from each prefix
     residual_beta: str = "rolling_no_fixation"   # rolling OLS beta vs IMOEX, lagged
     beta_window_bars: int = 250                  # in bars of the working horizon
     horizon_bars: int = 1                        # forward residual-return horizon, bars
-    lag: str = "decide_t_trade_t1_close"         # ТЗ: decide on bar t, buy at the close of t+1
+    lag: str = _LAG                              # ТЗ: decide on bar t, trade on bar t+1
     exec_lag_bars: int = 2                       # weights formed at t earn ret starting at t+2
     combiner: str = "rolling_linear"             # rolling_linear (start) or lightgbm (fixed)
     normalization: str = "rolling_zscore"

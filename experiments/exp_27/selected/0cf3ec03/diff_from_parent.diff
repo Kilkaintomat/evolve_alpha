@@ -1,0 +1,63 @@
+--- parent/60ec458c.py
++++ child/0cf3ec03.py
+@@ -1,33 +1,32 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, EMA, DECAYLINEAR
++from helper import SCALE, ZSCORE, DECAYLINEAR, REGBETA, SIGN, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking data for cross-sectional operations; using adjusted close for returns
+-    close = panel['close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    volume = panel['volume'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    
+-    # 1. VWAP pressure: measures mean reversion of price relative to vwap; 
+-    # Use 21-day window to capture intermediate-term liquidity imbalances
+-    vwap_pressure = (close / vwap) - 1
+-    
+-    # 2. Abnormal volume: ratio of current volume to 60-day EMA to identify sentiment intensity;
+-    # Helps filter signals by confirming price action with liquidity levels
+-    vol_norm = volume / EMA(volume, 60)
+-    
+-    # 3. Macro regime conditioning: align signal with USDRUB trend to improve market-neutral performance;
+-    # Using a 60-day window for stability in macro signals
+-    macro_trend = EMA(usdrub.pct_change(20), 60)
+-    
+-    # 4. Constructing factor base: interaction of liquidity-weighted pressure and macro context.
+-    # Using DECAYLINEAR to give more weight to recent observations while maintaining a longer memory
+-    # than the original 3-day sum, reducing churn.
+-    alpha_base = DECAYLINEAR(vwap_pressure * vol_norm, 21)
+-    
+-    # 5. Apply macro-multiplier and rank across the cross-section to output target factor values
+-    # Ensuring the output is centered and scaled by ranking for robustness.
+-    factor = RANK(alpha_base) * RANK(macro_trend)
+-    
+-    return factor+    # Extract primary signals using adjusted close for return-based metrics
++    c = panel['close'].unstack('secid')
++    vw = panel['vwap'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    fx_ret = panel['usdrub'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++
++    # 1. Microstructure Alpha: VWAP deviation smoothed over 60 days to reduce churn
++    # Using DECAYLINEAR to improve persistence and decrease turnover signature
++    vwap_dev = DECAYLINEAR(c / vw - 1, 60)
++
++    # 2. Residualization: Remove market beta estimated on 60 bars for dynamic regime-alignment
++    # Using a shorter window than 250 to capture regime-specific beta shifts more dynamically
++    beta = REGBETA(ret, mkt_ret, 60).shift(1)
++    residual_alpha = vwap_dev - beta * mkt_ret
++
++    # 3. Regime Filter: Condition signal on FX trend behavior using SIGN switch
++    # This forces the signal to amplify directionality only when FX trend persists
++    fx_trend = DECAYLINEAR(fx_ret, 60)
++    combined_signal = residual_alpha * SIGN(fx_trend)
++
++    # 4. Final smoothing to reduce signal autocorrelation and align with trading costs
++    # A 5-day EMA ensures persistence for the T+1 execution lag
++    smoothed_factor = EMA(combined_signal, 5)
++
++    # 5. Normalization: SCALE and ZSCORE to ensure cross-sectional cross-consistency
++    return SCALE(ZSCORE(smoothed_factor))

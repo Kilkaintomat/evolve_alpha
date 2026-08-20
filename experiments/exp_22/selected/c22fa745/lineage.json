@@ -1,0 +1,17 @@
+{
+  "id": "c22fa745",
+  "chain_to_seed": [
+    {
+      "id": "c22fa745",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_185",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.2030648546679008
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

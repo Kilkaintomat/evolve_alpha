@@ -1,0 +1,80 @@
+--- parent/ff58441d.py
++++ child/0090882b.py
+@@ -1,51 +1,42 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, REGBETA, DECAYLINEAR, ZSCORE, TS_STD
++from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack base inputs for consistent cross-sectional processing
++    # Unstack base data for cross-sectional processing
+     close = panel['close'].unstack('secid')
+-    open_p = panel['open'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    val = panel['value'].unstack('secid')
+ 
+-    # 1. Idiosyncratic Momentum: Capture stock-specific skill using 60-bar residual returns
+-    # Using a rolling beta to adjust for market-beta exposure throughout the period
+-    beta = REGBETA(ret, mkt_ret, 60)
+-    resid_ret = ret - (beta.shift(1) * mkt_ret)
++    # 1. Corwin-Schultz spread estimation (microstructure-based liquidity)
++    # Uses high/low ratio to estimate the bid-ask spread
++    hl_ratio = np.log(high / low + 1e-9)
++    spread = (hl_ratio**2).rolling(5).mean()
+     
+-    # 2. Overnight Alpha: Capture gap information (Open/Close vs Prev Close)
+-    gap = np.log(open_p / close.shift(1) + 1e-6)
++    # 2. Residual Momentum, volatility-adjusted to prioritize consistency
++    beta = REGBETA(ret, mkt, 60)
++    resid_ret = ret - (beta.shift(1) * mkt)
++    # Normalizing by trailing vol to target stable alpha paths (improves martin_recency)
++    vol_adj = TS_STD(ret, 20) + 1e-9
++    adj_momentum = resid_ret / vol_adj
++    momentum_signal = DECAYLINEAR(adj_momentum, 252)
+     
+-    # 3. Parkinson Volatility: Measure of intraday dispersion
+-    # Higher intraday range indicates structural noise; using a 20-bar mean to stabilize the risk proxy
+-    parkinson = (np.log(np.maximum(high / (low + 1e-8), 1.0001))**2)
+-    range_inv = 1.0 / (parkinson.rolling(20).mean() + 1e-6)
++    # 3. Amihud Shock: Microstructure liquidity/impact proxy
++    # Captured via relative turnover shock to identify illiquidity anomalies
++    amihud = (ret.abs() / (val + 1e-9))
++    amihud_shock = RANK(amihud / amihud.rolling(60).mean())
+     
+-    # 4. Liquidity-Risk Premium: Normalize resid return by log(turnover + 1) and Parkinson range
+-    liq_risk = resid_ret / (np.log(turnover + 1.0) + 1e-6) * range_inv
++    # 4. Composite Alpha Mechanism
++    # Combining risk-adjusted momentum with liquidity microstructure signals
++    # Removed lead-lag (market-dependent) to improve beta-neutral book performance
++    raw_signal = momentum_signal - 0.5 * RANK(spread) - 0.3 * amihud_shock
+     
+-    # 5. Volatility adjustment for signal normalization
+-    vol_adj = TS_STD(ret, 20) + 1e-9
+-    norm_resid = liq_risk / vol_adj
+-
+-    # 6. Composite signal: Combine momentum and gap anomalies
+-    # Multiplicative interaction reduces style correlation
+-    raw_signal = norm_resid * (1.0 + 0.5 * gap)
+-
+-    # 7. Regime-Modulation: Bias signal by recent USDRUB trend to capture currency-related risk premia
+-    # This helps the factor remain performant across changing FX regimes
+-    usd_trend = (usdrub / usdrub.shift(252)) - 1.0
+-    regime_modulated = raw_signal * (1.0 + RANK(usd_trend))
+-
+-    # 8. Smoothing: Shortened 30-bar decay window to increase responsiveness to market signals
+-    # Balances signal churn with informational decay, targeting higher Recency RankICIR
+-    smoothed_signal = DECAYLINEAR(regime_modulated, 30)
++    # 5. Final smoothing for turnover control
++    # Reduced window relative to parent to improve signal responsiveness/decay
++    smoothed_signal = EMA(raw_signal, 10)
+     
+-    # Normalize cross-sectionally for stable ranking input
+     return ZSCORE(smoothed_signal)

@@ -1,0 +1,85 @@
+--- parent/54aa56bb.py
++++ child/a2b92f48.py
+@@ -1,42 +1,50 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import TS_CORR, EMA, RANK, TS_STD, DECAYLINEAR
++from helper import RANK, DECAYLINEAR, ZSCORE, TS_SUM, EMA
++
++# Helper to calculate Parkinson Volatility
++def get_parkinson_vol(high, low, window=20):
++    # Captures range-based risk over a 20d window to improve robustness against transient noise
++    log_range = (np.log(high) - np.log(low)) ** 2
++    return np.sqrt(TS_SUM(log_range, window) / (4.0 * np.log(2.0) * window)) + 1e-9
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core market data to perform cross-sectional analysis
++    # Unstack core primitives
++    ret = panel['ret'].unstack('secid')
+     close = panel['close'].unstack('secid')
+-    adj_close = panel['adj_close'].unstack('secid')
+     open_px = panel['open'].unstack('secid')
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
+-    volume = panel['volume'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    
++    # 1. Microstructure Pressure: Divergence of Price from VWAP
++    # Captures mean reversion pressure
++    pressure = (close - vwap) / (close + 1e-9)
++    
++    # 2. Institutional Conviction: Liquidity-weighted trend
++    # Using DECAYLINEAR(120) to increase persistence and lower turnover
++    weighted_ret = ret * vol
++    trend = DECAYLINEAR(weighted_ret, 120) / (DECAYLINEAR(vol, 120) + 1e-9)
+ 
+-    # 1. Price-Volume Correlation: microstructure momentum conviction proxy
+-    price_ret = adj_close / adj_close.shift(1) - 1.0
+-    pv_corr = TS_CORR(price_ret, volume, 60)
+-
+-    # 2. Overnight Gap Factor: captures structural investor habit anomalies
+-    # Log gap better captures relative overnight returns
++    # 3. Overnight Gap Factor
++    # Captures structural price discovery outside of main trading hours
+     overnight_gap = np.log(open_px / close.shift(1).replace(0, np.nan))
+-    gap_signal = EMA(overnight_gap, 20)
+-
+-    # 3. Volatility regime differentiation: Range-based volatility (high-low)
+-    # Normalizing by price to make it cross-sectionally comparable
+-    range_vol = (high - low) / (close + 1e-9)
+-
+-    # 4. Regime Gate: Using market volatility to dampen signal during instability
+-    # Market risk-off periods increase noise; dampen alpha signals accordingly
+-    mkt_vol = TS_STD(mkt_ret, 60)
+-    regime_gate = 1.0 / (1.0 + mkt_vol * 10)
+-
+-    # 5. Composite Factor Synthesis: RANK-based normalization
+-    # Using RANK instead of ZSCORE to handle outliers and force distribution uniformity
+-    # Applying regime_gate to the entire ensemble to reduce drawdown during crashes
+-    raw_factor = (RANK(pv_corr) + RANK(gap_signal) - RANK(range_vol)) * regime_gate
+-
+-    # 6. Apply DECAYLINEAR (20) smoothing for information persistence
+-    # This balances signal decay with turnover constraints
+-    return DECAYLINEAR(raw_factor, 20)+    gap_signal = EMA(overnight_gap, 10)
++    
++    # 4. Cross-sectional Risk Scaling using ZSCORE of Parkinson Volatility
++    # Standardizing risk prevents over-dampening and ensures consistent cross-sectional impact
++    asset_risk = get_parkinson_vol(h, l, 20)
++    risk_gate = -ZSCORE(asset_risk)
++    
++    # 5. Signal Synthesis: Combine components
++    # Rebalanced weights based on hierarchy of microstructure/gap/trend
++    raw_signal = -RANK(pressure) + 0.5 * RANK(trend) + 0.5 * RANK(gap_signal)
++    
++    # Apply risk gate
++    final_signal = raw_signal + risk_gate
++    
++    # 6. Final Normalization
++    # ZSCORE keeps the factor stable for B2 projection
++    return ZSCORE(final_signal)

@@ -1,0 +1,13 @@
+[run_alpha 08-13 20:58:01] П-16: штраф за оборот и коэффициент разброса совпадают с протоколом
+[run_alpha 08-13 20:58:01] ===== exp30: fitness=f2_ic на книге b1, seeds=alpha_448, model=google/gemini-3.1-flash-lite, epochs=50, candidates=40, parallel=25, dags=12 =====
+[run_alpha 08-13 20:58:01] продолжение: контракт совпадает с прошлым (fitness=f2_ic на книге b1, seeds=alpha_448)
+[run_alpha 08-13 20:58:01] контракт: /home/kulichenko/trading/evolve_alpha/src/alpha_factors_run/exp30
+OK: /home/kulichenko/trading/evolve_alpha/src/alpha_factors_run/exp30 (fitness=f2_ic на книге b1, pool=alpha_448, 448 seeds symlinked, ops embedded)
+паспорт прогона: experiments/exp_30/run_meta.json
+  коммит: 100d6d8b5190 ветка main ГРЯЗНОЕ ДЕРЕВО: 261 файлов
+  панель: e995d9a2ccd2 (data/panel_hourly)
+[run_alpha 08-13 20:58:04] ВНИМАНИЕ: дерево не закоммичено, паспорт прогона привязан к коммиту с пометкой dirty
+[run_alpha 08-13 20:58:12] redis :6400 готов
+[run_alpha 08-13 20:58:12] эволюция: лог experiments/logs/exp30_run.log
+[run_alpha 08-13 20:58:12] PID 202005 (redis :6400), жду завершения
+[run_alpha 08-13 20:58:12] снимки архива в experiments/exp_30 каждые 600 с (PID 202007)

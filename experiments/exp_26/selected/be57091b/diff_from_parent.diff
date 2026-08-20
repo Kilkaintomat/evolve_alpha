@@ -1,0 +1,75 @@
+--- parent/eb40344a.py
++++ child/be57091b.py
+@@ -1,40 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import EMA, ZSCORE, SHIFT, TS_STD, SIGNEDPOWER, SIGN, TS_CORR
++from helper import REGBETA, RANK, EMA, SHIFT, TS_STD, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data and prepare for computation
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
++    # Extract core primitives
++    close = panel['close'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    value = panel['value'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
+-    c_lag = SHIFT(c, 1)
+ 
+-    # 1. Microstructure: Close-to-VWAP pressure
+-    # Using signed power to reduce sensitivity to extreme outliers
+-    raw_pressure = (c - vwap) / (c + 1e-9)
+-    pressure = SIGNEDPOWER(ZSCORE(raw_pressure), 0.5)
++    # 1. Idiosyncratic Alpha: Beta-neutral residual return
++    # Use 252-day reg for robust beta stripping
++    beta = REGBETA(ret, mkt_ret, 252)
++    res_ret = ret - beta.shift(1) * mkt_ret
+ 
+-    # 2. Liquidity-weighted momentum: captures institutional flow persistence
+-    # Reduced span to 20 to improve information decay horizon
+-    vw_ret = ZSCORE(EMA(ret * vol, 20) / (EMA(vol, 10) + 1e-9))
++    # 2. Cross-sectional Lead-Lag (Mechanism: Microstructure Friction)
++    # Correlate stock return with the lagged market return to capture lead-lag effects
++    # We use a 20-day window to maintain responsiveness
++    mkt_lag = SHIFT(mkt_ret, 1)
++    lead_lag = (res_ret.rolling(20).corr(mkt_lag))
++    
++    # 3. Macro Regime Filter (Continuous)
++    # Use FX trend to modulate signal amplitude
++    fx_trend = (usdrub / usdrub.shift(20)) - 1
++    regime = np.tanh(fx_trend * 5)
+ 
+-    # 3. Amihud Illiquidity Ratio proxy: |ret| / volume
+-    # Captures idiosyncratic liquidity anomalies that momentum alone misses
+-    amihud = abs(ret) / (vol + 1e-9)
+-    amihud_factor = ZSCORE(EMA(amihud, 20))
++    # 4. Liquidity-weighted conviction (Value based)
++    # Use rolling median of value to establish a robust turnover baseline
++    rel_value = value / (value.rolling(60).median() + 1e-9)
+ 
+-    # 4. Regime filter: USDRUB trend influence
+-    # Dampens signal when macro environment is unfavorable
+-    macro_trend = SIGN(usdrub - SHIFT(usdrub, 10))
++    # 5. Volatility Scaling
++    # Dampen signal weights proportional to idiosyncratic volatility
++    vol_scale = 1.0 / (TS_STD(res_ret, 20) + 1e-9)
+ 
+-    # 5. Composite signal: Combine microstructure, momentum, and liquidity
+-    raw_factor = (-0.3 * pressure + 0.4 * vw_ret + 0.3 * amihud_factor) * macro_trend
++    # 6. Combined Alpha Mechanism
++    # Merge momentum, lead-lag, and macro-conditioning
++    # Scaled by liquidity and inverse volatility for risk-adjusted performance
++    raw_signal = (res_ret.rolling(20).mean() + 0.3 * lead_lag) * regime * ZSCORE(rel_value) * ZSCORE(vol_scale)
+ 
+-    # 6. Final Smoothing and Normalization
+-    # Smoothed with span=20 to balance persistence and responsiveness
+-    smoothed = EMA(raw_factor, span=20)
+-    return ZSCORE(smoothed)+    # 7. Smoothing and Final Ranking
++    # EMA span reduced to 20 to improve decay horizon and speed
++    smoothed = EMA(raw_signal, span=20)
++    return RANK(smoothed)

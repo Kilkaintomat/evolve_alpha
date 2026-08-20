@@ -1,0 +1,76 @@
+--- parent/cca90676.py
++++ child/d791ae88.py
+@@ -1,42 +1,45 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import ZSCORE, EMA, CORR, RANK, TS_STD, DECAYLINEAR
++from helper import RANK, ZSCORE, DECAYLINEAR, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract core market data for cross-sectional operations
+-    c = panel['adj_close'].unstack('secid')
++    # Unstack core primitives
++    close = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    c_lag = c.shift(1)
++    c_lag = close.shift(1)
++    vwap = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
+     
+-    # 1. Microstructure Friction: Volume-Price Correlation
+-    # Measures the conviction of intraday moves; high correlation suggests trend continuation.
+-    pv_conviction = CORR(ret, v, 60)
++    # 1. Microstructure Signal: VWAP pressure
++    # Measures intraday mean-reversion potential relative to volume-weighted benchmarks
++    vwap_pressure = (close / (vwap + 1e-9)) - 1.0
+     
+-    # 2. Overnight Gap Asymmetry
+-    # Captured as (Open - PrevClose) vs (Close - Open) to isolate overnight vs intraday bias.
+-    # This provides a source of alpha distinct from standard momentum.
++    # 2. Overnight Gap Anomaly
++    # Captured as log(Open / PrevClose) to isolate overnight liquidity-driven information
+     overnight_gap = np.log(o / c_lag.replace(0, np.nan))
+-    intraday_gap = np.log(c / o)
+-    gap_asymmetry = overnight_gap - intraday_gap
+     
+-    # 3. Liquidity-Volume Interaction
+-    # Uses volume as a weight for returns to identify informed participation.
+-    # 1e-9 used to prevent division by zero in turnover-thin periods.
+-    vol_weight = v / (v.rolling(60).mean() + 1e-9)
+-    vol_adj_ret = ret * vol_weight
++    # 3. Parkinson Volatility Penalty
++    # Penalize tail risk using intraday range; higher volatility reduces ranking preference
++    parkinson = (np.log(high) - np.log(low)).pow(2).rolling(20).mean()
+     
+-    # 4. Composite Signal Construction
+-    # Normalize each component via ZSCORE to maintain cross-sectional consistency.
+-    raw_signal = ZSCORE(pv_conviction) + ZSCORE(gap_asymmetry) + ZSCORE(vol_adj_ret)
++    # 4. Liquidity Conditioning
++    # Non-linear log-transform of liquidity for structural regime identification
++    adv120 = TS_MEAN(vol, 120)
++    liq_norm = np.log(1.0 + turnover / (adv120 + 1e-6))
+     
+-    # 5. Signal Smoothing
+-    # Use DECAYLINEAR to maximize information persistence while reducing turnover.
+-    # A 60-day window balances responsiveness with the need for low-turnover decay.
+-    smoothed_signal = DECAYLINEAR(raw_signal, 60)
++    # 5. Signal Synthesis
++    # Combine microstructure pressure and gap anomaly with a volatility-based tail penalty
++    # Weights balanced to emphasize microstructure alpha while diversifying from momentum
++    raw_signal = (vwap_pressure * 0.5) + (overnight_gap * 0.5) - (parkinson * 0.2)
+     
+-    # 6. Final Ranking
+-    # Return raw signal values as a continuous factor for the harness to rank.
+-    return smoothed_signal+    # 6. Smoothing with reduced decay
++    # DECAYLINEAR(25) reduces signal lag while maintaining responsiveness to microstructure shocks
++    decayed_signal = DECAYLINEAR(raw_signal * liq_norm, 25)
++    
++    # 7. Final Ranking
++    # ZSCORE and RANK ensure the factor is cross-sectionally stable for beta-neutral projection
++    return ZSCORE(RANK(decayed_signal))

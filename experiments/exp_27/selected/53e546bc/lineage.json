@@ -1,0 +1,17 @@
+{
+  "id": "53e546bc",
+  "chain_to_seed": [
+    {
+      "id": "53e546bc",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntn5",
+      "mutation": null,
+      "roles": {},
+      "fitness": -5.364998111496542
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

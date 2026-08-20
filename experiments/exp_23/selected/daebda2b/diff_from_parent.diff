@@ -1,0 +1,60 @@
+--- parent/bb524b06.py
++++ child/daebda2b.py
+@@ -1,36 +1,34 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import DECAYLINEAR, TS_MEAN, ZSCORE, SHIFT
++import numpy as np
++from helper import DECAYLINEAR, RANK, ZSCORE, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract necessary price, volume, and macro series
+-    c = panel['close'].unstack('secid')
++    # Unstacking core price series for cross-sectional processing
++    # Using adj_close to maintain consistency across historical splits
++    c = panel['adj_close'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     v = panel['volume'].unstack('secid')
+-    usd = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Calculate liquidity-weighted price pressure: (Close-Low)/(High-Low)
+-    # Adds a stability constant to suppress noise in low-range bars
+-    price_pressure = (c - l) / ((h - l) + 1e-6)
++    # Calculate Parkinson range volatility (high/low ratios) as a proxy for 
++    # intraday volatility, which helps weight the signal against volatile conditions
++    volatility = (np.log(h / l)**2).rolling(20).mean()
+ 
+-    # 2. Calculate Amihud-like relative liquidity proxy
+-    # Using 20-day mean volume to normalize daily turnover
+-    v_norm = v / TS_MEAN(v, 20)
+-    signal_raw = price_pressure * v_norm
++    # Calculate a simple trend signal as the 20-day return
++    # This captures the directionality observed in MOEX structural trends
++    returns = c.pct_change(20)
+ 
+-    # 3. Apply smoothing to ensure persistence and reduce signal churn
+-    # Increased window to 60 days to align with structural trend horizons
+-    smoothed = DECAYLINEAR(signal_raw, 60)
++    # Normalize the return trend by the volatility proxy to adjust for 
++    # risk-adjusted momentum; higher relative return per unit of vol is preferred
++    signal_raw = returns / (volatility + 1e-6)
+ 
+-    # 4. Macro conditioning: binary regime filter based on FX trend
+-    # 1.0 if USDRUB is trending up, else -1.0; filters out range-bound noise
+-    usd_delta = usd - SHIFT(usd, 20)
+-    regime_filter = (usd_delta > 0).astype(float) * 2.0 - 1.0
+-    
+-    # Apply binary filter to the smoothed signal
+-    conditioned = smoothed * regime_filter
++    # Apply a long-term decaylinear filter to smooth the signal and reduce 
++    # excessive turnover (turnover_reg penalty reduction)
++    # 120-day horizon forces the selection to look for persistent alpha
++    smoothed = DECAYLINEAR(signal_raw, 120)
+ 
+-    # 5. Final output: Cross-sectional Z-score for neutral ranking
+-    # This ensures the final output is independent of level-based price styles
+-    return ZSCORE(conditioned)+    # Final cross-sectional ranking to standardize the alpha signal
++    # ZSCORE ensures that the factor is market-neutral and robust to 
++    # cross-sectional outliers across the liquid 50-name universe
++    return ZSCORE(smoothed)

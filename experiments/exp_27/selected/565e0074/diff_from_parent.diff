@@ -1,0 +1,80 @@
+--- parent/73d7e15d.py
++++ child/565e0074.py
+@@ -1,41 +1,43 @@
+ from __future__ import annotations
++import pandas as pd
+ import numpy as np
+-import pandas as pd
+-from helper import ZSCORE, EMA, RANK, REGBETA
++from helper import RANK, ZSCORE, DECAYLINEAR, CORR, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unpack necessary components for idiosyncratic and microstructure analysis
+-    close = panel['close'].unstack('secid')
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    volume = panel['volume'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
++    # Unstack primitive series for vector operations
++    c = panel['close'].unstack('secid')
++    vw = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    hi = panel['high'].unstack('secid')
++    lo = panel['low'].unstack('secid')
++    div = panel['div_yield'].unstack('secid')
+ 
+-    # 1. Idiosyncratic Momentum: Calculate residual return using a 250-bar OLS beta
+-    # We shift beta by 1 to prevent look-ahead bias in the market-neutral construction
+-    beta = REGBETA(ret, mkt_ret, 250)
+-    resid_ret = ret - (beta.shift(1) * mkt_ret)
+-
+-    # 2. Microstructure Alpha: Volatility-Price Pressure interaction
+-    # Use Parkinson Volatility as a proxy for intraday range risk
+-    parkinson_vol = (np.log(high / low) ** 2)
+-    # Price deviation from VWAP indicates potential liquidity-driven mean reversion
+-    price_pressure = (close / vwap) - 1
++    # 1. Microstructure: Volume-weighted VWAP pressure
++    # Capture institutional accumulation by weighting pressure by trade volume
++    pressure = (c / vw - 1) * RANK(vol)
+     
+-    # 3. Liquidity Scaling: Rank-normalize ADV to avoid exploding denominators in thin markets
+-    adv = volume.rolling(60).median()
+-    adv_rank = RANK(adv)
+-
+-    # Combine idiosyncratic residual momentum with microstructure pressure
+-    # Scaled by Parkinson Vol to favor stable price-volume relationships
+-    raw_signal = (resid_ret * price_pressure) / (adv_rank + 1e-6)
+-
+-    # 4. Persistence: Deepen EMA smoothing to 60 days to reduce turnover penalty
+-    # This aligns the factor with the low-churn requirements of the selection book
+-    smoothed_signal = EMA(raw_signal, 60)
+-
+-    # 5. Final Cross-Sectional Normalization
+-    # ZSCORE ensures that the signal remains robust across the entire asset universe
+-    return ZSCORE(smoothed_signal)+    # 2. Multi-horizon momentum blend: 5-day reversal and 60-day trend
++    # Blend timescales to capture both microstructure mean-reversion and intermediate-term trend
++    m5 = (c / SHIFT(c, 5) - 1)
++    m60 = (c / SHIFT(c, 60) - 1)
++    trend_signal = (RANK(m5) + RANK(m60)) / 2
++    
++    # 3. Macro-Structural Regime Gate: Liquidity-Volatility interaction
++    # Use Parkinson range volatility and volume to define stable liquidity regimes
++    parkinson_vol = (np.log(hi / lo) ** 2)
++    regime_gate = RANK(vol) / (parkinson_vol.rolling(20).mean() + 1e-9)
++    
++    # 4. Dividend Yield integration to reduce style correlation with pure momentum
++    # Adding fundamental yield helps drift away from crowded price-only momentum clusters
++    yield_signal = RANK(div)
++    
++    # 5. Hybrid Alpha: Integrate microstructure, momentum, and regime-based filters
++    raw_signal = (pressure * 0.3) + (trend_signal * 0.5) + (yield_signal * 0.2)
++    conditioned_signal = raw_signal * regime_gate
++    
++    # 6. Smoothing: 60-bar DECAYLINEAR to balance responsiveness and low turnover
++    # Reduced from 90 to 60 to soften extreme rank autocorrelation while keeping signal turnover low
++    smoothed = DECAYLINEAR(conditioned_signal, 60)
++    
++    # 7. Final cross-sectional normalization for the beta-neutral book projection
++    return ZSCORE(RANK(smoothed))

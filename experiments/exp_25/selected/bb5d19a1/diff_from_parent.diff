@@ -1,0 +1,63 @@
+--- parent/014ce496.py
++++ child/bb5d19a1.py
+@@ -1,30 +1,36 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import SHIFT, RANK, ZSCORE, DECAYLINEAR
++from helper import RANK, ZSCORE, TS_MEAN, TS_STD, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract basic inputs
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    v = panel['turnover'].unstack('secid')
+-
+-    # Calculate microstructure signals: price change and intraday return
+-    # Use 20-day trend for consistency with established momentum anomalies
+-    price_diff = c - SHIFT(c, 20)
+-    intraday_return = (c - o) / o
+-
+-    # Combine price-volume interplay using rank-transformed liquidity
+-    # This dampens the noise of raw turnover while retaining structural information
+-    liquidity_weight = RANK(v)
+-    momentum_signal = price_diff * liquidity_weight
+-    intraday_signal = intraday_return * liquidity_weight
+-
+-    # Aggregate signals into a composite and apply smoothing to reduce churn
+-    # DECAYLINEAR acts as a recency-weighted stabilizer for the signal
+-    raw_signal = momentum_signal + (intraday_signal * 0.5)
+-    smoothed_signal = DECAYLINEAR(raw_signal, 20)
+-
+-    # Cross-sectional standardization to stabilize rank distribution
+-    # ZSCORE forces the signal into a mean-zero, unit-variance space per bar
+-    return ZSCORE(smoothed_signal)+    # Unstacking primitives for cross-sectional operations
++    close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    value = panel['value'].unstack('secid')
++    
++    # 1. Amihud Illiquidity Proxy: capture price impact per unit of ruble turnover
++    # A higher value signals lower liquidity, useful for filtering high-slippage risk
++    amihud = np.abs(ret) / (value + 1e-9)
++    smooth_amihud = TS_MEAN(amihud, 20)
++    
++    # 2. Price Mean-Reversion Component: relative deviation from 20-day mean
++    price_dev = (close / TS_MEAN(close, 20)) - 1.0
++    
++    # 3. Overnight Momentum: capturing the gap-close effect
++    # Distinguishes overnight information flow from daily price momentum
++    overnight = (open_p / SHIFT(close, 1)) - 1.0
++    
++    # 4. Construct composite signal with diversification into overnight/intraday
++    # Use ZSCORE to normalize disparate scales before aggregation
++    raw_signal = ZSCORE(price_dev) + (ZSCORE(overnight) * 0.5) - ZSCORE(smooth_amihud)
++    
++    # 5. Volatility adjustment: penalize high-volatility names to improve Martin ratio
++    # Scaling by inverse volatility prevents noise from dominating the ranking
++    vol_scale = 1.0 / (TS_STD(raw_signal, 20) + 1e-9)
++    norm_signal = raw_signal * vol_scale
++    
++    # 6. Final RANK cross-sectional transformation for a clean, stable book
++    # RANK ensures a monotonic, predictable structure for the selection engine
++    return RANK(norm_signal)

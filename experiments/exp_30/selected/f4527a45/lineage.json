@@ -1,0 +1,38 @@
+{
+  "id": "f4527a45",
+  "chain_to_seed": [
+    {
+      "id": "f4527a45",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_qtlu10",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.7651228229289173
+    }
+  ],
+  "parents": [],
+  "children": [
+    "7de06f64",
+    "2fbbd4f7",
+    "83fe3c8c",
+    "c8f3d14f",
+    "40a10bbe",
+    "66b503d3",
+    "b69f897a",
+    "dd931252",
+    "98a26853",
+    "4ba8be49",
+    "4e03822e",
+    "6f537593",
+    "d428f82a",
+    "c89dacc2",
+    "589ba1fe",
+    "efc44426",
+    "2dca3b47",
+    "4cf12602",
+    "6e6a1b41",
+    "95f32082"
+  ],
+  "roles": {}
+}

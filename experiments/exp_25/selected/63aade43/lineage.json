@@ -1,0 +1,17 @@
+{
+  "id": "63aade43",
+  "chain_to_seed": [
+    {
+      "id": "63aade43",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sumn10",
+      "mutation": null,
+      "roles": {},
+      "fitness": -6.934091441895862
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

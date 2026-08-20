@@ -1,0 +1,17 @@
+{
+  "id": "f2ae6411",
+  "chain_to_seed": [
+    {
+      "id": "f2ae6411",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sump60",
+      "mutation": null,
+      "roles": {},
+      "fitness": 2.077409803205837
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

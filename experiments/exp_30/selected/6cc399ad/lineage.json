@@ -1,0 +1,17 @@
+{
+  "id": "6cc399ad",
+  "chain_to_seed": [
+    {
+      "id": "6cc399ad",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_imax5",
+      "mutation": null,
+      "roles": {},
+      "fitness": -5.809274916473172
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

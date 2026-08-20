@@ -1,0 +1,34 @@
+{
+  "id": "96233962",
+  "chain_to_seed": [
+    {
+      "id": "96233962",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_qtld20",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.7172673850593323
+    }
+  ],
+  "parents": [],
+  "children": [
+    "755cae84",
+    "b2a59c7a",
+    "636dfe7b",
+    "2ad08b52",
+    "91deef92",
+    "8877724d",
+    "b01a80dd",
+    "51a4325a",
+    "e0789c7b",
+    "49bead1c",
+    "248497fb",
+    "491908f2",
+    "70a77dfc",
+    "4216fcb4",
+    "8d005aaf",
+    "7d560977"
+  ],
+  "roles": {}
+}

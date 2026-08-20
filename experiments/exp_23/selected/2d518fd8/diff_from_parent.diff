@@ -1,0 +1,82 @@
+--- parent/8890559a.py
++++ child/2d518fd8.py
+@@ -1,41 +1,51 @@
+ from __future__ import annotations
++import pandas as pd
+ import numpy as np
+-import pandas as pd
+-from helper import RSQUARE_T, RANK, REGBETA
++from helper import DECAYLINEAR, RANK, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking for cross-sectional operations
+-    c = panel['adj_close'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
++    # Unstack base inputs for processing
++    close = panel['close'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+-    val = panel['value'].unstack('secid')
++    brent = panel['brent'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Beta-Residualization: Calculate idiosyncratic return components
+-    # Using a 60-day rolling window to dynamically adjust for beta regime shifts
++    # 1. Microstructure: VWAP divergence with decay-smoothed relative volume
++    # Extended decay to 90 bars for increased stability
++    vwap_div = (close / (vwap + 1e-6)) - 1.0
++    
++    # 2. Volatility term structure: Parkinson range ratio
++    # Captures regime volatility; 252-bar long window dampens signal in slow periods
++    park = (np.log(np.maximum(high / (low + 1e-8), 1.0001))**2)
++    vol_short = DECAYLINEAR(park, 60)
++    vol_long = DECAYLINEAR(park, 252)
++    vol_ts = vol_short / (vol_long + 1e-6)
++
++    # 3. Residual Momentum with multi-macro modulation (USDRUB + Brent)
++    # Extended to 252-bar lookback for structural persistence
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
++    usd_trend = (usdrub / usdrub.shift(252)) - 1.0
++    brent_trend = (brent / brent.shift(252)) - 1.0
++    momentum = DECAYLINEAR(resid_ret, 252) * (1.0 + RANK(usd_trend) + 0.5 * RANK(brent_trend))
+ 
+-    # 2. Trend Quality: R-squared of price path persistence
+-    # Use 15-day for fast responsiveness and 60-day for structural persistence
+-    trend_fast = RSQUARE_T(c, 15)
+-    trend_slow = RSQUARE_T(c, 60)
+-    trend_quality = (trend_fast + 0.5 * trend_slow)
++    # 4. Liquidity management: Corwin-Schultz-like spread proxy
++    # Extended window to 90 bars to prioritize low-churn signals
++    spread = np.log(high / low)
++    liq_filter = DECAYLINEAR(spread, 90)
+ 
+-    # 3. Volatility Normalization: Use Parkinson range for robust dispersion measurement
+-    # Parkinson range is better at capturing intraday volatility than return Std
+-    parkinson = (np.log(np.maximum(h / (l + 1e-6), 1.0001))**2).rolling(20).mean()
+-    vol_norm = 1.0 / (parkinson + 1e-4)
++    # 5. Integrated Alpha Construction
++    # Combine momentum and microstructure, suppressed by liquidity friction and vol-regime
++    raw_signal = (momentum - 0.3 * vwap_div) / (np.sqrt(vol_long + 1e-6) * vol_ts + 1e-6)
++    final_signal = raw_signal * RANK(-liq_filter)
+ 
+-    # 4. Liquidity Constraint: Rank-normalized turnover proxy
+-    # Ranking the Amihud proxy prevents extreme illiquid spikes from dominating
+-    amihud = (resid_ret.abs()) / (val + 1e-8)
+-    liq_adj = 1.0 - RANK(amihud.rolling(20).mean())
+-
+-    # 5. Composite Signal: Aggregate quality, risk-norm, and liquidity factors
+-    # Combining these ensures the signal captures idiosyncratic persistence in low-vol, high-liquidity regimes
+-    raw_signal = trend_quality * vol_norm * liq_adj
+-
+-    # 6. Final Ranking: Neutralizes absolute scale, focuses on relative performance across the 50-name pool
+-    return RANK(raw_signal)+    # 6. Non-linear squashing (tanh) to normalize signal distribution
++    # Preserves rank information better than hard clipping
++    squashed_signal = np.tanh(final_signal)
++    
++    # Return cross-sectional rank for stable long-only book entry
++    return RANK(squashed_signal)

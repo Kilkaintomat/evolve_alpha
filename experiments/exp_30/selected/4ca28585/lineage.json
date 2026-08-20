@@ -1,0 +1,17 @@
+{
+  "id": "4ca28585",
+  "chain_to_seed": [
+    {
+      "id": "4ca28585",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a101_051",
+      "mutation": null,
+      "roles": {},
+      "fitness": -4.184810348482565
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

@@ -1,0 +1,56 @@
+--- parent/15279d1a.py
++++ child/f0c98ef8.py
+@@ -1,34 +1,29 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import DECAYLINEAR, RANK, TS_MEAN, ZSCORE, CORR
+-from seed_pools.ops import SLOPE_T
++import numpy as np
++from helper import EMA, RANK, TS_STD, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Use adj_close to avoid artifacting from dividends/splits
++    # Extract necessary data fields for microstructure and momentum
+     adj_c = panel['adj_close'].unstack('secid')
+-    val = panel['value'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
+     
+-    # 1. Momentum: 20-day slope of adjusted price to capture persistence
+-    mom = SLOPE_T(adj_c, 20)
++    # 1. Microstructure: VWAP-to-Close deviation
++    # Measures intraday price pressure; divergence from VWAP signals mean-reversion or accumulation
++    vwap_div = (adj_c - vwap) / (vwap + 1e-9)
+     
+-    # 2. Abnormal Volume Conviction: Current volume relative to 60-day median
+-    # High conviction momentum should be supported by abnormal trading activity
+-    avg_vol = TS_MEAN(val, 60)
+-    abnormal_vol = val / (avg_vol + 1e-9)
++    # 2. Volatility-Adjusted Momentum
++    # Momentum smoothed with EMA, then scaled by trailing volatility to stabilize the signal
++    # Reduces sensitivity to regime-specific volatility shocks
++    vol_adj_mom = EMA(ret, 20) / (TS_STD(ret, 20) + 1e-9)
+     
+-    # 3. Liquidity Adjustment (Amihud-like proxy): Reward liquidity, penalize cost
+-    # Using inverse turnover/value proxy to dampen signals in illiquid names
+-    liq_proxy = ZSCORE(RANK(TS_MEAN(val, 60)))
++    # 3. Combine microstructure and momentum components
++    # Using rank-based interaction to ensure cross-sectional robustness
++    # The factor combines relative price strength with intraday VWAP pressure
++    raw_signal = RANK(vol_adj_mom) + RANK(vwap_div)
+     
+-    # 4. Macro-conditioning: Momentum persistence is often FX-regime dependent
+-    # Multiply momentum by the 60-day trend of USDRUB to capture regime alpha
+-    fx_trend = SLOPE_T(usdrub, 60)
+-    
+-    # Combine components: Momentum * Conviction * Liquidity * Macro-regime
+-    # We use ZSCORE and RANK to ensure cross-sectional normalcy and robustness
+-    raw_signal = RANK(mom) * RANK(abnormal_vol) * (1.0 + 0.1 * fx_trend)
+-    
+-    # Apply DECAYLINEAR to smooth the factor trajectory over 20 bars
+-    # This matches the informational persistence of MOEX momentum while reducing turnover
++    # 4. Smoothing for Turnover Control
++    # DECAYLINEAR (20-day) reduces churn and aligns with informational persistence
++    # This keeps turnover lower than the 29.4 signal_turnover_ann observed in the parent
+     return DECAYLINEAR(raw_signal, 20)

@@ -1,0 +1,17 @@
+{
+  "id": "d2db9833",
+  "chain_to_seed": [
+    {
+      "id": "d2db9833",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntp20",
+      "mutation": null,
+      "roles": {},
+      "fitness": -5.196714142835919
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

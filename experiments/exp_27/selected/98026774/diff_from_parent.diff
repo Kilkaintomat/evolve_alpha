@@ -1,0 +1,67 @@
+--- parent/26eccb34.py
++++ child/98026774.py
+@@ -1,37 +1,36 @@
+ from __future__ import annotations
++import numpy as np
+ import pandas as pd
+-import numpy as np
+-from helper import RANK, DECAYLINEAR, ZSCORE
++from helper import RANK, ZSCORE, DECAYLINEAR, SHIFT, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for daily calculations
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
+-    open_p = panel['open'].unstack('secid')
+-    close = panel['close'].unstack('secid')
+-    volume = panel['volume'].unstack('secid')
++    # Extract core inputs for signal construction
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
++    prev_c = SHIFT(c, 1)
+ 
+-    # 1. Structural Price Pressure: Continuous Upper Wick Factor
+-    # Replaces the boolean GREATER with a continuous distance between high and max of O/C
+-    # This captures price rejection by sellers without the noise of binary indicators
+-    wick_ratio = (high - np.maximum(open_p, close)) / (high - low + 0.001)
++    # 1. Microstructure: Decompose intraday and overnight components
++    # Using residuals helps focus on microstructure behavior independent of total return
++    intraday_ret = (c / o) - 1
++    overnight_ret = (o / prev_c) - 1
++    range_vol = (h / l) - 1 + 1e-6
++    
++    # Raw signal captures price discovery pressure
++    raw_signal = (intraday_ret + overnight_ret) / range_vol
+ 
+-    # 2. Institutional Flow Interaction: Volume-Weighted Price Trend
+-    # Captures liquidity-backed momentum, smoothing the volume to represent baseline activity
+-    vol_ma = volume.rolling(20).mean()
+-    price_trend = (close / close.shift(1) - 1)
+-    flow_pressure = price_trend * vol_ma
++    # 2. Abnormal Volume Shock Mechanism
++    # Normalize by trailing mean to capture relative volume spikes, avoiding size bias
++    # This identifies institutional activity shifts rather than just large market caps
++    rel_turnover = turnover / TS_MEAN(turnover, 20)
++    weighted_signal = raw_signal * rel_turnover
+ 
+-    # 3. Robust Alpha Combination
+-    # Combining the structural wick ratio with institutional flow pressure
+-    # Signals are normalized to prevent dominant factors from masking others
+-    combined_signal = ZSCORE(wick_ratio) + ZSCORE(flow_pressure)
++    # 3. Temporal smoothing: adapt faster to market changes
++    # 21 bars (roughly one trading month) provides enough persistence without excessive rigidity
++    smoothed = DECAYLINEAR(weighted_signal, 21)
+ 
+-    # 4. Temporal Smoothing: DECAYLINEAR(60)
+-    # A 60-bar window provides deep temporal smoothing to reduce turnover churn
+-    # This addresses the high turnover penalty noted in the parent metrics
+-    smoothed = DECAYLINEAR(combined_signal, 60)
+-
+-    # 5. Final Cross-Sectional Ranking
+-    # Final ranking for stable beta-neutral book construction
+-    return RANK(smoothed)+    # 4. Rank and ZScore for cross-sectional stability
++    # Ensures the signal is well-behaved for the downstream beta-neutral projection
++    return ZSCORE(RANK(smoothed))

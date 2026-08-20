@@ -211,13 +211,10 @@ class TestBlockMetrics:
         assert m["block_pos_frac"] == pytest.approx(2 / 3)
         assert m["worst_block_mdd"] == pytest.approx(0.30)
 
-    def test_empty_fallback_is_a_rejection(self):
-        from factor_research.pool import block_consistency_gate
+    def test_empty_fallback_is_zero(self):
         from factor_portfolio.stage2_book import block_metrics
         m = block_metrics([])
         assert m == {"block_pos_frac": 0.0, "worst_block_mdd": 0.0}
-        # 0.0 < ALPHA_BLOCK_POS_MIN, so an unsplittable span fails the gate
-        assert block_consistency_gate(m) is False
 
     def test_matches_tz_definition_on_the_same_blocks(self):
         # The two books must mean the same thing by these two names. tz computes
@@ -267,9 +264,3 @@ class TestTopkBookReportsBlocks:
                            sim_start=self.start, sim_stop=self.stop)
         assert len(res.blocks) == 3                  # 140 bars at 60 per window
         assert res.blocks[0]["start"] == self.start
-
-    def test_book_declares_the_capability(self):
-        from factor_portfolio.stage2_book import book_emits_block_metrics
-        assert book_emits_block_metrics("topk") is True
-        assert book_emits_block_metrics("tz") is True
-        assert book_emits_block_metrics("some_future_layer") is False

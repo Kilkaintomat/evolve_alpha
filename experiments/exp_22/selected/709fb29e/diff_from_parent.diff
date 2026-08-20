@@ -1,0 +1,63 @@
+--- parent/ca8c4f17.py
++++ child/709fb29e.py
+@@ -1,32 +1,39 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, IMAX, EMA, ZSCORE, SHIFT
++from helper import RANK, EMA, SLOPE_T, ZSCORE, DECAYLINEAR, CORR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional processing
++    # Extract core data components for calculation
++    c = panel['adj_close'].unstack('secid')
++    v = panel['volume'].unstack('secid').replace(0, 1e-6)
++    ret = panel['ret'].unstack('secid')
+     h = panel['high'].unstack('secid')
+-    c = panel['adj_close'].unstack('secid')
+-    val = panel['value'].unstack('secid').replace(0, 1e-6)
+-    ret = panel['ret'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid').replace(0, np.nan)
+ 
+-    # 1. Slow Trend: 60-day IMAX captures longer term structural price direction
+-    # Using IMAX/60 normalizes the signal to a [0, 1] range for stability
+-    trend = IMAX(h, 60) / 60.0
++    # 1. Trend: Beta-residual style momentum using 30-day slope
++    # SLOPE_T captures the directional trend component effectively
++    price_trend = SLOPE_T(c, 30)
+ 
+-    # 2. Fast Mean Reversion: 5-day return reversal component
+-    # Reversal signals effectively complement momentum-based indicators
+-    reversal = -1.0 * (c / SHIFT(c, 5) - 1.0)
++    # 2. Microstructure: Persistence-based divergence
++    # Use DECAYLINEAR to smooth mean reversion, reducing signal turnover compared to TS_MEAN
++    divergence = (c - vwap) / (c + 1e-9)
++    micro_signal = DECAYLINEAR(divergence, 10)
+ 
+-    # 3. Liquidity/Volume Interplay: Rank-based volume-weighted price impact proxy
+-    # Replaces the noisy raw Amihud ratio with a stable rank-based interaction
+-    vol_impact = RANK(val) * RANK(ret.abs())
+-    
+-    # 4. Construct composite signal using ZSCORE for variance-adjusted weighting
+-    # This allows the model to capture relative strength differences between assets
+-    # Weights are chosen to balance trend, reversal, and liquidity impact
+-    raw_signal = (ZSCORE(trend) * 0.5) + (ZSCORE(reversal) * 0.3) - (ZSCORE(vol_impact) * 0.2)
++    # 3. Conviction: Abnormal volume combined with Price-Volume correlation
++    # CORR tracks institutional buying/selling conviction, improving signal robustness
++    abnormal_v = RANK(v / EMA(v, 60)) * RANK(CORR(v, ret, 20))
+ 
+-    # 5. Temporal Smoothing: Reduced EMA window to 12 bars to increase responsiveness
+-    # A 12-day window balances turnover regularizer costs with the need for low latency
+-    return EMA(raw_signal, 12)+    # 4. Volatility Normalization: Stable 60-day EMA range dampener
++    # Provides a structural risk control mechanism for the signal
++    range_vol = EMA(h / l, 60)
++    vol_dampener = ZSCORE(range_vol)
++
++    # 5. Composite Alpha Construction
++    # Combine trend and high-conviction microstructure; prioritize low-vol regimes
++    raw_signal = (price_trend * abnormal_v) + micro_signal
++    final_signal = raw_signal / (1.0 + vol_dampener)
++
++    # 6. Final Ranking: Cross-sectional ordering for long-only book
++    return RANK(final_signal)

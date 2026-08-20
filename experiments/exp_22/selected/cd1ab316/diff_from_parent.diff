@@ -1,0 +1,64 @@
+--- parent/457cf0db.py
++++ child/cd1ab316.py
+@@ -1,40 +1,34 @@
+ from __future__ import annotations
++import pandas as pd
+ import numpy as np
+-import pandas as pd
+-from helper import RANK, TS_MAX, TS_MIN, TS_CORR, EMA, DECAYLINEAR, SIGNEDPOWER
++from helper import RANK, EMA, SLOPE_T
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking core data for cross-sectional operations
+-    c = panel['close'].unstack('secid')
++    # Use adj_close for return consistency to avoid price gap noise from corporate actions
++    c = panel['adj_close'].unstack('secid')
++    prev_c = c.shift(1)
+     o = panel['open'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     h = panel['high'].unstack('secid')
+-    lo = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    prev_c = c.shift(1)
++    l = panel['low'].unstack('secid')
+     
+-    # Intraday momentum component: 1-day overnight gap relative to yesterday's close
+-    # This captures overnight sentiment drift, a distinct alpha source from channel momentum
+-    gap = (o - prev_c) / prev_c
++    # 1. Momentum: 30-bar trend speed
++    trend = SLOPE_T(c, 30)
+     
+-    # Channel momentum component: normalized position in the 20-day high-low range
+-    # Range scaling (TS_MAX-TS_MIN) provides a normalized position in recent price action
+-    rng = (TS_MAX(h, 20) - TS_MIN(lo, 20)).replace(0.0, np.nan)
+-    pos = (c - TS_MIN(lo, 20)) / rng
++    # 2. Overnight gap to capture microstructure-driven information
++    gap = (o - prev_c) / prev_c.replace(0.0, np.nan)
+     
+-    # Volume pressure: relative abnormal volume with signed power scaling
+-    # SIGNEDPOWER(..., 0.5) dampens extreme volume spikes which often cause erratic signal turnover
+-    vol_norm = v / EMA(v, 60)
+-    v_factor = SIGNEDPOWER(vol_norm, 0.5)
++    # 3. Conviction: Rank of abnormal volume for relative institutional signal
++    v_ema = EMA(v, 60)
++    abnormal_v = RANK(v / v_ema.replace(0.0, np.nan))
+     
+-    # Combine components: correlation of channel position vs abnormal volume, augmented by gap
+-    # Window 10 provides a balance between responsiveness and stability
+-    alpha = -1.0 * TS_CORR(RANK(pos), RANK(v_factor), 10) + RANK(gap)
++    # 4. Microstructure: Decay-weighted Parkinson range proxy for volatility
++    # EMA improves responsiveness to recent regime-specific noise compared to simple mean
++    range_vol = EMA(h / l.replace(0.0, np.nan), 20)
+     
+-    # Smoothing the signal with DECAYLINEAR to lower transaction costs
+-    # This reduces signal turnover while preserving the directional alpha captured above
+-    smoothed_alpha = DECAYLINEAR(alpha, 10)
++    # 5. Composite signal combining trend strength, microstructure conviction, and overnight behavior
++    # Multiply trend by conviction; penalize by decay-weighted volatility to avoid noisy trends
++    raw_signal = (trend * abnormal_v + RANK(gap)) / (RANK(range_vol) + 1e-6)
+     
+-    # Scaling by Parkinson volatility (high-low range volatility) to improve risk-adjusted consistency
+-    # Parkinson range is a more stable volatility estimator for intraday-sensitive strategies
+-    parkinson_vol = (TS_MAX(h, 20) - TS_MIN(lo, 20)) / c
+-    return smoothed_alpha / parkinson_vol.replace(0.0, np.nan)+    # Return ranked signal to maintain stable cross-sectional cross-comparison
++    return RANK(raw_signal)

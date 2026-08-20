@@ -1,0 +1,71 @@
+--- parent/1ede1b1d.py
++++ child/53866803.py
+@@ -1,44 +1,34 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import TS_STD, EMA, RANK, ZSCORE, REGBETA
++from helper import ZSCORE, EMA, TS_MEAN, SIGN, DELTA, TS_MAX, TS_MIN, RANK, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking data components to access secid/time structure
++    # Unstacking input variables for cross-sectional processing
+     c = panel['close'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    lo = panel['low'].unstack('secid')
+-    val = panel['value'].unstack('secid')
+-
+-    # 1. VWAP Spread: Captures short-term price pressure relative to liquidity benchmark
+-    vwap_spread = (vw - c) / (c + 1e-8)
+     
+-    # 2. Amihud liquidity proxy: |ret|/value captures return per unit of ruble turnover,
+-    # which is a robust structural proxy for microstructure price impact.
+-    # Using a rolling mean to keep the liquidity signal stable.
+-    amihud = (ret.abs() / (val + 1e-6)).rolling(20, min_periods=10).mean()
++    # 1. Microstructure signal: Price vs VWAP deviation
++    pressure = c / (vwap + 1e-9) - 1.0
+     
+-    # 3. Alpha construction: Interaction of price pressure and liquidity friction.
+-    # We use vwap_spread as the directional signal, scaled by liquidity cost.
+-    raw_signal = vwap_spread * amihud
+-
+-    # 4. Parkinson-range Volatility scaling: Penalizes volatility using range-based estimators
+-    # to isolate signals that are not just noisy price action.
+-    parkinson_var = (h / lo).apply(lambda x: 0.361 * (x**2)).rolling(20).mean()
+-    vol_scale = (parkinson_var + 1e-9)**0.5
+-    vol_adj_signal = raw_signal / vol_scale
+-
+-    # 5. Beta-neutralization: Remove market beta to isolate idiosyncratic alpha.
+-    # Using a 60-day window to maintain responsiveness to changing market risks.
+-    beta = REGBETA(ret, mkt, 60)
+-    resid_signal = vol_adj_signal - (beta.shift(1) * mkt)
+-
+-    # 6. Smoothing: Increase EMA window to 50 to dampen excessive turnover
+-    # and improve the rank_icir by reducing the turnover regularizer penalty.
+-    smoothed = EMA(resid_signal, 50)
+-
+-    # 7. Final cross-sectional normalization: Ensure books are balanced using ZSCORE.
+-    return ZSCORE(smoothed)+    # 2. Volatility regime: Filter signal intensity based on ZSCORE of volatility
++    # This protects against high-volatility regimes where signal-to-noise is low
++    vol_30 = TS_STD(c.pct_change(), 30)
++    vol_regime = 1.0 / (1.0 + ZSCORE(vol_30))
++    
++    # 3. Liquidity/Conviction: Relative volume compared to 30-bar mean
++    adv30 = TS_MEAN(vol, 30)
++    conviction = (vol / (adv30 + 1e-9))
++    
++    # 4. Alpha synthesis: Rank-based interaction ensures cross-sectional robustness
++    # We combine pressure, conviction, and volatility regime, then smooth
++    raw_alpha = RANK(pressure) * RANK(conviction) * vol_regime
++    smoothed_alpha = EMA(raw_alpha, 30)
++    
++    # 5. Tail-risk management: ZSCORE of the final alpha to ensure stability
++    # Final cross-sectional normalization provides a balanced long-only book
++    return ZSCORE(smoothed_alpha)

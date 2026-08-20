@@ -1,0 +1,40 @@
+{
+  "id": "ccd713a0",
+  "chain_to_seed": [
+    {
+      "id": "ccd713a0",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sumd10",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.8602614225643713
+    }
+  ],
+  "parents": [],
+  "children": [
+    "9ebe99a9",
+    "9e3cc919",
+    "4fedb73c",
+    "e0f4ea4f",
+    "f2716e35",
+    "f8476ca3",
+    "6270c75a",
+    "ab29d0de",
+    "991130c4",
+    "129de934",
+    "5fec8d1f",
+    "56c81c94",
+    "5d7d221c",
+    "6ad2a748",
+    "ea639464",
+    "612e4324",
+    "1c84dff4",
+    "f4b7be0d",
+    "9f790892",
+    "f38ac39e",
+    "bf922a26",
+    "94dd670d"
+  ],
+  "roles": {}
+}

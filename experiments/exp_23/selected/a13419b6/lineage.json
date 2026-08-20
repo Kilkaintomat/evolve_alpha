@@ -1,0 +1,29 @@
+{
+  "id": "a13419b6",
+  "chain_to_seed": [
+    {
+      "id": "a13419b6",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_177",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.7209155648349269
+    }
+  ],
+  "parents": [],
+  "children": [
+    "5d4fb9b6",
+    "0e7df01c",
+    "6fcc8944",
+    "1550b035",
+    "e7dc19e4",
+    "324bbb2e",
+    "d147b395",
+    "a58dee1f",
+    "f6a83c27",
+    "e72756de",
+    "0d14922e"
+  ],
+  "roles": {}
+}

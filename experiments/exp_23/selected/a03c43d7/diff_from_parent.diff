@@ -1,0 +1,78 @@
+--- parent/cd11ea1a.py
++++ child/a03c43d7.py
+@@ -1,46 +1,49 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE
++from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA, TS_MEAN, SIGNEDPOWER, TS_CORR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack base data for cross-sectional processing
+     close = panel['close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    brent = panel['brent'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    mkt_vol = vol.mean(axis=1)
+ 
+-    # 1. Macro Regime Adjustment: Scaled inverse volatility from oil and currency
+-    fx_vol = (usdrub / usdrub.shift(1) - 1.0).rolling(60).std()
+-    oil_vol = (brent / brent.shift(1) - 1.0).rolling(60).std()
+-    regime_adj = 1.0 / (fx_vol + oil_vol + 1e-4)
++    # 1. Overnight Gap Alpha: Distinguish overnight info vs liquidity noise
++    overnight_ret = (open_p / (close.shift(1) + 1e-9)) - 1.0
++    intraday_ret = (close / (open_p + 1e-9)) - 1.0
++    rel_ovn_vol = vol.div(vol.rolling(20).mean() + 1e-9)
++    gap_alpha = ZSCORE((overnight_ret - intraday_ret) * rel_ovn_vol)
+ 
+-    # 2. Refined Microstructure: Volume-weighted VWAP divergence
+-    # Scaling by relative turnover improves signal robustness compared to raw RANK(val)
+-    vwap_div = (close / (vwap + 1e-6)) - 1.0
+-    rel_val = val / (val.rolling(60).median() + 1e-3)
+-    vwap_signal = vwap_div * rel_val
+-
+-    # 3. Residual Momentum: Idiosyncratic component with moderate 120-day decay
+-    # 120 days reduces staleness and improves adaptation to regime shifts
++    # 2. Residual Momentum with Lead-Lag interaction
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    momentum = DECAYLINEAR(resid_ret, 120)
++    momentum = DECAYLINEAR(resid_ret, 60)
++    
++    # Liquidity-beta: correlation of stock turnover to market-wide turnover shocks
++    liq_beta = TS_CORR(vol, mkt_vol, 60)
++    
++    # Combine with power-transformed liquidity-beta for tail amplification
++    momentum = momentum * (1.0 + 0.3 * SIGNEDPOWER(RANK(liq_beta), 2.0))
+ 
+-    # 4. Volatility Normalization: Parkinson range volatility penalty
+-    # Penalize alpha in names with high range-based variance for cross-sectional stability
+-    parkinson = (np.log(np.maximum(high / (low + 1e-8), 1.0001))**2)
+-    vol_adj = 1.0 / (parkinson.rolling(60).mean() + 1e-6)
++    # 3. Microstructure: Reduced window spread proxy for faster signal reactivity
++    spread_proxy = EMA(np.log(np.maximum(high / (low + 1e-9), 1.0001)), 5)
++    abnormal_turnover = RANK(val / TS_MEAN(val, 252))
+ 
+-    # 5. Composite Alpha Construction
+-    # Combine momentum with microstructure correction, modulated by macro/vol regimes
+-    raw_signal = (momentum - 0.2 * vwap_signal) * regime_adj * vol_adj
++    # 4. Consolidated Regime Modulator: Volatility gate
++    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
++    vol_gate = 1.0 / (1.0 + DECAYLINEAR(parkinson, 60))
+ 
+-    # 6. Final cross-sectional normalization consistent with book constraints
+-    # RANK ensures we focus on the relative strength of the signal
+-    return RANK(raw_signal)+    # 5. Combined Signal Construction
++    # Use 0.4 momentum, 0.3 gap, 0.3 turnover, and negative spread penalty
++    raw_signal = (RANK(momentum) * 0.4) - (0.2 * RANK(spread_proxy)) + (0.3 * gap_alpha) + (0.3 * abnormal_turnover)
++
++    # 6. Adaptive smoothing: Shortened 5-bar EMA for improved responsiveness
++    # Ranking ensures signal stability across cross-section
++    return RANK(EMA(raw_signal * vol_gate, 5))

@@ -1,0 +1,72 @@
+--- parent/0dadda3e.py
++++ child/93ede137.py
+@@ -1,42 +1,39 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_MEAN, DECAYLINEAR, TS_STD
++from helper import RANK, EMA, TS_STD, RSQUARE_T, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for cross-sectional processing.
++    # Unstacking primitives for vector processing across the security universe
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    vol = panel['value'].unstack('secid').replace(0, 1e-9)
++    v = panel['value'].unstack('secid')
++    r = panel['ret'].unstack('secid')
+ 
+-    # 1. Microstructure: Volume-scaled Price-VWAP deviation for liquidity pressure.
+-    dev = (c - vwap) / (vwap + 1e-9)
+-    liquidity_dev = dev * turnover
++    # 1. Microstructure: Corwin-Schultz proxy for liquidity friction.
++    # Using high/low ratios to penalize illiquid names that survive turnover screens.
++    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    cs_spread = RANK(EMA(hl_ratio, 20))
+ 
+-    # 2. Information diffusion: Overnight gap component scaled by volatility.
+-    gap = (o / c.shift(1).replace(0, 1e-9)) - 1.0
+-    gap_signal = gap / (TS_STD(ret, 20) + 1e-9)
+-
+-    # 3. Macro-trend component: 20-bar ROC to capture persistent price trends.
+-    # This balances the short-term reversal mechanism.
+-    trend = (c / c.shift(20).replace(0, 1e-9)) - 1.0
+-
+-    # 4. Parkinson Volatility: Robust intraday risk estimate.
+-    parkinson = (np.log(h / l.replace(0, 1e-9)) ** 2) / (4.0 * np.log(2.0))
+-    vol_dampener = EMA(parkinson, 40)
+-
++    # 2. Trend Quality: R-squared of price trend over 30 days.
++    # Captures trend consistency rather than just raw return.
++    linearity = RSQUARE_T(c, 30)
++    
++    # 3. Abnormal Volume: Relative turnover ratio (60d window).
++    # Identifies liquidity flow pressure as an alpha signal.
++    turnover_ratio = v / (TS_MEAN(v, 60).replace(0, 1e-9))
++    vol_weight = RANK(turnover_ratio)
++    
++    # 4. Volatility-Normalization: Rank-based scaling to avoid extreme values.
++    # Replaces raw division by TS_STD to be robust against market shocks.
++    vol_norm = RANK(TS_STD(r, 20))
++    
+     # 5. Composite signal construction.
+-    # Using weighted signals to capture both mean reversion (liquidity_dev) and momentum (trend).
+-    raw_signal = (0.3 * (-liquidity_dev) + 0.3 * gap_signal + 0.4 * trend) / (vol_dampener + 1e-9)
+-
+-    # 6. Smoothing: Apply DECAYLINEAR (25-day window) to improve signal stability.
+-    # A longer 25-day window specifically targets the high turnover penalty.
+-    smoothed_signal = DECAYLINEAR(raw_signal, 25)
+-
+-    # 7. Final Ranking: Cross-sectional normalization for the long-only book.
+-    return RANK(smoothed_signal)+    # Combining trend linearity, volume confirmation, and microstructure liquidity penalty.
++    # We subtract cs_spread to avoid illiquid assets.
++    raw_signal = (linearity * vol_weight) / (vol_norm + 1e-9) - 0.5 * cs_spread
++    
++    # 6. Final cross-sectional ranking.
++    # Final ranking serves as the input to the long-only book simulation.
++    return RANK(raw_signal)

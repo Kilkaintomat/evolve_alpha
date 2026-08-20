@@ -1,0 +1,61 @@
+--- parent/15b7dd49.py
++++ child/7d4f9eaa.py
+@@ -1,31 +1,39 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, TS_MEAN, TS_STD
++from helper import ZSCORE, RANK, TS_MEAN, TS_STD, SHIFT, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for cross-sectional operations
++    # Unstacking primitives
+     close = panel['close'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    value = panel['value'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    prev_close = SHIFT(close, 1)
++    vwap = panel['vwap'].unstack('secid')
++    vol = panel['turnover'].unstack('secid')
+     
+-    # 1. Amihud Illiquidity Proxy: captures price impact per unit of ruble turnover
+-    # A higher value indicates lower liquidity and potentially higher risk premia
+-    amihud = np.abs(ret) / (value + 1e-9)
++    # 1. Microstructure: Price-to-VWAP divergence (mean-reversion pressure)
++    pressure = (close / vwap) - 1.0
+     
+-    # 2. Smooth the illiquidity metric over 20 days to filter out idiosyncratic spikes
+-    # Rolling mean provides a stable baseline for liquidity-risk assessment
+-    smooth_amihud = TS_MEAN(amihud, 20)
++    # 2. Intraday Gap: Capture overnight information asymmetry
++    gap = (open_p / prev_close) - 1.0
+     
+-    # 3. Incorporate price relative to 20-day mean to capture mean-reversion
+-    # This balances liquidity risk with short-term price exhaustion signals
+-    price_dev = (close / TS_MEAN(close, 20)) - 1.0
++    # 3. Volume Exhaustion: High relative volume as a contrarian signal
++    # Inverting the ratio (mean/curr) to identify exhaustion versus trend-following
++    avg_vol = TS_MEAN(vol, 60)
++    volume_exhaustion = (avg_vol / (vol + 1e-9))
+     
+-    # 4. Construct composite signal: liquidity-risk adjusted price momentum
+-    # We subtract normalized illiquidity from the trend to favor liquid, trending names
+-    # and filter out illiquid stocks that may be prone to excessive slippage costs
+-    raw_signal = price_dev - ZSCORE(smooth_amihud)
++    # 4. Volatility Penalty: Avoid high-vol lottery stocks that increase drawdown
++    # Dividing by rolling std dev to favor stable execution profiles
++    vol_penalty = TS_STD(close, 20) / close
+     
+-    # 5. Final RANK cross-sectional transformation for a clean, stable book
+-    # ZSCORE normalization is applied beforehand to maintain cross-sectional dispersion
+-    return RANK(ZSCORE(raw_signal))+    # 5. Composite Signal integration
++    # Combining pressure and gap, adjusted for volume exhaustion and vol-stability
++    raw_signal = (pressure + gap) * volume_exhaustion / (vol_penalty + 1e-9)
++    
++    # 6. Apply EMA smoothing to reduce churn and signal noise
++    # 10-bar EMA provides a target for turnover regulation (~10x)
++    smoothed_signal = EMA(raw_signal, 10)
++    
++    # Final cross-sectional ranking
++    # Return the ranked signal to be used as a long-only Alpha factor
++    return RANK(ZSCORE(smoothed_signal))

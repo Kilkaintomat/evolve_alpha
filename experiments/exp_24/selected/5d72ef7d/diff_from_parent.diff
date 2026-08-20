@@ -1,0 +1,72 @@
+--- parent/d005baa9.py
++++ child/5d72ef7d.py
+@@ -1,38 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import SHIFT, EMA, REGBETA, TS_STD, SIGNEDPOWER
++from helper import RANK, ZSCORE, DECAYLINEAR, TS_STD, EMA, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack dataframes for cross-sectional operations
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
++    # Unstacking core data for cross-sectional processing
++    close = panel['close'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid') # Contextual FX trend
+ 
+-    # 1. Capture Price Pressure: VWAP deviation plus overnight gap
+-    # VWAP relative to close identifies liquidity-driven intraday pressure
+-    pressure = (vwap / (c + 1e-9)) - 1.0
+-    gap = (c / (SHIFT(o, 1) + 1e-9)) - 1.0
+-    raw_signal = pressure + 0.5 * gap
++    # 1. Abnormal Volume: Target liquidity-driven reversals instead of raw Amihud
++    # Dividing by rolling mean captures volume intensity relative to recent behavior
++    vol_ma = vol.rolling(60).mean() + 1e-9
++    abn_vol = vol / vol_ma
++    reversal_sig = -1.0 * abn_vol * np.sign(ret)
+ 
+-    # 2. Beta Neutralization: Isolate idiosyncratic skill
+-    # Removing beta ensures the factor does not proxy for market direction
+-    beta = REGBETA(ret, mkt_ret, 252)
+-    alpha_signal = raw_signal - (beta.shift(1) * mkt_ret)
++    # 2. Macro Filter: USDRUB trend as a regime switch for signal scaling
++    # Captures non-momentum risk premia (FX sensitivity)
++    fx_trend = (usdrub / usdrub.shift(20)) - 1.0
++    regime_scalar = 1.0 + fx_trend
+ 
+-    # 3. Volatility and Volume Normalization
+-    # Divide by trailing volatility to penalize high-drawdown phases (Policy Bias)
+-    # Normalization by rolling volume dampens signals in illiquid names
+-    vol_adj = alpha_signal / (TS_STD(ret, 20) + 1e-9)
+-    norm_signal = vol_adj / (v.rolling(60).mean() + 1e-9)
++    # 3. Microstructure Noise: 10-day Parkinson range vol scaling
++    # Using a shorter 10-day window to react to vol-regime shifts faster
++    parkinson_vol = ((np.log(h / (l + 1e-9)) ** 2).rolling(10).mean()) ** 0.5 + 1e-9
+ 
+-    # 4. Non-linear transform to diversify against linear style clones
+-    # SIGNEDPOWER targets non-linear microstructure anomalies (Style Diversification)
+-    transformed = SIGNEDPOWER(norm_signal, 1.5)
++    # 4. Composite Alpha: Combining volume-reversal with macro-regime scaling
++    # ZSCORE standardizes cross-section before applying regime-dependent tilt
++    raw_alpha = ZSCORE(reversal_sig) * regime_scalar
++    
++    # 5. Volatility Scaling and Smoothing
++    # Dampen noise at the cross-sectional level using Parkinson vol to improve Martin ratio
++    scaled_signal = raw_alpha / parkinson_vol
++    
++    # 6. Final Smoothing: DECAYLINEAR to balance turnover and signal decay
++    # Reducing window to 10 bars to improve sensitivity and avoid the 0.99 autocorr trap
++    smoothed_signal = DECAYLINEAR(scaled_signal, 10)
+ 
+-    # 5. Smoothing: EMA ensures rank autocorrelation exceeds 0.9 to curb turnover
+-    # Increased span to 80 days to reduce annual turnover and regularizer penalty
+-    return EMA(transformed, 80)+    # Final cross-sectional ranking ensures liquidity-weighted exposure
++    return RANK(smoothed_signal)

@@ -1,0 +1,17 @@
+{
+  "id": "be4bb208",
+  "chain_to_seed": [
+    {
+      "id": "be4bb208",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_resi10",
+      "mutation": null,
+      "roles": {},
+      "fitness": -10.560325283446073
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

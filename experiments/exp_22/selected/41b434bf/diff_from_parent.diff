@@ -1,0 +1,80 @@
+--- parent/487ad80f.py
++++ child/41b434bf.py
+@@ -1,45 +1,50 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, TS_STD, ZSCORE, TS_MEAN
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX, DECAYLINEAR, SIGNEDPOWER, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional operations; using past-only data constraints
++    # Unstacking primitives for vector processing
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
++    vol = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    val = panel['value'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+ 
+-    # 1. Macro-contextual signal: USDRUB momentum to adjust for exogenous shocks
+-    # Captured as a rank-normalized trend filter to avoid regime-dependent noise
+-    usdrub_trend = RANK(usdrub / usdrub.shift(20) - 1.0)
++    # Calculate beta-residual returns
++    beta = REGBETA(ret, mkt_ret, 120).shift(1)
++    res_ret = ret - beta * mkt_ret
+ 
+-    # 2. Overnight gap signal: captures sentiment using volume-conviction scaling
+-    prev_c = c.shift(1)
+-    gap = (o / prev_c) - 1.0
+-    # Use ADV (median turnover) for safer scaling against trending liquidity
+-    rel_vol = val / TS_MEAN(val, 60).replace(0.0, np.nan)
+-    overnight_gap = RANK(gap) * RANK(rel_vol)
++    # 1. Microstructure: Corwin-Schultz proxy
++    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    cs_spread = RANK(EMA(hl_ratio, 20))
+ 
+-    # 3. Corwin-Schultz spread proxy: microstructure signal to capture liquidity risk
+-    hl_ratio = (np.log(h / l)**2) / (4.0 * np.log(2.0))
+-    micro_spread = RANK(hl_ratio)
++    # 2. Dynamic Volatility Scaling
++    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    vol_term = EMA(park, 20) / (EMA(park, 120) + 1e-9)
+ 
+-    # 4. Momentum trend signal: 20-day trend as a more stable anchor
+-    # Replacing 5-day squared return with 20-day sum to avoid overweighting noise
+-    trend_signal = RANK(ret.rolling(20).sum())
++    # 3. Dual-Horizon Momentum
++    # Combining 60d short-term persistence with 180d long-term trend for robustness
++    short_trend = RANK(EMA(res_ret, 60) / (TS_STD(res_ret, 60) + 1e-9))
++    long_trend = RANK(EMA(res_ret, 180) / (TS_STD(res_ret, 180) + 1e-9))
++    trend = 0.6 * short_trend + 0.4 * long_trend
+ 
+-    # 5. Composite signal generation: additive combination
+-    # Macro-conditioned by the USDRUB trend to improve cross-regime consistency
+-    raw_signal = (trend_signal + overnight_gap - micro_spread) * usdrub_trend
++    # 4. Amihud Liquidity-Divergence
++    amihud = (res_ret.abs() / vol.replace(0, 1e-9))
++    amihud_diverg = RANK(SIGNEDPOWER(amihud - TS_MEAN(amihud, 20), 0.5))
+ 
+-    # 6. Regime-aware scaling: 60-day volatility normalization
+-    hist_vol = TS_STD(ret, 60).replace(0.0, np.nan)
+-    vol_adjusted = raw_signal / (hist_vol + 1e-9)
++    # 5. Vol-of-Vol constraint replacing noisy regime filter
++    # Captures instability in volatility to dampen signals during stress
++    vol_of_vol = RANK(TS_STD(park, 20))
+ 
+-    # 7. Final smoothing: 20-bar decay to reduce annual turnover and sharpen RankIC persistent signal
+-    norm_signal = ZSCORE(vol_adjusted).clip(-3, 3)
+-    return RANK(DECAYLINEAR(norm_signal, 20))+    # 6. Lottery-Effect Penalty
++    lottery = RANK(TS_MAX(res_ret, 60) / (TS_STD(res_ret, 60) + 1e-9))
++
++    # 7. Composite Signal
++    raw_signal = (0.3 * trend - 0.15 * cs_spread - 0.15 * amihud_diverg - 0.2 * vol_of_vol - 0.2 * lottery)
++    scaled_signal = raw_signal / (vol_term.pow(0.5) + 1e-9)
++
++    # 8. Smoothing: Extended 32d decay to reduce annual turnover and improve signal recency consistency
++    return RANK(DECAYLINEAR(scaled_signal, 32))

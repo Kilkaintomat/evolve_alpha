@@ -1,0 +1,17 @@
+{
+  "id": "8dc7fb67",
+  "chain_to_seed": [
+    {
+      "id": "8dc7fb67",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_096",
+      "mutation": null,
+      "roles": {},
+      "fitness": 1.366326966958142
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

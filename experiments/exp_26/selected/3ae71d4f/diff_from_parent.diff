@@ -1,0 +1,76 @@
+--- parent/b46e361e.py
++++ child/3ae71d4f.py
+@@ -1,45 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, EMA, DECAYLINEAR, TS_MEAN
++from helper import RANK, ZSCORE, DECAYLINEAR, TS_SUM
++
++def get_parkinson_vol(high, low, window=252):
++    # Calculate range-based volatility over a 252-day regime window for stable risk gating
++    log_range = (np.log(high) - np.log(low)) ** 2
++    return np.sqrt(TS_SUM(log_range, window) / (4.0 * np.log(2.0) * window)) + 1e-9
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core market primitives for cross-sectional calculation
++    # Unstack primitives for cross-sectional processing
++    ret = panel['ret'].unstack('secid')
+     close = panel['close'].unstack('secid')
+-    open_p = panel['open'].unstack('secid')
+-    close_prev = close.shift(1)
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     vol = panel['volume'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
+     turnover = panel['turnover'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Trend Momentum: Extended to 252-day decay to maximize persistence and lower churn
+-    vol_conviction = EMA(vol, 252) / (TS_MEAN(vol, 252) + 1e-9)
+-    trend = DECAYLINEAR(ret * vol_conviction, 252)
++    # 1. Institutional Trend: 252-day decay stabilizes momentum with volume conviction
++    # Using volume-weighted returns improves signal quality in liquid names
++    weighted_ret = ret * vol
++    trend = DECAYLINEAR(weighted_ret, 252) / (DECAYLINEAR(vol, 252) + 1e-9)
+ 
+-    # 2. Decomposition: Overnight gap vs Intraday performance to capture sentiment
+-    # Isolates price action outside of active trading hours for alpha discovery
+-    gap_signal = ZSCORE((open_p / close_prev - 1.0) - (close / open_p - 1.0))
++    # 2. Microstructure Pressure: Close-to-VWAP divergence (60d decay)
++    # Captures intraday mean reversion while filtering noise with longer decay
++    pressure = DECAYLINEAR((close / (vwap + 1e-9)) - 1.0, 60)
+ 
+-    # 3. Volatility and Liquidity Dampener
+-    parkinson = (np.log(high) - np.log(low)).pow(2).rolling(60).mean().pow(0.5)
+-    liq_ratio = turnover / (TS_MEAN(turnover, 252) + 1e-9)
+-    vol_liq_gate = 1.0 / (1.0 + RANK(parkinson) + (1.0 / (liq_ratio + 1e-9)))
++    # 3. Dynamic Liquidity Normalization: Scales by turnover ratio to favor institutional depth
++    liq_regime = turnover / (DECAYLINEAR(turnover, 252) + 1e-9)
+ 
+-    # 4. Macro-Regime Conditioning: Dampen during FX volatility
+-    usd_trend = (usdrub / usdrub.shift(60)) - 1.0
+-    macro_gate = 1.0 - RANK(usd_trend.abs().rolling(60).std())
++    # 4. Parkinson Risk Gate: Normalizes volatility context to prevent signal dilution during regimes
++    asset_risk = get_parkinson_vol(h, l, 252)
++    risk_gate = 1.0 / (1.0 + RANK(asset_risk))
+ 
+-    # 5. Microstructure Filter: Close-to-VWAP divergence proxy
+-    micro_reversion = (close / (vwap + 1e-9)) - 1.0
++    # 5. Signal Synthesis: Combine trend and reversion components with risk/liquidity scaling
++    # ZSCORE ensures robust cross-sectional mixing before final ranking
++    raw_signal = (0.6 * ZSCORE(trend) - 0.4 * ZSCORE(pressure)) * risk_gate * liq_regime
+ 
+-    # 6. Signal Synthesis: Combine trend, gap, and microstructure factors
+-    # ZSCORE ensures robust cross-sectional balancing before scaling by gates
+-    raw_signal = (0.5 * ZSCORE(trend) + 0.3 * gap_signal - 0.2 * ZSCORE(micro_reversion)) * vol_liq_gate * macro_gate
+-
+-    # 7. Final Ranking for Beta-Neutral book execution
+-    # Ensures a neutral cross-sectional distribution for the orthogonal projection
++    # 6. Final Ranking: Enforces uniformity for beta-neutral projection
++    # Ensures that the cross-section is centered, facilitating the orthogonal projection B2
+     return RANK(raw_signal)

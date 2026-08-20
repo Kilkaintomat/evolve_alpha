@@ -1,0 +1,57 @@
+--- parent/775da7c4.py
++++ child/8a2b5977.py
+@@ -1,30 +1,33 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, ZSCORE
++from helper import RANK, TS_STD, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking data for efficient cross-sectional calculation
++    # Unstacking liquid data for cross-sectional operations
+     c = panel['close'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    lo = panel['low'].unstack('secid')
+     v = panel['volume'].unstack('secid')
+-    
+-    # Calculate relative intra-day price position: where the close sits in the high-low range
+-    # Using 1e-6 epsilon to prevent division by zero in flat ranges
+-    range_val = (c - lo) / (h - lo + 1e-6)
+-    
+-    # Incorporate relative volume (volume / rolling mean of volume) as a proxy for liquidity bias
+-    # Using a 20-bar window for liquidity normalization
++    ret = c.pct_change(fill_method=None)
++
++    # Calculate liquidity-adjusted volatility regime
++    # Using rolling standard deviation of returns as a proxy for volatility
++    # min_periods=10 ensures we start generating signals only after sufficient data
++    vol_regime = TS_STD(ret, 20)
++
++    # Calculate relative volume ratio to identify abnormal liquidity activity
++    # Abnormal volume often precedes regime shifts or trend reversals
+     vol_ratio = v / v.rolling(20, min_periods=10).mean()
+-    
+-    # Combine price range with volume pressure to capture liquidity-informed price trends
+-    combined = range_val * vol_ratio
+-    
+-    # Apply DECAYLINEAR smoothing (60 days) to lower turnover and improve autocorrelation
+-    # This reduces signal noise and enhances persistence
+-    smoothed = DECAYLINEAR(combined, 60)
+-    
+-    # Apply cross-sectional ZSCORE to ensure factors are comparable across the cross-section
+-    # This centers the factor and improves robustness to market-wide shifts
+-    return ZSCORE(smoothed)+
++    # Construct a liquidity-conditioned signal
++    # We bias the signal by volume to highlight high-conviction trends,
++    # and utilize the volatility regime to de-weight high-risk, unstable periods
++    # Adding 1e-6 epsilon to prevent division issues
++    signal = vol_ratio / (vol_regime + 1e-6)
++
++    # Apply DECAYLINEAR smoothing to enhance signal persistence and reduce turnover
++    # 60-day window chosen to balance information horizon with noise reduction
++    smoothed = DECAYLINEAR(signal, 60)
++
++    # Final ranking across the cross-section to ensure stationarity
++    # This creates a robust signal suitable for long-only book ranking
++    return RANK(smoothed)

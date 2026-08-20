@@ -1,0 +1,17 @@
+{
+  "id": "fbb051f1",
+  "chain_to_seed": [
+    {
+      "id": "fbb051f1",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_vsump20",
+      "mutation": null,
+      "roles": {},
+      "fitness": -5.147697458811375
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

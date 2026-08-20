@@ -1,0 +1,73 @@
+--- parent/a0fe1db4.py
++++ child/e8faac12.py
+@@ -1,33 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import TS_SUM, SHIFT, EMA, ZSCORE, TS_CORR, REGBETA
+-from seed_pools.ops import GREATER
++from helper import RANK, ZSCORE, EMA, TS_MEAN, SIGNEDPOWER, TS_SUM, SHIFT
++
++def get_parkinson_vol(high, low, window=22):
++    # Calculate Parkinson volatility to estimate intraday range-based risk
++    log_range = (np.log(high) - np.log(low)) ** 2
++    return np.sqrt(TS_SUM(log_range, window) / (4.0 * np.log(2.0) * window)) + 1e-9
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core datasets for wide vectorized operations
+-    v = panel['volume'].unstack('secid')
+-    adj_close = panel['adj_close'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    brent = panel['brent'].unstack('secid')
++    # Unpack core market primitives
++    close = panel['close'].unstack('secid')
++    close_lag = SHIFT(close, 1)
++    open_px = panel['open'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++
++    # 1. Overnight Gap: Information diffusion proxy
++    gap = (open_px / (close_lag + 1e-9)) - 1.0
+     
+-    # 1. Volume RSI Component (short-term conviction proxy)
+-    # Captures imbalance in trading volume intensity over 20 bars
+-    dv = v - SHIFT(v, 1)
+-    vol_rsi = (TS_SUM(GREATER(dv, 0.0), 20) - TS_SUM(GREATER(-dv, 0.0), 20)) / (TS_SUM(dv.abs(), 20) + 1e-12)
++    # 2. VWAP Pressure: Intraday mean reversion signal
++    pressure = (close / (vwap + 1e-9)) - 1.0
+     
+-    # 2. Price-Volume Trend (long-term microstructure conviction)
+-    # Measures alignment between price performance and trading activity
+-    pv_corr = TS_CORR(ret, v, 60)
++    # 3. Multi-scale Liquidity Normalization
++    # Blend short-term (10) and medium-term (60) liquidity to capture regime shifts
++    liq_short = vol / (TS_MEAN(vol, 10) + 1e-9)
++    liq_long = vol / (TS_MEAN(vol, 60) + 1e-9)
++    liq_norm = (liq_short + liq_long) / 2.0
++
++    # 4. Parkinson Volatility Dampener
++    # Use 22-day window to remain responsive to recent regime shifts
++    p_vol = get_parkinson_vol(high, low, 22)
++    vol_dampener = 1.0 / (p_vol + 1e-9)
++
++    # 5. Non-linear Composite Signal Synthesis
++    # Use SIGNEDPOWER to amplify tail conviction and reduce noise in low-vol regimes
++    raw_signal = SIGNEDPOWER(gap * 0.6 + pressure * 0.4, 0.5) * liq_norm * vol_dampener
+     
+-    # 3. Macro-Beta Residualization (structural anchor)
+-    # Removes Brent-beta sensitivity to focus on idiosyncratic market-agnostic skill
+-    beta_brent = REGBETA(ret, brent.pct_change(1), 60)
+-    residual_alpha = (vol_rsi + pv_corr) - (beta_brent.shift(1) * brent.pct_change(1))
+-    
+-    # 4. Smoothing to enforce lower turnover and higher rank autocorrelation
+-    # EMA 60 stabilizes the signal significantly, reducing the turnover regularizer
+-    smoothed_alpha = EMA(residual_alpha, 60)
+-    
+-    # 5. Cross-sectional normalization for portfolio consistency
+-    return ZSCORE(smoothed_alpha)+    # 6. Adaptive Smoothing: 20-day EMA to balance responsiveness and signal turnover
++    smoothed = EMA(raw_signal, 20)
++
++    # Return RANK to enforce cross-sectional stationarity
++    return RANK(smoothed)

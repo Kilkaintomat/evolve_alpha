@@ -10,7 +10,10 @@ from typing import Iterable
 
 import numpy as np
 
-ANNUAL_DAYS = 252
+from foundation.annualization import ANNUAL_BARS
+
+# «Дней» = баров рабочего горизонта: 252 в дневном контуре, ALPHA_ANNUAL_BARS в часовом.
+ANNUAL_DAYS = int(ANNUAL_BARS)
 DEFAULT_COMMISSION_BPS = 3.0
 
 

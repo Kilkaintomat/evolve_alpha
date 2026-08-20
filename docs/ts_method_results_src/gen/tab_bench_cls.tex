@@ -1,0 +1,19 @@
+\begin{table}[H]\centering\small
+\caption{Тернарная классификация как таковая (окно 504): медианные по акциям балансная точность (bal.acc) и мультиклассовый MCC прогноза $s$ против истинного класса по $\theta$ окна. MCC около нуля: прогноз не несёт информации о классе. Бэктест: сетка модель$\times$окно, per-stock режим A; признаки: сиды v1 (top-100 $|$RankICIR$|$); 3~б.п.\ за ногу, T+1; окно 504; срезы в строках.}
+\label{tab:bench-cls}
+\begin{tabular}{lrrrr}
+\toprule
+Модель & \multicolumn{2}{c}{VAL} & \multicolumn{2}{c}{TEST} \\
+ & bal.acc & MCC & bal.acc & MCC \\
+\midrule
+LightGBM & 0.334 & 0.002 & 0.332 & -0.005 \\
+XGBoost & 0.334 & -0.001 & 0.332 & -0.006 \\
+CatBoost & 0.330 & -0.006 & 0.333 & 0.001 \\
+Random Forest & 0.332 & 0.002 & 0.341 & 0.005 \\
+LogReg & 0.322 & -0.019 & 0.333 & 0.002 \\
+LSTM & 0.319 & -0.023 & 0.332 & -0.004 \\
+GRU & 0.336 & 0.008 & 0.339 & 0.009 \\
+ALSTM & 0.333 & -0.006 & 0.337 & 0.004 \\
+\bottomrule
+\end{tabular}
+\end{table}

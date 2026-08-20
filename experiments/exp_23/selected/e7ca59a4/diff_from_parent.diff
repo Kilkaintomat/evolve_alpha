@@ -1,0 +1,67 @@
+--- parent/44bc2643.py
++++ child/e7ca59a4.py
+@@ -4,45 +4,36 @@
+ from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack base data for cross-sectional processing
++    # Extract panel data for calculations
+     close = panel['close'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
++    brent = panel['brent'].unstack('secid')
+ 
+-    # 1. Microstructure: VWAP divergence to capture institutional drift
+-    vwap_divergence = (close / (vwap + 1e-6)) - 1.0
+-    
+-    # 2. Path-Quality: Parkinson range volatility log-squared range
+-    # Accelerated to 20-bar mean to capture rapid regime shifts in volatility
+-    parkinson = (np.log(np.maximum(high / (low + 1e-8), 1.0001))**2)
+-    vol_proxy = RANK(parkinson.rolling(20).mean())
+-    
+-    # 3. Residual Momentum: Use EMA to balance responsiveness and persistence
++    # 1. Residual Momentum (120-day): Persistent trend following to reduce churn
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+     momentum = EMA(resid_ret, 120)
+ 
+-    # 4. Macro-Regime Filter: Adjust for FX volatility
+-    # Normalizes across macro regimes to dampen signal noise during instability
+-    fx_vol = (usdrub / usdrub.shift(1) - 1.0).rolling(60).std()
+-    regime_adj = 1.0 / (fx_vol + 1e-6)
++    # 2. Liquidity-Adjusted Price Pressure (LAPP): Capture institutional flow decay
++    # Divergence from VWAP is normalized by 60-day turnover to dampen noisy price action
++    price_pressure = (close / (vwap + 1e-6)) - 1.0
++    lapp = price_pressure * RANK(val.rolling(60).mean())
+ 
+-    # 5. Amihud-style illiquidity measure
+-    # Captures microstructure frictions; replaces redundant volume ranks
+-    amihud = ret.abs() / (val + 1e-6)
+-    liq_adj = RANK(-amihud.rolling(20).median())
++    # 3. Macro-Regime Filter: Dual-source shocks (FX + Brent) for stability
++    # Capture sensitivity to both domestic currency and commodity cycles
++    fx_ret = (usdrub / usdrub.shift(1)) - 1.0
++    brent_ret = (brent / brent.shift(1)) - 1.0
++    combined_vol = (fx_ret**2 + brent_ret**2).rolling(60).mean().pow(0.5)
++    regime_adj = 1.0 / (combined_vol + 1e-6)
+ 
+-    # 6. Integrate signal components
+-    # Composite logic: Momentum + VWAP mean-reversion, scaled by liquidity and macro stability
+-    raw_signal = (momentum - 0.2 * vwap_divergence) * regime_adj
+-    
+-    # 7. Apply liquidity filter and volatility normalization
+-    scaled_signal = (raw_signal * liq_adj) / (vol_proxy + 1e-6)
+-    
+-    # 8. Final cross-sectional normalization for a stable ranking
+-    return ZSCORE(scaled_signal)+    # 4. Composite Signal: Momentum balance vs Microstructure
++    # Use momentum for trend and lapp for mean-reversion, scaled by macro-regime stability
++    raw_signal = (momentum - 0.4 * lapp) * regime_adj
++
++    # 5. Final Cross-Sectional Ranking
++    # Z-score ensures stability across the cross-section
++    return ZSCORE(raw_signal)

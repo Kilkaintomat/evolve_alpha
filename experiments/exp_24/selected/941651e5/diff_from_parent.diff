@@ -1,0 +1,77 @@
+--- parent/36fa4cd4.py
++++ child/941651e5.py
+@@ -1,45 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, EMA, REGBETA
++from helper import RANK, DECAYLINEAR, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract inputs and unstack to wide format (begin x secid)
++    # Core data unstacking for vectorized operations
+     c = panel['adj_close'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     h = panel['high'].unstack('secid')
+-    lo = panel['low'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
++    l = panel['low'].unstack('secid')
+ 
+-    # 1. Microstructure Signal: Price-VWAP divergence (pressure)
+-    # Normalizing by log(close) to stabilize impact of large nominal prices
+-    pressure = (c - vw) / (c + 1e-9)
++    # 1. Momentum: VWAP relative price drift to capture mean reversion
++    momentum = (c / (vwap + 1e-12)) - 1
+ 
+-    # 2. Idiosyncratic Alpha: Market-neutral returns using 60-day window
+-    # Strips systemic market risk to focus on idiosyncratic return anomalies
+-    beta = REGBETA(ret, mkt, 60)
+-    res_ret = ret - beta.shift(1) * mkt
++    # 2. Overnight Gap: capture microstructure inefficiency using log returns
++    overnight_gap = np.log(o / (c.shift(1) + 1e-9))
+ 
+-    # 3. Volatility Filter: Parkinson range volatility (20-day)
+-    # Normalize signals by intraday price friction to focus on relative movement
+-    range_vol = (np.log(h / (lo + 1e-9))**2).rolling(20, min_periods=5).mean()
++    # 3. Amihud Illiquidity: capture cost-of-execution anomaly
++    # Using rolling mean to smooth daily return sensitivity to volume
++    amihud = (ret.abs() / (v + 1e-9)).rolling(20).mean()
++    
++    # 4. Microstructure Liquidity Quality: Corwin-Schultz Spread Proxy
++    # Squaring the log ratio of high/low captures volatility-based spread costs
++    spread_proxy = (np.log(h / (l + 1e-9)))**2
++    liquidity_quality = 1.0 / (1.0 + RANK(spread_proxy.rolling(20).mean()))
+ 
+-    # 4. Long-term trend filter (252 days) to avoid 'falling knives'
+-    # Dampens reversal signals when the security is in a persistent downtrend
+-    long_trend = (c / c.shift(252)).clip(0.8, 1.2)
++    # 5. Hybrid Signal: combine alpha sources with rank-based liquidity constraints
++    # Amihud factor acts as a denominator to reduce weight on high-impact names
++    raw_signal = (0.4 * momentum + 0.3 * overnight_gap) * liquidity_quality / (1.0 + RANK(amihud))
+ 
+-    # 5. Combine signals: Use ZSCORE to equalize contribution and apply volatility scaling
+-    # Incorporate relative volume as a weight to bias towards liquid setups
+-    raw_signal = (ZSCORE(pressure) + ZSCORE(res_ret)) * long_trend
++    # 6. Smoothing: Use DecayLinear to handle information decay more gracefully than EMA
++    # The longer horizon balances signal stability with the fitness regularizer
++    smoothed = DECAYLINEAR(raw_signal, 252)
+     
+-    # Normalize by range volatility to prioritize consistent price action
+-    scaled_signal = raw_signal / (range_vol + 1e-6)
++    # 7. Beta-neutralization: Remove market beta exposure using 126-day rolling window
++    # This isolates idiosyncratic alpha components for the cross-section
++    beta = REGBETA(ret, mkt, 126)
++    residual_alpha = smoothed - beta.shift(1) * mkt
+ 
+-    # 6. Smoothing: 60-day EMA to balance signal reactivity and turnover
+-    # Increased window to 60 to align with turnover targets and reduce autocorrelation
+-    smoothed = EMA(scaled_signal, 60)
+-
+-    # Final cross-sectional rank for long-only book construction
+-    return RANK(smoothed)+    # Final cross-sectional ranking to produce the alpha signal
++    return RANK(residual_alpha)

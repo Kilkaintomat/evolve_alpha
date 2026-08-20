@@ -1,0 +1,17 @@
+{
+  "id": "6dfe544a",
+  "chain_to_seed": [
+    {
+      "id": "6dfe544a",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sumn10",
+      "mutation": null,
+      "roles": {},
+      "fitness": -1.8875506558005404
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

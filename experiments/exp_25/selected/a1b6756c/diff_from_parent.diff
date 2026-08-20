@@ -1,0 +1,48 @@
+--- parent/385deddd.py
++++ child/a1b6756c.py
+@@ -1,27 +1,27 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import SHIFT, TS_STD, ZSCORE, DECAYLINEAR
++from helper import ZSCORE, TS_STD, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract close prices and volume/turnover data for microstructure analysis
+-    c = panel['close'].unstack('secid')
+-    v = panel['turnover'].unstack('secid')
++    # Use High/Low for Parkinson volatility (proxy for intraday range volatility)
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    # Parkinson range volatility: log(h/l)^2 normalized over 20 days
++    parkinson_vol = (np.log(h / l) ** 2) / (4 * np.log(2))
++    vol_smooth = parkinson_vol.rolling(window=20).mean()
+     
+-    # Calculate volume-weighted momentum to capture liquidity-driven alpha
+-    # Using a 20-bar window for momentum computation
+-    momentum = c - SHIFT(c, 20)
+-    volume_flow = v * momentum
++    # Use Turnover for liquidity friction proxy
++    turnover = panel['turnover'].unstack('secid')
++    # Amihud-like proxy: daily return magnitude / trading value
++    # We use volume/turnover to capture liquidity-based persistence
++    ret = panel['ret'].unstack('secid')
++    amihud_proxy = abs(ret) / (turnover + 1e-9)
+     
+-    # Smooth the flow using DECAYLINEAR to lower churn/turnover costs
+-    # This stabilizes the factor ranking over time
+-    smoothed_flow = DECAYLINEAR(volume_flow, 20)
++    # Combine microstructure signal: liquidity shock normalized by volatility
++    # This captures the 'liquidity risk premium' rather than momentum
++    micro_signal = amihud_proxy / (vol_smooth + 1e-9)
+     
+-    # Normalize by 60-bar trailing volatility to target structural risk regimes
+-    # 60 days is more robust to local noise than 20 days
+-    vol_scale = TS_STD(smoothed_flow, 60) + 1e-9
+-    factor_raw = smoothed_flow / vol_scale
+-    
+-    # Apply cross-sectional ZSCORE to stabilize ranks
+-    # This prevents extreme outliers from dominating the selection pool
+-    return ZSCORE(factor_raw)+    # Cross-sectional ZSCORE to stabilize the ranking and reduce outliers
++    # This ensures the factor is robust across the 50-name cross-section
++    return ZSCORE(micro_signal)

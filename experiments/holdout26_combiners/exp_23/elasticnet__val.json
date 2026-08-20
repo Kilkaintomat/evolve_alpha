@@ -1,0 +1,54 @@
+{
+  "set": "exp_23",
+  "arm": "elasticnet",
+  "partition": "val",
+  "fit": "ладдер elasticnet на TRAIN, recency 252",
+  "best_kn": {
+    "b1": {
+      "k": 5,
+      "n_drop": 5
+    },
+    "b2": {
+      "k": 2,
+      "n_drop": 1
+    }
+  },
+  "b1": {
+    "net_pnl": 1.0127003734187823,
+    "cagr": 0.4128713789069163,
+    "ruonia_cagr": 0.1428311815790182,
+    "ulcer": 0.07999333439022423,
+    "martin": 3.37578373731223,
+    "sharpe": 1.5806077762915136,
+    "sortino": 2.465391058630529,
+    "calmar": 1.6036909316297239,
+    "max_drawdown": 0.2574507161971308,
+    "turnover_ann": 332.92899720007273,
+    "swaps": 986.0,
+    "fees_total": 0.2021354625857586,
+    "days": 510.0,
+    "mean_n_held": 5.0
+  },
+  "b2": {
+    "net_pnl": 0.0954039987225559,
+    "max_drawdown": 0.21572702183291026,
+    "sharpe": 0.36923172084128003,
+    "net_pnl_rebate": 0.0954039987225559,
+    "gross_mean": 1.0001734289377713,
+    "turnover_ann": 290.9445528953551,
+    "realized_beta": -0.06884835531732346,
+    "realized_beta_tstat": -1.812136600391527,
+    "unconverged_bars": 0.0,
+    "n_rebalances": 522.0,
+    "cap_violation_frac": 1.0,
+    "forced_exits": 8.0,
+    "signal_retention": 0.7798204296916755,
+    "top_k": 2.0,
+    "n_drop": 1.0,
+    "long_ann": 0.12087201957352259,
+    "short_ann": 0.02328424073204316,
+    "long_excess_ann": 0.040657988242525665,
+    "short_excess_ann": 0.10297235985207821
+  },
+  "seconds": 71.3
+}

@@ -1,0 +1,62 @@
+--- parent/6e4b446a.py
++++ child/598c0f6a.py
+@@ -1,32 +1,33 @@
+ from __future__ import annotations
+-import numpy as np
+ import pandas as pd
+-from helper import RANK, EMA, ZSCORE
++from helper import RANK, ZSCORE, EMA, SHIFT, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract pricing components for intraday gap analysis
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
++    # Unstack basic components to work in cross-sectional space
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++    close = panel['close'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid')
++
++    # 1. Microstructure: Corwin-Schultz spread proxy (high/low ratio)
++    # This captures liquidity and intraday volatility more effectively than raw returns.
++    # Using a 20-day rolling mean to reduce noise and provide a stable base.
++    hl_ratio = (high / low) - 1
++    volatility_proxy = EMA(hl_ratio, 20)
++
++    # 2. Macro conditioning: USDRUB trend (10-day momentum)
++    # Captures regime-specific sensitivity which is crucial for MOEX liquidity.
++    usdrub_trend = (usdrub / SHIFT(usdrub, 10)) - 1
++
++    # 3. Combine microstructure and macro signal
++    # The interaction captures how liquidity spreads react to FX volatility.
++    # We bias the factor towards names with high spread sensitivity during FX trends.
++    raw_signal = volatility_proxy * (1 + usdrub_trend)
++
++    # 4. Smoothing and cross-sectional normalization
++    # EMA smoothing (60-day) ensures persistence and low signal turnover,
++    # while ZSCORE ensures the factor is well-behaved for beta-neutral projection.
++    smoothed_signal = EMA(raw_signal, 60)
+     
+-    # Calculate the overnight/intraday log gap
+-    # We use (c/o - 1) as a proxy for the move during the session
+-    intraday_ret = (c / o) - 1
+-    
+-    # Normalize by daily range to attenuate signals in high-volatility, low-information bars
+-    # Add a small epsilon to prevent division by zero
+-    range_vol = (h / l) - 1 + 1e-6
+-    raw_signal = intraday_ret / range_vol
+-    
+-    # Cross-sectional rank at each bar to ensure beta-neutral robustness
+-    # and filter for relative performance across symbols
+-    ranked = RANK(raw_signal)
+-    
+-    # Smooth with EMA to improve persistence and reduce excessive churn
+-    # A 20-bar window aligns with the need for information persistence 
+-    # while avoiding the sluggishness of the original parents
+-    smoothed = EMA(ranked, 20)
+-    
+-    # Final zscore ensures the factor is well-behaved for the book projection process
+-    return ZSCORE(smoothed)+    # Final cross-sectional ranking at each bar secures the signal against market-wide drift
++    return ZSCORE(RANK(smoothed_signal))

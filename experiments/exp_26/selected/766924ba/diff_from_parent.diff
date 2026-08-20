@@ -1,0 +1,67 @@
+--- parent/b641fbef.py
++++ child/766924ba.py
+@@ -1,28 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import EMA, ZSCORE, SHIFT
++from helper import EMA, ZSCORE, RANK, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional operations
+-    close = panel['close'].unstack('secid')
+-    open_price = panel['open'].unstack('secid')
++    # Unstack base data for cross-sectional operations
++    c = panel['close'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    volume = panel['volume'].unstack('secid')
+-    
+-    # 1. Microstructure pressure: Close vs VWAP divergence
+-    # Measures intraday price pressure, indicating potential mean reversion
+-    pressure = (close - vwap) / (close + 1e-9)
+-    
+-    # 2. Overnight gap component: (Open_t / Close_t-1) - 1
+-    # Captures overnight information flow, normalized via ZSCORE to prevent dominance
+-    gap = ZSCORE((open_price / SHIFT(close, 1)) - 1)
+-    
+-    # 3. Composite logic: Combining gap with intraday price pressure
+-    # Longer EMA windows (40 and 60) are used to satisfy turnover_reg constraints
+-    # and improve factor_autocorr_raw towards the 0.9 target.
+-    raw_signal = (gap * EMA(volume, 40)) - EMA(pressure, 60)
+-    
+-    # 4. Final normalization: ZSCORE ensures stationarity for B2 projection
+-    # Smoothing the final output reduces high-frequency noise sensitivity
+-    return ZSCORE(EMA(raw_signal, 40))+    vol = panel['volume'].unstack('secid')
++    val = panel['value'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++
++    # 1. Microstructure: Normalized price-vwap divergence
++    # Measures intraday liquidity imbalances, ranked to maintain stability
++    pressure = RANK((vwap - c) / (c + 1e-9))
++
++    # 2. Liquidity-weighted momentum
++    # Captures conviction-based price trends scaled by traded volume
++    vw_ret = EMA(ret * vol, 20) / (EMA(vol, 20) + 1e-9)
++    mom = RANK(vw_ret)
++
++    # 3. Continuous regime-aware modulation
++    # Use a logistic function on the market trend to provide smooth regime gating
++    mkt_trend = EMA(mkt_ret, 60)
++    regime_mod = 1.0 / (1.0 + np.exp(-10.0 * mkt_trend))
++
++    # 4. Liquidity-beta proxy (Amihud interaction)
++    # Identifies stocks with higher price sensitivity to market shocks
++    illiquidity = RANK(ret.abs() / (val + 1e-9))
++
++    # 5. Composite signal generation
++    # Combine pressure, momentum, and liquidity signals with regime modulation
++    # Rank-based components create a stable cross-sectional distribution
++    raw_factor = (pressure + mom + illiquidity) * regime_mod
++
++    # 6. Final smoothing (120-day EMA)
++    # Deep smoothing reduces signal turnover to align with the <10x target
++    smoothed = EMA(raw_factor, 120)
++
++    # Return RANK to force cross-sectional stationarity for the B2 projection
++    return RANK(smoothed)

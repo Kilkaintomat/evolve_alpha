@@ -1,0 +1,81 @@
+--- parent/0a3e9f35.py
++++ child/54cb441a.py
+@@ -1,11 +1,13 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE
++from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack base data for cross-sectional processing
+     close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    prev_close = close.shift(1)
+     vwap = panel['vwap'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+@@ -13,36 +15,33 @@
+     mkt = panel['mkt_ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+ 
+-    # 1. Institutional pressure: VWAP imbalance smoothed to reduce churn
+-    price_imbalance = (close / (vwap + 1e-6) - 1.0) * RANK(val)
+-    
+-    # 2. Adaptive Parkinson range for dynamic volatility capture
+-    # Shortened window 60 to maintain sensitivity to regime shifts but avoid flickering
+-    parkinson = (np.log(np.maximum(high / (low + 1e-8), 1.0001))**2)
+-    vol_proxy = DECAYLINEAR(parkinson, 60)
+-    
+-    # 3. Residual Momentum with 360-day decay to capture long-term structural trends
++    # 1. Component Alpha: Overnight vs Intraday Gap
++    overnight_ret = (open_p / (prev_close + 1e-9)) - 1.0
++    intraday_ret = (close / (open_p + 1e-9)) - 1.0
++    gap_alpha = overnight_ret - intraday_ret
++
++    # 2. Institutional pressure: Price-VWAP imbalance
++    price_imb = (close / (vwap + 1e-9) - 1.0) * RANK(val)
++
++    # 3. Residual Momentum: Reactive 20/40 blend
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    momentum = DECAYLINEAR(resid_ret, 360)
+-    
+-    # 4. Market Lead-Lag: Increased window to 60 days to stabilize signal
+-    # Captures stock reaction to lagged market moves with less noise than the 20-day variant
+-    mkt_lag = mkt.shift(1)
+-    lead_lag = REGBETA(ret, mkt_lag, 60)
+-    
+-    # 5. Amihud Shock: Microstructure liquidity friction
+-    # Changed to RANK transformation to prevent outliers from dominating the cross-section
+-    amihud = (ret.abs() / (val + 1e-6))
+-    amihud_shock = RANK(amihud / amihud.rolling(60).mean())
+-    
+-    # 6. Combined signal with regime-gating
+-    # Regime gate: inverse of volatility prevents taking high-churn trades in erratic states
+-    regime_gate = 1.0 / (1.0 + RANK(vol_proxy))
+-    raw_signal = (momentum - 0.2 * price_imbalance) * (1.0 + 0.5 * lead_lag) / (amihud_shock + 0.5)
+-    
+-    # 7. Final scaled signal with regime-aware gating to dampen signal turnover
+-    scaled_signal = raw_signal * regime_gate
+-    
+-    # 8. Final cross-sectional normalization
+-    return ZSCORE(scaled_signal)+    momentum = 0.5 * DECAYLINEAR(resid_ret, 20) + 0.5 * DECAYLINEAR(resid_ret, 40)
++
++    # 4. Non-linear Liquidity Interaction: Amihud shock conditioning
++    amihud = (ret.abs() / (val + 1e-9))
++    amihud_rel = amihud / amihud.rolling(60).mean()
++    # Threshold-based condition: Only weight momentum when liquidity is not erratic (Amihud shock < 1)
++    liquidity_gate = (amihud_rel < 1.0).astype(float)
++    conditioned_momentum = RANK(momentum) * liquidity_gate
++
++    # 5. Combined signal construction
++    raw_signal = conditioned_momentum - 0.3 * RANK(price_imb) + 0.3 * RANK(gap_alpha)
++
++    # 6. Regime gating: Parkinson proxy to adjust for high-volatility regimes
++    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
++    vol_proxy = DECAYLINEAR(parkinson, 60)
++    regime_gate = 1.0 / (1.0 + ZSCORE(vol_proxy).clip(0, None))
++
++    # 7. Final scaling: Shortened EMA for higher reactivity and RANK to stabilize turnover
++    return RANK(EMA(raw_signal * regime_gate, 10))

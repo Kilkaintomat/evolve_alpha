@@ -11,8 +11,8 @@ factor_portfolio/stage2_book.py), у самого фактора свободн�
 в бит, максимум |разницы| по equity 0.000e+00, по calmar / sharpe / net_pnl / mdd /
 pnl_ulcer тоже 0.000e+00. То есть нарезка на окна не влияет на торговлю и не даёт
 out-of-sample дисциплины: обучения внутри окна нет. Она нужна только для блочной
-статистики block_pos_frac / worst_block_mdd, которую читает ручной гейт
-run_stage2 --block-consistency, и стоит 0.42 c против 0.29 c на кандидата.
+статистики block_pos_frac / worst_block_mdd (диагностика в отчёте stage-2; гейт по
+ней удалён из кода 2026-08-13) и стоит 0.42 c против 0.29 c на кандидата.
 
 Геометрия окон меняет метрики только через стартовый бар: при lookback 250 симуляция
 начинается позже, траектория та же (максимум |разницы| по mdd 3.7e-10 против 1.0e-01 по
@@ -31,6 +31,7 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
+from foundation.annualization import ANNUAL_BARS
 from foundation.scoring import calmar_from_path, sharpe_from_returns
 from factor_portfolio.tz_sim import TZData, TZParams, TZPortfolioSim, build_tz_data
 
@@ -149,22 +150,29 @@ def tz_metrics_from_path(path):
 
 
 def tz_metrics(daily: pd.DataFrame, *, ruonia_daily: pd.Series | None = None) -> dict:
-    """п.7 metric card over the concatenated minitest days."""
+    """п.7 metric card over the concatenated minitest days.
+
+    Sharpe и Sortino считаются по сырой доходности книги (решение 2026-07-30).
+    Прежняя конвенция вычитала RUONIA, и на книге, которая часть времени стоит в
+    деньгах, это измеряло ставку, а не отбор. RUONIA осталась строкой бенчмарка
+    и стоимостью финансирования короткой ноги (ls_frictions), но не базой метрики.
+    Параметр ruonia_daily сохранён в подписи: его передают вызовы по всему репозиторию,
+    и он нужен Martin ratio, где вычет ставки входит в определение (topk_sim).
+    """
     eq = daily["equity"]
     ret = daily["ret"].fillna(0.0)
     path = (eq / eq.iloc[0]).values if len(eq) else np.array([1.0])
     peak = np.maximum.accumulate(path)
     mdd = float((1.0 - path / peak).max()) if len(path) else 0.0
-    excess = ret - (ruonia_daily.reindex(daily.index).fillna(0.0) if ruonia_daily is not None else 0.0)
-    downside = excess[excess < 0]
-    sortino = (float(excess.mean() / downside.std(ddof=1) * np.sqrt(252))
+    downside = ret[ret < 0]
+    sortino = (float(ret.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_BARS))
                if len(downside) > 2 and float(downside.std(ddof=1)) > 1e-12 else float("nan"))
     return {
         "calmar": float(calmar_from_path(path)),                    # главная метрика (п.7)
-        "sharpe": float(sharpe_from_returns(excess.values)),        # sharp по избытку над RUONIA
+        "sharpe": float(sharpe_from_returns(ret.values)),           # по сырой доходности книги
         "sortino": sortino,
         "max_drawdown": mdd,
-        "cagr": float(path[-1] ** (252.0 / max(len(path), 1)) - 1.0),
+        "cagr": float(path[-1] ** (ANNUAL_BARS / max(len(path), 1)) - 1.0),
         "mean_cash_frac": float(daily["cash_frac"].mean()),
         "mean_n_held": float(daily["n_held"].mean()),
         "fees_total": float(daily["fee"].sum()),

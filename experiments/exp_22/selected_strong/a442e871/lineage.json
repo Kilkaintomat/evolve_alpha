@@ -1,0 +1,17 @@
+{
+  "id": "a442e871",
+  "chain_to_seed": [
+    {
+      "id": "a442e871",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sump20",
+      "mutation": null,
+      "roles": {},
+      "fitness": 1.6113971261418034
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

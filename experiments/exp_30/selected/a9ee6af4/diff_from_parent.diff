@@ -1,0 +1,71 @@
+--- parent/23c4b61f.py
++++ child/a9ee6af4.py
+@@ -1,34 +1,40 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, DECAYLINEAR, REGBETA, SHIFT, RANK
++from helper import DECAYLINEAR, ZSCORE, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional operations
++    # Unstacking to wide format for cross-sectional operations
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    v = panel['volume'].unstack('secid')
++    val = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-    close = panel['close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    op = panel['open'].unstack('secid')
+-    prev_close = SHIFT(close, 1)
+-
+-    # Beta-neutralize residual returns using a 60-bar rolling regression
+-    beta = REGBETA(ret, mkt, 60)
+-    resi_ret = ret - beta.shift(1) * mkt
+-
+-    # Microstructure pressure: close vs vwap divergence captures liquidity-sensitive price moves
+-    # Normalized by price to keep it cross-sectionally stable
+-    vwap_divergence = (close - vwap) / (close + 1e-9)
+-
+-    # Overnight gap reversal: exploit structural liquidity shifts occurring during the close-to-open window
+-    overnight_gap = (op / prev_close) - 1
+-
+-    # Combined Alpha: Residual momentum, microstructure pressure, and overnight reversal
+-    # We subtract divergence and gap to capture reversal properties observed in MOEX microstructure
+-    alpha_raw = RANK(resi_ret) - RANK(vwap_divergence) - RANK(overnight_gap)
+-
+-    # Apply 120-bar DECAYLINEAR to enforce persistence and reduce turnover costs
+-    # This stabilizes the cross-sectional ranking significantly
+-    smoothed_signal = DECAYLINEAR(alpha_raw, 120)
+-
+-    # ZSCORE ensures the signal is normalized and centered for the long-only book
+-    return ZSCORE(smoothed_signal)+    prev_c = c.shift(1)
++    
++    # 1. Amihud Illiquidity: capture liquidity risk premium (abs_ret / value)
++    # Amihud is a classic proxy for illiquidity; higher values often imply higher future returns
++    amihud = (ret.abs() / (val + 1e-6)).rolling(60).mean()
++    
++    # 2. Microstructure Pressure: capture close-to-vwap divergence
++    # Difference between closing price and VWAP indicates potential liquidity exhaustion
++    vw = panel['vwap'].unstack('secid')
++    pressure = (c / (vw + 1e-9)) - 1.0
++    
++    # 3. Overnight Gap Reversal: capture mean reversion from overnight news
++    # Overnight gap signal: O(t)/C(t-1) - 1
++    gap = (o / (prev_c + 1e-9)) - 1.0
++    
++    # 4. Combine signals and normalize by volatility
++    # Use 250-bar rolling standard deviation of returns as a systematic risk penalty
++    vol_penalty = ret.rolling(250).std() + 1e-6
++    
++    # Raw alpha: Rank-based integration of reversal and liquidity signals
++    # We subtract gap and pressure to exploit reversal tendencies
++    raw_alpha = (-1 * RANK(gap)) + (-1 * RANK(pressure)) + RANK(amihud)
++    
++    # 5. Smoothing and Persistence
++    # 250-bar DECAYLINEAR significantly reduces signal churn and turnover-related penalties
++    smoothed_alpha = DECAYLINEAR(raw_alpha, 250)
++    
++    # Final ranking for stable cross-sectional execution
++    return ZSCORE(smoothed_alpha)

@@ -1,0 +1,93 @@
+=== wf base 347 (композит из кэша) ===
+lightgbm_wf: книга B2 k=3 n_drop=2, комиссия 3 бп, train 100 / val 100 / apply 30 / trials 20
+панель panel_holdout_202603_202607: 2013-01-08..2026-07-31, 3409 баров
+  вайды: 50/347
+  вайды: 100/347
+  вайды: 150/347
+  вайды: 200/347
+  вайды: 250/347
+  вайды: 300/347
+  вайды: 347/347
+вайдов: 347 за 2с
+X: (259084, 347), skip=2, за 23с
+композит из кэша: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2/composite_lightgbm_wf.parquet (3149, 76)
+lightgbm_wf: fit=+22.1% val=+7.4% w202501=-42.0% w202601=-18.3% w202603=-9.1% (симуляции 13с)
+выход: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2/lightgbm_wf__b2k3n2.json
+=== wf strong 263 ===
+lightgbm_wf: книга B2 k=3 n_drop=2, комиссия 3 бп, train 100 / val 100 / apply 30 / trials 20
+панель panel_holdout_202603_202607: 2013-01-08..2026-07-31, 3409 баров
+  вайды: 50/263
+  вайды: 100/263
+  вайды: 150/263
+  вайды: 200/263
+  вайды: 250/263
+  вайды: 263/263
+вайдов: 263 за 2с
+X: (259084, 263), skip=2, за 17с
+  wf 1/107: мало обучающих строк (train 0, val 2687), пропуск
+  wf 10/107: применение 2014-11-19..2014-12-30, inner_ic=+0.036, 101с
+  wf 20/107: применение 2016-02-03..2016-03-16, inner_ic=+0.026, 257с
+  wf 30/107: применение 2017-04-11..2017-05-25, inner_ic=+0.034, 410с
+  wf 40/107: применение 2018-06-20..2018-07-31, inner_ic=+0.055, 544с
+  wf 50/107: применение 2019-08-26..2019-10-04, inner_ic=+0.030, 681с
+/home/kulichenko/trading/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py:3036: RuntimeWarning: invalid value encountered in divide
+  c /= stddev[:, None]
+/home/kulichenko/trading/evolve_alpha/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py:3037: RuntimeWarning: invalid value encountered in divide
+  c /= stddev[None, :]
+  wf 60/107: применение 2020-11-05..2020-12-16, inner_ic=+0.019, 830с
+  wf 70/107: применение 2022-01-11..2022-02-21, inner_ic=+0.053, 972с
+  wf 80/107: применение 2023-04-14..2023-05-29, inner_ic=+0.029, 1124с
+  wf 90/107: применение 2024-06-20..2024-07-31, inner_ic=+0.058, 1286с
+  wf 100/107: применение 2025-08-22..2025-10-02, inner_ic=+0.019, 1460с
+  wf 107/107: применение 2026-06-23..2026-07-31, inner_ic=+0.047, 1579с
+композит (3149, 76) за 1579с, кэш /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2_strong/composite_lightgbm_wf.parquet
+lightgbm_wf: fit=+2.3% val=-22.8% w202501=-30.6% w202601=-2.4% w202603=+8.0% (симуляции 13с)
+выход: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2_strong/lightgbm_wf__b2k3n2.json
+=== honest overlay ===
+каталог гонки: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2, спред заёма 2.00% годовых
+equal_rank_fit: оверлей из кэша
+ic_blend: оверлей из кэша
+ridge: оверлей из кэша
+elasticnet: оверлей из кэша
+lightgbm: оверлей из кэша
+  lightgbm_wf/fit: дрейф пересчёта 1.0e-16
+  lightgbm_wf/val: дрейф пересчёта 1.0e-16
+  lightgbm_wf/w202501: дрейф пересчёта 9.9e-17
+  lightgbm_wf/w202601: дрейф пересчёта 9.7e-17
+  lightgbm_wf/w202603: дрейф пересчёта 9.7e-17
+lightgbm_wf: 5 окон за 13с
+xgboost: оверлей из кэша
+logreg: оверлей из кэша
+lambdarank: оверлей из кэша
+alstm: оверлей из кэша
+выход: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2 (summary_net_honest.md, daily_* с net_honest, figs/fig_net_honest_*.pdf|png)
+каталог гонки: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2_strong, спред заёма 2.00% годовых
+equal_rank_fit: оверлей из кэша
+ic_blend: оверлей из кэша
+ridge: оверлей из кэша
+elasticnet: оверлей из кэша
+lightgbm: оверлей из кэша
+  lightgbm_wf/fit: дрейф пересчёта 1.0e-16
+  lightgbm_wf/val: дрейф пересчёта 1.0e-16
+  lightgbm_wf/w202501: дрейф пересчёта 1.0e-16
+  lightgbm_wf/w202601: дрейф пересчёта 1.0e-16
+  lightgbm_wf/w202603: дрейф пересчёта 1.0e-16
+lightgbm_wf: 5 окон за 13с
+xgboost: оверлей из кэша
+logreg: оверлей из кэша
+lambdarank: оверлей из кэша
+alstm: оверлей из кэша
+выход: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2_strong (summary_net_honest.md, daily_* с net_honest, figs/fig_net_honest_*.pdf|png)
+=== reports ===
+wrote metrics_top3_honest.csv / summary_top3_honest.md
+фигуры: /home/kulichenko/trading/evolve_alpha/experiments/holdout26_combiners/b2_k3n2_compare/figs/fig_top3_honest_*.pdf|png
+wrote tab_map
+wrote tab_race_*
+wrote tab_duel_*
+wrote tab_contours
+wrote fig_contours_scheme.pdf
+wrote fig_race_347.pdf
+wrote fig_race_263.pdf
+wrote fig_duel_honest.pdf
+wrote fig_duel_ruonia.pdf
+=== WF RECALC DONE ===

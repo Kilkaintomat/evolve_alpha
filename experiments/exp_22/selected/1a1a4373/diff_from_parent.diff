@@ -1,0 +1,84 @@
+--- parent/3e2c0f94.py
++++ child/1a1a4373.py
+@@ -1,44 +1,48 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import EMA, SHIFT, RANK, SIGNEDPOWER
++from helper import RANK, EMA, TS_STD, SIGNEDPOWER
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Core data unstacking for cross-sectional operations
+-    adj_c = panel['adj_close'].unstack('secid')
++    # Extract panel components for transformation
++    c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+-    c = panel['close'].unstack('secid')
+-    val = panel['value'].unstack('secid').replace(0, 1e-6)
+-    vol = panel['volume'].unstack('secid').replace(0, 1e-6)
++    lc = panel['close'].unstack('secid').shift(1)
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    brent = panel['brent'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
+ 
+-    # 1. Momentum component: 60-day price change normalized by ruble value
+-    # Using normalized returns to focus on price trend consistency
+-    mom = (adj_c - SHIFT(adj_c, 60)) / val
+-
+-    # 2. Overnight sentiment: Capture gap component independent of 60-day trend
+-    gap = (o / SHIFT(c, 1)) - 1.0
+-
+-    # 3. Liquidity interaction: Abnormal relative volume
+-    # Captured as ratio of current volume to 60-day moving trend
+-    norm_vol = np.log1p(vol) / EMA(np.log1p(vol), 60)
+-
+-    # 4. Composite signal with multiplicative interaction
+-    # Multiplicative interaction (RANK(mom) * RANK(norm_vol)) prioritizes momentum supported by high liquidity
+-    # SIGNEDPOWER(..., 1.5) provides non-linear emphasis on the extreme cross-sectional tails
+-    raw_mom = SIGNEDPOWER(RANK(mom), 1.5)
+-    raw_vol = SIGNEDPOWER(RANK(norm_vol), 1.5)
+-    raw_gap = RANK(gap)
+-
+-    # 5. Risk-adjustment: Subtracting Parkinson volatility to filter lottery-risk
+-    parkinson_vol = np.log(h / l)**2
++    # 1. Structural Trend: Smoothed momentum using 60-day EMA to reduce churn
++    trend = EMA(ret, 60)
+     
+-    # Final signal construction: additive components with interaction term
+-    alpha_raw = (raw_mom * raw_vol) + (0.5 * raw_gap) - (0.5 * RANK(parkinson_vol))
+-
+-    # 6. Smoothing: 40-day EMA to reduce turnover while remaining more responsive than 60-day EMA
+-    # A shorter window improves signal decay and response to new market information
+-    final_factor = EMA(alpha_raw, 40)
+-
++    # 2. Microstructure: Close/VWAP deviation captures price-volume divergence
++    # Using a 20-day EMA to smooth out intraday noise
++    pressure = EMA(c / vwap.replace(0.0, np.nan), 20)
++    
++    # 3. Overnight sentiment: Captured as gap component independent of price trend
++    gap = (o / lc) - 1.0
++    
++    # 4. Macro-Conditioning: Additive oil-trend tilt to avoid sign-flips from multiplicative scaling
++    brent_trend = EMA(brent.pct_change(), 20).clip(-0.5, 0.5)
++    
++    # 5. Volatility Scaling: Use 60-day STD as risk denominator
++    # Rank-standardized to improve cross-sectional dispersion
++    risk = RANK(TS_STD(ret, 60))
++    
++    # 6. Liquidity-adjustment: Use volume to dampen high-turnover signals
++    liq = RANK(vol)
++    
++    # 7. Composite Alpha construction
++    # Combining trend, pressure, and gap, modulated by macro regime
++    # SIGNEDPOWER(..., 1.2) provides non-linear emphasis on the cross-sectional tails
++    raw_signal = SIGNEDPOWER(RANK(trend - pressure + gap + brent_trend), 1.2)
++    
++    # Final ranking with volatility and liquidity normalization
++    # Dividing by risk and liq ensures higher-risk/lower-liquidity names are penalized,
++    # improving Sharpe and reducing turnover costs
++    final_factor = RANK(raw_signal) / (0.5 + risk + liq)
++    
+     return final_factor

@@ -1,0 +1,59 @@
+--- parent/f7fd1e3a.py
++++ child/e72f7989.py
+@@ -1,33 +1,35 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, REGBETA, TS_STD
++from helper import RANK, EMA, DECAYLINEAR, TS_MEAN, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking required data for cross-sectional operations
++    # Unstack core data components
++    c = panel['close'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    adj_c = panel['adj_close'].unstack('secid')
+-
+-    # 1. Beta-Residual Return: Isolate idiosyncratic component. Using 250-day window for stable beta estimate.
+-    beta = REGBETA(ret, mkt_ret, 250)
++    
++    # 1. Idiosyncratic Momentum: Use 60-day residual return for regime responsiveness
++    beta = REGBETA(ret, mkt_ret, 60)
+     res_ret = ret - beta.shift(1) * mkt_ret
+-
+-    # 2. Parkinson Volatility: Measure structural daily noise. High range often precedes drift reversal.
+-    parkinson = np.log(h / l + 1e-6)
++    mom = EMA(res_ret, 60)
+     
+-    # 3. Structural Momentum Signal: 60-day trend of residual returns normalized by Parkinson vol.
+-    # This hybrid captures the 'quality' of the momentum, favoring low-volatility trends.
+-    trend = EMA(res_ret, 60) / (EMA(parkinson, 20) + 1e-9)
+-
+-    # 4. Composite Alpha: Rank-based construction ensures cross-sectional robustness.
+-    # Combining trend persistence with a contrarian range-volatility component.
+-    raw_signal = RANK(trend) - RANK(parkinson)
+-
+-    # 5. Temporal Smoothing: Apply 40-day EMA to reduce churn (turnover_reg).
+-    # This moves the factor into the 'slow/stable' category to avoid transaction cost penalties.
+-    final_factor = EMA(raw_signal, 40)
+-
+-    return final_factor+    # 2. Liquidity Shock: Current turnover vs 60-day median
++    # Signals regime shifts by highlighting abnormal volume activity
++    med_v = TS_MEAN(v, 60)
++    liq_shock = v / med_v.replace(0.0, np.nan)
++    
++    # 3. Volatility Normalization: Parkinson range for structural noise
++    parkinson = (np.log(h / l + 1e-6) ** 2)
++    vol_scaler = 1.0 / (TS_MEAN(parkinson, 20).replace(0.0, np.nan).pow(0.5) + 1e-9)
++    
++    # 4. Composite Alpha: Interaction term between momentum and liquidity shock
++    # Scaling momentum by liquidity shock creates a non-linear alpha component
++    raw_signal = RANK(mom * (1.0 + RANK(liq_shock))) * vol_scaler
++    
++    # 5. Smoothing: DECAYLINEAR(60) reduces churn and prevents signal overfitting
++    # Linear decay is more robust than EMA for persistent alpha trends
++    return DECAYLINEAR(raw_signal, 60)

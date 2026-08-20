@@ -1,0 +1,84 @@
+--- parent/b56c414b.py
++++ child/f35780cf.py
+@@ -1,50 +1,38 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, REGBETA, SIGNEDPOWER, ZSCORE
++from helper import RANK, ZSCORE, CORR, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unpack primitives for signal construction
+-    c = panel['close'].unstack('secid')
+-    cp = c.shift(1)
+-    op = panel['open'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
++    # Unpack primitives for cross-sectional processing
++    close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-
+-    # 1. Microstructure: Overnight vs Intraday gap
+-    # Captures mean reversion tendencies across market sessions
+-    overnight = (op / cp - 1)
+-    intraday = (c / op - 1)
+-    gap_signal = overnight - intraday
+-
+-    # 2. Risk Adjustment: Parkinson volatility ratio
+-    # Normalizes signal strength by identifying periods of abnormal volatility
+-    def get_parkinson(hi, lo, win):
+-        return (np.log(hi / (lo + 1e-9))**2 / (4 * np.log(2))).rolling(win).mean().pow(0.5)
+-        
+-    vol_short = get_parkinson(h, l, 5)
+-    vol_long = get_parkinson(h, l, 60)
+-    vol_norm = vol_short / (vol_long + 1e-6)
+-
+-    # 3. Liquidity-conditioned drift
+-    # residual drift combined with volume-relative turnover ratio
+-    med_vol = vol.rolling(60).median()
+-    vol_ratio = vol / (med_vol + 1e-9)
+-    beta = REGBETA(ret, mkt, 60)
+-    resid = ret - (beta.shift(1) * mkt)
+-    drift = resid.rolling(20).sum() * vol_ratio
+-
+-    # 4. Composite signal with volatility scaling
+-    # Interaction of drift conviction, gap signals, and vol-norm stabilizer
+-    raw_signal = (RANK(gap_signal) + SIGNEDPOWER(RANK(drift), 1.2)) / (1 + vol_norm)
+-
+-    # 5. Temporal Smoothing: Apply 15-bar DECAYLINEAR
+-    # Responsive smoothing reduces turnover while allowing quicker alpha capture
+-    smoothed = DECAYLINEAR(raw_signal, 15)
+-
+-    # Return ZSCORE of RANK to stabilize the cross-sectional distribution
+-    # Essential for beta-neutral projection and book risk management
++    val = panel['value'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    
++    # 1. Microstructure: Gap-drift decomposition
++    # Using rank-normalized components to preserve cross-sectional relative signals
++    overnight_gap = (open_p / close.shift(1)) - 1
++    intraday_drift = (close / open_p) - 1
++    noise_decomp = RANK(overnight_gap) + RANK(intraday_drift)
++    
++    # 2. Liquidity-Beta Interaction
++    # Capture co-movement between volume and market liquidity shocks
++    # Using 20-bar rolling to match the desired shorter information horizon
++    beta = REGBETA(ret, mkt_ret, 60)
++    resid_ret = ret - beta.shift(1) * mkt_ret
++    val_shock = (val / val.rolling(20).mean()) - 1
++    liq_interaction = CORR(resid_ret, val_shock, 20)
++    
++    # 3. Composite Alpha Mechanism
++    # Additive structure with rank-based components to stabilize distribution
++    raw_signal = noise_decomp + (RANK(liq_interaction) * 0.5)
++    
++    # 4. Temporal Smoothing: 15-bar EMA for responsive alpha capture
++    # Optimized window to balance decay horizon and turnover regularizer penalty
++    smoothed = EMA(raw_signal, 15)
++    
++    # 5. Final Cross-Sectional Ranking
++    # Enforces stability for beta-neutral book projection
+     return ZSCORE(RANK(smoothed))

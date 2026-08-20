@@ -1,0 +1,69 @@
+--- parent/a23ea9e0.py
++++ child/bd8a78e1.py
+@@ -1,38 +1,40 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import SHIFT, TS_STD, RANK, EMA, TS_ARGMAX
++from helper import RANK, EMA, REGBETA, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data fields
++    # Unstack primitives
+     c = panel['close'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    v = panel['turnover'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    usd = panel['usdrub'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
++
++    # Estimate rolling beta over 252 days
++    # Captured as a parameter to ensure stationarity in the alpha logic
++    beta = REGBETA(ret, mkt, 252)
+     
+-    # Parkinson range volatility as a measure of intraday microstructure noise
+-    parkinson = np.square(np.log(h / l)) / (4 * np.log(2))
++    # Calculate beta-residual returns to isolate idiosyncratic price drivers
++    # Prevents riding market momentum and focuses on stock-specific alpha
++    residual_return = ret - (beta * mkt)
++
++    # Incorporate FX sensitivity as a macro-context signal
++    # Stocks with high sensitivity to USDRUB movements may reflect currency-hedging or trade-linkage anomalies
++    fx_shock = (usd - EMA(usd, 20)) / (TS_STD(usd, 20) + 1e-9)
+     
+-    # Realized return volatility to contrast with Parkinson range
+-    ret = c.pct_change()
+-    realized_vol = TS_STD(ret, 20)
++    # Interaction between residual returns (relative performance) and FX macro regime
++    # We look for stocks diverging from their beta-neutral trend during macro shifts
++    raw_signal = residual_return * fx_shock
+     
+-    # Microstructure exhaustion signal: ratio-based volatility intensity
+-    # High Parkinson vs realized vol suggests noisy, non-trending intraday price action
+-    vol_intensity = parkinson / (realized_vol + 1e-9)
++    # Smooth the signal with EMA to enforce low turnover
++    # 20-day EMA balances responsiveness with the cost-efficient churn requirements
++    smoothed = EMA(raw_signal, 20)
+     
+-    # Trend persistence signal: days since the last high in a 20-bar window
+-    # This non-linear trend metric avoids the saturation of simple return momentum
+-    persistence = TS_ARGMAX(c, 20) / 20.0
++    # Rank-neutralize against liquidity (log-turnover) to ensure the signal doesn't
++    # simply reflect 'market cap' or 'trading convenience' biases
++    log_liq = np.log(turnover + 1e-9)
++    final_signal = RANK(smoothed) - RANK(log_liq)
+     
+-    # Combine signals and rank-neutralize against log(turnover) to remove liquidity bias
+-    # Isolates pure volatility/exhaustion premium from market-cap artifacts
+-    raw_signal = vol_intensity * persistence
+-    log_turnover = np.log(v + 1e-9)
+-    
+-    # Clean signal via cross-sectional RANK to ensure relative ordering robustness
+-    signal = RANK(raw_signal) - RANK(log_turnover)
+-    
+-    # Smooth final signal with 20-day EMA to reduce transaction costs and rank churn
+-    # Consistent with low-turnover regime requirements
+-    return RANK(EMA(signal, 20))+    # Return the ranking, abstaining on NaN (as per liquidity constraints)
++    return RANK(final_signal)

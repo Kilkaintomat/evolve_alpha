@@ -1,0 +1,41 @@
+--- parent/ce84ef55.py
++++ child/d8871087.py
+@@ -1,13 +1,30 @@
+-"""Alpha158 CNTD60: up-day share minus down-day share over 60 bars. qlib Alpha158DL.get_feature_config() feature; net directional count. Data: close."""
+ from __future__ import annotations
+-
+ import pandas as pd
+-
+-from helper import TS_MEAN, SHIFT
+-
++from helper import DECAYLINEAR, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    c = panel["close"].unstack("secid")   # цены закрытия
+-    up = (c > SHIFT(c, 1)).astype(float)  # дни роста
+-    dn = (c < SHIFT(c, 1)).astype(float)  # дни падения
+-    return TS_MEAN(up, 60) - TS_MEAN(dn, 60)  # итоговый признак Alpha158 (wide begin x secid)+    # Extracting necessary price and volume metrics for microstructure analysis.
++    # Using VWAP and close to capture liquidity-based price pressure.
++    c = panel['close'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++
++    # Calculate intraday liquidity pressure (VWAP vs Close).
++    # This signals institutional participation/pressure that standard momentum misses.
++    # We add 1e-9 to prevent division by zero.
++    liquidity_pressure = (vwap - c) / (c + 1e-9)
++
++    # Calculate directional price change (up vs down) using DecayLinear.
++    # DecayLinear improves signal persistence and reduces churn compared to simple mean.
++    # We target a 60-bar decay window to match structural market information.
++    up_day = (c > c.shift(1)).astype(float)
++    dn_day = (c < c.shift(1)).astype(float)
++    
++    up_decay = DECAYLINEAR(up_day, 60)
++    dn_decay = DECAYLINEAR(dn_day, 60)
++
++    # The final factor combines directionality with liquidity pressure.
++    # The liquidity_pressure acts as a refinement layer on the trend estimate.
++    # The resulting factor represents a regime-consistent trend-quality signal.
++    factor = (up_decay - dn_decay) + liquidity_pressure
++
++    return factor

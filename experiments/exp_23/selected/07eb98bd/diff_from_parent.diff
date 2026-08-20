@@ -1,0 +1,81 @@
+--- parent/9377f032.py
++++ child/07eb98bd.py
+@@ -1,48 +1,38 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, REGBETA, ZSCORE, RANK, TS_MAX
++from helper import RANK, EMA, ZSCORE, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core data components for cross-sectional processing
+-    close = panel['close'].unstack('secid')
+-    adj_close = panel['adj_close'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+-    high = panel['high'].unstack('secid')
+-    low = panel['low'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-
+-    # 1. Microstructure: VWAP-close divergence scaled by turnover to isolate institutional conviction
+-    # High turnover divergence suggests significant liquidity pressure
+-    vwap_divergence = ((close / (vwap + 1e-6)) - 1.0) * RANK(turnover)
+-
+-    # 2. Path Quality: Drawdown penalty (distance to 120-day high)
+-    # Encourages holding stocks in strong trends and avoids deep structural drawdowns
+-    roll_max = TS_MAX(adj_close, 120)
+-    dd_penalty = (adj_close / (roll_max + 1e-9))
+-
+-    # 3. Residual Momentum: Idiosyncratic skill, using 60-day beta for responsiveness
+-    # Decay window 90 creates a balance between persistence and responsiveness
+-    beta = REGBETA(ret, mkt, 60)
+-    resid_ret = ret - (beta.shift(1) * mkt)
+-    momentum = DECAYLINEAR(resid_ret, 90)
+-
+-    # 4. Volatility Proxy: Parkinson range volatility (intraday dispersion)
+-    # Smoothing to 60 days to filter out idiosyncratic noise
+-    parkinson = (np.log(np.maximum(high / (low + 1e-8), 1.0001))**2)
+-    vol_proxy = DECAYLINEAR(parkinson, 60)
+-
+-    # 5. Liquidity Filter: Exclude names with bottom 30% turnover (refined from 0.5 to 0.3 for coverage)
+-    # This increases breadth while remaining safe from extreme slippage
+-    liq_filter = (turnover > turnover.rolling(60).quantile(0.3)).astype(float)
+-
+-    # 6. Integrated Alpha Construction
+-    # Combine momentum, drawdown penalty, and liquidity-corrected divergence
+-    raw_signal = ((momentum * dd_penalty) - (0.3 * vwap_divergence)) * liq_filter
++    # Core price components for signal construction
++    c = panel['adj_close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    prev_c = c.shift(1)
+     
+-    # 7. Final Normalization: Scale by volatility and ZSCORE for cross-sectional stability
+-    scaled_signal = raw_signal / (np.sqrt(vol_proxy) + 1e-6)
++    # 1. Overnight Gap: Identify overnight alpha vs intraday drift
++    # Captured as log return from yesterday close to today open
++    gap = np.log(o / prev_c)
+     
+-    return ZSCORE(scaled_signal)+    # 2. Corwin-Schultz spread proxy: Better liquidity friction estimate than Parkinson
++    # High-Low ratio variance captures bid-ask spread and microstructure noise
++    hl_ratio = np.log(h / l)**2
++    spread_proxy = TS_MEAN(hl_ratio, 20)
++    
++    # 3. Microstructure Momentum: 10-day trend scaled by liquidity friction
++    # Using shorter EMA (10) to address current high autocorrelation issues
++    momentum = (c / c.shift(10)) - 1.0
++    signal = (momentum - gap) / (spread_proxy + 1e-6)
++    
++    # 4. Agility: Fast smoothing to reduce rank autocorrelation
++    # EMA window reduced to 5 to force faster adaptation
++    fast_signal = EMA(signal, 5)
++    
++    # 5. Volatility Cap: Clamp signal output by 5-day realized volatility
++    # Normalized reduction of signal exposure during high-noise regimes
++    vol_5d = c.pct_change().rolling(5).std()
++    final_factor = fast_signal / (vol_5d + 1e-6)
++    
++    # 6. Rank for cross-sectional stability in long-only book
++    return RANK(final_factor)

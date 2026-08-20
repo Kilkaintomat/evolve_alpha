@@ -1,0 +1,76 @@
+--- parent/791e5f0d.py
++++ child/58311449.py
+@@ -1,42 +1,47 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, REGBETA, TS_STD, TS_MEAN
++from helper import RANK, ZSCORE, EMA, REGBETA, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack variables to wide (begin x secid) for cross-sectional operations
++    # Unstacking for cross-sectional operations
+     c = panel['adj_close'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    fx = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Idiosyncratic Residual Trend: Beta-neutralize returns over 250 bars
+-    # This removes market exposure to isolate stock-specific price persistence
+-    beta = REGBETA(ret, mkt_ret, 250)
+-    resid_ret = ret - beta.shift(1) * mkt_ret
+-    trend_signal = resid_ret.rolling(60).mean() / (resid_ret.rolling(60).std() + 1e-9)
++    # 1. Microstructure: VWAP-pressure with extreme-deviation amplification
++    # Captured as (c-vwap)/c; amplified by sign to emphasize momentum persistence
++    vwap_raw = (c - vwap) / (c + 1e-9)
++    vwap_pressure = vwap_raw.abs() ** 0.5 * np.sign(vwap_raw)
+ 
+-    # 2. VWAP Price Pressure: Close relative to volume-weighted average price
+-    # Captures intraday liquidity imbalance pressure (close-vwap divergence)
+-    v_pressure = (c - vwap) / (c + 1e-9)
++    # 2. Residual Performance: 30-day dynamic beta neutralization
++    # Tighter window (30d) tracks rapid shifts in systemic correlation
++    beta = REGBETA(ret, mkt, 30)
++    res_ret = ZSCORE(ret - beta.shift(1) * mkt)
+ 
+-    # 3. Macro Regime Filter: FX volatility dampening
+-    # High FX volatility often correlates with broader market fragility; dampen signal during these periods
+-    usd_delta = (usdrub - usdrub.shift(20)).abs() / (usdrub.rolling(60).std() + 1e-9)
+-    regime_filter = 1.0 / (1.0 + usd_delta)
++    # 3. Path Quality: Volatility of Volatility (Vol-of-Vol) penalty
++    # Penalizes unstable price paths to improve Martin ratio consistency
++    range_vol = (np.log(h / (l + 1e-9))**2)
++    vol_of_vol = range_vol.rolling(20).std() + 1e-9
++    stability_scaler = 1.0 / (1.0 + 0.5 * RANK(vol_of_vol))
+ 
+-    # 4. Combined Alpha: Balance residual momentum, liquidity pressure, and regime control
+-    # Weights selected to prioritize residual trend stability over noisy microstructure indicators
+-    raw_alpha = (0.6 * trend_signal) + (0.4 * v_pressure)
+-    filtered_alpha = raw_alpha * regime_filter
++    # 4. Macro: FX-volatility interaction
++    # Multiplicative scaling ensures alpha reflects macro risk
++    fx_trend = (EMA(fx, 20) - EMA(fx, 10))
++    fx_vol = fx.rolling(20).std() + 1e-9
++    fx_conviction = (fx_trend / fx_vol).clip(-2, 2)
+ 
+-    # 5. Smoothing: Decaying linear window to reduce annual turnover
+-    # 60-day window chosen specifically to keep turnover regularizer below 0.05 targets
+-    smoothed_alpha = DECAYLINEAR(filtered_alpha, 60)
++    # 5. Synthesis: Alpha calculation
++    # Combine residuals and microstructure with responsiveness
++    base_alpha = res_ret + 0.5 * vwap_pressure
++    conditioned_alpha = base_alpha * stability_scaler * (1.0 + 0.5 * fx_conviction)
++    
++    # Final smoothing: 15-day window to reduce autocorrelation and boost responsiveness
++    smoothed = EMA(conditioned_alpha, 15)
+ 
+-    # Final cross-sectional rank
+-    return RANK(smoothed_alpha)+    # Return cross-sectional rank
++    return RANK(smoothed)

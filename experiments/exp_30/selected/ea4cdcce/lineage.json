@@ -1,0 +1,17 @@
+{
+  "id": "ea4cdcce",
+  "chain_to_seed": [
+    {
+      "id": "ea4cdcce",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_102",
+      "mutation": null,
+      "roles": {},
+      "fitness": -5.971694776391905
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

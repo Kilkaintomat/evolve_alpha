@@ -1,0 +1,107 @@
+{
+  "id": "0029eb19",
+  "chain_to_seed": [
+    {
+      "id": "0029eb19",
+      "generation": 8,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "62137944",
+        "explore": "a95cdd40",
+        "inspirations": [
+          "ebbd9cde",
+          "48bc6f91"
+        ]
+      },
+      "fitness": -0.4337032063335994
+    },
+    {
+      "id": "62137944",
+      "generation": 7,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "9f51479c",
+        "explore": "66b503d3",
+        "inspirations": [
+          "083fe757",
+          "91deef92"
+        ]
+      },
+      "fitness": 1.0018396167932404
+    },
+    {
+      "id": "9f51479c",
+      "generation": 4,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "3d70a220",
+        "explore": "64c94fd4",
+        "inspirations": [
+          "88a25a35",
+          "c175950c"
+        ]
+      },
+      "fitness": 0.5819306074532015
+    },
+    {
+      "id": "3d70a220",
+      "generation": 3,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "cf3b6caa",
+        "explore": "57160801",
+        "inspirations": [
+          "88afc093",
+          "f0a0d89a"
+        ]
+      },
+      "fitness": 0.1816069318356351
+    },
+    {
+      "id": "cf3b6caa",
+      "generation": 2,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "f409f5c4",
+        "explore": "5d94029f",
+        "inspirations": [
+          "82579af3",
+          "cee72b8c"
+        ]
+      },
+      "fitness": -0.3715844991752003
+    },
+    {
+      "id": "f409f5c4",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_ma5",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.228653169815769
+    }
+  ],
+  "parents": [
+    "62137944",
+    "a95cdd40"
+  ],
+  "children": [],
+  "roles": {
+    "exploit": "62137944",
+    "explore": "a95cdd40",
+    "inspirations": [
+      "ebbd9cde",
+      "48bc6f91"
+    ]
+  }
+}

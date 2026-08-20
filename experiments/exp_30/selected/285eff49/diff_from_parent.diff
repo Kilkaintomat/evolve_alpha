@@ -1,0 +1,39 @@
+--- parent/96233962.py
++++ child/285eff49.py
+@@ -1,11 +1,30 @@
+-"""Alpha158 QTLD20: 20th percentile of close over 20 bars, over the latest close. qlib Alpha158DL.get_feature_config() feature; lower quantile band of the price. Data: close."""
+ from __future__ import annotations
+-
+ import pandas as pd
+-
+-from seed_pools.ops import QUANTILE
+-
++from helper import ZSCORE, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    c = panel["close"].unstack("secid")   # цены закрытия
+-    return QUANTILE(c, 20, 0.2) / c  # итоговый признак Alpha158 (wide begin x secid)+    # Extract pricing data
++    close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    # Use lagged close to calculate gap
++    prev_close = close.shift(1)
++    # Get turnover for volume-conditioning
++    turnover = panel['turnover'].unstack('secid')
++
++    # Overnight gap captures sentiment shift while market is closed
++    # This is a proven source of persistent alpha
++    gap = (open_p - prev_close) / prev_close.replace(0, 1e-6)
++
++    # Condition the gap signal by recent turnover (60 bars)
++    # High turnover during gaps indicates stronger institutional conviction
++    # Using a 60-bar window provides stability against short-term noise
++    avg_turnover = turnover.rolling(60).mean()
++    raw_signal = gap * avg_turnover
++
++    # Smooth the signal with a long-term EMA to lower churn and enforce persistence
++    # Reducing turnover is critical for the long-only book's performance
++    smoothed = EMA(raw_signal, 60)
++
++    # Return ZSCORE to provide cross-sectional ranking
++    # ZSCORE is robust to extreme outliers compared to raw rank thresholds
++    return ZSCORE(smoothed)

@@ -1,0 +1,56 @@
+--- parent/083fe757.py
++++ child/4e6c7bab.py
+@@ -1,34 +1,36 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, SHIFT, REGBETA, EMA, DECAYLINEAR, LOG
++from helper import ZSCORE, EMA, REGBETA, LOG, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data into wide format for cross-sectional operations
++    # Unstack data for cross-sectional operations
+     adj_c = panel['adj_close'].unstack('secid')
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+     
+-    # Calculate beta-residual returns (idiosyncratic momentum)
++    # Calculate idiosyncratic returns: market-neutralized
++    # Using 250 bars for stability as requested
+     beta = REGBETA(ret, mkt_ret, 250)
+     res_ret = ret - beta.shift(1) * mkt_ret
+     
+-    # Amihud liquidity measure: absolute return / ruble value
+-    # Smaller Amihud means more liquid, so we use inverse for scaling
+-    amihud = (ret.abs() / (val + 1e-9)).rolling(20).mean()
+-    liquidity_scaler = 1.0 / (amihud + 1e-9)
++    # Mean-reversion component: negative sign on idiosyncratic trend
++    # 10-bar EMA provides faster responsiveness than the previous 40-bar
++    mean_rev = -EMA(res_ret, 10)
+     
+-    # Parkinson Volatility to normalize momentum intensity
+-    parkinson_vol = LOG(h / (l + 1e-9)) ** 2
+-    vol_scaler = 1.0 / (parkinson_vol.rolling(60).mean() + 1e-9)
++    # Overnight gap signal: captures structural MOEX microstructure
++    # Normalized by close price to make it a relative return feature
++    gap = (o / c.shift(1)) - 1
+     
+-    # Momentum: 20-bar idiosyncratic trend, liquidity and volatility scaled
+-    momentum = EMA(res_ret, 20) * vol_scaler * liquidity_scaler
++    # Liquidity scaling: use rank-based turnover to prioritize executable names
++    # This reduces signal noise and improves robustness in the cross-section
++    liq_scaler = RANK(val.rolling(60).median())
+     
+-    # Smoothed signal using DECAYLINEAR(40) to balance turnover and signal persistence
+-    smoothed_alpha = DECAYLINEAR(momentum, 40)
++    # Combine components: mean-reversion trend + overnight gap reaction
++    # Scaled by liquidity to favor highly traded, stable assets
++    combined_alpha = (mean_rev + gap) * liq_scaler
+     
+-    # Return ZSCORE to ensure consistent cross-sectional ranking
+-    return ZSCORE(smoothed_alpha)+    # Return ZSCORE to provide consistent, continuous cross-sectional ranking
++    return ZSCORE(combined_alpha)

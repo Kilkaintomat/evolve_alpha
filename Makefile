@@ -17,6 +17,14 @@ help: ## показать список целей
 env: ## проверить окружение: интерпретатор, зависимости, ключ, панель
 	@$(PY) --version
 	@PYTHONPATH=src $(PY) -c "import gigaevo, pandas, redis; print('зависимости на месте')"
+	@$(PY) -c "import sys, numpy, pandas; \
+		ok = numpy.__version__ == '2.5.1' and pandas.__version__ == '2.2.2'; \
+		print(('версии для побитового повторения: numpy %s, pandas %s' % (numpy.__version__, pandas.__version__)) \
+			if ok else ('ВНИМАНИЕ: numpy %s / pandas %s, эталон считался на 2.5.1 / 2.2.2, побитовое совпадение не гарантируется' % (numpy.__version__, pandas.__version__)))"
+	@$(PY) -c "\
+	import importlib.util as u; \
+	bad = [m for m in ('bottleneck', 'numexpr') if u.find_spec(m)]; \
+	print('ВНИМАНИЕ: установлены %s, pandas считает через них и числа уплывают в последнем бите; удалить: .venv/bin/pip uninstall -y %s' % (', '.join(bad), ' '.join(bad)) if bad else 'bottleneck/numexpr отсутствуют (так и нужно)')"
 	@grep -q OPENAI_API_KEY .env && echo ".env: ключ OpenRouter найден" || echo ".env: ключа нет"
 	@ls data/panel/*.parquet >/dev/null 2>&1 && echo "панель на месте" || echo "панели нет, см. make panel"
 

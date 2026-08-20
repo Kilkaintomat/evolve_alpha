@@ -1,0 +1,70 @@
+--- parent/7925c5fd.py
++++ child/4d17db06.py
+@@ -1,35 +1,40 @@
+ from __future__ import annotations
++import pandas as pd
+ import numpy as np
+-import pandas as pd
+-from helper import RANK, ZSCORE, TS_MEAN, DECAYLINEAR, SLOPE_T
++from helper import RANK, EMA, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract necessary components for microstructure and macro-regime signals
++    # Unstacking primitives for cross-sectional processing
++    # c: close, o: open, h: high, l: low, v: volume
++    c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    c = panel['adj_close'].unstack('secid')
+-    v = panel['value'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
++    v = panel['volume'].unstack('secid')
++    prev_c = c.shift(1)
+ 
+-    # 1. Corwin-Schultz spread proxy: 2-day high-low log-ratio
+-    # Measures transaction cost and liquidity risk; lower cost = higher signal quality
+-    log_hl = (np.log(h / l))**2
+-    spread = (log_hl + log_hl.shift(1)) / 4.0
+-    
+-    # 2. Momentum: 20-day slope of adjusted price to identify persistent trends
+-    mom = SLOPE_T(c, 20)
+-    
+-    # 3. Macro-Conditioning: FX-regime alpha via USDRUB 60-day slope
+-    # Captures regime-dependent performance shifts
+-    fx_trend = SLOPE_T(usdrub, 60)
+-    
+-    # 4. Signal Construction: Multi-factor combination.
+-    # We divide by (spread + 1e-9) to downweight names with high transaction costs.
+-    # We multiply by (1.0 + fx_trend) to tilt momentum towards current macro-regimes.
+-    # Using ZSCORE and RANK to force cross-sectional normalcy and mitigate outlier influence.
+-    liquidity_adjusted_mom = mom / (spread + 1e-9)
+-    raw_signal = RANK(liquidity_adjusted_mom) * (1.0 + fx_trend)
+-    
+-    # 5. Smoothing: Apply DECAYLINEAR to reduce turnover and align with information horizon
+-    # Standardizing the decay window to 20 bars to balance responsiveness vs stability.
+-    return DECAYLINEAR(raw_signal, 20)+    # 1. Trend Quality: Reduced lookback to 21 days (from 126) for faster regime capture
++    # Parkinson vol captures intraday range as a proxy for idiosyncratic noise
++    parkinson = (np.log(h / l) ** 2) / (4.0 * np.log(2.0))
++    vol_dampener = EMA(parkinson, 21).replace(0, np.nan)
++    mom = (c - c.shift(21)) / (c.shift(21).replace(0, np.nan))
++    trend_quality = RANK(mom) / (vol_dampener + 1e-9)
++
++    # 2. Sentiment: Split into overnight gap and intraday reversal to capture microstructure friction
++    # Overnight: (Open/PrevClose) - 1. Intraday: (Close/Open) - 1. Negatively rank intraday for reversal.
++    gap = RANK((o / prev_c) - 1.0)
++    intraday_rev = -RANK((c / o) - 1.0)
++
++    # 3. Liquidity/Volume conviction:
++    # Using EMA volatility of log-volume to dampen signal churn.
++    log_vol = np.log1p(v)
++    rel_vol = log_vol / EMA(log_vol, 60).replace(0, np.nan)
++
++    # 4. Composite Signal:
++    # Combination of trend, sentiment components, and volume conviction.
++    # Using RANK ensures bounded distribution for additive interaction.
++    raw_signal = RANK(trend_quality) + gap + intraday_rev + RANK(rel_vol)
++
++    # 5. Final smoothing: Reduced window from 20 to 8 to improve responsiveness
++    # DECAYLINEAR enforces signal persistence while minimizing churn.
++    return RANK(DECAYLINEAR(raw_signal, 8))

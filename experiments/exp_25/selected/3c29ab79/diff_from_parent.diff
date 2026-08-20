@@ -1,0 +1,60 @@
+--- parent/96cf0863.py
++++ child/3c29ab79.py
+@@ -1,33 +1,33 @@
+ from __future__ import annotations
+-import numpy as np
+ import pandas as pd
+-from helper import ZSCORE, SIGN, DECAYLINEAR, SIGNEDPOWER
++from helper import RANK, TS_MEAN, DELTA, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract pricing, liquidity, and volume-weighted data for alpha
+-    c = panel['adj_close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    prev_c = c.shift(1)
+-    vwap = panel['vwap'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-
+-    # 1. Microstructure component: intraday price pressure
+-    # Residual of close relative to vwap captures liquidity-driven price distortion
+-    intraday_pressure = (c - vwap) / (c + 1e-9)
+-    overnight_gap = (o - prev_c) / (prev_c + 1e-9)
++    # Unpack core data components for wide-format computation
++    c = panel['close'].unstack('secid')
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     
+-    # 2. Combine signals with volume scaling to focus on high-conviction liquidity events
+-    # Combining pressure and gap with turnover ZSCORE creates a liquidity-aware reversal signal
+-    raw_micro = (intraday_pressure + overnight_gap) * ZSCORE(turnover)
++    # Parkinson Range Volatility: captures intraday range efficiency
++    # Using rolling 20-bar window for stability
++    parkinson = (h / l).apply(lambda x: x.rolling(20).apply(lambda y: (y**2).mean())**0.5)
+     
+-    # 3. Non-linear dampening using power transform
+-    # SIGNEDPOWER(x, 0.5) preserves tail information better than LOG, allowing for sharper ranking
+-    dampened = SIGNEDPOWER(raw_micro, 0.5)
++    # Price momentum: 20-day return
++    price_momentum = DELTA(c, 20) / c
+     
+-    # 4. Smoothing: Reduced window to 30 to improve signal responsiveness
+-    # Lowering the decay window reduces autocorrelation (observed to be 0.984) to more stable levels
+-    smoothed = DECAYLINEAR(dampened, 30)
++    # Abnormal volume: rank-based measure of current volume relative to 60-day average
++    # Using RANK improves stability over raw ratios which can spike on low volume
++    rel_turnover = v / TS_MEAN(v, 60)
++    abnormal_vol = RANK(rel_turnover)
+     
+-    # 5. Final normalization by cross-sectional ZSCORE
+-    # ZSCORE ensures consistent signal distribution per bar, improving rank consistency
+-    return ZSCORE(smoothed)+    # Combine components: momentum scaled by liquidity and range volatility
++    # The denominator penalizes high vol/low liquidity stocks
++    raw_signal = price_momentum * abnormal_vol / (parkinson + 1e-9)
++    
++    # Apply DECAYLINEAR smoothing to reduce churn and high turnover costs
++    # This forces the signal to capture persistence rather than daily noise
++    smoothed_signal = DECAYLINEAR(raw_signal, 20)
++    
++    # Return cross-sectional rank for stable long-only ranking
++    return RANK(smoothed_signal)

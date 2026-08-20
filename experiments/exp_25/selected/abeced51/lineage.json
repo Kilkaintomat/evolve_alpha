@@ -1,0 +1,17 @@
+{
+  "id": "abeced51",
+  "chain_to_seed": [
+    {
+      "id": "abeced51",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_012",
+      "mutation": null,
+      "roles": {},
+      "fitness": -4.977735610527573
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

@@ -1,0 +1,97 @@
+--- parent/1180933c.py
++++ child/113f42a0.py
+@@ -1,7 +1,7 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, SIGN, DELTA, WMA_CN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack primitive market data for cross-sectional processing.
+@@ -9,50 +9,53 @@
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    vol = panel['value'].unstack('secid')
++    v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    div_yield = panel['div_yield'].unstack('secid')
++    usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
+-    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 120))
++    # 1. Macro-Conditioning: Smoothed USDRUB regime trend.
++    # Captures broad regime shifts to modulate momentum exposure.
++    log_usd = np.log(usdrub)
++    usd_delta = DELTA(log_usd, 252)
++    usd_regime = EMA(usd_delta, 60)
+ 
+-    # 2. Dynamic Volatility Dampener: Parkinson range for regime-adaptive scaling
++    # 2. Volatility Dampener: Parkinson range smoothed over 120 days for regime-adjusted scaling.
+     park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_ratio = EMA(park, 20) / (EMA(park, 120) + 1e-9)
+-    vol_dampener = 1.0 / (np.log1p(vol_ratio) + 1.0)
++    vol_dampener = 1.0 / (np.log1p(EMA(park, 120)) + 1.0)
+ 
+-    # 3. Path Quality: Beta-neutral and volatility-adjusted trend velocity
+-    beta = REGBETA(ret, mkt_ret, 60).shift(1)
++    # 3. Residual Trend: Beta-neutral momentum using 120-day lookback.
++    beta = REGBETA(ret, mkt_ret, 120).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    # Penalty for inconsistent alpha: inverse of CV(res_ret)
+-    path_quality = EMA(res_ret, 60) / (TS_STD(res_ret, 60) + 1e-9)
+-    consistency = EMA(res_ret, 60) / (TS_STD(res_ret, 60).abs() + 1e-9)
+-    trend_signal = RANK(path_quality * consistency)
++    trend = (res_ret / (TS_STD(res_ret, 120) + 1e-9)) * SIGN(usd_regime)
+ 
+-    # 4. Volume-Shock & Panic Gap Signal
+-    # Abnormal volume: current volume relative to 20d mean
+-    abnormal_vol = vol / (TS_MEAN(vol, 20) + 1e-9)
+-    gap = (o / c.shift(1)) - 1.0
+-    # Panic gap: focus on negative tail, amplified by abnormal volume
+-    gap_signal = RANK(gap * (gap < 0)) * RANK(abnormal_vol)
++    # 4. Idiosyncratic Risk Component: Residual volatility filter.
++    # Penalizes names with excessive idiosyncratic noise.
++    res_vol = TS_STD(res_ret, 60)
++    vol_penalty = RANK(res_vol)
+ 
+-    # 5. Trend-following: Distance to 252d high
+-    dist_to_high = RANK(c / TS_MAX(c, 252))
++    # 5. Abnormal Amihud Liquidity Shock.
++    # Captures idiosyncratic liquidity shocks relative to historical norms.
++    amihud = (res_ret.abs() / v.replace(0, 1e-9))
++    amihud_norm = (amihud / TS_MEAN(amihud, 60)) - 1.0
++    liq_shock = RANK(amihud_norm)
+ 
+-    # 6. Dividend yield component for style anchor
+-    yield_signal = RANK(div_yield)
++    # 6. Volatility-Adjusted Gap Component: Weighted by relative volume.
++    # Captures institutional informational impact using volume context.
++    gap = (o / c.shift(1).replace(0, 1e-9)) - 1.0
++    rel_vol = v / (TS_MEAN(v, 20) + 1e-9)
++    gap_signal = RANK(gap / (TS_STD(ret, 20) + 1e-9) * rel_vol)
+ 
+-    # 7. Ensemble construction
+-    # Weights optimized for trend velocity and structure over high-turnover gap signals
++    # 7. Composite Signal Construction: Smoothed for turnover reduction.
+     raw_signal = (
+-        0.35 * trend_signal + 
+-        0.20 * gap_signal - 
+-        0.15 * cs_spread + 
+-        0.15 * dist_to_high + 
+-        0.15 * yield_signal 
++        0.4 * RANK(trend) + 
++        0.3 * gap_signal - 
++        0.15 * liq_shock -
++        0.15 * vol_penalty
+     ) * vol_dampener
+ 
+-    # Final ranking for monotonic cross-sectional ordering
+-    return RANK(raw_signal)+    # WMA_CN smoothing to stabilize ranking updates and lower execution costs.
++    smoothed_signal = WMA_CN(raw_signal, 10)
++
++    # Final cross-sectional ranking ensures stability of the long-only book.
++    return RANK(smoothed_signal)

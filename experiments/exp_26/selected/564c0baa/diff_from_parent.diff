@@ -1,0 +1,73 @@
+--- parent/db959d79.py
++++ child/564c0baa.py
+@@ -1,36 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import TS_CORR, EMA, ZSCORE, RANK, REGBETA
++from helper import RANK, ZSCORE, DECAYLINEAR, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core data for cross-sectional operations
++    # Unstack core primitives for cross-sectional processing
++    close = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    c_lag = close.shift(1)
++    vwap = panel['vwap'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    volume = panel['volume'].unstack('secid')
++    value = panel['value'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
+     
+-    # 1. Microstructure Conviction: Price-Volume Correlation
+-    # Measures alignment between price performance and trading activity
+-    # High correlation typically precedes sustained trends; low signals reversals
+-    pv_corr = TS_CORR(ret, volume, 60)
++    # 1. Microstructure Signal: VWAP pressure
++    # Measures intraday mean-reversion potential
++    vwap_pressure = (close / (vwap + 1e-9)) - 1.0
+     
+-    # 2. Liquidity-Beta Interaction
+-    # Estimate sensitivity of individual volume to market volume shocks
+-    # This captures how 'sensitive' a stock is to systemic liquidity fluctuations
+-    # Using volume log-change to stabilize variance
+-    vol_growth = (volume / volume.shift(1) - 1.0)
+-    mkt_vol_shock = vol_growth.mean(axis=1)
+-    liq_beta = REGBETA(vol_growth, mkt_vol_shock, 40)
++    # 2. Overnight Gap Anomaly
++    # Captured as log(Open / PrevClose) to isolate overnight liquidity-driven information
++    overnight_gap = np.log(o / c_lag.replace(0, np.nan))
+     
+-    # 3. Composite Signal Construction
+-    # Combine the conviction proxy with the liquidity-beta sensitivity
+-    # ZSCORE ensures consistent scaling across the universe
+-    raw_signal = ZSCORE(pv_corr) - ZSCORE(liq_beta)
++    # 3. Amihud Illiquidity conditioning
++    # Use abs(ret)/value to filter for noisy low-liquidity names
++    amihud = (ret.abs() / (value + 1e-9)).rolling(20).mean()
++    liq_filter = 1.0 / (1.0 + amihud * 1e6)
+     
+-    # 4. Smoothing and Normalization
+-    # Use EMA(20) to balance signal responsiveness with noise reduction
+-    # This reduces signal lag compared to 40-day DECAYLINEAR variants
+-    smoothed_signal = EMA(raw_signal, 20)
++    # 4. Parkinson Volatility Dampener
++    # Use range-based volatility to dampen high-risk regimes
++    parkinson = (np.log(high) - np.log(low)).pow(2).rolling(20).mean().pow(0.5)
++    vol_dampener = 1.0 / (1.0 + parkinson * 5.0)
+     
+-    # Output cross-sectional rank for stable portfolio construction
+-    return RANK(smoothed_signal)+    # 5. Non-linear signal synthesis
++    # Combine microstructure and gap components, then scale by liquidity and volatility
++    raw_signal = (vwap_pressure + overnight_gap) * liq_filter * vol_dampener
++    
++    # 6. Smoothing with reduced decay
++    # DECAYLINEAR(15) improves responsiveness to rapid microstructure shifts
++    decayed_signal = DECAYLINEAR(raw_signal, 15)
++    
++    # 7. Final cross-sectional ranking
++    # ZSCORE and RANK ensure the factor is cross-sectionally stable for beta-neutral projection
++    return ZSCORE(RANK(decayed_signal))

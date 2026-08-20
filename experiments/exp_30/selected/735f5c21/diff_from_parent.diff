@@ -1,0 +1,52 @@
+--- parent/e01d99ff.py
++++ child/735f5c21.py
+@@ -1,22 +1,33 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import RANK, TS_SUM, REGBETA, ZSCORE, TS_MEAN
++from helper import EMA, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack primary data structures for cross-sectional operations
+-    c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
++    # Unstack data for cross-sectional operations
++    close = panel['close'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
++    close_lag = close.shift(1)
++    vol = panel['volume'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    vol = panel['turnover'].unstack('secid')
+-    # Estimate rolling beta to isolate idiosyncratic return components
+-    beta = REGBETA(ret, mkt, 250)
+-    # Beta-neutralize returns to reduce market-wide PnL dependency
+-    resi_ret = ret - beta.shift(1) * mkt
+-    # Calculate overnight gap as a signal of overnight sentiment
+-    gap = (o / c.shift(1)) - 1
+-    # Combine idiosyncratic return and gap information, scaled by liquidity
+-    # We use a 60-bar window for stability to reduce signal turnover
+-    signal = TS_MEAN(resi_ret + gap, 60) / (TS_MEAN(vol, 60) + 1e-9)
+-    # Rank cross-sectionally to output a continuous, beta-neutral factor
+-    return RANK(signal)+    
++    # Calculate Overnight Gap: (open - prev_close) / prev_close
++    gap = (open_p - close_lag) / (close_lag + 1e-9)
++    
++    # Calculate Amihud Illiquidity proxy: |ret| / volume, smoothed to indicate friction
++    # Use a 60-bar window for stability as per insight on signal turnover
++    amihud = TS_MEAN(ret.abs() / (vol + 1e-6), 60)
++    
++    # Calculate Intraday Volatility proxy: abs(close - open) / open
++    # Used to normalize the overnight gap signal
++    day_vol = (close - open_p).abs() / (open_p + 1e-9)
++    
++    # Interaction: Combine gap with volatility normalization and liquidity filter
++    # We want to favor gaps that are not just noise (high vol) and are liquid (low amihud)
++    # The signal is smoothed with an EMA(60) to ensure low turnover and persistence
++    raw_signal = gap / (day_vol + 1e-3) / (amihud + 1e-6)
++    
++    # Apply heavy EMA smoothing (window ~60) to reduce signal churn significantly
++    # This directly addresses the turnover issues noted in generation insights
++    factor = EMA(raw_signal, 60)
++    
++    return factor

@@ -1,0 +1,50 @@
+{
+  "id": "f8cd0c20",
+  "chain_to_seed": [
+    {
+      "id": "f8cd0c20",
+      "generation": 14,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "44c94f0c",
+        "explore": "b64be66d",
+        "inspirations": [
+          "eb40344a",
+          "a202babd"
+        ]
+      },
+      "fitness": -0.2330697886256058
+    },
+    {
+      "id": "44c94f0c",
+      "generation": 13,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "db959d79",
+        "explore": "44baa45b",
+        "inspirations": [
+          "d1e3ce01",
+          "88f8674f"
+        ]
+      },
+      "fitness": 0.4008519729744734
+    }
+  ],
+  "parents": [
+    "44c94f0c",
+    "b64be66d"
+  ],
+  "children": [],
+  "roles": {
+    "exploit": "44c94f0c",
+    "explore": "b64be66d",
+    "inspirations": [
+      "eb40344a",
+      "a202babd"
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+--- parent/82ba8f70.py
++++ child/7d78e275.py
+@@ -1,22 +1,26 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import EMA
++from helper import REGBETA, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract prices and turnover to compute Amihud liquidity ratio
+-    # Amihud = abs(returns) / value, measuring price impact per ruble volume
++    # Unstacking input data for cross-sectional processing
+     ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+     value = panel['value'].unstack('secid')
+     
+-    # Calculate raw Amihud illiquidity
+-    # Replace small values to prevent division instability
+-    amihud = ret.abs() / (value + 1e-6)
++    # Calculate idiosyncratic return by neutralizing against market beta
++    # Using a 250-bar lookback for robust beta estimation
++    beta = REGBETA(ret, mkt_ret, 250)
++    resid_ret = ret - beta.shift(1) * mkt_ret
+     
+-    # Use a 60-bar EMA to smooth the liquidity signal and reduce daily churn
+-    # This captures the persistent microstructure friction rather than daily noise
+-    smoothed_amihud = EMA(amihud, 60)
++    # Amihud-based liquidity proxy: absolute returns per ruble of turnover
++    # Adding small constant to prevent division by zero in low-liquidity bars
++    amihud = resid_ret.abs() / (value + 1e-6)
+     
+-    # Return the negated signal: higher liquidity (lower Amihud) often predicts
+-    # better future performance due to lower transaction costs/information efficiency.
+-    # Using negative sign to align with expected return signals.
+-    return -smoothed_amihud+    # Applying DECAYLINEAR for temporal smoothing to reduce noise and churn
++    # This stabilizes the ranking and targets longer-term microstructure persistence
++    smooth_amihud = DECAYLINEAR(amihud, 20)
++    
++    # Negating the smooth Amihud signal: lower friction (higher liquidity) 
++    # is generally preferred for price efficiency and transaction cost reduction
++    return -smooth_amihud

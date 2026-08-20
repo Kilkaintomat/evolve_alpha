@@ -66,7 +66,7 @@ class PrefixConsistencyStage(Stage):
         if not rep["ok"]:
             logger.info("[PrefixConsistencyStage] {} fails the prefix replay "
                         "(max_abs_diff={}, mismatches={}, error={})",
-                        program.program_id, rep["max_abs_diff"], rep["n_mismatch"],
+                        program.id, rep["max_abs_diff"], rep["n_mismatch"],
                         rep["error"])
             out["is_valid"] = 0.0
             out["fitness"] = SENTINEL

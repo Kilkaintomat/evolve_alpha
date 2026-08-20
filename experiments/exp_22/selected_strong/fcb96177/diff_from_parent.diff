@@ -1,0 +1,69 @@
+--- parent/d9f9c6ef.py
++++ child/fcb96177.py
+@@ -4,42 +4,41 @@
+ from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for cross-sectional alignment
++    # Unstack data for cross-sectional processing
++    # Using unstack to convert (begin, secid) to (begin, secid) wide format
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     vol = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    brent = panel['brent'].unstack('secid')
+ 
+-    # 1. Macro-Regime Indicators: 60-day trends in USDRUB and BRENT
+-    # Captured systemic market linkages via trend directionality
+-    usd_trend = np.sign(usdrub.diff(60))
+-    oil_trend = np.sign(brent.diff(60))
+-    macro_factor = RANK(usd_trend + oil_trend)
++    # 1. Residual Trend: Beta-neutral momentum using 252-day window
++    # Extended window to 252d to improve rank stability and reduce turnover
++    beta = REGBETA(ret, mkt_ret, 252).shift(1)
++    res_ret = ret - beta * mkt_ret
++    trend = RANK(EMA(res_ret, 252) / (TS_STD(res_ret, 252) + 1e-9))
+ 
+-    # 2. Beta-neutralized trend component with 252-bar window
+-    # Promotes rank stability and long-term trend persistence
+-    beta = REGBETA(ret, mkt_ret, 126).shift(1)
+-    res_ret = ret - beta * mkt_ret
+-    trend_signal = RANK(EMA(res_ret, 252) / (TS_STD(res_ret, 252) + 1e-9))
++    # 2. Liquidity Shock: Relative Amihud measure
++    # Captures liquidity-risk premia; more stable than simple VWAP deviation
++    amihud = (ret.abs() / vol.replace(0, 1e-9))
++    amihud_shock = RANK(amihud / TS_MEAN(amihud, 126).replace(0, 1))
+ 
+-    # 3. Microstructure: Corwin-Schultz proxy (20d) for liquidity friction
+-    # Captures rapidly changing microstructure conditions to reduce style correlation
+-    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 20))
++    # 3. Continuous Trend Strength (replacing binary abs_mom)
++    # Provides a smooth signal-to-noise ratio instead of a hard binary switch
++    signal_to_noise = EMA(ret, 252) / (TS_STD(ret, 252) + 1e-9)
++    trend_strength = RANK(signal_to_noise)
+ 
+-    # 4. Short-term Reversal: 5-day return flip
+-    # Adds responsiveness to combat the 0.947 autocorrelation plateau
+-    reversal_signal = RANK(-ret.rolling(5).sum())
++    # 4. Volatility Scaling: Normalized Parkinson range
++    # 252d window reduces sensitivity to short-term spikes
++    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    vol_term = EMA(park, 60) / (EMA(park, 252) + 1e-9)
+ 
+     # 5. Composite signal construction
+-    # Balancing structural momentum, macro-filters, and new microstructure friction signals
+-    # Weights optimized to prioritize diversity over pure trend following
+-    raw_signal = 0.4 * trend_signal + 0.2 * macro_factor - 0.2 * cs_spread + 0.2 * reversal_signal
++    # Balanced weights to emphasize trend and liquidity, regularized by volatility
++    raw_signal = (0.5 * trend + 0.3 * trend_strength - 0.2 * amihud_shock)
++    final_signal = raw_signal / (vol_term.pow(0.25) + 1e-9)
+ 
+-    # Final ranking ensures cross-sectional ordering and neutralizes outlier impacts
+-    return RANK(raw_signal)+    # 6. Final cross-sectional ranking
++    # Ensures uniform signal distribution and neutralizes outliers
++    return RANK(final_signal)

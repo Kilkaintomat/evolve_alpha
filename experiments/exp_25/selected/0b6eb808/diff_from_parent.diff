@@ -1,0 +1,67 @@
+--- parent/6d3028d5.py
++++ child/0b6eb808.py
+@@ -1,38 +1,36 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, TS_MEAN, SLOPE_T, ZSCORE
++from helper import RANK, DECAYLINEAR, TS_MEAN, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Core data extraction for cross-sectional operations
++    # Core data extraction
+     c = panel['close'].unstack('secid')
+     v = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    vwap = panel['vwap'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
+-    
+-    # 1. Microstructure: Improved illiquidity and volume anomaly
+-    # Captured as return-to-value friction; higher reflects impact
+-    illiquidity = np.abs(ret) / (v + 1e-6)
+-    avg_vol = TS_MEAN(v, 60)
+-    vol_anomaly = v / (avg_vol + 1e-6)
+-    
+-    # 2. Intraday Pressure: VWAP deviation
+-    # Captures price pressure at the end of the day relative to average liquidity
+-    vwap_dev = (c - vwap) / (vwap + 1e-6)
+-    
+-    # 3. Macro Regime: Trend identification
+-    # Sign of FX trend to condition the microstructure signal
+-    macro_trend = np.sign(SLOPE_T(usdrub, 60))
+-    
+-    # 4. Composite Signal Construction
+-    # Combine illiquidity, anomaly, and price pressure, conditioned by FX trend
+-    raw_signal = (vol_anomaly * macro_trend) / (TS_MEAN(illiquidity, 20) + 1e-6) + vwap_dev
+-    
+-    # 5. Smoothing: Increased window to 120 to dampen churn
+-    # DECAYLINEAR (120) forces long-term persistence in the rankings
+-    smoothed_signal = DECAYLINEAR(raw_signal, 120)
+-    
+-    # 6. Final Ranking: Stability for the long-only book
+-    # ZSCORE/RANK combination standardizes the output across the panel
+-    return RANK(smoothed_signal)+
++    # 1. Microstructure: Relative Amihud illiquidity to capture friction
++    # Using 20-day window to stay reactive to microstructure shocks
++    amihud = (ret.abs() / (v + 1e-6)).rolling(20).mean()
++    liquidity_factor = -ZSCORE(amihud)
++
++    # 2. Momentum: 20-day price trend normalized by cross-section
++    # Captures persistence while staying within a reasonable window
++    price_mom = ZSCORE(c / c.shift(20) - 1.0)
++
++    # 3. Macro Regime: Directional FX interaction
++    # Direct exposure to FX moves, reducing reliance on noisy correlation
++    fx_diff = usdrub.diff(1)
++    macro_factor = ZSCORE(ret.multiply(fx_diff, axis=0))
++
++    # 4. Additive Alpha Integration
++    # Prevents one term from dominating via multiplicative scaling
++    raw_alpha = liquidity_factor + price_mom + macro_factor
++
++    # 5. Smoothing for Stability: 40-day decay to drop autocorrelation < 0.9
++    # This balances responsiveness with the need for turnover control
++    smoothed_alpha = DECAYLINEAR(raw_alpha, 40)
++
++    # 6. Cross-sectional Ranking
++    return RANK(smoothed_alpha)

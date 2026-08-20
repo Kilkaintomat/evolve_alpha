@@ -1,0 +1,17 @@
+{
+  "id": "add20ef9",
+  "chain_to_seed": [
+    {
+      "id": "add20ef9",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_035",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.6650349958367688
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

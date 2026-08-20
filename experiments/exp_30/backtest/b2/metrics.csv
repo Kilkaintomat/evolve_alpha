@@ -1,0 +1,2 @@
+window,start,stop,n_days,net_pnl,net_pnl_honest,cagr,cagr_honest,sharpe,sharpe_honest,sortino,sortino_honest,calmar,calmar_honest,max_drawdown,max_drawdown_honest,ulcer,ulcer_honest,martin,martin_honest,short_carry_ann,short_div_ann,turnover_ann,mcftrr_net_pnl,imoex_net_pnl,ruonia_net_pnl
+val,2023-01-01,2024-12-30,5096,-0.446488,-0.524236,-0.248203,-0.301135,-1.70505,-2.15554,-2.07789,-2.61624,-0.544664,-0.567841,0.4557,0.530315,0.302289,0.352189,-1.27888,-1.24797,0.0687575,0.00416811,3155.41,0.519271,0.338384,0.308288

@@ -1,0 +1,78 @@
+--- parent/a440d1a6.py
++++ child/ec06c50c.py
+@@ -1,10 +1,10 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, SHIFT, REGBETA, DECAYLINEAR
++from helper import RANK, ZSCORE, REGBETA, DECAYLINEAR, TS_MEAN, TS_RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract core inputs
++    # Extract panel series
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+     c = panel['adj_close'].unstack('secid')
+@@ -12,38 +12,31 @@
+     pc = panel['close'].shift(1).unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+     val = panel['value'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    lo = panel['low'].unstack('secid')
+ 
+-    # Component 1: Execution pressure (return-based deviation from vwap)
++    # 1. Execution Pressure: price deviation from VWAP
+     exec_pressure = (c - vwap) / (c + 1e-9)
+-
+-    # Component 2: Overnight gap vs Intraday return
+-    # Captures mean reversion or momentum in the overnight period
+-    gap = (o / pc) - 1.0
+-    intraday = (c / o) - 1.0
+-    gap_signal = gap - intraday
+-
+-    # Component 3: Beta-neutral residual return
+-    # Use 60-day window for faster beta adaptation
++    
++    # 2. Beta-residual construction
++    # Use 60-day window for regime-adaptive neutrality
+     beta = REGBETA(ret, mkt_ret, 60)
+-    alpha_ret = ret - beta.shift(1) * mkt_ret
+-
+-    # Component 4: Liquidity-weighted impact
+-    impact_bias = (val / (vol + 1e-9)) / (c + 1e-9)
+-
+-    # Combine signals and standardize
+-    # Incorporate gap signal to diversify information source
+-    raw_signal = ZSCORE(exec_pressure) + ZSCORE(alpha_ret) - ZSCORE(impact_bias) + ZSCORE(gap_signal)
+-
+-    # Use responsive 30-day Parkinson range volatility for regime scaling
+-    parkinson_vol = (np.log(h / (lo + 1e-9))**2).rolling(30).mean()
+-
+-    # Apply agility-focused smoothing
+-    # 20-day decay window balances stability with responsiveness
+-    adaptive_signal = raw_signal / (parkinson_vol + 1e-9)
+-    smoothed_signal = DECAYLINEAR(adaptive_signal, 20)
+-
+-    # Return final rank for long-only book eligibility
++    res_ret = ret - (beta.shift(1) * mkt_ret)
++    
++    # 3. Momentum in residual space (memory component)
++    # Captures short-term persistence of idiosyncratic alpha
++    res_momentum = TS_MEAN(res_ret, 5)
++    
++    # 4. Liquidity-conditioned mechanism
++    # Use rank of turnover to isolate stock-specific liquidity shocks
++    turnover_ratio = val / (val.rolling(60).median() + 1e-9)
++    liq_shock = RANK(turnover_ratio)
++    
++    # 5. Combine and normalize
++    # Summing ZSCORES to maintain consistent signal distribution
++    raw_signal = ZSCORE(exec_pressure) + ZSCORE(res_ret) + ZSCORE(res_momentum) - ZSCORE(liq_shock)
++    
++    # 6. Agility-focused smoothing
++    # 15-day decay window balances responsiveness and turnover reduction
++    smoothed_signal = DECAYLINEAR(raw_signal, 15)
++    
++    # Final ranking for eligibility
+     return RANK(smoothed_signal)

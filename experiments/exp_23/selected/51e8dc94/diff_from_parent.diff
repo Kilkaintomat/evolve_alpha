@@ -1,0 +1,89 @@
+--- parent/d9243f02.py
++++ child/51e8dc94.py
+@@ -1,46 +1,52 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, REGBETA, DECAYLINEAR, TS_STD
++from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core inputs for efficient cross-sectional operations
++    # Unstack data for cross-sectional operations
+     close = panel['close'].unstack('secid')
+-    open_p = panel['open'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    val = panel['value'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
++
++    # 1. Volume-Weighted Price Pressure Imbalance (Institutional flow proxy)
++    # Captures short-term price deviations against institutional execution baseline
++    price_imbalance = (close / (vwap + 1e-6) - 1.0) * RANK(val)
+     
+-    # 1. Macro-Conditioned Idiosyncratic Momentum
+-    # Estimate beta over 60 days to capture current market regime
+-    beta = REGBETA(ret, mkt_ret, 60)
+-    resid_ret = ret - (beta.shift(1) * mkt_ret)
++    # 2. Path-Quality: Parkinson range with regime-switching volatility component
++    # Measures intraday price noise to identify high-quality trend periods
++    parkinson = (np.log(np.maximum(high / (low + 1e-8), 1.0001))**2)
++    vol_shock = parkinson.rolling(10).std()
++    vol_proxy = DECAYLINEAR(parkinson, 60) + 0.5 * vol_shock
+     
+-    # Calculate USD/RUB 20-day trend to capture macro regime sensitivity
+-    # Using log-return to avoid scale bias
+-    fx_trend = (np.log(usdrub) - np.log(usdrub.shift(20)))
++    # 3. Residual Momentum: Stable structural momentum with reduced lag
++    # 120-day window balances persistence with responsiveness to recent shifts
++    beta = REGBETA(ret, mkt, 60)
++    resid_ret = ret - (beta.shift(1) * mkt)
++    momentum = DECAYLINEAR(resid_ret, 120)
++
++    # 4. Macro-Regime Filter: FX volatility constraint with 20-day fast window
++    # Captures intraday/daily volatility regimes to avoid signal inversion
++    fx_ret = (usdrub / usdrub.shift(1) - 1.0)
++    fx_vol = fx_ret.rolling(20).std()
++    regime_adj = 1.0 / (fx_vol + 1e-6)
++
++    # 5. Integration: Combine momentum with volume-imbalance
++    # RANK(vol_proxy) eliminates regime-dependent amplitude noise across the cross-section
++    raw_signal = (momentum - 0.2 * price_imbalance) * regime_adj
++    scaled_signal = raw_signal / (RANK(vol_proxy) + 0.1)
++
++    # 6. Smooth Liquidity Filter: Amihud impact measure
++    # Prevents binary threshold churn through a sigmoidal liquidity-risk decay
++    amihud = (ret.abs() / (val + 1e-6)).rolling(20).median()
++    liq_filter = 1.0 / (1.0 + np.exp(10 * (amihud - amihud.rolling(60).median())))
+     
+-    # Tilt idiosyncratic momentum by macro trend for structural alpha
+-    # Normalizing trend by its own scaling factor
+-    macro_tilt = resid_ret * (1.0 + fx_trend)
+-    
+-    # 2. Dampened Liquidity-Risk Premium
+-    # Log-dampened turnover prevents extreme spikes from disrupting the ranking
+-    dampened_turnover = np.log(turnover + 1.0)
+-    liq_risk = macro_tilt / (dampened_turnover + 1e-6)
+-    
+-    # 3. Structural Gap Component
+-    # Overnight gap captures information independent of intraday momentum
+-    gap = (open_p / close.shift(1)) - 1.0
+-    
+-    # 4. Composite signal with increased decay to reduce turnover
+-    # 60-day window stabilizes rankings and reduces churn compared to 30-day
+-    raw_signal = DECAYLINEAR(liq_risk + 0.5 * gap, 60)
+-    
+-    # 5. Final normalization by volatility
+-    # Standard volatility adjustment to ensure cross-sectional stability
+-    vol_adj = TS_STD(ret, 20)
+-    final_signal = raw_signal / (vol_adj + 1e-9)
+-    
+-    return RANK(final_signal)+    final_signal = scaled_signal * liq_filter
++
++    # 7. Final cross-sectional normalization provides stable, rank-ordered output
++    return ZSCORE(final_signal)

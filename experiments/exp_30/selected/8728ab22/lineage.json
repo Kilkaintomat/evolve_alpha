@@ -1,0 +1,17 @@
+{
+  "id": "8728ab22",
+  "chain_to_seed": [
+    {
+      "id": "8728ab22",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_rsqr10",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.724989089283461
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

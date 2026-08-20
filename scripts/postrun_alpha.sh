@@ -25,7 +25,7 @@
 #        --exp 20 --fitness rank_ic --redis-port 6400 \
 #        --contract-dir src/alpha_factors_run/exp20 2>&1 | tee experiments/logs/postrun_20.log'
 set -u
-B=/home/kulichenko/trading/evolve_alpha
+B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 PY=.venv/bin/python
 log(){ echo "[postrun $(date '+%m-%d %H:%M:%S')] $*"; }
@@ -34,12 +34,15 @@ usage(){
   cat <<'EOF'
 scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
                          --contract-dir <path> [--run-log <path>]
-                         [--block-consistency] [--open-holdout] [--dry-run]
+                         [--open-holdout] [--dry-run]
 
   --exp N             номер эксперимента (целое): experiments/exp_<N>
   --fitness metric    фитнес прогона (ALPHA_FITNESS_METRIC для стадий)
   --fitness-book B    книга приспособленности прогона, b1 или b2: стадии обязаны
                       считать её так же, как считала эволюция (ALPHA_FITNESS_BOOK)
+  --contour C         контур прогона: daily (по умолчанию) или intraday_hour
+                      (часовая панель data/panel_hourly, ALPHA_ANNUAL_BARS=2458,
+                      B2 top_k=3/n_drop=2 — как выставил run_alpha.sh)
   --redis-port port   порт redis, где лежит архив прогона (db0)
   --contract-dir path контракт прогона (PYTHONPATH и ALPHA_HELPER_DIR стадий)
   --run-log path      лог эволюции для plot_evo_children
@@ -51,36 +54,28 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
                       когда набор порогов допускает пусто. Сравнительные прогоны
                       идут БЕЗ него: отчёт получает mode="soft-fallback" и такой
                       вариант из сравнения исключается
-  --block-consistency жёсткий гейт устойчивости по тест-окнам отбора: доля окон в
-                      плюсе >= ALPHA_BLOCK_POS_MIN, худшая просадка внутри окна
-                      <= ALPHA_WORST_BLOCK_MDD. С автозапуска снят 2026-07-28:
-                      на отборе 2022-2023 у всех 194 кандидатов exp_20 самая
-                      глубокая просадка приходится на одно окно
-                      2022-01-03..2022-03-29, порог по умолчанию 0.35 пропускает
-                      2% кандидатов, порог 0.55 пропускает всех. Перед
-                      использованием задайте ALPHA_WORST_BLOCK_MDD осознанно
   --wf-lookback N     ALPHA_WF_LOOKBACK для стадий (>30); без ключа берётся
                       унаследованное значение, иначе дефолт 100
-  --wf-test N         ALPHA_WF_TEST и ALPHA_WF_STEP: длина тест-окна гейта
-                      устойчивости; без ключа унаследованное значение, иначе 30
+  --wf-test N         ALPHA_WF_TEST и ALPHA_WF_STEP: длина тест-окна walk-forward;
+                      без ключа унаследованное значение, иначе 30
   --open-holdout      вскрыть выборку 2025+ (ОДИН раз на номер эксперимента)
   --dry-run           напечатать команды и выйти, ничего не запуская
 EOF
 }
 
 EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0; FITBOOK="b1"
-BLOCK_CONSISTENCY=0; WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0
+WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0; CONTOUR="daily"
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
     --fitness)       FIT="${2:-}"; shift 2 ;;
     --fitness-book)  FITBOOK="${2:-}"; shift 2 ;;
+    --contour)       CONTOUR="${2:-}"; shift 2 ;;
     --redis-port)    PORT="${2:-}"; shift 2 ;;
     --contract-dir)  CONTRACT="${2:-}"; shift 2 ;;
     --run-log)       RUN_LOG="${2:-}"; shift 2 ;;
     --gates)         GATES="${2:-}"; shift 2 ;;
     --allow-fallback) ALLOW_FALLBACK=1; shift ;;
-    --block-consistency) BLOCK_CONSISTENCY=1; shift ;;
     --wf-lookback)   WF_LOOKBACK="${2:-}"; shift 2 ;;
     --wf-test)       WF_TEST="${2:-}"; shift 2 ;;
     --open-holdout)  OPEN_HOLDOUT=1; shift ;;
@@ -99,6 +94,22 @@ case "$PORT" in ''|*[!0-9]*) echo "--redis-port: нужно целое, полу
 [ -n "$RUN_LOG" ] || RUN_LOG="experiments/logs/exp_${EXP}_run.log"
 [ "$DRY" = 1 ] || mkdir -p experiments/logs
 LOG="experiments/logs/postrun_${EXP}.log"
+
+# Контур intraday_hour: те же переменные, что выставляет run_alpha.sh. При запуске из
+# лончера они уже унаследованы; явный ключ нужен самостоятельному вызову постобработки,
+# иначе стадии посчитали бы часовой прогон на дневной панели.
+case "$CONTOUR" in
+  daily) : ;;
+  intraday_hour)
+    export ALPHA_PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_hourly}"
+    export ALPHA_EVAL_RESAMPLE="${ALPHA_EVAL_RESAMPLE:-1h}"
+    export ALPHA_EVAL_LAG="${ALPHA_EVAL_LAG:-decide_t_trade_t1_open}"
+    export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-2458}"
+    export ALPHA_B2_TOPK="${ALPHA_B2_TOPK:-3}"
+    export ALPHA_B2_NDROP="${ALPHA_B2_NDROP:-2}"
+    ;;
+  *) echo "--contour: допустимы daily и intraday_hour, получено '$CONTOUR'" >&2; exit 2 ;;
+esac
 
 # Явная геометрия окон перебивает унаследованную. Валидация та же, что в run_alpha.sh:
 # VAL_LEN=30 зашит в src/foundation/tz_walkforward.py:29, MINI_TRAIN = lookback - 30.
@@ -122,8 +133,7 @@ fi
 # ALPHA_WF_LOOKBACK / ALPHA_WF_TEST / ALPHA_WF_STEP: `env VAR=val ...` дополняет окружение,
 # а не очищает его, поэтому экспортированные run_alpha.sh значения доходят до каждой стадии
 # сами. Ключи --wf-lookback / --wf-test делают геометрию ЯВНОЙ для самостоятельного вызова
-# этого скрипта: иначе --block-consistency судил бы кандидата на дефолтных 30-барных окнах,
-# молча разойдясь с той геометрией, на которой считался фитнес.
+# этого скрипта, чтобы стадии не разошлись молча с геометрией, на которой считался фитнес.
 COMMON_ENV=(
   ALPHA_TARGET_MODE=market
   # Бенчмарк резидуализации из Э-1 (docs/protocol/e1_benchmark_choice.json), тот же, что у
@@ -165,7 +175,7 @@ postrun_one(){
   logt "===== exp_$EXP (fitness=$FIT, redis :$PORT, contract=$CONTRACT) START ====="
   # Геометрия окон печатается такой, какой её увидит tz_walkforward на импорте, чтобы
   # расхождение между фитнесом и гейтом было видно в логе, а не всплывало в отчёте.
-  logt "exp_$EXP: окна walk-forward: lookback=${ALPHA_WF_LOOKBACK:-100 (дефолт)} test=${ALPHA_WF_TEST:-30 (дефолт)} step=${ALPHA_WF_STEP:-30 (дефолт)}; block-consistency=$BLOCK_CONSISTENCY"
+  logt "exp_$EXP: окна walk-forward: lookback=${ALPHA_WF_LOOKBACK:-100 (дефолт)} test=${ALPHA_WF_TEST:-30 (дефолт)} step=${ALPHA_WF_STEP:-30 (дефолт)}"
 
   logt "exp_$EXP: build_experiment (+ insights.md на каждый фактор)"
   run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" ALPHA_REDIS_HOST=127.0.0.1 \
@@ -183,8 +193,17 @@ postrun_one(){
     && log "exp_$EXP: эволюция -> experiments/exp_${EXP}/plots/{evo_children,metrics_children}.png" \
     || log "exp_$EXP: evolution graphs FAILED (см. $LOG)"
 
+  # Метрики по эпохам из живого redis (правило проекта: только этим скриптом). Порт
+  # обязателен: значение по умолчанию в скрипте 6392, прогоны живут на 6400+.
+  logt "exp_$EXP: графики метрик по эпохам (plot_epoch_metrics)"
+  run env "${COMMON_ENV[@]}" "$PY" scripts/plot_epoch_metrics.py \
+      --redis-db 0 --redis-port "$PORT" --prefix alpha_factors --name "exp${EXP}" \
+      --out "experiments/exp_${EXP}/plots" \
+    && log "exp_$EXP: метрики эпох -> experiments/exp_${EXP}/plots" \
+    || log "exp_$EXP: plot_epoch_metrics WARN (продолжаю)"
+
   # П-8: набор порогов выбран ДО прогонов и одинаков для всех вариантов приспособленности.
-  # Взят ensemble (t>=1.0, DSR>=0.1, FDR q=0.25): research_relaxed (t>=2.0, DSR>=0.5) на
+  # Взят ensemble (t>=2.0, DSR>=0.1, FDR q=0.25): research_relaxed (t>=2.0, DSR>=0.5) на
   # exp_20 допустил ноль, а набор порогов, выбираемый по тому, допустил он кого-нибудь или
   # нет, превращает решение в подгонку. Набор ensemble написан ровно для членов ансамбля,
   # а не для одиночного использования фактора, и в этом контуре библиотека собирается
@@ -194,15 +213,9 @@ postrun_one(){
   # Запасное правило (--allow-fallback) с автозапуска снято: сравнительные прогоны идут
   # без него. Оно сортирует по модулю t, а не по знаковой величине, и любой вариант с
   # пометкой mode="soft-fallback" в отчёте из сравнения исключается. Ключ остаётся ручным.
-  #
-  # --block-consistency: кандидат обязан выйти в плюс минимум на ALPHA_BLOCK_POS_MIN доле
-  # тест-окон отбора. Потолок просадки внутри окна с 2026-07-28 диагностический (П-10).
-  # Геометрия окна берётся из ALPHA_WF_TEST / ALPHA_WF_STEP.
   STAGE2_EXTRA=()
-  [ "$BLOCK_CONSISTENCY" = 1 ] && STAGE2_EXTRA+=(--block-consistency)
   [ "$ALLOW_FALLBACK" = 1 ] && STAGE2_EXTRA+=(--allow-fallback --fallback-top 15)
   STAGE2_NOTE=""
-  [ "$BLOCK_CONSISTENCY" = 1 ] && STAGE2_NOTE="$STAGE2_NOTE; block-consistency по тест-окнам"
   [ "$ALLOW_FALLBACK" = 1 ] && STAGE2_NOTE="$STAGE2_NOTE; ВНИМАНИЕ: включено запасное правило, прогон не сравним с остальными вариантами"
   logt "exp_$EXP: run_stage2 — гейты на невиданном окне допуска 2023-2024 (leak HARD; набор порогов $GATES, зафиксирован до прогонов; допуск по |t_NW| с поправкой на множественность по числу программ)$STAGE2_NOTE"
   run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" ALPHA_STAGE2_BOOK=topk \
@@ -285,6 +298,16 @@ PY
   run env "${COMMON_ENV[@]}" "$PY" scripts/export_selected.py --exp "$EXP" \
       --redis-port "$PORT" --redis-db 0 --prefix alpha_factors \
     || log "exp_$EXP: export_selected WARN (продолжаю)"
+
+  # Бэктест композита допущенных факторов (scripts/backtest.py, k=3/n_drop=2). Окна 2025+
+  # требуют партиции test, поэтому без --open-holdout строится только val; с ним все пять.
+  BT_WINDOWS="val"
+  [ "$OPEN_HOLDOUT" = 1 ] && BT_WINDOWS="full,val,w202501,w202601,w202603"
+  logt "exp_$EXP: бэктест composite (окна $BT_WINDOWS) -> experiments/exp_${EXP}/backtest"
+  run env "${COMMON_ENV[@]}" "$PY" scripts/backtest.py --exp "$EXP" \
+      --panel "${ALPHA_PANEL_DIR:-data/panel}" --windows "$BT_WINDOWS" \
+      --out "experiments/exp_${EXP}/backtest" \
+    || log "exp_$EXP: backtest WARN (продолжаю)"
 
   # Growth-графики: на val (и на test при --open-holdout) топ-5 допущенных факторов ярко,
   # смесь всех допущенных жирно, остальные бледно; плюс RUONIA/IMOEX. То же для full.

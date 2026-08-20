@@ -1,0 +1,66 @@
+--- parent/c9852d22.py
++++ child/974aaa7f.py
+@@ -1,38 +1,37 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, SCALE, DECAYLINEAR, TS_MEAN
++from helper import DECAYLINEAR, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract basic price and volume data
+-    c = panel['close'].unstack('secid')
+-    h = panel['high'].unstack('secid')
+-    lo = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    val = panel['value'].unstack('secid')
++    # Unstack data into wide format for cross-sectional operations
++    close = panel['close'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++    volume = panel['volume'].unstack('secid')
++    value = panel['value'].unstack('secid')
+     
+-    # Calculate Parkinson volatility: capture intraday noise with High/Low range
+-    # This is more robust than close-to-close std for capturing daily intraday volatility
+-    parkinson_vol = ((np.log(h) - np.log(lo))**2).rolling(window=20).mean() / (4 * np.log(2))
++    # Institutional flow proxy: (close - vwap) / close
++    # Measures intraday price-volume divergence, identifying potential accumulation/distribution
++    price_flow = (close - vwap) / (close + 1e-9)
+     
+-    # Intraday microstructure pressure: (close relative to range) * volume
+-    # Measures how price settles vs the daily range intensity
+-    rng = (h - lo).replace(0.0, np.nan).fillna(method='ffill')
+-    pressure = (((c - lo) - (h - c)) / rng) * v
++    # Parkinson Volatility: (high/low range)^2, normalized to capture intraday noise
++    # Using a 60-bar window for better stability than the previous 20-bar window
++    parkinson_vol = (np.log(high / low) ** 2).rolling(60).mean() / (4 * np.log(2))
+     
+-    # Normalize pressure by Parkinson volatility
+-    norm_signal = pressure / (parkinson_vol + 1e-12)
++    # Liquidity impact normalization: Rank-based inverse price impact
++    # Prevents outliers in low-liquidity stocks from blowing up signal magnitude
++    impact = value / (volume + 1e-9)
++    liquidity_factor = RANK(1.0 / (impact + 1e-9))
+     
+-    # Liquidity conditioning: Amihud-style impact bias (value/volume = price; inversed to penalize high-turnover/high-impact)
+-    # This forces the model to prioritize assets where price moves are more idiosyncratic
+-    amihud_factor = 1.0 / ((val / (v + 1e-12)) + 1e-6)
++    # Combine flow proxy with volatility-scaling and liquidity-rank
++    # Signal = (Flow / Volatility) * Liquidity_Strength
++    raw_signal = (price_flow / (np.sqrt(parkinson_vol) + 1e-9)) * liquidity_factor
+     
+-    # Combine signal and apply liquidity tilt
+-    final_signal = norm_signal * amihud_factor
++    # Apply heavy temporal smoothing (100 days) to drastically reduce turnover
++    # This forces the factor to capture persistent, multi-month microstructure trends
++    smoothed_signal = DECAYLINEAR(raw_signal, 100)
+     
+-    # Smooth with longer decay window (60) to reduce signal jitter and turnover costs
+-    # This improves the rank autocorrelation and aligns with a more persistent trend mechanism
+-    smoothed_signal = DECAYLINEAR(final_signal, 60)
+-    
+-    # Return the cross-sectional ranking
++    # Final cross-sectional ranking as the alpha factor
+     return RANK(smoothed_signal)

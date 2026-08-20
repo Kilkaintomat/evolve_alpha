@@ -1,0 +1,90 @@
+--- parent/9c8935ff.py
++++ child/9c92034e.py
+@@ -1,49 +1,52 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, REGBETA, DECAYLINEAR, TS_STD
++from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack inputs for cross-sectional processing
++    # Unstack base data for cross-sectional processing
+     close = panel['close'].unstack('secid')
+-    adj_close = panel['adj_close'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    val = panel['value'].unstack('secid')
++    open_p = panel['open'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+-    ruonia = panel['ruonia'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    val = panel['value'].unstack('secid')
+ 
+-    # 1. Residual Momentum: Capture stock-specific skill using 60-bar residual returns
+-    beta = REGBETA(ret, mkt_ret, 60)
+-    resid_ret = ret - (beta.shift(1) * mkt_ret)
+-    
+-    # 2. Adaptive Liquidity Filter: Use Amihud-style impact measure (ret/value) for normalization
+-    amihud = ret.abs() / (val + 1e-6)
+-    liq_risk = resid_ret / (amihud.rolling(60).median() + 1e-6)
+-    
+-    # 3. Microstructure Signal: VWAP divergence to capture price-volume interplay
+-    # We use VWAP deviation to measure institutional price pressure
+-    vwap_divergence = (close / (vwap + 1e-6)) - 1.0
+-    vwap_pressure = vwap_divergence * RANK(val)
++    # 1. Overnight and Intraday Gap decomposition to capture non-momentum drift
++    overnight_ret = (open_p / (close.shift(1) + 1e-9)) - 1.0
++    intraday_ret = (close / (open_p + 1e-9)) - 1.0
++    gap_alpha = overnight_ret - intraday_ret
+ 
+-    # 4. Regime Modulation: Use RUONIA rate changes to pick macro-sensitive alpha
+-    ruonia_trend = ruonia.diff(20)
+-    macro_factor = 1.0 + RANK(ruonia_trend)
++    # 2. Turnover-relative microstructure cost proxy
++    # Captured as spread friction relative to liquidity depth; higher weight reduces style crowding
++    raw_spread = np.log(np.maximum(high / (low + 1e-9), 1.0001))
++    spread_proxy = raw_spread / (val.rolling(20).median() + 1e-6)
+ 
+-    # 5. Parkinson range normalization for cross-sectional stability
+-    # Parkinson uses High/Low to reflect intraday vol better than return std
+-    parkinson = np.log(high / (low + 1e-6))**2
+-    vol_adj = DECAYLINEAR(parkinson, 20) + 1e-9
+-    
+-    # 6. Composite signal: Combine momentum, impact, microstructure, and regime sensitivity
+-    # Reduce weight of VWAP component to ensure it acts as a complement not a replacement
+-    raw_signal = ((liq_risk - 0.1 * vwap_pressure) * macro_factor) / (vol_adj + 1e-9)
++    # 3. Residual Momentum with 60-day window for trend persistence
++    beta = REGBETA(ret, mkt, 60)
++    resid_ret = ret - (beta.shift(1) * mkt)
++    momentum = DECAYLINEAR(resid_ret, 60)
+ 
+-    # 7. Smoothing: Reduced decay window to 80-bar to increase responsiveness
+-    # This balances RankIC persistence against the high autocorrelation observed in 120-bar variants
+-    smoothed_signal = DECAYLINEAR(raw_signal, 80)
+-    
+-    # Normalize cross-sectionally for stable ranking input
+-    return RANK(smoothed_signal)+    # 4. Dynamic Liquidity Gate using 60-day trailing percentile
++    # Switched from 252-day to 60-day to adapt to rapid liquidity regime shifts
++    amihud = (ret.abs() / (val + 1e-9))
++    amihud_rel = amihud / amihud.rolling(60).mean().fillna(method='ffill')
++    liq_threshold = amihud_rel.rolling(60).quantile(0.5)
++    liq_gate = 1.0 / (1.0 + np.exp(10.0 * (amihud_rel - liq_threshold)))
++
++    # 5. Combined Signal with increased weight on microstructure spread and liquidity gate
++    # Reduced momentum weight relative to spread_proxy to diversify style
++    raw_signal = (RANK(momentum) * 0.5 * liq_gate) - 0.4 * RANK(spread_proxy) + 0.2 * RANK(gap_alpha)
++
++    # 6. Parkinson Regime adjustment scaled by a non-linear sigmoid gate
++    # Replaces linear ZSCORE clip with smooth sigmoid scaling to prevent discrete signal breaks
++    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
++    vol_proxy = DECAYLINEAR(parkinson, 60)
++    z_v = ZSCORE(vol_proxy)
++    regime_gate = 1.0 / (1.0 + np.exp(z_v)) 
++
++    # 7. Final cross-sectional normalization for stable ranking
++    # Use 5-day EMA to capture short-term microstructure alpha faster than the 8-day baseline
++    return RANK(EMA(raw_signal * regime_gate, 5))

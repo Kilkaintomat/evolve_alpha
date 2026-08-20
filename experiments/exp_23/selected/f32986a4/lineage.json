@@ -1,0 +1,97 @@
+{
+  "id": "f32986a4",
+  "chain_to_seed": [
+    {
+      "id": "f32986a4",
+      "generation": 22,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "710e4425",
+        "explore": "6605082b",
+        "inspirations": [
+          "7db99463",
+          "69a9b5e1"
+        ]
+      },
+      "fitness": 1.0608266841048262
+    },
+    {
+      "id": "710e4425",
+      "generation": 18,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "e6e8cf89",
+        "explore": "b1c7bf58",
+        "inspirations": [
+          "b8eb7054",
+          "35f2aa02"
+        ]
+      },
+      "fitness": 2.215355952654513
+    },
+    {
+      "id": "e6e8cf89",
+      "generation": 17,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "c710e37a",
+        "explore": "f90fb3e0",
+        "inspirations": [
+          "d32b8de0",
+          "8890559a"
+        ]
+      },
+      "fitness": 2.5614335687905143
+    },
+    {
+      "id": "c710e37a",
+      "generation": 11,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "e0bb385b",
+        "explore": "9377f032",
+        "inspirations": [
+          "e28456c9",
+          "4226df26"
+        ]
+      },
+      "fitness": 1.2274735430836516
+    }
+  ],
+  "parents": [
+    "710e4425",
+    "6605082b"
+  ],
+  "children": [
+    "be16ad01",
+    "87471de5",
+    "74934757",
+    "9f4c70c3",
+    "fad7318b",
+    "70ece915",
+    "f8fb0552",
+    "00749f5b",
+    "443e53be",
+    "8c33c7de",
+    "606ffe61",
+    "0fcdac87",
+    "55f6ab63",
+    "0bf096d9"
+  ],
+  "roles": {
+    "exploit": "710e4425",
+    "explore": "6605082b",
+    "inspirations": [
+      "7db99463",
+      "69a9b5e1"
+    ]
+  }
+}

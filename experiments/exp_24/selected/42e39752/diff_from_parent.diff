@@ -1,0 +1,62 @@
+--- parent/7cf4b230.py
++++ child/42e39752.py
+@@ -1,39 +1,28 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import SHIFT, TS_STD, RANK, EMA
++from helper import RANK, EMA, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract raw data
+-    h = panel['high'].unstack('secid')
+-    l = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
++    # Unstacking raw data fields for processing
+     c = panel['close'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-
+-    # 1. Microstructure: Range-based movement normalized by volume
+-    # Captures intraday price pressure via volume-scaled range; (h-l)/v proxies liquidity-driven price discovery
+-    ohlc_signal = ((h + l) / 2 - (SHIFT(h, 1) + SHIFT(l, 1)) / 2) * (h - l) / (v + 1e-6)
+-
+-    # 2. Exogenous Filter: USDRUB trend to modulate risk preference
+-    # Capture macro-regime sensitivity to differentiate from pure momentum
+-    usdrub_trend = (usdrub - usdrub.shift(10)) / (usdrub.rolling(60).std() + 1e-6)
++    v = panel['value'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+     
+-    # 3. Liquidity Shock Adjustment: Relative turnover ratio
+-    # Favor stocks with tightening liquidity; low volume relative to median often precedes price moves
+-    med_turnover = turnover.rolling(60).median()
+-    liq_weight = med_turnover / (turnover + 1e-6)
+-
+-    # 4. Volatility Scaling and Regime Normalization
+-    # Normalize by 20-day volatility to manage drawdown, then dampen by 60-day signal volatility
+-    vol_adj = TS_STD(c, 20)
+-    scaled_signal = (ohlc_signal / (vol_adj + 1e-6)) * liq_weight * (1.0 + 0.1 * usdrub_trend)
++    # 1. Market Neutralization: Isolate idiosyncratic return component using rolling beta
++    # This ensures the alpha is not a proxy for index beta exposure
++    beta = REGBETA(ret, mkt_ret, 250)
++    neutral_ret = ret - beta.shift(1) * mkt_ret
+     
+-    # Volatility normalization of the signal itself to ensure stability across regimes
+-    signal_vol = TS_STD(scaled_signal, 60)
+-    norm_signal = scaled_signal / (signal_vol + 1e-6)
+-
+-    # 5. Long-Horizon Smoothing: 210-day EMA to strictly limit annual turnover
+-    # Aggressive smoothing forces rank stability to minimize turnover penalty
+-    ranked = RANK(norm_signal)
+-    return EMA(ranked, 210)+    # 2. Amihud-inspired liquidity adjustment: Normalize return by dollar volume
++    # Smaller volume names with high residual moves indicate potential microstructure mispricing
++    # Using a small epsilon to avoid division by zero
++    amihud_signal = neutral_ret / (v + 1e-6)
++    
++    # 3. Smoothing: EMA(120) to enforce rank stability and reduce turnover penalty
++    # A 120-day EMA significantly increases the decay horizon compared to the previous 20-day window
++    smoothed = EMA(amihud_signal, 120)
++    
++    # 4. Cross-sectional ranking: Output factor for long-only book construction
++    # RANK ensures a valid cross-sectional ordering for the simulator
++    return RANK(smoothed)

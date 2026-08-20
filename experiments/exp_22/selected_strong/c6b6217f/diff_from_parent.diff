@@ -1,0 +1,70 @@
+--- parent/bb5947ca.py
++++ child/c6b6217f.py
+@@ -1,37 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, DECAYLINEAR, IMAX, TS_MEAN
++from helper import RANK, EMA, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Core price and volume data extraction
++    # Unstacking primitives for cross-sectional processing
++    # c: close, o: open, h: high, l: low, v: volume
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
++    v = panel['volume'].unstack('secid')
++    # Exogenous macro data: USDRUB
++    fx = panel['usdrub'].unstack('secid')
++    prev_c = c.shift(1)
+ 
+-    # 1. Overnight Gap: capture idiosyncratic sentiment
+-    gap = (o - c.shift(1)) / c.shift(1).replace(0.0, np.nan)
++    # 1. Trend Quality: Reduced lookback to 21 days for regime sensitivity
++    # Parkinson vol captures intraday range as a proxy for idiosyncratic noise
++    parkinson = (np.log(h / l) ** 2) / (4.0 * np.log(2.0))
++    vol_dampener = EMA(parkinson, 21).replace(0, np.nan)
++    mom = (c - c.shift(21)) / (c.shift(21).replace(0, np.nan))
++    trend_quality = RANK(mom) / (vol_dampener + 1e-9)
+ 
+-    # 2. Structural Momentum: 30-day IMAX to identify persistent trends
+-    trend = IMAX(h, 30) / 30.0
++    # 2. Sentiment: Split into overnight gap and intraday reversal
++    # Overnight: (Open/PrevClose) - 1. Intraday: (Close/Open) - 1.
++    gap = RANK((o / prev_c) - 1.0)
++    rev = -RANK((c / o) - 1.0)
+ 
+-    # 3. Microstructure: relative liquidity pressure via close/vwap deviation
+-    micro = (c / vw.replace(0.0, np.nan)) - 1.0
++    # 3. Macro Regime: USDRUB sensitivity
++    # Use rank of recent FX change to capture macro-regime influence
++    fx_change = RANK(fx.pct_change(30))
+ 
+-    # 4. Long-term trend anchor: improve martin_recency by incorporating 252-day price change
+-    long_trend = (c / c.shift(252)) - 1.0
++    # 4. Liquidity/Volume conviction:
++    # Log-volume ratio to dampen signal churn.
++    log_vol = np.log1p(v)
++    rel_vol = log_vol / EMA(log_vol, 60).replace(0, np.nan)
+ 
+-    # 5. Parkinson Volatility: robust intraday spread-based normalization
+-    # Using TS_MEAN instead of EMA(40) to reduce high-frequency noise in normalization
+-    parkinson = (np.log(h / l) ** 2) / (4.0 * np.log(2.0))
+-    vol_scaler = 1.0 / (TS_MEAN(parkinson, 60).replace(0.0, np.nan).pow(0.5) + 1e-9)
++    # 5. Composite Signal:
++    # Combine trend, sentiment, FX influence, and volume conviction.
++    # Aggregating via Rank ensures bounded distribution.
++    raw_signal = RANK(trend_quality) + gap + rev + fx_change + RANK(rel_vol)
+ 
+-    # 6. Composite signal: Combine components with long-term trend anchor
+-    # Using rank-based weighting ensures components contribute equally to the cross-section
+-    raw_signal = (RANK(trend) + RANK(gap) - RANK(micro) + RANK(long_trend)) * vol_scaler
+-
+-    # 7. Smooth signal with DECAYLINEAR (60 bars) to minimize turnover
+-    # Increased window reduces signal churn, improving the fitness regularizer
+-    return DECAYLINEAR(raw_signal, 60)+    # 6. Final smoothing: Increased window from 8 to 30 to improve persistence
++    # DECAYLINEAR enforces signal sustainability while minimizing turnover regularizer impact.
++    return RANK(DECAYLINEAR(raw_signal, 30))

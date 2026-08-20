@@ -1,0 +1,68 @@
+--- parent/b65b2140.py
++++ child/5b5df6af.py
+@@ -1,41 +1,39 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, SHIFT, REGBETA, EMA, DECAYLINEAR, LOG
++from helper import REGBETA, DECAYLINEAR, ZSCORE, SHIFT, LOG
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data into wide format for cross-sectional operations
+-    adj_c = panel['adj_close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
++    # Unstack data for cross-sectional operations
++    c = panel['adj_close'].unstack('secid')
++    val = panel['value'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    mkt = panel['mkt_ret'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+     
+-    # Calculate beta-residual returns (idiosyncratic momentum)
+-    beta = REGBETA(panel['ret'].unstack('secid'), mkt_ret, 250)
+-    res_ret = panel['ret'].unstack('secid') - beta.shift(1) * mkt_ret
++    # VWAP estimation: value / volume
++    vwap = val / vol.replace(0, float('nan'))
+     
+-    # Macro-conditioned regime tilt: trend of USDRUB
+-    # Using 10-bar trend to condition momentum intensity
+-    usd_trend = (usdrub / SHIFT(usdrub, 10)) - 1
++    # Divergence signal: (VWAP - Close) / Close captures microstructure liquidity pressure
++    divergence = (vwap - c) / c
+     
+-    # Parkinson Volatility to normalize momentum intensity
++    # Amihud liquidity measure: abs_ret / value
++    amihud = (ret.abs()) / (val + 1e-6)
++    
++    # Parkinson volatility as noise scaler
+     parkinson_vol = LOG(h / (l + 1e-9)) ** 2
+-    vol_scaler = 1.0 / (parkinson_vol.rolling(10).mean() + 1e-9)
+     
+-    # Momentum: 10-bar idiosyncratic trend, volatility-scaled
+-    momentum = EMA(res_ret, 10) * vol_scaler
++    # Combine divergence with liquidity and volatility conditions
++    # We use a negative sign to target short-term reversal (mean reversion)
++    raw_signal = -1.0 * divergence / (amihud * parkinson_vol.rolling(20).mean() + 1e-9)
+     
+-    # Overnight gap reversal: microstructure mean-reversion
+-    overnight_gap = (o / SHIFT(adj_c, 1)) - 1
++    # Residualize against market returns to isolate idiosyncratic component
++    beta = REGBETA(raw_signal, mkt, 250)
++    residual_signal = raw_signal - (SHIFT(beta, 1) * mkt)
+     
+-    # Combined signal with dynamic macro-tilt (usd_trend)
+-    # Momentum is reinforced when USD is trending positively
+-    raw_alpha = (momentum * (1 + usd_trend)) - overnight_gap
++    # Apply 10-bar decay to improve responsiveness to fresh alpha signal
++    smoothed_signal = DECAYLINEAR(residual_signal, 10)
+     
+-    # Smoothed signal using DECAYLINEAR(10) to reduce turnover while remaining agile
+-    smoothed_alpha = DECAYLINEAR(raw_alpha, 10)
+-    
+-    # Return ZSCORE to ensure consistent cross-sectional ranking
+-    return ZSCORE(smoothed_alpha)+    # Cross-sectional ZSCORE to normalize cross-section for the long-only book
++    return ZSCORE(smoothed_signal)

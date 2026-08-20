@@ -1,0 +1,75 @@
+--- parent/0d6ac053.py
++++ child/1a3ad880.py
+@@ -1,43 +1,53 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, REGBETA, ZSCORE, RSQUARE_T, QUANTILE
++from helper import RANK, DECAYLINEAR, REGBETA, ZSCORE, TS_CORR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core pricing and volume inputs (begin x secid)
++    # Unstack core pricing and volume inputs to wide format (begin x secid)
+     c = panel['adj_close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    c_prev = c.shift(1)
+     v = panel['volume'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+     tr = panel['turnover'].unstack('secid')
+-    
+-    # 1. Responsive Beta-neutralization (30-day EWM to capture regime shifts)
++    dy = panel['div_yield'].unstack('secid')
++
++    # 1. Responsive Beta-neutralization (30-day EWM)
+     beta = REGBETA(ret, mkt_ret, 30)
+     res_ret = ret - beta.shift(1) * mkt_ret
+ 
+     # 2. Enhanced Amihud liquidity-adjusted momentum
+     tr_med = tr.rolling(60).median() + 1e-9
+-    amihud_score = res_ret / (v + 1e-9) * (1.0 + 0.5 * ZSCORE(tr / tr_med))
++    rel_tr = tr / tr_med
++    amihud_score = res_ret / (v + 1e-9) * (1.0 + 0.5 * ZSCORE(rel_tr))
+ 
+-    # 3. Dynamic Volatility Regime Gating (Parkinson range percentiles)
+-    # Suppress signal when volatility is in the top decile of its 252-day range
++    # 3. Microstructure Gap Filter to mitigate style overcrowding (Overnight vs Intraday)
++    # Captures mean-reversion or momentum bias in opening gaps vs intraday moves
++    gap_risk = (o / c_prev) - 1.0
++    gap_filter = 1.0 - RANK(gap_risk.abs())
++
++    # 4. Price-Volume Divergence Filter
++    pv_div = TS_CORR(ret, v, 60)
++
++    # 5. Volatility-of-Volatility dampener (Parkinson range stable filter)
+     parkinson = np.log(h / (l + 1e-9))**2
+-    p_rank = parkinson.rolling(252).apply(lambda x: pd.Series(x).rank(pct=True).iloc[-1], raw=False)
+-    vol_dampener = (p_rank < 0.9).astype(float)
++    vol_of_vol = parkinson.rolling(20).std()
++    vol_dampener = 1.0 / (1.0 + np.exp(RANK(vol_of_vol) * 5.0 - 2.5))
+ 
+-    # 4. Trend Quality Filter (R-squared of 60-day return path)
+-    # Only trade stocks exhibiting consistent directional momentum
+-    trend_qual = RSQUARE_T(ret, 60)
++    # 6. Dividend Seasonality Anchor
++    div_anchor = dy / (dy.rolling(60).mean() + 1e-9)
+ 
+-    # 5. Signal Synthesis with Regime Gating
+-    # Multiply by vol_dampener to zero out high-vol periods; use trend_qual for quality
+-    combined_signal = amihud_score * vol_dampener * (0.5 + 0.5 * trend_qual)
++    # 7. Signal Synthesis
++    # Multiply components to blend liquidity-adjusted momentum with gap and volatility filtering
++    combined_signal = amihud_score * vol_dampener * (1.0 + 0.2 * RANK(div_anchor) + 0.3 * ZSCORE(pv_div)) * gap_filter
+ 
+-    # 6. Adaptive Smoothing (60-bar EMA)
+-    # Reduced window to improve responsiveness to short-term idiosyncratic signals
+-    smoothed_trend = EMA(combined_signal, 60)
++    # 8. Adaptive Smoothing (120-bar DECAYLINEAR)
++    # Extended window to 120 bars to force lower annual turnover and improve signal decay horizon
++    smoothed_trend = DECAYLINEAR(combined_signal, 120)
+ 
+-    # Return final rank for long-only participation
++    # Final cross-sectional rank
+     return RANK(smoothed_trend)

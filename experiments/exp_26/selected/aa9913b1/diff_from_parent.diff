@@ -1,0 +1,64 @@
+--- parent/84cffe73.py
++++ child/aa9913b1.py
+@@ -1,34 +1,35 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import TS_MEAN, EMA, ZSCORE, TS_CORR
++from helper import IMAX, EMA, DECAYLINEAR, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract panel components
++    # Extract pricing and volume for the cross-section
++    h = panel['high'].unstack('secid')
++    l = panel['low'].unstack('secid')
++    v = panel['volume'].unstack('secid')
+     c = panel['close'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    usd = panel['usdrub'].unstack('secid')
++
++    # 1. Extend recency window to 60 days to reduce turnover and focus on persistent trends
++    # IMAX 60 captures the 'new high' anomaly over a longer horizon
++    recency = IMAX(h, 60) / 60.0
+     
+-    # 1. Momentum and Liquidity interaction
+-    # Use volume shocks integrated with price returns to filter for high-conviction moves
+-    ret = (c / c.shift(1)) - 1.0
+-    v_smooth = TS_MEAN(v, 30) # Extended window for turnover reduction
+-    vol_shock = v / (v_smooth + 1e-9)
++    # 2. Refine volume anomaly with longer smoothing (90 days) to confirm conviction
++    # Longer windows filter out transient liquidity shocks that don't represent structural alpha
++    avg_vol = EMA(v, 90)
++    abnormal_vol = v / (avg_vol + 1e-9)
+     
+-    # 2. VWAP-Price relationship (from Parent 2 mechanism)
+-    # Capturing price-vwap divergence as a secondary microstructure signal
+-    price_vwap_div = (c - vw) / (c + 1e-9)
+-    
+-    # 3. Non-linear blend: interaction term between momentum, liquidity, and divergence
+-    # Product interaction prevents additive noise buildup and forces conditional strength
+-    raw_signal = (ret * vol_shock) + (price_vwap_div * 0.5)
+-    smoothed_signal = EMA(raw_signal, 30)
+-    
+-    # 4. Regime Conditioning: USDRUB trend influence
+-    # Multiply by the sign of the 20-day USDRUB trend to capture regime shifts
+-    usd_delta = usd - usd.shift(20)
+-    regime_filter = (usd_delta > 0).astype(int) * 2 - 1
+-    
+-    # 5. Final Cross-Sectional Ranking
+-    # ZSCORE forces normalization to ensure identical exposure sizing
+-    return ZSCORE(smoothed_signal * regime_filter)+    # 3. Path quality: distance to rolling 252-bar high
++    # This penalizes names in deep drawdowns, ensuring quality-checked alpha
++    rolling_max = h.rolling(252).max()
++    path_quality = c / (rolling_max + 1e-9)
++
++    # 4. Apply decay-linear weighting to the path quality component
++    # This reduces the influence of older price levels in the quality metric
++    weighted_path_quality = DECAYLINEAR(path_quality, 60)
++
++    # 5. Composite signal: liquidity-confirmed, quality-checked anomaly
++    # Multiplicative interaction enforces that all conditions must act together
++    factor = recency * abnormal_vol * weighted_path_quality
++
++    # Final cross-sectional normalization provides stable relative sizing
++    return ZSCORE(factor)

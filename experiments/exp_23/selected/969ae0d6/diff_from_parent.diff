@@ -1,0 +1,68 @@
+--- parent/7162dfc3.py
++++ child/969ae0d6.py
+@@ -1,7 +1,7 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA, TS_CORR, SIGNEDPOWER
++from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA, TS_MEAN, SIGNEDPOWER, TS_CORR, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack base data for cross-sectional processing
+@@ -12,33 +12,37 @@
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+-    ovn_vol = panel['volume'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    mkt_vol = vol.mean(axis=1)
+ 
+-    # 1. Volume-Weighted Overnight Gap: scaled relative to 20-day mean
++    # 1. Overnight Gap Alpha: Distinguish overnight info vs liquidity noise
++    # Scaled by relative volume to isolate information-driven gaps
+     overnight_ret = (open_p / (close.shift(1) + 1e-9)) - 1.0
+     intraday_ret = (close / (open_p + 1e-9)) - 1.0
+-    rel_ovn_vol = ovn_vol / ovn_vol.rolling(20).mean().fillna(method='ffill')
++    rel_ovn_vol = vol.div(vol.rolling(20).mean() + 1e-9)
+     gap_alpha = ZSCORE((overnight_ret - intraday_ret) * rel_ovn_vol)
+ 
+-    # 2. Residual Momentum and Lead-Lag Interaction
+-    # Beta estimated on shorter window to keep up with regime shifts, enhanced by non-linear tail amplification
+-    beta = REGBETA(ret, mkt, 40)
++    # 2. Residual Momentum with Lead-Lag interaction
++    beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    lead_lag = TS_CORR(resid_ret, mkt.shift(1), 40)
+-    momentum = DECAYLINEAR(resid_ret, 40) * (1.0 + 0.8 * SIGNEDPOWER(RANK(lead_lag), 2))
++    momentum = DECAYLINEAR(resid_ret, 60)
++    
++    # Liquidity-beta: correlation of stock turnover to market-wide turnover shocks
++    liq_beta = TS_CORR(vol, mkt_vol, 60)
++    momentum = momentum * (1.0 + 0.3 * SIGNEDPOWER(RANK(liq_beta), 2.0))
+ 
+-    # 3. Continuous Liquidity Gate: Direct RANK of Amihud ratio for wider dispersion
+-    amihud = (ret.abs() / (val + 1e-9))
+-    amihud_rel = RANK(amihud / amihud.rolling(40).mean().fillna(method='ffill'))
+-    liq_gate = 1.0 - amihud_rel
++    # 3. Microstructure: Increased window of spread proxy to 20 for signal persistence
++    spread_proxy = EMA(np.log(np.maximum(high / (low + 1e-9), 1.0001)), 20)
++    abnormal_turnover = RANK(val / TS_MEAN(val, 252))
+ 
+-    # 4. Composite Signal Construction: Fused gap and momentum with improved gating
+-    raw_signal = (0.7 * RANK(momentum) * liq_gate) + (0.3 * gap_alpha)
++    # 4. Consolidated Regime Modulator: Volatility gate with long-term scaling
++    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
++    # Normalize by 252-day std to ensure consistent risk-adjusted gating
++    long_term_vol = TS_STD(parkinson, 252)
++    vol_gate = 1.0 / (1.0 + DECAYLINEAR(parkinson, 60) / (long_term_vol.rolling(252).mean() + 1e-9))
+ 
+-    # 5. Volatility Regime Gate: Cross-sectional ZSCORE of shorter-window Parkinson range
+-    # This dampens volatility spikes without the lag of long-term means
+-    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
+-    vol_gate = 1.0 / (1.0 + ZSCORE(parkinson.rolling(20).mean().fillna(method='ffill')))
++    # 5. Combined Signal Construction
++    raw_signal = (RANK(momentum) * 0.4) - (0.2 * RANK(spread_proxy)) + (0.3 * gap_alpha) + (0.3 * abnormal_turnover)
+ 
+-    # 6. Final Ranking: Reduced EMA smoothing to preserve signal recency while lowering churn
+-    return RANK(EMA(raw_signal * vol_gate, 5))+    # 6. Adaptive smoothing: Increased EMA window to 20 to reduce churn and turnover costs
++    return RANK(EMA(raw_signal * vol_gate, 20))

@@ -1,0 +1,17 @@
+{
+  "id": "83d8050a",
+  "chain_to_seed": [
+    {
+      "id": "83d8050a",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sump60",
+      "mutation": null,
+      "roles": {},
+      "fitness": 1.0706590576977568
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

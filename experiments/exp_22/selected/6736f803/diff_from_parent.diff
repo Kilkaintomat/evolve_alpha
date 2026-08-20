@@ -1,0 +1,77 @@
+--- parent/77c3943f.py
++++ child/6736f803.py
+@@ -1,47 +1,45 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, SIGNEDPOWER, DECAYLINEAR, ZSCORE
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, SIGNEDPOWER, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for vector processing across the cross-section
++    # Unstack core market primitives
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    vol = panel['value'].unstack('secid')
++    c_prev = c.shift(1)
++    v = panel['value'].unstack('secid').replace(0, 1e-6)
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    
+-    # Calculate beta-residual returns to isolate idiosyncratic alpha
+-    beta = REGBETA(ret, mkt_ret, 120).shift(1)
++    usdrub = panel['usdrub'].unstack('secid')
++
++    # 1. Macro-Regime: Relative USDRUB change, 126d window
++    usd_delta = (usdrub - usdrub.shift(126)) / (usdrub.shift(126) + 1e-9)
++    macro_regime = np.tanh(usd_delta * 10.0)
++
++    # 2. Adaptive Multi-scale Residual Trend: Blend 15d and 20d momentum with 20d rolling beta
++    beta = REGBETA(ret, mkt_ret, 20).shift(1)
+     res_ret = ret - beta * mkt_ret
++    trend_fast = EMA(res_ret, 15) / (TS_STD(res_ret, 15) + 1e-9)
++    trend_slow = EMA(res_ret, 20) / (TS_STD(res_ret, 20) + 1e-9)
++    trend_signal = 0.4 * trend_fast + 0.6 * trend_slow
+ 
+-    # 1. Volume-Price Divergence mechanism: Captures exhaustion via price-volume correlation
+-    price_chg = (c / c.shift(1)) - 1.0
+-    vol_chg = (vol / vol.shift(1)) - 1.0
+-    vp_div = RANK(price_chg.rolling(20).corr(vol_chg))
++    # 3. Gap Factor: Overnight vs Intraday performance
++    gap = (o / c_prev - 1.0) / (TS_STD(ret, 20) + 1e-9)
+ 
+-    # 2. Parkinson volatility for robust risk-adjustment
+-    # Parkinson captures intraday range effectively as a proxy for idiosyncratic volatility
+-    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_term = EMA(park, 20) / (EMA(park, 120) + 1e-9)
++    # 4. Microstructure: Amihud liquidity shock
++    amihud = (ret.abs() / v).replace([np.inf, -np.inf], np.nan)
++    liq_shock = (amihud - TS_MEAN(amihud, 126)) / (TS_STD(amihud, 126) + 1e-9)
+ 
+-    # 3. Residual Trend: Beta-neutral momentum using 20d lookback for higher responsiveness
+-    trend = RANK(EMA(res_ret, 20) / (TS_STD(res_ret, 20) + 1e-9))
++    # 5. Composite signal with regime tilt and gap integration
++    raw_signal = SIGNEDPOWER(trend_signal * macro_regime + 0.3 * gap - 0.4 * liq_shock, 1.0)
+ 
+-    # 4. Amihud Liquidity-Divergence: Identifying relative liquidity shocks
+-    amihud = (res_ret.abs() / vol.replace(0, 1e-9))
+-    amihud_diverg = RANK(SIGNEDPOWER(amihud - TS_MEAN(amihud, 20), 0.5))
++    # 6. Parkinson Range Volatility Scaling for improved tail-risk management
++    parkinson_vol = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    vol_scaler = EMA(parkinson_vol, 20) + 1e-9
++    final_signal = raw_signal / vol_scaler
+ 
+-    # 5. Intraday Reversal: Captures mean reversion dynamics
+-    intraday_rev = RANK((o - c) / c.replace(0, 1e-9))
+-
+-    # 6. Composite Signal construction
+-    # Mixes momentum, microstructure, and liquidity, scaled by Parkinson vol to constrain MDD
+-    raw_signal = (0.25 * trend - 0.20 * vp_div - 0.20 * amihud_diverg + 0.35 * intraday_rev)
+-    scaled_signal = raw_signal / (vol_term.pow(0.5) + 1e-9)
+-
+-    # 7. Smoothing: Extended DECAYLINEAR window to 20d to reduce turnover and align with decay horizon
+-    # This forces the signal to persist over a longer duration, reducing churn compared to a 5d window
+-    return RANK(DECAYLINEAR(scaled_signal, 20))+    # 7. Final rank with adaptive 5d DECAYLINEAR smoothing for high-frequency alpha
++    return RANK(DECAYLINEAR(final_signal, 5))

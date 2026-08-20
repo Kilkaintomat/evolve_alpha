@@ -1,0 +1,49 @@
+--- parent/2f1c28af.py
++++ child/8bf6a7c6.py
+@@ -1,30 +1,33 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import SHIFT, TS_STD, REGBETA
+-from seed_pools.ops import SMA_CN
++from helper import SHIFT, TS_STD, REGBETA, DECAYLINEAR, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking raw data for cross-sectional operations
++    # Extracting core pricing and volume metrics for cross-sectional processing
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     c = panel['close'].unstack('secid')
+     v = panel['volume'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-
+-    # Calculate raw signal: price-volume interaction
+-    # Captures intraday range-based anomalous price movement relative to volume
+-    raw_signal = ((h + l) / 2 - (SHIFT(h, 1) + SHIFT(l, 1)) / 2) * (h - l) / (v + 1e-12)
+     
+-    # Apply heavy smoothing to reduce turnover and align with low-churn requirements
+-    smoothed_signal = SMA_CN(raw_signal, 30, 2)
++    # Calculate VWAP-relative price momentum to capture structural drift
++    # Use 1e-12 as a stabilizer to prevent division errors
++    vwap = panel['vwap'].unstack('secid')
++    raw_signal = (c / (vwap + 1e-12)) - 1
+     
+-    # Normalize by trailing 20-day volatility to manage drawdowns (improving martin_recency)
+-    vol = TS_STD(ret, 20)
+-    volatility_scaled = smoothed_signal / (vol + 1e-12)
++    # Apply DECAYLINEAR over 90 bars to prioritize long-horizon stability
++    # This reduces turnover and improves signal information decay
++    smoothed_signal = DECAYLINEAR(raw_signal, 90)
+     
+-    # Compute 250-bar rolling beta to filter out market exposure
++    # Normalize using Parkinson-style range volatility (H/L) to handle regime shifts
++    # This provides a more robust dampener than standard TS_STD
++    range_vol = (h / (l + 1e-12)).rolling(20).mean()
++    volatility_scaled = smoothed_signal / (range_vol + 1e-12)
++    
++    # Beta-neuralization using 250-bar window for market-neutral stability
+     beta = REGBETA(ret, mkt, 250)
+     residual_alpha = volatility_scaled - beta.shift(1) * mkt
+     
+-    return residual_alpha+    # Return final cross-sectional rank for long-only book harness
++    return RANK(residual_alpha)

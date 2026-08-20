@@ -1,0 +1,69 @@
+--- parent/ddc33197.py
++++ child/415464c1.py
+@@ -1,7 +1,7 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, TS_MAX, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+     # Unstack data for cross-sectional processing
+@@ -13,36 +13,38 @@
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
+-    div_yield = panel['div_yield'].unstack('secid')
+ 
+     # 1. Microstructure: Corwin-Schultz proxy for liquidity friction
++    # Shorter window (10) to catch faster liquidity shifts
+     hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 20))
++    cs_spread = RANK(EMA(hl_ratio, 10))
+ 
+-    # 2. Dynamic Volatility Term Structure: Parkinson range regime dampener
++    # 2. Dynamic Volatility Term Structure
+     park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    vol_ratio = EMA(park, 20) / (EMA(park, 120) + 1e-9)
+-    vol_dampener = 1.0 / (np.log1p(vol_ratio) + 1.0)
++    vol_term_struct = EMA(park, 20) / (EMA(park, 60) + 1e-9)
+ 
+-    # 3. Residual Trend Component: Beta-neutralized momentum (120-day smoothing)
++    # 3. Residual Trend Component: Capture persistent drift
+     beta = REGBETA(ret, mkt_ret, 60).shift(1)
+     res_ret = ret - beta * mkt_ret
+-    # 120-day trend provides better signal-to-noise ratio than the previous 60-day window
+-    trend_signal = RANK(EMA(res_ret, 120) / (TS_STD(res_ret, 120) + 1e-9))
++    trend_signal = RANK(EMA(res_ret, 60) / (TS_STD(res_ret, 60) + 1e-9))
+ 
+-    # 4. Exhaustion component: Distance to yearly high to capture mean-reversion risk
+-    dist_to_high = RANK(c / TS_MAX(c, 252))
++    # 4. Amihud Liquidity-Divergence: Identifying price impact per unit volume
++    amihud = (ret.abs() / vol.replace(0, 1e-9))
++    amihud_divergence = RANK(amihud - TS_MEAN(amihud, 20))
+ 
+-    # 5. Overnight component: Gap signal with relative volume filter
+-    gap = (o / c.shift(1)) - 1.0
+-    gap_signal = RANK(EMA(gap, 20)) * RANK(vol / TS_MEAN(vol, 60))
++    # 5. Intraday Reversal: Exploiting the open-to-close price gap
++    intraday_rev = RANK((o - c) / c.replace(0, 1e-9))
+ 
+-    # 6. Style Diversification: Incorporate dividend yield to reduce momentum crowding
+-    yield_signal = RANK(div_yield)
++    # 6. Macro-Conditioning: USDRUB trend
++    usd_trend = RANK((usdrub / usdrub.shift(20)) - 1.0)
+ 
+-    # 7. Composite construction: Rank-ensemble approach to dampen sensitivity and turnover
+-    # Each component is ranked cross-sectionally to ensure equal impact, minimizing noise amplification
+-    raw_signal = (0.3 * trend_signal + 0.2 * gap_signal - 0.2 * cs_spread - 0.15 * dist_to_high + 0.15 * yield_signal) * vol_dampener
++    # 7. Lottery-Effect Penalty: Increased weight to filter high-vol junk
++    lottery_penalty = RANK(TS_MAX(ret, 20))
+ 
+-    # Final ranking for cross-sectional factor
+-    return RANK(raw_signal)+    # 8. Composite construction
++    raw_signal = (0.25 * trend_signal - 0.20 * cs_spread - 0.25 * amihud_divergence + 0.15 * intraday_rev - 0.10 * lottery_penalty + 0.1 * usd_trend)
++    scaled_signal = raw_signal * (1.0 / (vol_term_struct.pow(0.5) + 1e-9))
++
++    # 9. Final smoothing using DECAYLINEAR for recency bias
++    # 5-day linear decay better prioritizes recent information flow
++    return RANK(DECAYLINEAR(scaled_signal, 5))

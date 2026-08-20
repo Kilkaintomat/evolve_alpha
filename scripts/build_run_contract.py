@@ -8,15 +8,15 @@ re-export the seed-pool operators the task description tells the LLM to import, 
 produced 212-259 `ImportError: cannot import name 'SIGNEDPOWER'/'RSQUARE_T'/... from
 'helper'` per run on exp_17/18/19.
 
-src/alpha_factors stays the single source of truth: validate.py and context.py are copied
-and their sha256 verified against it, and every anchor the build depends on (the
-_VALID_FITNESS set, the FITNESS section, the HELPERS line, the fitness dispatch) is asserted
-by name, so a drifted source fails the build instead of silently becoming the contract a
-50-epoch run is scored under. The built directory carries:
+src/alpha_factors stays the single source of truth: validate.py, context.py and helper.py
+are copied and their sha256 verified against it, and every anchor the build depends on (the
+_VALID_FITNESS set, the FITNESS section, the HELPERS line, the fitness dispatch, the
+pool-operator re-export in helper.py) is asserted by name, so a drifted source fails the
+build instead of silently becoming the contract a 50-epoch run is scored under. The built
+directory carries:
 
   initial_programs -> relative symlink into src/seed_pools/<pool> (no seed file is copied),
-  context.py, validate.py     byte-identical copies of the source,
-  helper.py                   source helper plus the 18 pool-operator re-exports,
+  context.py, validate.py, helper.py   byte-identical copies of the source,
   seed_pools/ops.py           embedded so the sandbox (python_path = problem.dir) resolves
                               the seeds' `from seed_pools.ops import ...`,
   task_description.txt        source prose with the FITNESS section of the chosen metric,
@@ -49,24 +49,10 @@ POOLS_DIR = REPO / "src" / "seed_pools"
 OPS = POOLS_DIR / "ops.py"
 DEFAULT_OUT = REPO / "src" / "alpha_factors_run" / "default"
 
-# Appended to the source helper.py (verbatim from scripts/make_tk_problems.py:97-109,
-# only the first comment line retargeted at this builder).
-HELPER_EXT = '''
-
-# --- Appended by scripts/build_run_contract.py (absent from src/alpha_factors/helper.py) ---
-# Re-export the seed-pool statistical ops so candidates may import them via
-# `from helper import ...`, the canonical import path the task description
-# documents. Backed by the embedded seed_pools/ops.py copy in this problem dir.
-from seed_pools.ops import (COVARIANCE, SIGNEDPOWER, PRODUCT, SLOPE_T, RSQUARE_T,
-                            RESI_T, QUANTILE, GREATER, LESS, IMAX, IMIN, SMA_CN,
-                            WMA_CN, COUNT, SUMIF, HIGHDAY, LOWDAY, REGRESI)
-__all__ += ["COVARIANCE", "SIGNEDPOWER", "PRODUCT", "SLOPE_T", "RSQUARE_T",
-            "RESI_T", "QUANTILE", "GREATER", "LESS", "IMAX", "IMIN", "SMA_CN",
-            "WMA_CN", "COUNT", "SUMIF", "HIGHDAY", "LOWDAY", "REGRESI"]
-'''
-
-# The 18 operators HELPER_EXT re-exports; the unit test imports the built helper and
-# checks every one of them resolves.
+# The 18 operators the source helper.py re-exports from seed_pools.ops (block lives in
+# src/alpha_factors/helper.py since 2026-08-13; before that this builder appended it, and
+# the contract helper did not match the source byte-for-byte). The unit test imports the
+# built helper and checks every one of them resolves; the build asserts the source block.
 POOL_OPS = ("COVARIANCE", "SIGNEDPOWER", "PRODUCT", "SLOPE_T", "RSQUARE_T", "RESI_T",
             "QUANTILE", "GREATER", "LESS", "IMAX", "IMIN", "SMA_CN", "WMA_CN", "COUNT",
             "SUMIF", "HIGHDAY", "LOWDAY", "REGRESI")
@@ -352,10 +338,24 @@ def _wipe(out: Path, src: Path) -> None:
         out.unlink()
 
 
+_INTRADAY_NOTE = """
+DATA CONTOUR: intraday_hour. The panel bars are HOURLY (MOEX main session, bar start
+hours 09..18, ~10 bars per trading day; history 2013+). Column `ret` is the TOTAL-RETURN
+open-to-open hourly return: together with the standard execution lag this means a signal
+computed at the close of hour h is executed at the OPEN of hour h+1 (3 bp commission per
+side) and first earns the open(h+1)->open(h+2) return. All rolling windows are counted in
+BARS of this hourly grid: 250 bars is about five trading weeks, not a year. Overnight and
+weekend gaps live in the first bar of each day. Intraday mechanisms (liquidity, momentum
+and reversal at hour scale, time-of-day structure, overnight gaps) are in scope.
+"""
+
+
 def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
-                   fitness_book: str = "b1") -> dict:
+                   fitness_book: str = "b1", contour: str = "daily") -> dict:
     """Build the problem directory and return its manifest (also written as BUILD_INFO.json)."""
     src, out = Path(src), Path(out)
+    if contour not in ("daily", "intraday_hour"):
+        raise SystemExit(f"--contour {contour!r}: допустимы daily и intraday_hour")
 
     # 1. fitness vocabulary, read out of the source validator
     valid = _valid_fitness(src / "validate.py")
@@ -396,11 +396,20 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
             raise SystemExit(f"validate.py: fitness dispatch missing (source drifted), "
                              f"anchor {anchor!r} not found")
 
-    # 6. helper.py = source helper + the pool-operator re-exports
+    # 6. helper.py: byte-identical copy; the pool-operator re-export lives in the source
     helper_src = src / "helper.py"
     if not helper_src.is_file():
         raise SystemExit(f"helper.py not found in {src}")
-    (out / "helper.py").write_text(helper_src.read_text() + HELPER_EXT)
+    h = helper_src.read_text()
+    if "from seed_pools.ops import" not in h:
+        raise SystemExit("helper.py: seed_pools.ops re-export missing (source drifted); "
+                         "candidates would lose `from helper import SIGNEDPOWER/...`")
+    for op in POOL_OPS:
+        if op not in h:
+            raise SystemExit(f"helper.py: pool op {op} not re-exported (source drifted)")
+    shutil.copy2(helper_src, out / "helper.py")
+    if _sha256(helper_src) != _sha256(out / "helper.py"):
+        raise SystemExit("helper.py: sha256 mismatch after copy")
 
     # 7. embedded seed_pools/ops.py for the sandbox (python_path = problem.dir)
     sp = out / "seed_pools"
@@ -432,6 +441,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
          + f"\nYou start from a pool of {n_seeds} published factors ({pool}). "
            "Copying or re-weighting\na pool member scores nothing (clone gates collapse "
            "the family). Improve the MECHANISM.\n"
+         + (_INTRADAY_NOTE if contour == "intraday_hour" else "")
          + rest)
     (out / "task_description.txt").write_text(t)
 
@@ -453,6 +463,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "fitness": fitness,
         "fitness_book": fitness_book,
+        "contour": contour,
         "pool": pool,
         "n_seeds": n_seeds,
         "src": str(src),
@@ -483,9 +494,13 @@ def main() -> int:
                          "long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Осмыслен "
                          f"только для {', '.join(BOOK_B2_ONLY)}: остальные формулы считаются "
                          "по рангам и книжной величины не содержат")
+    ap.add_argument("--contour", choices=["daily", "intraday_hour"], default="daily",
+                    help="контур данных: daily (по умолчанию) или intraday_hour (часовая "
+                         "панель, тайминг по опенам; в task_description добавляется "
+                         "абзац о часовых барах)")
     a = ap.parse_args()
     man = build_contract(fitness=a.fitness, pool=a.seeds, out=Path(a.out),
-                         src=Path(a.src), fitness_book=a.fitness_book)
+                         src=Path(a.src), fitness_book=a.fitness_book, contour=a.contour)
     print(f"OK: {a.out} (fitness={man['fitness']} на книге {man['fitness_book']}, "
           f"pool={man['pool']}, {man['n_seeds']} seeds symlinked, ops embedded)")
     return 0

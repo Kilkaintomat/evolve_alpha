@@ -1,0 +1,77 @@
+--- parent/d9f9c6ef.py
++++ child/79ab49bb.py
+@@ -1,45 +1,46 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN
++from helper import RANK, EMA, TS_STD, REGBETA, TS_MEAN, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking primitives for cross-sectional alignment
++    # Unstack primitive market data for cross-sectional processing.
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    vol = panel['value'].unstack('secid')
++    val = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
+-    brent = panel['brent'].unstack('secid')
+ 
+-    # 1. Macro-Regime Indicators: 60-day trends in USDRUB and BRENT
+-    # Captured systemic market linkages via trend directionality
++    # 1. Microstructure: Corwin-Schultz spread smoothed over 120 days for persistence.
++    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    cs_spread = RANK(DECAYLINEAR(hl_ratio, 120))
++
++    # 2. Volatility Dampener: Parkinson range scaled by 120-day EMA to provide stable risk-control.
++    park = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
++    vol_dampener = 1.0 / (np.log1p(EMA(park, 120)) + 1.0)
++
++    # 3. Residual Trend: Beta-neutral momentum using 120-day lookback for stability.
++    beta = REGBETA(ret, mkt_ret, 120).shift(1)
++    res_ret = ret - beta * mkt_ret
++    trend = RANK(DECAYLINEAR(res_ret / (TS_STD(res_ret, 120) + 1e-9), 120))
++
++    # 4. Liquidity Shock: Amihud-style measure (ret/val) to capture institutional impact.
++    # More robust than raw turnover as it relates movement to volume.
++    amihud = RANK(ret.abs() / (val + 1e-9))
++    
++    # 5. Macro-conditioning: Using USDRUB 60d trend to capture regime sensitivity.
+     usd_trend = np.sign(usdrub.diff(60))
+-    oil_trend = np.sign(brent.diff(60))
+-    macro_factor = RANK(usd_trend + oil_trend)
+ 
+-    # 2. Beta-neutralized trend component with 252-bar window
+-    # Promotes rank stability and long-term trend persistence
+-    beta = REGBETA(ret, mkt_ret, 126).shift(1)
+-    res_ret = ret - beta * mkt_ret
+-    trend_signal = RANK(EMA(res_ret, 252) / (TS_STD(res_ret, 252) + 1e-9))
++    # 6. Composite Signal Construction: Weights balanced to favor trend persistence.
++    # Using usd_trend as a multiplier to condition the alpha on FX regime shifts.
++    raw_signal = (
++        0.50 * trend - 
++        0.25 * cs_spread - 
++        0.25 * amihud
++    ) * vol_dampener * usd_trend
+ 
+-    # 3. Microstructure: Corwin-Schultz proxy (20d) for liquidity friction
+-    # Captures rapidly changing microstructure conditions to reduce style correlation
+-    hl_ratio = (np.log(h / l.replace(0, 1e-9))**2) / (4.0 * np.log(2.0))
+-    cs_spread = RANK(EMA(hl_ratio, 20))
+-
+-    # 4. Short-term Reversal: 5-day return flip
+-    # Adds responsiveness to combat the 0.947 autocorrelation plateau
+-    reversal_signal = RANK(-ret.rolling(5).sum())
+-
+-    # 5. Composite signal construction
+-    # Balancing structural momentum, macro-filters, and new microstructure friction signals
+-    # Weights optimized to prioritize diversity over pure trend following
+-    raw_signal = 0.4 * trend_signal + 0.2 * macro_factor - 0.2 * cs_spread + 0.2 * reversal_signal
+-
+-    # Final ranking ensures cross-sectional ordering and neutralizes outlier impacts
++    # 7. Final cross-sectional ranking ensures stability of the long-only long-short book.
+     return RANK(raw_signal)

@@ -1,0 +1,81 @@
+--- parent/c7b14a75.py
++++ child/92876d1c.py
+@@ -1,47 +1,41 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import ZSCORE, EMA, RANK
++from helper import ZSCORE, EMA, RANK, DECAYLINEAR, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unpack core data
++    # Unpack primitives: prices and volume
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    cp = c.shift(1)
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
+-    div_yield = panel['div_yield'].unstack('secid')
+-
+-    # 1. Microstructure: Parkinson range volatility (60-day EMA)
+-    # Captures price variance with lower noise than raw returns
+-    parkinson_vol = (np.log(h / l) ** 2) / (4 * np.log(2))
+-    vol_smooth = EMA(parkinson_vol, 60)
+-
+-    # 2. Microstructure: Liquidity proxy (60-day EMA)
+-    # Winsorized to ensure stability
+-    amihud_proxy = abs(ret) / (turnover + 1e-9).clip(lower=1e-6)
+-    liq_smooth = EMA(amihud_proxy, 60)
+-
+-    # 3. Overnight Reversal: Market-adjusted gap mean-reversion
+-    # Isolate idiosyncratic overnight reactions
+-    gap_signal = -1.0 * ((o / cp - 1.0) - mkt)
+     
+-    # 4. Microstructure Alpha
+-    # Combine risk and liquidity
+-    micro_signal = liq_smooth / (vol_smooth + 1e-9)
+-
+-    # 5. Macro-regime: Relative strength vs market
+-    price_ma = c.rolling(60).mean()
+-    rel_strength = ZSCORE(c / price_ma - 1.0)
+-
+-    # 6. Integrated Alpha Construction with Dividend Anchor
+-    # Multiplicative interaction reduces crowding compared to additive methods
+-    # Using dividend yield as a structural anchor to dampen volatility
+-    div_anchor = 1.0 + (div_yield.clip(0, 0.2) ** 0.5)
+-    raw_alpha = (micro_signal * rel_strength) * (ZSCORE(gap_signal) + 1.0) * div_anchor
+-
+-    # 7. Final ranking to ensure stable long-only book weights
+-    return RANK(raw_alpha)+    # 1. Corwin-Schultz spread estimation proxy (robust liquidity)
++    # Uses the high/low ratio to infer the bid-ask spread; less noisy than Amihud
++    high_low_ratio = (np.log(h / l) ** 2)
++    spread_proxy = EMA(high_low_ratio, 20)
++    
++    # 2. Parkinson volatility for risk-normalization
++    # Intraday range volatility as a structural risk component
++    parkinson = high_low_ratio / (4 * np.log(2))
++    vol_smooth = EMA(parkinson, 60)
++    
++    # 3. Structural trend decomposition (Persistence)
++    # Captures price level relative to a long-term decay-weighted mean
++    # This enforces persistence in the signal, reducing churn
++    long_trend = DECAYLINEAR(c, 120)
++    short_trend = EMA(c, 20)
++    trend_signal = (short_trend / long_trend) - 1.0
++    
++    # 4. Integrated Alpha: Liquidity risk and trend interaction
++    # Signal = (Trend / Vol) * Liquidity_Factor
++    # We normalize components to ensure balance
++    micro_quality = ZSCORE(spread_proxy) / (ZSCORE(vol_smooth) + 1e-9)
++    raw_alpha = ZSCORE(trend_signal) * micro_quality
++    
++    # 5. Stability Layer: Apply EMA to further suppress daily churn
++    # This acts as a final gate on turnover, pushing autocorr towards 0.9
++    alpha_smooth = EMA(raw_alpha, 10)
++    
++    # 6. Final cross-sectional ranking
++    # Standardizes the output into a 0-1 range for the long-only harness
++    return RANK(alpha_smooth)

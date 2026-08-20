@@ -38,7 +38,6 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "src" / "alpha_factors"))
 
 from foundation.eval_protocol import EVAL_PROTOCOL                  # noqa: E402
-from foundation.market_series import ruonia_daily_rate              # noqa: E402
 from foundation.panel_loader import load_panel                      # noqa: E402
 from foundation.splits import TRAIN_END                             # noqa: E402
 from foundation.universe import liquid_mask                         # noqa: E402
@@ -248,6 +247,12 @@ def _backtest_one(sid: str) -> str:
         sig = pd.read_parquet(f)
         s = sig["s"].reindex(ret.index).fillna(0.0) if len(sig) else \
             pd.Series(0.0, index=ret.index)
+        if _G.get("flip"):
+            # Переворот знака на уровне прогноза: thr это квантиль |m|, нейтральная
+            # зона и число ненулевых сигналов инвариантны, меняются только метки +-1.
+            # Флипнутый s пишется в stream_*.parquet, поэтому режим B (брекеты
+            # пересчитываются на нём), рукава портфеля и accuracy читают одну версию.
+            s = -s
         streams = pd.DataFrame({"pnl_a": mode_a_stream(s, ret, CFG.fee), "s": s})
         if variant == "main":
             b_streams, trades, params_log = _mode_b_streams(
@@ -265,7 +270,8 @@ def _backtest_one(sid: str) -> str:
     return sid
 
 
-def stage_backtest(paths: RunPaths, procs: int, stocks: list[str] | None) -> None:
+def stage_backtest(paths: RunPaths, procs: int, stocks: list[str] | None,
+                   flip: bool = False) -> None:
     panel = get_panel()
     ret_wide = panel["ret"].unstack("secid")
     secids = stocks or modelable_stocks(panel, CFG)
@@ -273,7 +279,7 @@ def stage_backtest(paths: RunPaths, procs: int, stocks: list[str] | None) -> Non
     panel_by_stock = {sid: panel[cols].xs(sid, level="secid").reindex(ret_wide.index)
                       for sid in secids}
     _G.update(ret_wide=ret_wide, panel_by_stock=panel_by_stock,
-              wf_dir=paths.walkforward, bt_dir=paths.backtest)
+              wf_dir=paths.walkforward, bt_dir=paths.backtest, flip=flip)
     _log(f"backtest: {len(secids)} stocks")
     todo = [s for s in secids
             if not (paths.backtest / f"stream_{s}.parquet").exists()]
@@ -289,9 +295,24 @@ def stage_backtest(paths: RunPaths, procs: int, stocks: list[str] | None) -> Non
     _log("backtest: metric tables written")
 
 
+# a stock with no signal at all in a slice has no risk metrics: sharpe_from_returns
+# and calmar_from_path return the sentinel -10.0 there, and a median over stocks
+# then reports that sentinel rather than performance. The bench report stages have
+# always masked it (ts_alpha_model_bench.py:331-337); the per-run tables did not,
+# so the medians of tab:series-selection were pulled down by 14-16 flat stocks
+# out of 69 on the clean slices. Masked here, at the single place both tables are
+# written, so every consumer reads the same convention.
+_FLAT_MASKED = ["sharpe_raw", "sharpe", "sortino", "calmar", "cagr"]
+
+
+def _mask_flat(df: pd.DataFrame) -> pd.DataFrame:
+    if len(df):
+        df.loc[df["active_days"] == 0, _FLAT_MASKED] = np.nan
+    return df
+
+
 def _build_metric_tables(paths: RunPaths, panel: pd.DataFrame,
                          ret_wide: pd.DataFrame, secids: list[str]) -> None:
-    ruonia = ruonia_daily_rate(panel)
     rows, acc_rows = [], []
     for variant, base in (("per_stock", paths.backtest),
                           ("pooled", paths.backtest / "pooled")):
@@ -303,7 +324,7 @@ def _build_metric_tables(paths: RunPaths, panel: pd.DataFrame,
             ret = ret_wide[sid]
             mode_cols = [("A", "pnl_a")] + ([("B", "pnl_b")] if "pnl_b" in df else [])
             for mode, col in mode_cols:
-                cards = slice_cards(df[col], df["s"], ret, ruonia)
+                cards = slice_cards(df[col], df["s"], ret)
                 for which, card in cards.items():
                     row = {"secid": sid, "variant": variant, "mode": mode,
                            "slice": which}
@@ -311,9 +332,9 @@ def _build_metric_tables(paths: RunPaths, panel: pd.DataFrame,
                     if mode == "A":
                         acc_rows.append({"secid": sid, "variant": variant,
                                          "slice": which} | card)
-    metrics = pd.DataFrame(rows)
+    metrics = _mask_flat(pd.DataFrame(rows))
     metrics.to_csv(paths.backtest / "per_stock_metrics.csv", index=False)
-    acc = pd.DataFrame(acc_rows)
+    acc = _mask_flat(pd.DataFrame(acc_rows))
     for side in ("long", "short"):
         acc[f"qval_{side}"] = np.nan
         acc[f"fdr_reject_{side}"] = False
@@ -348,7 +369,6 @@ def stage_portfolio(paths: RunPaths, stocks: list[str] | None) -> None:
         sleeves[sid] = {"long": df["pnl_b_long"], "short": df["pnl_b_short"]}
     _log(f"portfolio: {len(sleeves)} stocks with sleeves")
 
-    ruonia = ruonia_daily_rate(panel)
     variants = {
         "mddew": dict(beta_filter=True, rank_by="mdd", both_directions=False),
         "no_beta_filter": dict(beta_filter=False, rank_by="mdd",
@@ -370,8 +390,7 @@ def stage_portfolio(paths: RunPaths, stocks: list[str] | None) -> None:
         for which in SLICES:
             mask = slice_mask(active.index, which)
             cards[name][which] = {
-                leg: stream_metrics(streams[leg].reindex(active.index)[mask.values],
-                                    ruonia)
+                leg: stream_metrics(streams[leg].reindex(active.index)[mask.values])
                 for leg in ("combined", "long", "short")}
         _log(f"portfolio: {name} done")
 
@@ -382,7 +401,7 @@ def stage_portfolio(paths: RunPaths, stocks: list[str] | None) -> None:
     for which in SLICES:
         mask = slice_mask(bench.index, which)
         cards["benchmarks"][which] = {
-            c: stream_metrics(bench[c][mask.values], ruonia) for c in bench.columns}
+            c: stream_metrics(bench[c][mask.values]) for c in bench.columns}
     (paths.portfolio / "portfolio_metrics.json").write_text(
         json.dumps(cards, indent=1, ensure_ascii=False, default=float))
     _log("portfolio: metrics written")
@@ -397,6 +416,18 @@ def stage_report(paths: RunPaths) -> None:
 
 
 # --------------------------------------------------------------------- main
+def _feature_source(paths: RunPaths, label: str) -> str:
+    """Explicit --label wins; otherwise read the passport a feature builder left."""
+    if label:
+        return label
+    passport = paths.root / "exp_features_meta.json"
+    if passport.exists():
+        info = json.loads(passport.read_text())
+        return (f"exp_{info['exp']}/{info['source']}, {info['n_features']} факторов, "
+                f"фитнес {info['fitness']}, книга {info['fitness_book']}")
+    return ""
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=["features", "rank", "tune", "walkforward",
@@ -405,22 +436,36 @@ def main() -> None:
     ap.add_argument("--procs", type=int, default=12)
     ap.add_argument("--stocks", default="",
                     help="comma-separated secids for debug runs")
+    ap.add_argument("--label", default="",
+                    help="feature-source label recorded in run_meta.json; set it "
+                         "when features/ came from outside stage `features`, "
+                         "otherwise the recorded config.pool lies")
+    ap.add_argument("--flip", action="store_true",
+                    help="перевернуть знак сигнала (s=-s) при чтении walkforward/ в "
+                         "стадии backtest; сигналы на диске не меняются, стадии "
+                         "tune/walkforward флаг не трогает")
     args = ap.parse_args()
 
     paths = RunPaths(Path(args.out))
     paths.mkdirs()
     stocks = [s for s in args.stocks.split(",") if s] or None
 
+    meta_path = paths.root / "run_meta.json"
+    prev = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     meta = {
         "config": asdict(CFG),
+        # config.pool names the seed pool this driver would build itself; when the
+        # features/ dir was written by another script (evolved factors, ts-native)
+        # feature_source is the truthful provenance and pool must be ignored
+        "feature_source": _feature_source(paths, args.label) or prev.get("feature_source"),
         "eval_protocol": EVAL_PROTOCOL.fingerprint(),
         "train_end": str(TRAIN_END.date()),
         "note": "TEST partition opened for full-period evaluation by user order "
                 "(2026-07-29); tuning is FIT-only, HPs frozen for VAL/TEST.",
+        "flip": bool(args.flip) or bool(prev.get("flip")),
         "argv": sys.argv[1:],
     }
-    (paths.root / "run_meta.json").write_text(
-        json.dumps(meta, indent=1, ensure_ascii=False))
+    meta_path.write_text(json.dumps(meta, indent=1, ensure_ascii=False))
 
     t0 = time.time()
     stages = ([args.stage] if args.stage != "all" else
@@ -437,7 +482,7 @@ def main() -> None:
         elif st == "walkforward":
             stage_walkforward(paths, args.procs, stocks)
         elif st == "backtest":
-            stage_backtest(paths, args.procs, stocks)
+            stage_backtest(paths, args.procs, stocks, flip=args.flip)
         elif st == "portfolio":
             stage_portfolio(paths, stocks)
         elif st == "report":

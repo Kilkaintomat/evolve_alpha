@@ -10,18 +10,19 @@
 #
 # Что делает внутри сессии:
 #   1. build_run_contract.py собирает src/alpha_factors_run/<name> из src/alpha_factors и
-#      пула альфа-факторов (контракт на прогон: ре-экспорт пуловых операторов в helper.py, sha256
-#      проверка копий validate.py/context.py);
+#      пула альфа-факторов (контракт на прогон: helper.py/validate.py/context.py копируются
+#      байт-в-байт с проверкой sha256, ре-экспорт пуловых операторов живёт в самом
+#      src/alpha_factors/helper.py с 2026-08-13);
 #   2. поднимает отдельный redis на свободном порту 6400..6499 в .redis_runtime_<name>;
 #   3. запускает src/gigaevo_core/run.py и ждёт его PID (без опроса pgrep);
 #   4. вызывает scripts/postrun_alpha.sh: архив, гейты, комбайнер, отбор, графики.
 #
 # Два способа запуска:
-#   scripts/run_alpha.sh                       # диалог: спросит модель, эпохи и остальное
-#   scripts/run_alpha.sh --name exp20 --model google/gemini-3.1-flash-lite \
-#     --epochs 50 --candidates 40 --parallel 70 --fitness rank_ic
+#   scripts/run_alpha.sh --name exp30          # дефолты exp_22: f2_ic, b1, 100 эпох, alpha_448
+#   scripts/run_alpha.sh --name exp30 --model google/gemini-3.1-flash-lite \
+#     --epochs 100 --candidates 40 --parallel 25 --fitness ic
 set -u
-B=/home/kulichenko/trading/evolve_alpha
+B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 PYBIN=.venv/bin/python
 RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"
@@ -36,25 +37,36 @@ usage(){
   cat <<'EOF'
 scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                      [--candidates <N>] [--parallel <N>] [--fitness <metric>]
-                     [--seeds <pool>] [--dags <N>]
+                     [--seeds <pool>] [--dags <N>] [--contour <daily|intraday_hour>]
                      [--open-holdout] [--resume] [--dry-run] [--help]
 
-Запускается один прогон. Первые семь ключей скрипт спрашивает в диалоге, если они не
-заданы в командной строке и есть терминал; при запуске из другого скрипта или из cron
-пропущенный ключ это ошибка с кодом возврата 2.
+Запускается один прогон. Значения по умолчанию повторяют эталонный прогон exp_22
+(experiments/exp_22/run_meta.json). В терминале недостающие ключи спрашиваются в диалоге
+с этими дефолтами; при запуске из другого скрипта или из cron пропущенный ключ молча
+берёт дефолт. Обязателен только --name.
 
   --name expN|N     номер прогона; стадии постобработки принимают --exp <int>, поэтому
                     имя обязано быть числом (папка experiments/exp_<N>)
-  --model id        любой OpenRouter model id; уходит в ALPHA_LLM_MODEL (llm=openrouter)
-  --epochs N        max_generations
-  --candidates N    max_mutations_per_generation
-  --parallel N      engine_config.max_in_flight
-  --fitness metric  фитнес прогона (набор берётся из src/alpha_factors/validate.py)
+  --model id        любой OpenRouter model id; уходит в ALPHA_LLM_MODEL (llm=openrouter);
+                    по умолчанию google/gemini-3.1-flash-lite
+  --epochs N        max_generations (по умолчанию 100)
+  --candidates N    max_mutations_per_generation (по умолчанию 40)
+  --parallel N      engine_config.max_in_flight (по умолчанию 25)
+  --fitness metric  фитнес прогона, по умолчанию ic (= f2_ic); набор берётся из
+                    src/alpha_factors/validate.py
   --seeds pool      пул альфа-факторов под src/seed_pools (по умолчанию alpha_448)
-  --fitness-book B  книга, с которой приспособленность берёт числа: b1 (по умолчанию,
+  --fitness-book B  книга, с которой фитнес берёт числа: b1 (по умолчанию,
                     long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
                     f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
-  --dags N          max_concurrent_dags (по умолчанию nproc/4)
+  --dags N          max_concurrent_dags (по умолчанию 12, как в exp_22)
+  --contour C       контур данных и тайминга: daily (по умолчанию, дневная панель,
+                    исполнение по клоузу t+1) или intraday_hour (часовая панель
+                    data/panel_hourly, сигнал по клоузу часа h, исполнение по опену
+                    часа h+1, результат по опену h+2; комиссия та же, 3 б.п. за
+                    сторону; книга B2 переключается на top_k=3/n_drop=2).
+                    intraday_hour выставляет: ALPHA_PANEL_DIR=data/panel_hourly,
+                    ALPHA_EVAL_RESAMPLE=1h, ALPHA_EVAL_LAG=decide_t_trade_t1_open,
+                    ALPHA_ANNUAL_BARS=2458, ALPHA_B2_TOPK=3, ALPHA_B2_NDROP=2
   --redis-port N    служебный: порт уже выбран и забронирован внешним вызовом, взять
                     именно его. Руками задавать не нужно, лончер проставляет сам
   --open-holdout    вскрыть выборку 2025+ (один раз на номер эксперимента)
@@ -64,8 +76,21 @@ EOF
 }
 
 NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""
+# Дефолты повторяют эталонный прогон exp_22 (experiments/exp_22/run_meta.json):
+# f2_ic на книге b1, 100 эпох, 40 кандидатов за эпоху, 25 мутаций в работе, 12 DAG.
+# Дефолт портфеля бэктеста k=3/n_drop=2 живёт в scripts/backtest.py и сюда НЕ переносится:
+# ALPHA_TK_TOPK/ALPHA_TK_NDROP в окружении эволюции меняют карту метрик и гейт is_valid
+# каждого кандидата (validate.py, вызов simulate_topk_dropout) и ломают сопоставимость
+# с exp_22, чей фитнес считался на книге k=10/n_drop=1.
+DEF_MODEL="google/gemini-3.1-flash-lite"
+DEF_EPOCHS=100
+DEF_CANDIDATES=40
+DEF_PARALLEL=25
+DEF_FIT="ic"        # псевдоним f2_ic (см. _FITNESS_ALIASES в validate.py)
+DEF_DAGS=12         # 56 ядер дают nproc/4=14; вся серия Э-3 считалась на 12
 SEEDS="alpha_448"   # WF/WF_LOOKBACK/WF_TEST убраны вместе с ключом --walkforward
-FITBOOK="b1"        # книга приспособленности: b1 (Э-3) или b2 (Э-4, только f1 и f5)
+FITBOOK="b1"        # книга фитнеса: b1 (Э-3) или b2 (Э-4, только f1 и f5)
+CONTOUR="daily"     # daily или intraday_hour (часовая панель, тайминг по опенам)
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -78,6 +103,7 @@ while [ $# -gt 0 ]; do
     --fitness)      FIT="${2:-}"; shift 2 ;;
     --seeds)        SEEDS="${2:-}"; shift 2 ;;
     --fitness-book) FITBOOK="${2:-}"; shift 2 ;;
+    --contour)      CONTOUR="${2:-}"; shift 2 ;;
     # Служебный ключ: внешний вызов уже выбрал и ЗАБРОНИРОВАЛ порт, внутренний обязан взять
     # тот же самый. Без него порт выбирался дважды, и два прогона, запущенные подряд, могли
     # выбрать один и тот же (см. блок бронирования ниже).
@@ -89,7 +115,7 @@ while [ $# -gt 0 ]; do
     # --wf-lookback)  WF_LOOKBACK="${2:-}"; shift 2 ;;
     # --wf-test)      WF_TEST="${2:-}"; shift 2 ;;
     --walkforward|--wf-lookback|--wf-test)
-      die "ключ $1 отключён: геометрия walk-forward зафиксирована на 100/30/30, гейт по тест-окнам снят с автозапуска (README, раздел Окна walk-forward). Гейт можно вызвать руками: scripts/postrun_alpha.sh --block-consistency" ;;
+      die "ключ $1 отключён: геометрия walk-forward зафиксирована на 100/30/30 (README, раздел Окна walk-forward); гейт по тест-окнам удалён из кода совсем 2026-08-13" ;;
     --open-holdout) OPEN_HOLDOUT=1; shift ;;
     --resume)       RESUME=1; shift ;;
     --dry-run)      DRY=1; shift ;;
@@ -116,18 +142,31 @@ pools_list(){ # имена пулов альфа-факторов через п�
   printf '%s' "$out"
 }
 
-# Набор фитнесов читается из validate.py, чтобы лончер и сборка контракта не могли
-# разойтись: источник правды у них один.
-FITSET=$("$PYBIN" - src/alpha_factors/validate.py <<'PY'
+# Набор фитнесов и псевдонимы читаются из validate.py, чтобы лончер и сборка контракта
+# не могли разойтись: источник правды у них один. Первая строка вывода — канонические
+# имена, вторая — пары alias:canonical.
+FITINFO=$("$PYBIN" - src/alpha_factors/validate.py <<'PY'
 import ast, pathlib, re, sys
 src = pathlib.Path(sys.argv[1]).read_text()
 m = re.search(r"(?ms)^_VALID_FITNESS\s*=\s*(\{.*?\})", src)
 if not m:
     sys.exit("validate.py: _VALID_FITNESS anchor missing")
 print(" ".join(sorted(ast.literal_eval(m.group(1)))))
+a = re.search(r"(?ms)^_FITNESS_ALIASES\s*=\s*(\{.*?\})", src)
+aliases = ast.literal_eval(a.group(1)) if a else {}
+print(" ".join(f"{k}:{v}" for k, v in sorted(aliases.items())))
 PY
 ) || die "не смог прочитать _VALID_FITNESS из src/alpha_factors/validate.py"
-in_fitset(){ case " $FITSET " in *" ${1:-} "*) return 0 ;; *) return 1 ;; esac; }
+FITSET=$(printf '%s\n' "$FITINFO" | sed -n 1p)
+FITALIASES=$(printf '%s\n' "$FITINFO" | sed -n 2p)
+canon_fit(){ # псевдоним -> каноническое имя; неизвестное значение проходит как есть
+  local f p; f=$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')
+  for p in $FITALIASES; do
+    case "$p" in "$f":*) printf '%s' "${p#*:}"; return ;; esac
+  done
+  printf '%s' "$f"
+}
+in_fitset(){ case " $FITSET " in *" $(canon_fit "${1:-}") "*) return 0 ;; *) return 1 ;; esac; }
 
 # --- недостающие параметры: диалог -------------------------------------------------
 # Диалог и ключи командной строки дают один и тот же набор значений, дальше по скрипту
@@ -173,23 +212,23 @@ if [ "$NEED_ASK" = 1 ] && [ -t 0 ] && [ -c /dev/tty ]; then
     fi
   done
   while [ -z "$MODEL" ]; do
-    MODEL=$(ask "Модель OpenRouter" "google/gemini-3.1-flash-lite")
+    MODEL=$(ask "Модель OpenRouter" "$DEF_MODEL")
   done
   while ! is_pos_int "$EPOCHS"; do
-    EPOCHS=$(ask "Эпох (поколений)" 50)
+    EPOCHS=$(ask "Эпох (поколений)" "$DEF_EPOCHS")
     is_pos_int "$EPOCHS" || echo "нужно целое >= 1, получено '$EPOCHS'"
   done
   while ! is_pos_int "$CANDIDATES"; do
-    CANDIDATES=$(ask "Кандидатов за эпоху" 40)
+    CANDIDATES=$(ask "Кандидатов за эпоху" "$DEF_CANDIDATES")
     is_pos_int "$CANDIDATES" || echo "нужно целое >= 1, получено '$CANDIDATES'"
   done
   while ! is_pos_int "$PARALLEL"; do
-    PARALLEL=$(ask "Мутаций одновременно в работе" 70)
+    PARALLEL=$(ask "Мутаций одновременно в работе" "$DEF_PARALLEL")
     is_pos_int "$PARALLEL" || echo "нужно целое >= 1, получено '$PARALLEL'"
   done
   while ! in_fitset "$FIT"; do
-    echo "Фитнес, допустимые значения: $FITSET"
-    FIT=$(ask "Фитнес" ricir)
+    echo "Фитнес, допустимые значения: $FITSET (ic = f2_ic)"
+    FIT=$(ask "Фитнес" "$DEF_FIT")
     in_fitset "$FIT" || echo "неизвестный фитнес '$FIT'"
   done
   echo "Пулы альфа-факторов: $(pools_list)"
@@ -206,20 +245,18 @@ is_exp_name "$NAME" || die "--name '$NAME': имя должно быть вид�
 EXP_ID=$((10#${NAME#exp}))
 NAME="exp$EXP_ID"
 
-[ -n "$MODEL" ] || { echo "нужен --model <vendor/model>" >&2; usage >&2; exit 2; }
-[ -n "$FIT" ]   || { echo "нужен --fitness <metric>" >&2; usage >&2; exit 2; }
-for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL"; do
+# Пропущенные ключи берут дефолты exp_22: так неинтерактивный запуск (cron, другой
+# скрипт, tmux) обходится одним --name, и его команда совпадает с диалоговой.
+[ -n "$MODEL" ]      || MODEL="$DEF_MODEL"
+[ -n "$FIT" ]        || FIT="$DEF_FIT"
+[ -n "$EPOCHS" ]     || EPOCHS="$DEF_EPOCHS"
+[ -n "$CANDIDATES" ] || CANDIDATES="$DEF_CANDIDATES"
+[ -n "$PARALLEL" ]   || PARALLEL="$DEF_PARALLEL"
+[ -n "$DAGS" ]       || DAGS="$DEF_DAGS"
+for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL" "dags:$DAGS"; do
   key="${pair%%:*}"; val="${pair#*:}"
-  [ -n "$val" ] || { echo "нужен --$key <N>" >&2; usage >&2; exit 2; }
   is_pos_int "$val" || die "--$key '$val': нужно целое >= 1"
 done
-# 56 ядер на этой машине дают 14; exp_17/18/19 считались на 12.
-if [ -n "$DAGS" ]; then
-  is_pos_int "$DAGS" || die "--dags '$DAGS': нужно целое >= 1"
-else
-  DAGS=$(( $(nproc) / 4 ))
-  [ "$DAGS" -ge 1 ] || DAGS=1
-fi
 
 [ -d "src/seed_pools/$SEEDS" ] || die "--seeds '$SEEDS': нет пула src/seed_pools/$SEEDS (есть: $(pools_list))"
 case "$FITBOOK" in b1|b2) : ;; *) die "--fitness-book '$FITBOOK': допустимы b1 и b2" ;; esac
@@ -233,6 +270,44 @@ if [ "$FITBOOK" = b2 ]; then
   esac
 fi
 in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; допустимы: $FITSET"
+# Канонизация псевдонима (ic -> f2_ic) до сборки контракта и паспорта: сборка контракта
+# принимает только канонические имена, а паспорт прогона должен совпадать с exp_22.
+FIT=$(canon_fit "$FIT")
+
+# --- контур intraday_hour -----------------------------------------------------------
+# Часовая панель кодирует ret как total-return открытие-к-открытию, поэтому прежняя
+# механика симуляторов (score.shift(1), первый заработанный бар t+2) означает на ней
+# ровно контурный тайминг: сигнал по закрытию часа h, исполнение по открытию часа h+1
+# (с комиссией 3 б.п.), результат по открытию часа h+2 (= закрытию h+1 внутри дня).
+# Экспорт стоит до FINAL_ARGS и до записи паспорта: переменные читаются на импорте
+# foundation, и их наследуют и эволюция, и постобработка внутри tmux-сессии.
+#
+# Таймаут DAG зависит от контура. 600 с подобраны под дневную панель (~200 тыс. строк).
+# На часовой панели (~2.1 млн строк, контекст ~219 МБ на стадию) оценка одного кандидата
+# в разы дольше, и при 12 одновременных DAG очередь к пулу воркеров входит в тот же
+# таймаут: замер exp30 2026-08-13 дал 66 из 122 DAG убитыми по таймауту 600 с, причём
+# таймаутнутая программа помечается DISCARDED без повтора (dag_runner._maintain).
+DAG_TIMEOUT=600
+case "$CONTOUR" in
+  daily) : ;;
+  intraday_hour)
+    export ALPHA_PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_hourly}"
+    export ALPHA_EVAL_RESAMPLE="1h"
+    export ALPHA_EVAL_LAG="decide_t_trade_t1_open"
+    # среднее число часовых баров основной сессии в год на FIT-спане 2014-2022
+    # (печатает scripts/build_panel_hourly.py)
+    export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-2458}"
+    # книга B2 контура: рыночно-нейтральный портфель top_k=3 / n_drop=2
+    export ALPHA_B2_TOPK="${ALPHA_B2_TOPK:-3}"
+    export ALPHA_B2_NDROP="${ALPHA_B2_NDROP:-2}"
+    # часовая панель в pickle ~219 МБ, дефолтный потолок вывода стадии 64 МБ её режет
+    export GIGAEVO_MAX_OUTPUT_SIZE="${GIGAEVO_MAX_OUTPUT_SIZE:-536870912}"
+    DAG_TIMEOUT=2400
+    PANEL_DIR="$ALPHA_PANEL_DIR"
+    [ -f "$PANEL_DIR/train.parquet" ] || die "контур intraday_hour: нет $PANEL_DIR/train.parquet (соберите: $PYBIN scripts/build_panel_hourly.py)"
+    ;;
+  *) die "--contour '$CONTOUR': допустимы daily и intraday_hour" ;;
+esac
 
 # Настраиваемая геометрия walk-forward отключена 2026-07-28. Замеры на архиве exp_20
 # (13 факторов, полный период с 2014 года, scratchpad/audit_wf_geometry.py):
@@ -246,8 +321,8 @@ in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; 
 #      2022-01-03..2022-03-29: у всех 194 кандидатов exp_20 самая глубокая просадка именно
 #      там, доля прошедших порог worst_block_mdd идёт 0% при 0.30, 2% при 0.35 (значение по
 #      умолчанию) и 100% при 0.55, оба условия вместе проходит 1 кандидат из 194.
-# Геометрия зафиксирована значениями по умолчанию tz_walkforward (100/30/30). Гейт остался
-# в scripts/postrun_alpha.sh и вызывается руками, когда порог осознанно выбран.
+# Геометрия зафиксирована значениями по умолчанию tz_walkforward (100/30/30). Сам гейт по
+# тест-окнам удалён из кода совсем 2026-08-13.
 # if [ "$WF" = 1 ]; then
 #   [ -n "$WF_LOOKBACK" ] || WF_LOOKBACK=100
 #   [ -n "$WF_TEST" ] || WF_TEST=30
@@ -264,7 +339,7 @@ in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; 
 # логе запуска остаётся строка, которую можно повторить руками.
 FINAL_ARGS=(--name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CANDIDATES"
             --parallel "$PARALLEL" --fitness "$FIT" --seeds "$SEEDS" --dags "$DAGS"
-            --fitness-book "$FITBOOK")
+            --fitness-book "$FITBOOK" --contour "$CONTOUR")
 # --redis-port дописывается ниже, после выбора и брони порта: внутренний вызов обязан взять
 # тот же порт, иначе выбор пошёл бы заново и мог совпасть с портом соседнего прогона.
 # [ "$WF" = 1 ] && FINAL_ARGS+=(--walkforward --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
@@ -322,7 +397,7 @@ PY
 
 # --- сухой прогон ------------------------------------------------------------------
 if [ "$DRY" = 1 ]; then
-  echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL"
+  echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена" 
   [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
@@ -332,7 +407,7 @@ fi
 
 # --- контракт ----------------------------------------------------------------------
 BUILD_CMD=("$PYBIN" scripts/build_run_contract.py --fitness "$FIT" --seeds "$SEEDS"
-           --fitness-book "$FITBOOK" --out "$CONTRACT")
+           --fitness-book "$FITBOOK" --contour "$CONTOUR" --out "$CONTRACT")
 
 # --- свободный порт redis ----------------------------------------------------------
 pick_port(){ # печатает первый свободный порт 6400..6499
@@ -443,12 +518,25 @@ RUN_ENV=(
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   PYTHONPATH=src
 )
+# Контур intraday_hour: переменные уже экспортированы выше, но эволюция получает их и
+# явно, чтобы строка запуска в dry-run/логе была самодостаточной.
+if [ "$CONTOUR" = intraday_hour ]; then
+  RUN_ENV+=(
+    "ALPHA_PANEL_DIR=$ALPHA_PANEL_DIR"
+    "ALPHA_EVAL_RESAMPLE=$ALPHA_EVAL_RESAMPLE"
+    "ALPHA_EVAL_LAG=$ALPHA_EVAL_LAG"
+    "ALPHA_ANNUAL_BARS=$ALPHA_ANNUAL_BARS"
+    "ALPHA_B2_TOPK=$ALPHA_B2_TOPK"
+    "ALPHA_B2_NDROP=$ALPHA_B2_NDROP"
+    "GIGAEVO_MAX_OUTPUT_SIZE=$GIGAEVO_MAX_OUTPUT_SIZE"
+  )
+fi
 RUN_ARGV=(
   "$PYBIN" src/gigaevo_core/run.py
   problem.name=alpha_factors "problem.dir=$CONTRACT" experiment=alpha_factors
   algorithm=factor_3d_roles_wide llm=openrouter
   "max_generations=$EPOCHS" redis.host=127.0.0.1 "redis.port=$PORT" redis.db=0
-  "redis.resume=$RESUME_FLAG" redis_connection_pool_timeout=60 dag_timeout=600
+  "redis.resume=$RESUME_FLAG" redis_connection_pool_timeout=60 "dag_timeout=$DAG_TIMEOUT"
   "experiment_name=alpha_factors_$NAME"
   "max_concurrent_dags=$DAGS" "engine_config.max_in_flight=$PARALLEL"
   "max_mutations_per_generation=$CANDIDATES"
@@ -460,12 +548,10 @@ RUN_ARGV=(
 POSTRUN_ARGV=(
   bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT" --fitness-book "$FITBOOK"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
+  --contour "$CONTOUR"
 )
-# Автоподключение гейта устойчивости по тест-окнам снято вместе с ключом --walkforward
-# (причины в блоке выше). Чтобы прогнать отбор с этим гейтом, постобработка вызывается
-# руками: scripts/postrun_alpha.sh --exp N --fitness ... --block-consistency [--wf-test M].
-# [ "$WF" = 1 ] && POSTRUN_ARGV+=(--block-consistency
-#                                --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
+# Гейт устойчивости по тест-окнам удалён из кода совсем 2026-08-13 (до того был снят с
+# автозапуска вместе с ключом --walkforward, причины в блоке выше).
 [ "$OPEN_HOLDOUT" = 1 ] && POSTRUN_ARGV+=(--open-holdout)
 
 if [ "$DRY" = 1 ]; then
@@ -514,10 +600,13 @@ log "===== $NAME: fitness=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MO
 # «LAMBDA: unbound variable» (rc=127), то есть --resume не работал ни разу с момента
 # перехода на пять формул. Сверяются те два ключа, которые контракт действительно несёт.
 if [ "$RESUME" = 1 ] && [ -f "$CONTRACT/BUILD_INFO.json" ]; then
-  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$FITBOOK" <<'PY' || die "контракт продолжения не совпадает с прошлым"
+  "$PYBIN" - "$CONTRACT/BUILD_INFO.json" "$FIT" "$SEEDS" "$FITBOOK" "$CONTOUR" <<'PY' || die "контракт продолжения не совпадает с прошлым"
 import json, sys
 info = json.load(open(sys.argv[1]))
 want = {"fitness": sys.argv[2], "pool": sys.argv[3], "fitness_book": sys.argv[4]}
+# контуры до 2026-08-13 контракт не записывал: отсутствие ключа читается как daily
+want["contour"] = sys.argv[5]
+info.setdefault("contour", "daily")
 bad = [(k, info.get(k), v) for k, v in want.items() if str(info.get(k)) != v]
 for key, was, now in bad:
     print(f"FATAL: --resume меняет {key}: архив считался при {was!r}, запрошено {now!r}",
@@ -536,7 +625,7 @@ log "контракт: $CONTRACT"
 # считается. Паспорт пишется до запуска, значит его нельзя подогнать под результат.
 mkdir -p "$EXP_DIR"
 PYTHONPATH=src "$PYBIN" - "$EXP_DIR/run_meta.json" <<PY || die "не смог записать паспорт прогона"
-import json, sys, time, pathlib
+import json, os, sys, time, pathlib
 sys.path.insert(0, "scripts")
 from panel_fingerprint import run_stamp
 import alpha_factors.validate as v
@@ -546,6 +635,7 @@ root = pathlib.Path(".").resolve()
 stamp = run_stamp(root, "$PANEL_DIR")
 meta = {
     "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "fitness_book": "$FITBOOK",
+    "contour": "$CONTOUR", "panel_dir": "$PANEL_DIR",
     "seed_pool": "$SEEDS",
     "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
     "max_in_flight": $PARALLEL, "max_concurrent_dags": $DAGS,
@@ -576,6 +666,10 @@ meta = {
                   "ALPHA_UNIVERSE_MIN_TRADED": u.MIN_TRADED_FRAC,
                   "ALPHA_TK_TOPK": v.TK_TOPK, "ALPHA_TK_NDROP": v.TK_NDROP,
                   "ALPHA_TK_FEE": v.TK_FEE,
+                  # контур: часовой выставляет 2458/3/2, дневной живёт на дефолтах
+                  "ALPHA_ANNUAL_BARS": float(os.environ.get("ALPHA_ANNUAL_BARS", "252")),
+                  "ALPHA_B2_TOPK": int(os.environ.get("ALPHA_B2_TOPK", "10")),
+                  "ALPHA_B2_NDROP": int(os.environ.get("ALPHA_B2_NDROP", "1")),
                   "eval_protocol": v.EVAL_PROTOCOL.fingerprint()},
 }
 p = pathlib.Path(sys.argv[1])

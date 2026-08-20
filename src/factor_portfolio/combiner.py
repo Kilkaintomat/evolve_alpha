@@ -89,7 +89,8 @@ class Combiner:
     """Fixed interface from a factor matrix to a per-stock score.
 
     Supported modes: rolling_linear / ic_blend, ridge, elasticnet, lightgbm,
-    lambdarank, yetirank, yetirank_pairwise. Mode defaults to EVAL_PROTOCOL.combiner.
+    lambdarank, yetirank, yetirank_pairwise, catboost, xgboost, logreg.
+    Mode defaults to EVAL_PROTOCOL.combiner.
 
     Args:
         mode: combination mode; defaults to EVAL_PROTOCOL.combiner.
@@ -159,6 +160,10 @@ class Combiner:
             self._fit_catboost_rank(aligned_f, aligned_t, "YetiRankPairwise")
         elif self.mode == "catboost":
             self._fit_catboost(aligned_f, aligned_t)
+        elif self.mode == "xgboost":
+            self._fit_xgboost(aligned_f, aligned_t)
+        elif self.mode == "logreg":
+            self._fit_logreg(aligned_f, aligned_t)
         else:
             raise ValueError(f"unknown combiner mode {self.mode!r}")
 
@@ -188,6 +193,10 @@ class Combiner:
             return self._predict_lambdarank(factors)
         elif self.mode in ("yetirank", "yetirank_pairwise", "catboost"):
             return self._predict_catboost_rank(factors)
+        elif self.mode == "xgboost":
+            return self._predict_xgboost(factors)
+        elif self.mode == "logreg":
+            return self._predict_logreg(factors)
         else:
             raise ValueError(f"unknown combiner mode {self.mode!r}")
 
@@ -435,6 +444,81 @@ class Combiner:
         mdl = CatBoostRegressor(**params)
         mdl.fit(X, y, sample_weight=self._sample_weight)
         self._model = mdl
+
+    # ------------------------------------------------------------------
+    # XGBoost regression
+    # ------------------------------------------------------------------
+
+    def _fit_xgboost(self, factors: pd.DataFrame, target: pd.Series) -> None:
+        import xgboost as xgb  # type: ignore[import-untyped]
+
+        X = self._to_X(factors)
+        y = target.values.astype(float)
+        if len(X) < _MIN_TRAIN_ROWS:
+            log.warning("Combiner(xgboost): only %d rows; falling back to ic_blend", len(X))
+            self.mode = "ic_blend"
+            self._fit_ic_blend(factors, target)
+            return
+
+        params = dict(
+            objective="reg:squarederror",
+            max_depth=self.params.get("max_depth", 3),
+            learning_rate=self.params.get("learning_rate", 0.05),
+            n_estimators=self.params.get("n_estimators", 200),
+            reg_alpha=self.params.get("reg_alpha", 1.0),
+            reg_lambda=self.params.get("reg_lambda", 5.0),
+            min_child_weight=self.params.get("min_child_weight", 30),
+            subsample=self.params.get("subsample", 0.8),
+            colsample_bytree=self.params.get("colsample_bytree", 0.8),
+            n_jobs=self.params.get("n_jobs", 4),
+            verbosity=0,
+        )
+        params.update({k: v for k, v in self.params.items() if k not in params})
+        mdl = xgb.XGBRegressor(**params)
+        mdl.fit(X, y, sample_weight=self._sample_weight)
+        self._model = mdl
+
+    def _predict_xgboost(self, factors: pd.DataFrame) -> pd.Series:
+        X = self._to_X(factors)
+        scores = self._model.predict(X)
+        return pd.Series(scores.astype(float), index=factors.index, name="composite")
+
+    # ------------------------------------------------------------------
+    # Logistic regression on the sign of the target
+    # ------------------------------------------------------------------
+
+    def _fit_logreg(self, factors: pd.DataFrame, target: pd.Series) -> None:
+        """Логистическая регрессия на знак форвардного резидуального ретёрна.
+
+        Скор = P(таргет > 0): монотонная функция линейного индекса, поэтому для
+        ранжирующих книг (top-k) эквивалентна линейному скору, но обучается на
+        классификацию, а не на MSE.
+        """
+        from sklearn.linear_model import LogisticRegression  # type: ignore[import-untyped]
+        from sklearn.preprocessing import StandardScaler     # type: ignore[import-untyped]
+
+        X = self._to_X(factors)
+        y = (target.values.astype(float) > 0.0).astype(int)
+        if len(X) < _MIN_TRAIN_ROWS or len(np.unique(y)) < 2:
+            log.warning("Combiner(logreg): %d rows / %d classes; falling back to ic_blend",
+                        len(X), len(np.unique(y)))
+            self.mode = "ic_blend"
+            self._fit_ic_blend(factors, target)
+            return
+
+        mdl = LogisticRegression(
+            C=float(self.params.get("C", 1.0)), penalty="l2", solver="lbfgs",
+            max_iter=int(self.params.get("max_iter", 1000)), fit_intercept=False)
+        scaler = StandardScaler()
+        Xs = scaler.fit_transform(X)
+        mdl.fit(Xs, y, sample_weight=self._sample_weight)
+        self._model = (scaler, mdl)
+
+    def _predict_logreg(self, factors: pd.DataFrame) -> pd.Series:
+        scaler, mdl = self._model
+        Xs = scaler.transform(self._to_X(factors))
+        scores = mdl.predict_proba(Xs)[:, 1]
+        return pd.Series(scores.astype(float), index=factors.index, name="composite")
 
     # ------------------------------------------------------------------
     # Helpers

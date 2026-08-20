@@ -16,7 +16,7 @@
 #
 # Прогресс: experiments/logs/series_<метка>.log плюс лог каждого прогона.
 set -u
-B=/home/kulichenko/trading/evolve_alpha
+B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 TMUX_BIN="$(command -v tmux 2>/dev/null || true)"
 [ -n "$TMUX_BIN" ] || TMUX_BIN="$HOME/miniforge3/bin/tmux"

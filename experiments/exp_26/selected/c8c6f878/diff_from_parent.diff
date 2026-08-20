@@ -1,0 +1,63 @@
+--- parent/2b706ae9.py
++++ child/c8c6f878.py
+@@ -1,38 +1,37 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, EMA, ZSCORE, DECAYLINEAR
++from helper import RANK, ZSCORE, DECAYLINEAR, TS_MEAN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core market primitives
+-    ret = panel['ret'].unstack('secid')
++    # Unstack core primitives
+     close = panel['close'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+     vol = panel['volume'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
+     
+-    # 1. Microstructure Pressure: Divergence of Price from VWAP
+-    # Captures intraday mean reversion pressure instead of crowded momentum
+-    pressure = (close - vwap) / (close + 1e-9)
++    # 1. Microstructure Signal: VWAP pressure
++    # Measures intraday mean-reversion potential relative to volume-weighted benchmarks
++    vwap_pressure = (close / (vwap + 1e-9)) - 1.0
+     
+-    # 2. Institutional Conviction: Liquidity-weighted trend
+-    # Using a 20d EMA for the trend component makes the signal more sensitive to recent regimes
+-    # This addresses the poor recency-weighted performance (martin_recency)
+-    trend = EMA(ret * vol, 20) / (EMA(vol, 20) + 1e-9)
++    # 2. Volatility Adjustment
++    # Normalize returns by 20d rolling standard deviation to equalize signal across regimes
++    vol_adj_ret = ret / (ret.rolling(20).std() + 1e-9)
+     
+-    # 3. Cross-sectional Volatility Scaling
+-    # Scales signals by inverse individual stock risk to stabilize the cross-section
+-    # Using 20d window for recent volatility regime sensitivity
+-    asset_risk = ret.rolling(20).std()
+-    risk_gate = 1.0 / (1.0 + asset_risk)
++    # 3. Liquidity Conditioning
++    # Use a longer 120-bar ADV window to identify structural liquidity, filtering transient volume noise
++    adv120 = TS_MEAN(vol, 120)
++    liq_norm = turnover / (adv120 + 1e-6)
+     
+-    # 4. Signal Synthesis: Combine components with liquidity conviction
+-    # Rebalance to favor microstructure pressure and trend
+-    raw_signal = (-RANK(pressure) + RANK(trend)) * risk_gate
++    # 4. Signal Synthesis
++    # Combine pressure and volatility-adjusted returns with a dynamic weights blend
++    raw_signal = (vwap_pressure * 0.6) + (vol_adj_ret * 0.4)
+     
+-    # 5. Smoothing: Apply DECAYLINEAR to reduce turnover and increase persistence
+-    # This 60d decay reduces the signal churn (turnover_ann) which is currently too high
+-    smoothed_signal = DECAYLINEAR(raw_signal, 60)
++    # 5. Smoothing with extended decay
++    # DECAYLINEAR(45) reduces turnover to improve net PnL by lowering execution friction
++    decayed_signal = DECAYLINEAR(raw_signal * liq_norm, 45)
+     
+-    # 6. Final Normalization
+-    # ZSCORE keeps the factor cross-sectionally stable for B2 projection
+-    return ZSCORE(smoothed_signal)+    # 6. Final Ranking
++    # ZSCORE and RANK ensure the factor is cross-sectionally stable for beta-neutral projection
++    return ZSCORE(RANK(decayed_signal))

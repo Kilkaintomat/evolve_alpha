@@ -1,0 +1,70 @@
+--- parent/d000a747.py
++++ child/67e8b7e2.py
+@@ -4,41 +4,42 @@
+ from helper import RANK, TS_MAX, TS_MIN, EMA, ZSCORE, SIGNEDPOWER
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack data for cross-sectional processing
+-    # Using adj_close for momentum and close/open for gap analysis
++    # Core price and volume data extraction
+     c = panel['close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     h = panel['high'].unstack('secid')
+     l = panel['low'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    shifted_c = c.shift(1)
++    
++    # 1. Multi-scale Momentum: Blend 10-day and 60-day position relative to range
++    # This combination improves the RankIC decay horizon by capturing different trend speeds
++    rng10 = (TS_MAX(h, 10) - TS_MIN(l, 10)).replace(0.0, np.nan)
++    trend10 = (c - TS_MIN(l, 10)) / rng10
++    rng60 = (TS_MAX(h, 60) - TS_MIN(l, 60)).replace(0.0, np.nan)
++    trend60 = (c - TS_MIN(l, 60)) / rng60
++    trend_pos = 0.6 * trend10 + 0.4 * trend60
++    
++    # 2. Microstructure: Close/VWAP deviation captures short-term mean-reverting pressure
++    pressure = c / vwap.replace(0.0, np.nan)
+ 
+-    # 1. Trend component: Position relative to 30-day range
+-    # Captures price momentum within a normalized range for cross-sectional stability
+-    rng = (TS_MAX(h, 30) - TS_MIN(l, 30)).replace(0.0, np.nan)
+-    trend_pos = (c - TS_MIN(l, 30)) / rng
+-    
+-    # 2. Microstructure component: Close relative to VWAP
+-    # Captures short-term mean-reverting pressure
+-    pressure = c / vwap
+-
+-    # 3. Overnight Gap Component: Capture the open-to-close inefficiency
+-    # Adding this component to capture structural gap anomalies
+-    gap = (o / shifted_c) - 1.0
++    # 3. Overnight Gap Component: Captures structural inefficiency between sessions
++    gap = (o / c.shift(1)) - 1.0
+     
+     # 4. Volatility normalization: Parkinson range volatility
+-    # Reactive 10-bar window improves responsiveness to lottery-like risk
++    # Using a 60-day window for stability in the denominator
+     parkinson_vol = (np.log(h / l) ** 2) / (4 * np.log(2))
+-    vol_norm = EMA(parkinson_vol, 10).pow(0.5)
++    vol_norm = EMA(parkinson_vol, 60).pow(0.5)
+     
+-    # Combine signals: Use RANK for robustness
+-    # Signal = (Trend - Pressure + Gap) / Volatility
+-    raw_signal = (RANK(trend_pos) - RANK(pressure) + RANK(gap)) / (vol_norm + 1e-9)
++    # 5. Assemble signal components
++    # Decoupling components to reduce noise and improve RankIC persistence
++    raw_signal = RANK(trend_pos) - RANK(pressure) + RANK(gap)
++    normed_signal = raw_signal / (vol_norm + 1e-9)
+     
+-    # 5. Sharpen tails using SIGNEDPOWER to improve RankIC
+-    # Non-linear scaling boosts the separation of extreme tails
+-    sharpened_signal = SIGNEDPOWER(raw_signal, 2)
++    # 6. Tail sharpening using milder power to prevent outlier-driven turnover
++    tail_sharpened = SIGNEDPOWER(normed_signal, 1.05)
+     
+-    # 6. Smoothing: EMA(20) to manage turnover and improve persistence
+-    # This balances consistency with reactivity as per lineage intelligence
+-    return ZSCORE(EMA(sharpened_signal, 20))+    # 7. Adaptive smoothing: Use 20-day EMA to lower turnover and improve persistence
++    # This balances responsiveness with the need to avoid excessive churn penalty
++    final_signal = EMA(tail_sharpened, 20)
++    
++    return ZSCORE(final_signal)

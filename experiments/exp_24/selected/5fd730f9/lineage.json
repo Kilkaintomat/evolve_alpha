@@ -1,0 +1,17 @@
+{
+  "id": "5fd730f9",
+  "chain_to_seed": [
+    {
+      "id": "5fd730f9",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_roc30",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.396109221843107
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

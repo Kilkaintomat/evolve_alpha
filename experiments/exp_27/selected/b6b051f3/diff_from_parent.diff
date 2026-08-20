@@ -1,0 +1,42 @@
+--- parent/ab7dba7b.py
++++ child/b6b051f3.py
+@@ -1,11 +1,33 @@
+-"""Alpha158 VSTD60: volume standard deviation over 60 bars, over the latest volume. qlib Alpha158DL.get_feature_config() feature; volume volatility normalised. Data: volume."""
+ from __future__ import annotations
+-
+ import pandas as pd
+-
+-from helper import TS_STD
+-
++from helper import ZSCORE, EMA, SHIFT, REGBETA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    v = panel["volume"].unstack("secid")  # объёмы в штуках
+-    return TS_STD(v, 60) / (v + 1e-12)  # итоговый признак Alpha158 (wide begin x secid)+    # Extract pricing and trading intensity data
++    close = panel['close'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
++    
++    # Use 60-day window to capture structural trends
++    window = 60
++    
++    # Calculate price return over the window
++    price_ret = (close / SHIFT(close, window)) - 1
++    
++    # Calculate liquidity scaling factor (inverse turnover)
++    liquidity_scale = 1.0 / (turnover.rolling(window).mean() + 1e-6)
++    
++    # Calculate beta to the market to detect liquidity-beta interaction
++    # This captures how price trends interact with systematic risk
++    beta = REGBETA(price_ret, mkt_ret, 250)
++    
++    # Build signal as price trend adjusted by liquidity and beta
++    # Scaling by beta identifies names whose price trends are highly sensitive to market shocks
++    signal = price_ret * liquidity_scale * beta
++    
++    # Smoothed signal using reduced window to improve responsiveness
++    # 22 bars provides a balance between persistence and decay sensitivity
++    smoothed_signal = EMA(signal, 22)
++    
++    # Standardize cross-sectionally for consistent ranking
++    return ZSCORE(smoothed_signal)

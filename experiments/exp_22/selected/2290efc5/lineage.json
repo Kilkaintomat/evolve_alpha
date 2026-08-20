@@ -1,0 +1,17 @@
+{
+  "id": "2290efc5",
+  "chain_to_seed": [
+    {
+      "id": "2290efc5",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_klen",
+      "mutation": null,
+      "roles": {},
+      "fitness": -2.39064386875628
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

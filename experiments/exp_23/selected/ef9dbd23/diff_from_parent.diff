@@ -1,0 +1,70 @@
+--- parent/05455850.py
++++ child/ef9dbd23.py
+@@ -1,43 +1,37 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, TS_STD, TS_MEAN
++from helper import EMA, TS_MAX, TS_MIN, RANK, TS_STD, DECAYLINEAR
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract pricing, volume, and macro context for signal generation
++    # Extract pricing and volume for microstructure analysis
++    h = panel['high'].unstack('secid')
++    lo = panel['low'].unstack('secid')
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    v = panel['volume'].unstack('secid')
+-    val = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid') # Exogenous FX context
+ 
+-    # 1. Microstructure signal: Overnight gap + macro-regime interaction
+-    # Capture jump risk and sensitivity to FX shocks
+-    gap = (o / c.shift(1)) - 1
+-    fx_shock = (usdrub / usdrub.shift(5)) - 1
+-    macro_adjusted_gap = gap * fx_shock
++    # 1. Price-Range Oscillator (stochastic-like relative positioning)
++    # Normalizes price within a 30-day range to capture short-term mean reversion
++    range_val = TS_MAX(h, 30) - TS_MIN(lo, 30)
++    oscillator = (c - TS_MIN(lo, 30)) / (range_val + 1e-8)
++
++    # 2. VWAP-Close Divergence (Microstructure Friction)
++    # Captures institutional accumulation/distribution pressure distinct from volume
++    micro_friction = (c / (vwap + 1e-9)) - 1
+     
+-    # 2. Flow pressure: Deviation from VWAP measures institutional accumulation
+-    flow_pressure = (c / (vwap + 1e-8)) - 1
++    # 3. Volatility Scalar and Convergence
++    # Dampens the signal in high-volatility regimes to improve RankIC stability
++    vol = TS_STD(ret, 20)
+     
+-    # 3. Liquidity-weighted normalization: Volume/Value ratio
+-    # Using this to filter out noise from illiquid symbols
+-    liq_factor = RANK(v / (val + 1e-8))
++    # Combine oscillator with microstructure friction and scale by volatility
++    # The interaction captures mean-reversion with flow conditioning
++    raw_signal = (oscillator + micro_friction) / (vol + 1e-8)
++
++    # 4. Volatility-Adjusted Smoothing and Cross-Sectional Ranking
++    # Replaced 60-day EMA with DECAYLINEAR to prioritize recent informative signal
++    # This addresses the poor Martin recency by being more responsive to recent trend shifts
++    smoothed = DECAYLINEAR(raw_signal, 60)
+     
+-    # 4. Decay-weighted trend: Reducing decay to 25 days for higher responsiveness
+-    # This addresses the excessive autocorrelation observed in the parent
+-    raw_signal = DECAYLINEAR(macro_adjusted_gap + flow_pressure, 25)
+-    
+-    # 5. Sign-consistency filter to improve Martin ratio consistency
+-    # Only propagate signal if the recent rolling mean is significant
+-    signal_conviction = TS_MEAN(raw_signal, 10)
+-    filtered_signal = raw_signal * (signal_conviction > 0).astype(int)
+-    
+-    # 6. Volatility scaling: Use 20-day returns volatility to control risk
+-    vol_scale = TS_STD(ret, 20)
+-    scaled_signal = (filtered_signal * liq_factor) / (vol_scale + 1e-8)
+-    
+-    # 7. Final cross-sectional rank for market-neutral output
+-    return RANK(scaled_signal)+    # RANK ensures market-neutrality and well-behaved cross-sectional distribution
++    return RANK(smoothed)

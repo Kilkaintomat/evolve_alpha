@@ -1,0 +1,16 @@
+панель до 2026-07-31, композит (3409, 76)
+паритет equity против sweep_fit k3n2: max|diff|=2.220e-16
+реплей состава: баров с весом вне состава 0/3409
+паритет net из весов: max|diff|=1.388e-17
+эпизодов: 180 (long 83, short 97)
+дат сигналов: 121, факторов: 347
+  факторы: 50/347
+  факторы: 100/347
+  факторы: 150/347
+  факторы: 200/347
+  факторы: 250/347
+  факторы: 300/347
+  факторы: 347/347
+сверка суммы вкладов с композитом: max|diff|=0.000e+00
+санити: {"bars_in_window": 146, "names_long_minmax": [3, 3], "names_short_minmax": [3, 3], "dollar_neutrality_max_abs": 0.03190295956454387, "planned_exits_within_ndrop": true, "forced_exits_in_window": 2, "fresh_entries_in_tail": true, "attr_vs_composite_max_diff": 0.0, "equity_parity_max_diff": 2.220446049250313e-16, "net_rebuild_max_diff": 1.3877787807814457e-17, "replay_mismatch_bars": 0}
+OK: записано в /home/kulichenko/trading/evolve_alpha/experiments/holdout26_b2/trades_2026

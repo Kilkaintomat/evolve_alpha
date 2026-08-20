@@ -1,0 +1,51 @@
+--- parent/d6dca84c.py
++++ child/57ebb9c9.py
+@@ -1,26 +1,34 @@
+ from __future__ import annotations
++import numpy as np
+ import pandas as pd
+-from helper import DECAYLINEAR, EMA
++from helper import RANK, TS_RANK, DECAYLINEAR, EMA, TS_MAX, TS_MIN
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract prices and turnover for liquidity-momentum interaction
+-    # Using adj_close for returns and value for liquidity analysis
++    # Unstacking data to (begin x secid) for vector operations
+     adj_c = panel['adj_close'].unstack('secid')
++    c = panel['close'].unstack('secid')
++    lo = panel['low'].unstack('secid')
++    hi = panel['high'].unstack('secid')
+     val = panel['value'].unstack('secid')
+     
+-    # Calculate daily returns
++    # 1. Liquidity-adjusted Momentum: ret / amihud
+     ret = adj_c.pct_change(fill_method=None)
++    amihud = ret.abs() / (val + 1e-6)
++    mom = EMA(ret, 20)
++    mom_factor = mom / (EMA(amihud, 20) + 1e-9)
+     
+-    # Calculate Amihud-style liquidity proxy: daily absolute return per ruble turnover
+-    # Lower value means higher liquidity, implying less price impact for same trades
+-    amihud = ret.abs() / (val + 1e-6)
++    # 2. Intraday Support: low/close percentile rank (20d)
++    # Captures relative price support within the recent trading range
++    support = TS_RANK(lo / c, 20)
+     
+-    # Create a 20-day momentum signal adjusted by liquidity
+-    # We want to favor momentum that is not just driven by illiquidity spikes
+-    # Using EMA as a faster-responding base than simple mean
+-    mom = EMA(ret, 20)
+-    liq_adj_mom = mom / (EMA(amihud, 20) + 1e-9)
++    # 3. Volatility Normalization: Parkinson Range (60d)
++    # Dampens the signal in high-volatility environments to protect tail risk
++    parkinson_vol = (TS_MAX(hi, 60) - TS_MIN(lo, 60)) / c
++    vol_norm = 1.0 / (EMA(parkinson_vol, 60) + 1e-9)
+     
+-    # Apply DECAYLINEAR to smooth the factor and reduce high-frequency turnover
+-    # 40-day horizon matches observed informational persistence
+-    return DECAYLINEAR(liq_adj_mom, 40)+    # Combine components: add support-rank to mom-factor, then scale by volatility
++    combined = (RANK(mom_factor) + RANK(support)) * vol_norm
++    
++    # Use DECAYLINEAR(60) to ensure signal smoothness and reduce churn
++    # 60-day window aligns with structural alpha persistence and lowers turnover
++    return DECAYLINEAR(combined, 60)

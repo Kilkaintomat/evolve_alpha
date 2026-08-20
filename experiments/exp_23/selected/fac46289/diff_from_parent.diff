@@ -1,0 +1,79 @@
+--- parent/5442f4cd.py
++++ child/fac46289.py
+@@ -4,50 +4,51 @@
+ from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack base data for cross-sectional operations
++    # Unstack base data for cross-sectional processing
+     close = panel['close'].unstack('secid')
+     open_p = panel['open'].unstack('secid')
++    prev_close = close.shift(1)
++    vwap = panel['vwap'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+     val = panel['value'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+-    brent = panel['brent'].unstack('secid')
+ 
+-    # 1. Microstructure: Improved overnight-intraday gap alpha
+-    overnight_ret = (open_p / (close.shift(1) + 1e-9)) - 1.0
++    # 1. Component Alpha: Normalized Overnight vs Intraday Gap
++    overnight_ret = (open_p / (prev_close + 1e-9)) - 1.0
+     intraday_ret = (close / (open_p + 1e-9)) - 1.0
+-    gap_alpha = overnight_ret - intraday_ret
++    # Use ZSCORE to standardize gap signal scale for stable aggregation
++    gap_alpha = ZSCORE(overnight_ret - intraday_ret)
+ 
+-    # 2. Macro-Regime adjustment: Factor in external FX/Oil volatility to dampen signals during macro stress
+-    fx_vol = (usdrub / usdrub.shift(1) - 1.0).rolling(60).std()
+-    oil_vol = (brent / brent.shift(1) - 1.0).rolling(60).std()
+-    macro_gate = 1.0 / (1.0 + fx_vol + oil_vol)
++    # 2. Institutional pressure: Price-VWAP imbalance with relative volume filter
++    # Use volume relative to its 20-day mean to capture abnormal flow shocks
++    rel_vol = val / val.rolling(20).mean().fillna(method='ffill')
++    price_imb = (close / (vwap + 1e-9) - 1.0) * RANK(rel_vol)
+ 
+-    # 3. Residual Momentum with Liquidity-Beta interaction
++    # 3. Residual Momentum: Reactive 20/40 blend
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    momentum = DECAYLINEAR(resid_ret, 60)
+-    
+-    # Liquidity-beta coupling: amplify momentum in high-liquidity, low-beta names
+-    liq_beta_interaction = RANK(val) / (1.0 + beta.abs())
+-    momentum_adj = momentum * liq_beta_interaction
++    momentum = 0.5 * DECAYLINEAR(resid_ret, 20) + 0.5 * DECAYLINEAR(resid_ret, 40)
+ 
+-    # 4. Dynamic Sigmoid Liquidity Gate
++    # 4. Microstructure: Corwin-Schultz spread estimator (High/Low ratio proxy)
++    hl_ratio = np.log((high / (low + 1e-6)).clip(1.0, 2.0))
++    spread_est = np.sqrt(hl_ratio * hl_ratio.shift(1))
++
++    # 5. Non-linear Liquidity Interaction: Sigmoid Amihud conditioning
+     amihud = (ret.abs() / (val + 1e-9))
+-    amihud_rel = amihud / amihud.rolling(60).mean()
+-    thresh = amihud_rel.rolling(252).quantile(0.5)
+-    liq_gate = 1.0 / (1.0 + np.exp(10.0 * (amihud_rel - thresh)))
++    amihud_rel = amihud / amihud.rolling(60).mean().fillna(method='ffill')
++    liquidity_gate = 1.0 / (1.0 + np.exp(10 * (amihud_rel - 1.0)))
++    conditioned_momentum = RANK(momentum) * liquidity_gate
+ 
+-    # 5. Composite signal integration
+-    # Incorporate macro gate into gap alpha and scale momentum by liquidity
+-    raw_signal = (RANK(momentum_adj) * liq_gate) + (0.3 * RANK(gap_alpha * macro_gate))
++    # 6. Combined signal construction with liquidity/spread penalty
++    # Incorporate spread_est as a rank-based penalty
++    raw_signal = conditioned_momentum - 0.2 * RANK(price_imb) + 0.2 * gap_alpha - 0.1 * RANK(spread_est)
+ 
+-    # 6. Parkinson regime scaling
++    # 7. Regime gating: Parkinson proxy to adjust for high-volatility regimes
+     parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
+     vol_proxy = DECAYLINEAR(parkinson, 60)
+     regime_gate = 1.0 / (1.0 + ZSCORE(vol_proxy).clip(0, None))
+ 
+-    # 7. Final smoothing: Increased EMA to 15 bars to stabilize signal and decrease turnover
++    # 8. Final scaling: Increased EMA to 15 bars to reduce turnover and normalize behavior
+     return RANK(EMA(raw_signal * regime_gate, 15))

@@ -1,0 +1,62 @@
+--- parent/48bc6f91.py
++++ child/aa1a6396.py
+@@ -1,29 +1,36 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, EMA, TS_MEAN
++from helper import ZSCORE, EMA, SHIFT, TS_MAX, RANK
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract basic price and volume data for microstructure calculation
+-    # Using volume/VWAP as a proxy for liquidity pressure
+-    vol = panel['volume'].unstack('secid')
++    # Unstacking data for efficient cross-sectional vectorized operations
++    adj_c = panel['adj_close'].unstack('secid')
++    c = panel['close'].unstack('secid')
++    v = panel['value'].unstack('secid')
+     vwap = panel['vwap'].unstack('secid')
+-    # Volume/VWAP ratio captures abnormal trading pressure relative to transaction price
+-    liquidity_pressure = vol / vwap.replace(0, 1e-6)
+-    
+-    # Calculate short-term USDRUB momentum to provide regime-switching context
+-    # This modulates the factor strength based on recent FX trends (30 bars)
+-    usdrub = panel['usdrub'].groupby(level='begin').first()
+-    fx_trend = usdrub.pct_change(30)
+-    
+-    # Smooth the liquidity pressure metric using a 30-bar window to reduce noise
+-    # while maintaining responsiveness to recent market microstructure
+-    smoothed_pressure = EMA(liquidity_pressure, 30)
+-    
+-    # Interaction: Liquidity pressure * FX trend
+-    # Betting against high abnormal volume during trending FX regimes captures
+-    # liquidity-driven reversals and micro-anomalies
+-    factor = -1.0 * smoothed_pressure.mul(fx_trend, axis=0)
+-    
+-    # Return ZSCORE to provide a continuous cross-sectional ranking
+-    # This normalizes the output across the universe to improve tail-separation
+-    return ZSCORE(factor)+    high = panel['high'].unstack('secid')
++
++    # Liquidity proxy: median ruble turnover over 60 bars to filter noise
++    # Rank-based filtering minimizes style crowding compared to raw scaling
++    liq_rank = RANK(v.rolling(60).median())
++
++    # Distance to 252-bar high: momentum anchor for cross-sectional ranking
++    # Normalize by the rolling high to capture trend consistency
++    dist_to_high = c / TS_MAX(high, 252)
++    mom_factor = ZSCORE(dist_to_high)
++
++    # Microstructure friction: price vs VWAP
++    # Capturing intraday mean-reversion pressure
++    pressure = (c / vwap.replace(0, 1e-6)) - 1
++
++    # Combine momentum anchor with microstructure pressure
++    # We subtract pressure to bet on mean reversion while following the momentum anchor
++    raw_alpha = mom_factor - ZSCORE(pressure)
++
++    # Apply 90-bar EMA smoothing to reduce turnover and align with execution lag
++    # This maintains enough persistence while reacting to new microstructure data
++    smoothed_alpha = EMA(raw_alpha, 90)
++
++    # Final cross-sectional normalization for rank-based selection
++    # This ensures the book holds top-decile names consistently
++    return ZSCORE(smoothed_alpha * liq_rank)

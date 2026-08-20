@@ -1,0 +1,108 @@
+{
+  "id": "96d1b1f2",
+  "chain_to_seed": [
+    {
+      "id": "96d1b1f2",
+      "generation": 14,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "a72fdc76",
+        "explore": "32f7d33e",
+        "inspirations": [
+          "0b6eb808",
+          "62ab01e9"
+        ]
+      },
+      "fitness": 3.032643633965884
+    },
+    {
+      "id": "a72fdc76",
+      "generation": 13,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "b0bd85d0",
+        "explore": "8cfa70b0",
+        "inspirations": [
+          "1b347e06",
+          "da4f5e5e"
+        ]
+      },
+      "fitness": -0.3350404766399262
+    },
+    {
+      "id": "b0bd85d0",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a191_118",
+      "mutation": null,
+      "roles": {},
+      "fitness": 0.6320860960655246
+    }
+  ],
+  "parents": [
+    "a72fdc76",
+    "32f7d33e"
+  ],
+  "children": [
+    "b6e3cf24",
+    "e6832e20",
+    "b3888629",
+    "a0625a76",
+    "377d92bc",
+    "5e4a632c",
+    "ca1b3ea5",
+    "bee42de9",
+    "0d84d6a6",
+    "5a1d25e5",
+    "8da8be9a",
+    "6bc49fc6",
+    "2f9e2baf",
+    "42a79189",
+    "b8f58ad2",
+    "edae8191",
+    "8ad9a0c8",
+    "1e856ea0",
+    "576e1b44",
+    "9edae05c",
+    "b1d9593a",
+    "c0bbd61a",
+    "f1fffd30",
+    "b9b07c88",
+    "f2d1f06c",
+    "6d6c851c",
+    "d2e22f1c",
+    "a7668d11",
+    "fd278f18",
+    "61c78d9b",
+    "d2b96b82",
+    "c7072bff",
+    "b8cdf5d9",
+    "331bfe50",
+    "a7b32431",
+    "f2825d0a",
+    "9db93162",
+    "8d11a805",
+    "2cf25def",
+    "37f14ce7",
+    "e80ed6bf",
+    "321d52a1",
+    "20838a49",
+    "7f0977a0",
+    "ab5ba839",
+    "7df591a5",
+    "3914d08d",
+    "e53d23fd"
+  ],
+  "roles": {
+    "exploit": "a72fdc76",
+    "explore": "32f7d33e",
+    "inspirations": [
+      "0b6eb808",
+      "62ab01e9"
+    ]
+  }
+}

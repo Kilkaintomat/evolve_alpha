@@ -1,0 +1,34 @@
+{
+  "id": "aca1438c",
+  "chain_to_seed": [
+    {
+      "id": "aca1438c",
+      "generation": 8,
+      "source": "evolved",
+      "name": null,
+      "mutation": "LLM Mutation: rewrite | MultiModelRouter",
+      "roles": {
+        "exploit": "eea11bdf",
+        "explore": "19cd4722",
+        "inspirations": [
+          "e37a0ef4",
+          "2b40791e"
+        ]
+      },
+      "fitness": -0.961018247950337
+    }
+  ],
+  "parents": [
+    "eea11bdf",
+    "19cd4722"
+  ],
+  "children": [],
+  "roles": {
+    "exploit": "eea11bdf",
+    "explore": "19cd4722",
+    "inspirations": [
+      "e37a0ef4",
+      "2b40791e"
+    ]
+  }
+}

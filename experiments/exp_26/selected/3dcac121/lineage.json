@@ -1,0 +1,17 @@
+{
+  "id": "3dcac121",
+  "chain_to_seed": [
+    {
+      "id": "3dcac121",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sumd5",
+      "mutation": null,
+      "roles": {},
+      "fitness": -0.08055618757715943
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

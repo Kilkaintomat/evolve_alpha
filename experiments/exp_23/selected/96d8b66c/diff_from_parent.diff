@@ -1,0 +1,83 @@
+--- parent/4019e82f.py
++++ child/96d8b66c.py
+@@ -1,58 +1,43 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import DECAYLINEAR, RANK, REGBETA, ZSCORE, EMA, RSQUARE_T
++from helper import DECAYLINEAR, REGBETA, EMA, TS_STD, RANK, ZSCORE
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core market data
++    # Unstack core data components
+     close = panel['close'].unstack('secid')
+-    open_p = panel['open'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
+     val = panel['value'].unstack('secid')
+     usdrub = panel['usdrub'].unstack('secid')
+ 
+-    # 1. Improved Gap Alpha: relative overnight volume scaling
+-    ovn_ret = (open_p / (close.shift(1) + 1e-9)) - 1.0
+-    int_ret = (close / (open_p + 1e-9)) - 1.0
+-    ovn_vol = panel['volume'].unstack('secid')
+-    rel_ovn_vol = ovn_vol / ovn_vol.rolling(20).mean().fillna(method='ffill')
+-    gap_alpha = ZSCORE((ovn_ret - int_ret) * rel_ovn_vol)
++    # 1. Microstructure: Volume-weighted VWAP divergence to capture institutional pressure
++    vwap_divergence = ((close / (vwap + 1e-6)) - 1.0) * RANK(val)
+ 
+-    # 2. Residual Momentum with path-quality filter and cross-sectional lead-lag
++    # 2. Parkinson volatility: Intraday dispersion, smoothed dynamically
++    parkinson = (np.log(np.maximum(high / (low + 1e-9), 1.0001))**2)
++    vol_proxy = DECAYLINEAR(parkinson, 60)
++
++    # 3. Residual Momentum: 90-day decay-weighted idiosyncratic trend
+     beta = REGBETA(ret, mkt, 60)
+     resid_ret = ret - (beta.shift(1) * mkt)
+-    # Capture leads: how sensitive is the residual to yesterday's mkt return
+-    lead_lag = REGBETA(resid_ret, mkt.shift(1), 20)
+-    trend_q = RSQUARE_T(resid_ret, 60)
+-    momentum = DECAYLINEAR(resid_ret, 60) * trend_q * (1.0 + RANK(lead_lag))
++    momentum = DECAYLINEAR(resid_ret, 90)
+ 
+-    # 3. Intraday Momentum to decouple from slow residual momentum
+-    intra_ret = close / (open_p + 1e-9) - 1.0
+-    intra_mom = DECAYLINEAR(intra_ret, 5)
++    # 4. Macro-regime filter: Reduce signal strength during USDRUB volatility spikes
++    macro_vol = TS_STD(usdrub, 30)
++    regime_filter = 1.0 / (1.0 + macro_vol / (macro_vol.rolling(252).mean() + 1e-9))
+ 
+-    # 4. Microstructure cost: spread proxy normalized by liquidity
+-    spread_range = np.log(np.maximum(high / (low + 1e-9), 1.0001))
+-    spread_proxy = spread_range / (val.rolling(21).median() + 1e-6)
++    # 5. Liquidity Filter: Use 30th percentile to balance coverage and slippage
++    liq_filter = (turnover > turnover.rolling(60).quantile(0.3)).astype(float)
+ 
+-    # 5. Macro regime modulator: Dampen during FX volatility
+-    fx_vol = (usdrub / usdrub.shift(1) - 1.0).rolling(60).std()
+-    regime_mod = 1.0 / (1.0 + fx_vol * 100)
++    # 6. Integrated Alpha Construction: Combine signals and scale by volatility
++    raw_signal = (momentum - 0.5 * vwap_divergence) * regime_filter * liq_filter
++    scaled_signal = raw_signal / (np.sqrt(vol_proxy) + 1e-6)
+ 
+-    # 6. Softened Amihud Liquidity Gate (intensity 3.0 instead of 5.0)
+-    amihud = (ret.abs() / (val + 1e-9))
+-    amihud_rel = amihud / amihud.rolling(60).mean().fillna(method='ffill')
+-    liq_gate = 1.0 / (1.0 + np.exp(3.0 * (amihud_rel - 1.0)))
+-
+-    # 7. Combined signal construction
+-    raw_signal = (RANK(momentum) * liq_gate * regime_mod) + 0.2 * RANK(intra_mom) - 0.3 * RANK(spread_proxy) + 0.3 * gap_alpha
+-
+-    # 8. Parkinson Regime adjustment
+-    parkinson = np.log(np.maximum(high / (low + 1e-9), 1.0001))**2
+-    vol_proxy = DECAYLINEAR(parkinson, 60)
+-    regime_gate = 1.0 / (1.0 + ZSCORE(vol_proxy).clip(0, None))
+-
+-    # 9. Final smoothing: 21-day window to reduce turnover
+-    return RANK(EMA(raw_signal * regime_gate, 21))+    # 7. Final cross-sectional ranking ensures tail performance
++    # Applying EMA to reduce excessive turnover observed in lineage
++    return RANK(EMA(scaled_signal, 10))

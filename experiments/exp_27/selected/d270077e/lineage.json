@@ -1,0 +1,17 @@
+{
+  "id": "d270077e",
+  "chain_to_seed": [
+    {
+      "id": "d270077e",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_sump20",
+      "mutation": null,
+      "roles": {},
+      "fitness": -4.165520984109517
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

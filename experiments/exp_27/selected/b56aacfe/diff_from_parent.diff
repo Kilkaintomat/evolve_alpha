@@ -1,0 +1,39 @@
+--- parent/01b29d01.py
++++ child/b56aacfe.py
+@@ -1,16 +1,26 @@
+-"""Alpha#32 (Kakushadze 2016): (scale(((sum(close, 7) / 7) - close)) + (20 * scale(correlation(vwap, delay(close, 5), 230)))).
+-
+-Data: close, vwap.
+-Source: arXiv:1601.00991 Appendix A.
+-"""
+ from __future__ import annotations
+-
+ import pandas as pd
+-
+-from helper import SCALE, TS_SUM, SHIFT, TS_CORR
++from helper import SCALE, TS_MEAN, TS_SUM, ZSCORE, SHIFT
+ 
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    c = panel["close"].unstack("secid")  # цены закрытия
+-    vw = panel["vwap"].unstack("secid")  # средневзвешенная цена дня (vwap)
+-    return SCALE(TS_SUM(c, 7) / 7 - c) + 20.0 * SCALE(TS_CORR(vw, SHIFT(c, 5), 230))  # реверсал к недельному среднему плюс долгая связь vwap с лагом close+    # Extracting core price/volume components for feature construction
++    c = panel['close'].unstack('secid')
++    vw = panel['vwap'].unstack('secid')
++    val = panel['value'].unstack('secid')
++    ret = panel['ret'].unstack('secid')
++
++    # 1. VWAP-Close divergence: captures mean-reversion signals relative to intraday value
++    # Smoothed over 20 days to improve persistence over 1-day noise
++    vwap_divergence = TS_MEAN(vw / c - 1.0, 20)
++
++    # 2. Amihud-based liquidity filter: divide absolute return by value to sense price impact
++    # Low turnover / high impact names should carry a premium in beta-neutral strategies
++    amihud = TS_MEAN(ret.abs() / (val + 1e-6), 20)
++
++    # Normalize components using ZSCORE to ensure stable cross-sectional weights
++    # This mitigates the rigid turnover issue where one component dominates the cross-section
++    factor = -ZSCORE(vwap_divergence) + ZSCORE(amihud)
++
++    # Final scaling to maintain a consistent cross-sectional footprint
++    return SCALE(factor)

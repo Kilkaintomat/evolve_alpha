@@ -1,0 +1,12 @@
+панель data/panel_holdout_202603_202607 (train_val_test): 2013-01-08..2026-07-31, 3409 баров
+композит из кэша: /home/kulichenko/trading/evolve_alpha/experiments/exp_22/backtest/composite_fit.parquet (3409, 76)
+full: pnl=+374.82% sharpe=+0.83 mdd=42.45% mcftrr=+219.73% ruonia=+268.74%
+fit: pnl=+79.96% sharpe=+0.49 mdd=42.45% mcftrr=+138.26% ruonia=+113.61%
+val: pnl=+87.12% sharpe=+2.47 mdd=6.98% mcftrr=+51.93% ruonia=+30.92%
+y2024: pnl=+44.29% sharpe=+2.54 mdd=5.83% mcftrr=-0.52% ruonia=+18.69%
+y2025: pnl=+23.11% sharpe=+1.67 mdd=8.49% mcftrr=+3.97% ruonia=+20.63%
+y2026: pnl=+14.54% sharpe=+0.87 mdd=20.43% mcftrr=-13.85% ruonia=+8.69%
+w202501: pnl=+41.00% sharpe=+1.06 mdd=20.43% mcftrr=-10.74% ruonia=+31.46%
+w202601: pnl=+14.54% sharpe=+0.87 mdd=20.43% mcftrr=-13.85% ruonia=+8.69%
+w202603: pnl=+18.83% sharpe=+1.24 mdd=20.43% mcftrr=-17.44% ruonia=+6.14%
+выход: /home/kulichenko/trading/evolve_alpha/experiments/exp_22/backtest/b2 (metrics.json, metrics.csv, equity_*.csv, fig_equity_*.pdf|png)

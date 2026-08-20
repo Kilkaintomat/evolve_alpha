@@ -1,0 +1,64 @@
+--- parent/085dacba.py
++++ child/a9bdc3aa.py
+@@ -1,35 +1,38 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, DECAYLINEAR, EMA, REGBETA
++from helper import DECAYLINEAR, TS_CORR, RANK, ZSCORE, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking for cross-sectional processing
++    # Unstacking data for cross-sectional processing
++    o = panel['open'].unstack('secid')
++    c = panel['close'].unstack('secid')
++    lo = panel['low'].unstack('secid')
++    hi = panel['high'].unstack('secid')
++    vw = panel['vwap'].unstack('secid')
++    val = panel['value'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+-    mkt_ret = panel['mkt_ret'].unstack('secid')
+-    usdrub = panel['usdrub'].unstack('secid')
+     
+-    # 1. Lead-Lag mechanism: idiosyncratic response to lagged market return
+-    # Capture sensitivity to market moves without direct beta exposure
+-    beta = REGBETA(ret, mkt_ret, 60)
+-    lagged_mkt = mkt_ret.shift(1)
+-    # Compute idiosyncratic drift relative to market
+-    alpha_drift = ret - beta * mkt_ret
+-    # Lead-lag interaction signal
+-    raw_signal = alpha_drift * lagged_mkt
++    # 1. Microstructure Alpha: Volatility-normalized intraday price pressure
++    # Normalizing by (hi - lo) provides an ATR-like range adjustment
++    intraday_p = ((lo + o) - (2 * vw)) / (hi - lo + 1e-9)
+     
+-    # 2. Macro-regime filter: modulate alpha by FX trend
+-    # Scale signal by USDRUB drift to adapt to currency-linked volatility regimes
+-    fx_trend = (usdrub / usdrub.shift(20)) - 1.0
+-    macro_scaled_signal = raw_signal * np.sign(fx_trend)
++    # Volatility scaling: divide by 60-day return volatility to improve Martin ratio
++    # This forces the signal to discount performance delivered via excessive risk-taking
++    vol_scale = TS_STD(ret, 60)
++    scaled_p = intraday_p / (vol_scale + 1e-9)
+     
+-    # 3. Robust normalization
+-    # Use RANK to suppress extreme outliers that hurt Sharpe and Martin ratios
+-    ranked_signal = RANK(macro_scaled_signal)
++    # 2. Volume-conditioned conviction signal
++    # Identifying liquidity-driven trends through correlation of returns and turnover
++    conviction = TS_CORR(ret, val, 20)
+     
+-    # 4. Turnover reduction
+-    # Significant smoothing to bring annual turnover within 10x range
+-    # 30-bar window provides substantial stability over standard 10-bar EMAs
+-    smooth_signal = DECAYLINEAR(ranked_signal, 30)
++    # 3. Consolidated smoothing for persistence
++    # Removed redundant EMA layers to improve ic_decay_horizon and signal responsiveness
++    s1 = DECAYLINEAR(RANK(scaled_p), 30)
++    s2 = DECAYLINEAR(RANK(conviction), 30)
+     
+-    return RANK(smooth_signal)+    # 4. Final Alpha Construction
++    # ZSCORE ensures stable cross-sectional ranking for the beta-neutral book
++    combined = s1 + s2
++    
++    return ZSCORE(combined)

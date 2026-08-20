@@ -1,0 +1,17 @@
+{
+  "id": "e03b4700",
+  "chain_to_seed": [
+    {
+      "id": "e03b4700",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_beta20",
+      "mutation": null,
+      "roles": {},
+      "fitness": 1.0134588784094476
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

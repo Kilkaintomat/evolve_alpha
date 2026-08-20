@@ -1,0 +1,70 @@
+--- parent/9f51479c.py
++++ child/30b76122.py
+@@ -1,35 +1,44 @@
+ from __future__ import annotations
+ import pandas as pd
+-from helper import ZSCORE, DECAYLINEAR, SHIFT, REGBETA
++from helper import ZSCORE, DECAYLINEAR, REGBETA, SHIFT, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstacking data into wide panels for cross-sectional operations
++    # Unstack data for cross-sectional operations
+     adj_c = panel['adj_close'].unstack('secid')
++    lo = panel['low'].unstack('secid')
++    hi = panel['high'].unstack('secid')
++    op = panel['open'].unstack('secid')
+     c = panel['close'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    v = panel['vwap'].unstack('secid')
+-    ret = panel['ret'].unstack('secid')
+-    mkt = panel['mkt_ret'].unstack('secid')
++    val = panel['value'].unstack('secid')
++    vol = panel['volume'].unstack('secid')
++    mkt_ret = panel['mkt_ret'].unstack('secid')
+     
+-    # Beta-residualization to focus on idiosyncratic alpha
+-    # Using 250-bar window for stable beta estimation
+-    beta = REGBETA(ret, mkt, 250)
+-    resi_ret = ret - beta.shift(1) * mkt
++    # Calculate liquidity pressure proxy (VWAP vs price)
++    vwap = val / (vol + 1e-9)
++    liquidity_pressure = vwap / (adj_c + 1e-9)
+     
+-    # Intraday microstructure components: 
+-    # 1. Overnight gap: measures overnight sentiment, prone to mean reversion.
+-    # 2. VWAP distance: measures liquidity pressure (price vs average trade price).
+-    overnight_ret = (o / SHIFT(adj_c, 1)) - 1
+-    intraday_pressure = (c / v) - 1
++    # Parkinson volatility proxy (20-bar) for dynamic noise scaling
++    parkinson_vol = (hi / (lo + 1e-9)).rolling(20).mean()
+     
+-    # Combine idiosyncratic return with microstructure pressure signals
+-    # Negative weighting on pressure terms for mean reversion logic
+-    raw_alpha = resi_ret - (0.5 * overnight_ret) - (0.5 * intraday_pressure)
++    # Beta-residualization: compute trailing 250-bar beta
++    ret = adj_c / SHIFT(adj_c, 1) - 1
++    beta = REGBETA(ret, mkt_ret, 250)
++    beta_neutral_ret = ret - beta.shift(1) * mkt_ret
+     
+-    # Smoothing with a 15-bar decay to improve recency and reduce signal turnover,
+-    # which addresses the high churn observed in previous iterations.
+-    smoothed_alpha = DECAYLINEAR(raw_alpha, 15)
++    # Intraday microstructure signal: overnight gap reversal
++    # Normalized by volatility to prevent noisy gaps from dominating
++    raw_gap = (op / SHIFT(c, 1)) - 1
++    gap_vol = TS_STD(ret, 20)
++    overnight_gap = raw_gap / (gap_vol + 1e-9)
+     
+-    # Cross-sectional normalization to ensure the ranking is robust
+-    # and centered across the liquid universe.
+-    return ZSCORE(smoothed_alpha)+    # Combine idiosyncratic reversal with gap-reversal
++    # Signals are scaled by liquidity and volatility
++    idiosyncratic_reversal = beta_neutral_ret.rolling(60).min()
++    raw_signal = (idiosyncratic_reversal - overnight_gap) / ((liquidity_pressure + 1e-6) * (parkinson_vol + 1e-6))
++    
++    # Apply DECAYLINEAR to enforce persistent alpha capture and reduce churn
++    # Increased window to 200 bars to stabilize rankings and reduce turnover
++    smoothed_signal = DECAYLINEAR(raw_signal, 200)
++    
++    # Final cross-sectional ranking ensures stability for the long-only book
++    return ZSCORE(smoothed_signal)

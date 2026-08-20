@@ -1,0 +1,17 @@
+{
+  "id": "6ab94390",
+  "chain_to_seed": [
+    {
+      "id": "6ab94390",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_cntd5",
+      "mutation": null,
+      "roles": {},
+      "fitness": -5.353240299199089
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

@@ -1,0 +1,17 @@
+{
+  "id": "ebfb814b",
+  "chain_to_seed": [
+    {
+      "id": "ebfb814b",
+      "generation": 1,
+      "source": "seed",
+      "name": "seed_a158_vsumd30",
+      "mutation": null,
+      "roles": {},
+      "fitness": -5.025934070178951
+    }
+  ],
+  "parents": [],
+  "children": [],
+  "roles": {}
+}

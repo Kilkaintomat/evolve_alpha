@@ -1,0 +1,53 @@
+--- parent/205a1a5f.py
++++ child/39ca3e48.py
+@@ -1,26 +1,35 @@
+ from __future__ import annotations
+-import numpy as np
+ import pandas as pd
+-from helper import TS_MEAN, ZSCORE
++from helper import RANK, ZSCORE, DECAYLINEAR, SHIFT
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Extract necessary price and volume metrics as wide frames
++    # Unstack data for cross-sectional operations
+     c = panel['close'].unstack('secid')
++    o = panel['open'].unstack('secid')
++    prev_c = SHIFT(c, 1)
+     vwap = panel['vwap'].unstack('secid')
+-    turnover = panel['turnover'].unstack('secid')
+     
+-    # Calculate the price deviation from VWAP as a microstructure pressure signal
+-    # High deviation relative to price suggests liquidity imbalances
+-    price_pressure = (c - vwap) / c
++    # 1. Microstructure pressure: (Close - VWAP) / Close
++    # Captured as a proxy for liquidity imbalances
++    pressure = (c - vwap) / (c + 1e-9)
+     
+-    # Weight the pressure by turnover to filter for high-conviction moves
+-    # Only liquid moves represent genuine information diffusion
+-    signal = price_pressure * turnover
++    # 2. Overnight gap: (Open - PrevClose) / PrevClose
++    # Captures overnight news and positioning risk
++    gap = (o - prev_c) / (prev_c + 1e-9)
+     
+-    # Smooth the signal to reduce noise and improve information horizon
+-    # A 20-day mean captures trend-like microstructure persistence
+-    smoothed_signal = TS_MEAN(signal, 20)
++    # Normalize components cross-sectionally to ensure equal contribution
++    # Limits outlier influence on the combined signal
++    z_pressure = ZSCORE(pressure)
++    z_gap = ZSCORE(gap)
+     
+-    # Normalize the factor cross-sectionally to ensure comparability across assets
+-    # This prevents high-volatility stocks from dominating the ranking arbitrarily
+-    return ZSCORE(smoothed_signal)+    # 3. Combine components into a unified signal
++    # We add them together to mix the intraday and overnight information
++    combined = z_pressure + z_gap
++    
++    # 4. Smooth using DECAYLINEAR to reduce noise
++    # This maintains a shorter information horizon compared to EMA/TS_MEAN
++    smoothed = DECAYLINEAR(combined, 15)
++    
++    # Return the ranked cross-section
++    # RANK ensures we focus on the relative performance ordering
++    return RANK(smoothed)

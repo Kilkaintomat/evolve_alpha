@@ -1,0 +1,72 @@
+--- parent/39977272.py
++++ child/f62dea91.py
+@@ -1,38 +1,44 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import EMA, RANK, ZSCORE, REGBETA
++from helper import DECAYLINEAR, RANK, REGBETA, TS_MEAN, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack inputs to wide frame; alignment via index (begin, secid)
+-    c = panel['close'].unstack('secid')
+-    vw = panel['vwap'].unstack('secid')
++    # Unstacking input data for cross-sectional processing
++    close = panel['close'].unstack('secid')
++    high = panel['high'].unstack('secid')
++    low = panel['low'].unstack('secid')
++    vwap = panel['vwap'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt = panel['mkt_ret'].unstack('secid')
+-    o = panel['open'].unstack('secid')
+-    c_prev = c.shift(1)
++    volume = panel['volume'].unstack('secid')
++    turnover = panel['turnover'].unstack('secid')
+ 
+-    # 1. Microstructure: VWAP-Close divergence as liquidity pressure proxy
+-    # Deviation from vwap reflects institutional accumulation or distribution pressure
+-    vwap_spread = (vw - c) / (c + 1e-8)
+-    
+-    # 2. Intraday Gap: Overnight gap signal (Open/Previous Close)
+-    # Captures mean-reversion potential following overnight news flow
+-    gap = (o / c_prev) - 1.0
+-    
+-    # Combine microstructure with gap; scale by lagged market conditions
+-    # Interaction with market_lag captures cross-sectional sensitivity to systemic shocks
+-    raw_signal = (vwap_spread + gap) * mkt.shift(1)
++    # 1. Microstructure: Corwin-Schultz spread proxy (high/low ratio)
++    # Captures liquidity premium/discount in prices
++    gamma = np.log(high / low) ** 2
++    cs_spread = gamma.rolling(2).mean()
+ 
+-    # 3. Residualization: Remove beta to isolate stock-specific (idiosyncratic) alpha
+-    # Use 60-day window to align with signal responsiveness; lag beta to prevent lookahead
++    # 2. Intraday price pressure (Close vs VWAP)
++    price_pressure = (close / vwap) - 1.0
++
++    # 3. Volatility Damping: Realized volatility (252-day)
++    # Suppress signal in trend-breaking, high-volatility regimes
++    realized_vol = TS_STD(ret, 252)
++    damped_alpha = (price_pressure - cs_spread) / (1.0 + realized_vol * 5.0)
++
++    # 4. Smoothing: Extended decay window to reduce turnover
++    # 180 bars forces structural persistence over transient noise
++    smoothed_alpha = DECAYLINEAR(damped_alpha, 180)
++
++    # 5. Beta-neutralization
++    # Isolate idiosyncratic return by removing market sensitivity
+     beta = REGBETA(ret, mkt, 60)
+-    resid_signal = raw_signal - beta.shift(1) * mkt
++    factor = smoothed_alpha - (beta.shift(1) * mkt)
+ 
+-    # 4. Smoothing: 30-bar EMA to control turnover and noise suppression
+-    # Reduced from 60 to 30 to improve signal sensitivity to recent price action
+-    smoothed = EMA(resid_signal, 30)
++    # 6. Quality Filter: Scale by turnover rank
++    # Ensures the signal is best expressed in liquid, institutionally-traded names
++    final_factor = factor * RANK(turnover)
+ 
+-    # 5. Neutralization: Return Z-score to enforce cross-sectional distribution
+-    # ZSCORE ensures robust ranking across the liquid universe
+-    return ZSCORE(smoothed)+    # 7. Final Z-score ranking for cross-sectional stability
++    return RANK(final_factor)

@@ -1,0 +1,71 @@
+--- parent/3ce8b796.py
++++ child/82c635e6.py
+@@ -1,48 +1,40 @@
+ from __future__ import annotations
+ import pandas as pd
+ import numpy as np
+-from helper import RANK, ZSCORE, RSQUARE_T, DECAYLINEAR, TS_STD, SIGNEDPOWER
++from helper import RANK, RSQUARE_T, DECAYLINEAR, TS_STD
+ 
+ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+-    # Unstack core pricing and volume inputs
++    # Unstacking core data for cross-sectional processing
+     high = panel['high'].unstack('secid')
+     low = panel['low'].unstack('secid')
+     c = panel['adj_close'].unstack('secid')
+     o = panel['open'].unstack('secid')
+     ret = panel['ret'].unstack('secid')
+     mkt_ret = panel['mkt_ret'].unstack('secid')
+-    vol = panel['volume'].unstack('secid')
+     turnover = panel['turnover'].unstack('secid')
++    c_prev = c.shift(1)
+ 
+-    # 1. Microstructure: Normalized overnight gap signal
+-    # Log-return ensures linearity; ZSCORE handles cross-sectional distribution
+-    overnight_gap = ZSCORE(np.log((o / (c.shift(1) + 1e-9)).clip(0.9, 1.1)))
++    # 1. Microstructure: Normalized overnight gap (0.95-1.05 clip reduces extreme noise)
++    gap = RANK(np.log((o / (c_prev + 1e-9)).clip(0.95, 1.05)))
+ 
+-    # 2. Path Quality: Parkinson-vol-normalized trend consistency
+-    # Window 60 for structural stability
+-    parkinson = (np.log((high / (low + 1e-9)).clip(1, 10))**2).rolling(60, min_periods=20).mean()
+-    trend_consistency = RANK(RSQUARE_T(c, 60) / (parkinson + 1e-9))
++    # 2. Corwin-Schultz spread proxy for liquidity stress
++    # High/Low ratio volatility is a direct proxy for liquidity-driven price dispersion
++    log_range = np.log((high / (low + 1e-9)).clip(1, 10))**2
++    liq_stress = log_range.rolling(20).mean()
+ 
+-    # 3. Liquidity-Conditioned Momentum
+-    # Abnormal turnover serves as a proxy for institutional conviction vs retail churn
+-    abnormal_turnover = turnover / (turnover.rolling(20).mean() + 1e-9)
+-    mom_weighted = RANK((c / c.shift(60) - 1)) * RANK(abnormal_turnover)
++    # 3. Trend Consistency using 60-day RSQUARE to isolate structural alpha
++    trend = RANK(RSQUARE_T(c, 60))
+ 
+-    # 4. Adaptive Regime Filter: Market volatility-normalized conditioning
++    # 4. Regime Mask: Adaptive market volatility normalization
++    # Using a 60-day STD for faster reaction than the previous 120-day EMA
+     mkt_vol = TS_STD(mkt_ret, 60) + 1e-9
+-    regime_mask = np.tanh(3.0 * mkt_ret.rolling(60).mean() / mkt_vol)
++    regime_mask = np.tanh(2.0 * mkt_ret.rolling(60).mean() / mkt_vol)
+ 
+-    # 5. Signal Synthesis: Weighted combination using RANK for robustness
+-    raw_signal = (0.35 * trend_consistency + 0.35 * RANK(mom_weighted) + 0.3 * overnight_gap)
++    # 5. Signal Synthesis with optimized decay windows
++    # Reduced decay from 720 to 120/60 to improve signal responsiveness
++    raw_signal = (0.4 * DECAYLINEAR(gap, 60) + 
++                  0.3 * DECAYLINEAR(trend, 120) + 
++                  0.3 * RANK(-liq_stress)) * regime_mask
+     
+-    # 6. Recursive Smoothing: DECAYLINEAR increased to 360/720 to lower turnover
+-    # Reduces high-frequency churn and aligns signal with information horizon
+-    smoothed_signal = (0.5 * DECAYLINEAR(raw_signal, 360) + 0.5 * DECAYLINEAR(raw_signal, 720)) * regime_mask
+-    
+-    # 7. Volatility adjustment: Non-linear power transform for risk suppression
+-    # SIGNEDPOWER suppresses high-vol names more aggressively than linear scaling
+-    std_adj_long = ret.rolling(252, min_periods=60).std() + 1e-9
+-    final_signal = smoothed_signal / SIGNEDPOWER(std_adj_long, 1.5)
+-    
+-    # Return cross-sectional rank for stable long-only participation
+-    return RANK(final_signal)+    # 6. Final Ranking
++    return RANK(raw_signal)

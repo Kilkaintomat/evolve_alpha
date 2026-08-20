@@ -4,10 +4,12 @@ Two production incidents this pins down:
 
   * exp_17/18/19 (2026-07-24) lost 212-259 candidates per run to
     `ImportError: cannot import name 'SIGNEDPOWER'/'RSQUARE_T'/... from 'helper'`. Those
-    problem directories symlinked helper.py at src/alpha_factors/helper.py, which does not
-    re-export the seed-pool operators the task description tells the LLM to import. The
-    built contract appends the re-export block, and test_helper_exposes_pool_ops imports
-    the built helper and resolves all 18 of them.
+    problem directories symlinked helper.py at src/alpha_factors/helper.py, which back then
+    did not re-export the seed-pool operators the task description tells the LLM to import.
+    Since 2026-08-13 the re-export block lives in the source helper itself and the builder
+    copies it byte-identical (before that the builder appended the block and the contract
+    helper did not match the source). test_helper_exposes_pool_ops imports the built helper,
+    resolves all 18 operators and asserts the byte-identity.
   * src/alpha_factors_tk_ulcer/context.py drifted away from src/alpha_factors/context.py
     (1571 vs 2516 bytes: the snapshot was frozen 2026-07-22, the source was edited
     2026-07-24). Nothing reported it. The builder verifies sha256 of every copy and asserts
@@ -130,6 +132,7 @@ class TestAssembly:
     def test_helper_exposes_pool_ops(self, tmp_path, monkeypatch):
         """The incident guard: `from helper import SIGNEDPOWER` must resolve."""
         out = _build(tmp_path)
+        assert (out / "helper.py").read_bytes() == (SRC / "helper.py").read_bytes()
         names = ("helper", "seed_pools", "seed_pools.ops")
         monkeypatch.syspath_prepend(str(out))
         # tests/test_seed_pools.py puts src/alpha_factors on sys.path at collection time
