@@ -1,0 +1,12 @@
+книга B2 k=3 n_drop=2, комиссия 3 бп (env ALPHA_TK_FEE_BPS=не задан)
+панель panel_holdout_202603_202607: 2013-01-08..2026-07-31, 3409 баров
+  вайды: 50/263
+  вайды: 100/263
+  вайды: 150/263
+  вайды: 200/263
+  вайды: 250/263
+  вайды: 263/263
+вайдов: 263 за 1с
+train xy: (131727, 263) за 5с
+yetirank: fit=+308.0% val=+49.8% w202501=+7.0% w202601=-1.0% w202603=+0.3% (53с)
+выход: /Users/pavelfo/Documents/Projects/evolve_alpha/experiments/holdout26_combiners/b2_k3n2_exp30_extended_strong

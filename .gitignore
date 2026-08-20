@@ -14,6 +14,7 @@ gigaevo_env-*/
 gigaevo_env_*/
 venv/
 .venv/
+.venv.pre-main/
 project_venv/
 # те же окружения, подключённые символьной ссылкой (шаблоны выше ловят только каталоги)
 /.venv
@@ -181,3 +182,10 @@ data/panel_backup_*/
 experiments/holdout26_combiners/wides/
 # фигуры, которые скрипт по ошибке клал в корень репозитория
 /fig_*.png
+
+# 2026-08-20: второй кэш вайдов (256 МБ), его пересобирают первым же запуском
+# scripts/series_combiners*.py и scripts/dual_rank_combiners_wf.py
+experiments/comparison_e3/wides_cache/
+# .DS_Store: правило в шапке перекрыто более поздними "!experiments/**" и "!data/**"
+experiments/**/.DS_Store
+data/**/.DS_Store

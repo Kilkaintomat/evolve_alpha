@@ -1,0 +1,30 @@
+{
+  "primary": {
+    "library": "strong",
+    "window": "w202501",
+    "arm": "dual_catboost_yetirank_wf",
+    "vs": "equal_rank_fit"
+  },
+  "checks": {
+    "mean_daily_diff>0": false,
+    "ci_low>0": false,
+    "sharpe>anchor": false,
+    "turnover<=anchor*1.25": false,
+    "mdd<=anchor+2pp": true,
+    "base_sign>0": false
+  },
+  "verdict": "гипотеза не подтверждена",
+  "values": {
+    "mean_daily_diff": -0.0007840773117450322,
+    "ci_low": -0.0017431001065036083,
+    "ci_high": -0.00010492504275715485,
+    "n_days": 400,
+    "sharpe": 0.3647295511567896,
+    "sharpe_anchor": 1.0680319067012483,
+    "turnover_ann": 297.05483413058397,
+    "turnover_anchor": 121.96798872821405,
+    "max_drawdown": 0.12348556068163574,
+    "mdd_anchor": 0.18300755538882985,
+    "base_mean_daily_diff": -0.0004568996999178726
+  }
+}
