@@ -1,0 +1,90 @@
+{
+  "primary": {
+    "library": "strong",
+    "window": "w202501",
+    "arm": "dual_catboost_yetirank_wf",
+    "contour": "net",
+    "reference": "канонический контроль <arm>@span1 раздела 4 (книга сырого скора, побитово = exp30)",
+    "co_primary_impls": [
+      "ema_raw",
+      "ema_rank"
+    ]
+  },
+  "bootstrap": {
+    "block_len": 21,
+    "n_boot": 5000,
+    "seed": 20260820,
+    "ci_secondary": 0.9,
+    "ci_primary": 0.95,
+    "note": "95% — поправка Бонферрони на семью из двух со-первичных реализаций при семейном уровне 90%"
+  },
+  "thresholds": {
+    "turnover_max_ratio": 0.6,
+    "mdd_tolerance_pp": 0.0
+  },
+  "span_target_unreached": {},
+  "per_impl": {
+    "ema_raw": {
+      "impl": "ema_raw",
+      "span": 7,
+      "alpha": 0.25,
+      "span_target_unreached": false,
+      "checks": {
+        "mean_daily_diff>0": true,
+        "ci95_low>0": false,
+        "turnover<=0.60x_unsmoothed": true,
+        "mdd<=unsmoothed+0.0pp": false,
+        "base_sign>0": false
+      },
+      "values": {
+        "mean_daily_diff": 0.00034748389899515284,
+        "ci90_low": -0.00032688527586433497,
+        "ci90_high": 0.0009093708401817329,
+        "ci95_low": -0.00046419154824431895,
+        "ci95_high": 0.0010096631907304063,
+        "p_le_zero": 0.1952,
+        "n_days": 400,
+        "turnover_smoothed": 127.2334412392931,
+        "turnover_unsmoothed": 297.05483413058397,
+        "turnover_ratio": 0.42831634641354416,
+        "max_drawdown_smoothed": 0.15369009699860203,
+        "max_drawdown_unsmoothed": 0.12348556068163574,
+        "base_mean_daily_diff": -0.00040713395296823704,
+        "base_span": 7
+      },
+      "passed": false
+    },
+    "ema_rank": {
+      "impl": "ema_rank",
+      "span": 7,
+      "alpha": 0.25,
+      "span_target_unreached": false,
+      "checks": {
+        "mean_daily_diff>0": false,
+        "ci95_low>0": false,
+        "turnover<=0.60x_unsmoothed": true,
+        "mdd<=unsmoothed+0.0pp": false,
+        "base_sign>0": true
+      },
+      "values": {
+        "mean_daily_diff": -0.0002665868707728199,
+        "ci90_low": -0.0008989278409130267,
+        "ci90_high": 0.0003484782338100961,
+        "ci95_low": -0.0010010201830587477,
+        "ci95_high": 0.0004768152135465857,
+        "p_le_zero": 0.753,
+        "n_days": 400,
+        "turnover_smoothed": 133.82229433950366,
+        "turnover_unsmoothed": 297.05483413058397,
+        "turnover_ratio": 0.45049694185645195,
+        "max_drawdown_smoothed": 0.15496576671641427,
+        "max_drawdown_unsmoothed": 0.12348556068163574,
+        "base_mean_daily_diff": 0.0004144750647565631,
+        "base_span": 7
+      },
+      "passed": false
+    }
+  },
+  "verdict": "гипотеза не подтверждена",
+  "passed_impls": []
+}
