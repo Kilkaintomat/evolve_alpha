@@ -1,0 +1,35 @@
+{
+  "experiments": [
+    22,
+    23,
+    24
+  ],
+  "arms": [
+    "equal_rank",
+    "ic_blend",
+    "catboost",
+    "dual_catboost",
+    "dual_catboost_eq50"
+  ],
+  "protocol": "dual CatBoost wf 100/30/30 step 30, 8 Optuna trials per head",
+  "metrics_b1": [
+    "net_pnl",
+    "cagr",
+    "calmar",
+    "sharpe",
+    "sortino",
+    "max_drawdown"
+  ],
+  "metrics_b2": [
+    "net_pnl",
+    "sharpe",
+    "max_drawdown",
+    "turnover_ann"
+  ],
+  "leg_diagnostics": [
+    "long_excess_ann",
+    "short_excess_ann",
+    "realized_beta",
+    "raw_overlap_frac"
+  ]
+}

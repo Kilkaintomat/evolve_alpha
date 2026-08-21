@@ -1,0 +1,29 @@
+{
+  "experiments": [
+    22,
+    23,
+    24
+  ],
+  "arms": [
+    "equal_rank",
+    "ic_blend",
+    "lightgbm",
+    "lambdarank",
+    "catboost"
+  ],
+  "protocol": "wf 100/30/30 step 30, optuna 15",
+  "metrics_b1": [
+    "net_pnl",
+    "cagr",
+    "calmar",
+    "sharpe",
+    "sortino",
+    "max_drawdown"
+  ],
+  "metrics_b2": [
+    "net_pnl",
+    "sharpe",
+    "max_drawdown",
+    "turnover_ann"
+  ]
+}
