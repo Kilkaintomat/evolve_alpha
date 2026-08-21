@@ -1,0 +1,301 @@
+{
+  "presentation_id": "exp31_episodes",
+  "kind": "descriptive_diagnostic",
+  "plan": "docs/protocol/exp31_episodes_plan.md",
+  "parent": {
+    "presentation_id": "exp31_score_smoothing",
+    "verdict_unchanged": true,
+    "note": "вердикт exp31_score_smoothing не пересматривается; S* заморожен константой 7"
+  },
+  "library_tag": "strong",
+  "window": {
+    "name": "w202501",
+    "start": "2025-01-01",
+    "stop": "2026-07-31",
+    "years": [
+      "2025",
+      "2026"
+    ]
+  },
+  "gates_all_passed": true,
+  "gate_definitions": {
+    "parity_bitwise": "res.net побитово равен колонке net родительского daily_<variant>_w202501.csv (round_trip)",
+    "replay_mismatch_bars": "число баров, где множество ненулевых весов не совпало с held_l|held_s (обязан быть 0)",
+    "pnl_gap": "|сумма чистых PnL эпизодов в окне - sum(res.net)|",
+    "years_ok": "n_episodes(2025)+n_episodes(2026) == общее число"
+  },
+  "variants": {
+    "dual_catboost_yetirank_wf__ema_raw_s001": {
+      "parity_bitwise": true,
+      "parity_max_abs_diff": 0.0,
+      "replay_mismatch_bars": 0,
+      "replay_mismatch_cells": 0,
+      "net_rebuild_max_diff": 1.3877787807814457e-17,
+      "pnl_sum_episodes": 0.08171883850764151,
+      "pnl_sum_period": 0.08171883850764157,
+      "pnl_gap": 5.551115123125783e-17,
+      "pnl_gross_gap": 0.0,
+      "pnl_fees_gap": 0.0,
+      "pnl_tol": 1e-09,
+      "dd_pnl_gap": 0.0,
+      "years_ok": true,
+      "n_episodes": 1125,
+      "n_episodes_accounted": 1128,
+      "n_episodes_by_year": {
+        "2025": 695,
+        "2026": 430
+      },
+      "n_opened_before_window": 3,
+      "n_open_at_window_end": 6,
+      "n_closed_at_window_start": 3,
+      "n_zero_pnl": 0,
+      "throttled_bars": 609,
+      "max_drawdown_net": 0.12348556068163574,
+      "dd_window": [
+        "2026-07-16",
+        "2026-07-21"
+      ],
+      "turnover_ann": 297.05483413058397,
+      "net_pnl": 0.06808926703175189,
+      "seconds": 1.54
+    },
+    "dual_catboost_yetirank_wf__ema_raw_s007": {
+      "parity_bitwise": true,
+      "parity_max_abs_diff": 0.0,
+      "replay_mismatch_bars": 0,
+      "replay_mismatch_cells": 0,
+      "net_rebuild_max_diff": 6.938893903907228e-18,
+      "pnl_sum_episodes": 0.22071239810570262,
+      "pnl_sum_period": 0.22071239810570265,
+      "pnl_gap": 2.7755575615628914e-17,
+      "pnl_gross_gap": 0.0,
+      "pnl_fees_gap": 6.938893903907228e-18,
+      "pnl_tol": 1e-09,
+      "dd_pnl_gap": 5.551115123125783e-17,
+      "years_ok": true,
+      "n_episodes": 405,
+      "n_episodes_accounted": 406,
+      "n_episodes_by_year": {
+        "2025": 261,
+        "2026": 144
+      },
+      "n_opened_before_window": 5,
+      "n_open_at_window_end": 6,
+      "n_closed_at_window_start": 1,
+      "n_zero_pnl": 0,
+      "throttled_bars": 26,
+      "max_drawdown_net": 0.15369009699860203,
+      "dd_window": [
+        "2026-01-16",
+        "2026-02-06"
+      ],
+      "turnover_ann": 127.2334412392931,
+      "net_pnl": 0.22804667165042347,
+      "seconds": 1.36
+    },
+    "dual_catboost_yetirank_wf__ema_rank_s001": {
+      "parity_bitwise": true,
+      "parity_max_abs_diff": 0.0,
+      "replay_mismatch_bars": 0,
+      "replay_mismatch_cells": 0,
+      "net_rebuild_max_diff": 1.3877787807814457e-17,
+      "pnl_sum_episodes": 0.09774652782080528,
+      "pnl_sum_period": 0.09774652782080534,
+      "pnl_gap": 5.551115123125783e-17,
+      "pnl_gross_gap": 2.7755575615628914e-17,
+      "pnl_fees_gap": 0.0,
+      "pnl_tol": 1e-09,
+      "dd_pnl_gap": 0.0,
+      "years_ok": true,
+      "n_episodes": 1124,
+      "n_episodes_accounted": 1127,
+      "n_episodes_by_year": {
+        "2025": 694,
+        "2026": 430
+      },
+      "n_opened_before_window": 3,
+      "n_open_at_window_end": 6,
+      "n_closed_at_window_start": 3,
+      "n_zero_pnl": 0,
+      "throttled_bars": 609,
+      "max_drawdown_net": 0.12348556068163596,
+      "dd_window": [
+        "2026-07-16",
+        "2026-07-21"
+      ],
+      "turnover_ann": 296.84939973951987,
+      "net_pnl": 0.08525174665019053,
+      "seconds": 1.58
+    },
+    "dual_catboost_yetirank_wf__ema_rank_s007": {
+      "parity_bitwise": true,
+      "parity_max_abs_diff": 0.0,
+      "replay_mismatch_bars": 0,
+      "replay_mismatch_cells": 0,
+      "net_rebuild_max_diff": 1.3877787807814457e-17,
+      "pnl_sum_episodes": -0.024915909801486457,
+      "pnl_sum_period": -0.02491590980148646,
+      "pnl_gap": 3.469446951953614e-18,
+      "pnl_gross_gap": 1.3877787807814457e-17,
+      "pnl_fees_gap": 1.3877787807814457e-17,
+      "pnl_tol": 1e-09,
+      "dd_pnl_gap": 2.7755575615628914e-17,
+      "years_ok": true,
+      "n_episodes": 409,
+      "n_episodes_accounted": 409,
+      "n_episodes_by_year": {
+        "2025": 258,
+        "2026": 151
+      },
+      "n_opened_before_window": 6,
+      "n_open_at_window_end": 6,
+      "n_closed_at_window_start": 0,
+      "n_zero_pnl": 0,
+      "throttled_bars": 8,
+      "max_drawdown_net": 0.15496576671641427,
+      "dd_window": [
+        "2025-08-07",
+        "2026-01-29"
+      ],
+      "turnover_ann": 133.82229433950366,
+      "net_pnl": -0.039867178193733976,
+      "seconds": 1.38
+    },
+    "catboost_yetirank_wf__ema_raw_s001": {
+      "parity_bitwise": true,
+      "parity_max_abs_diff": 0.0,
+      "replay_mismatch_bars": 0,
+      "replay_mismatch_cells": 0,
+      "net_rebuild_max_diff": 1.3877787807814457e-17,
+      "pnl_sum_episodes": -0.044574978225216416,
+      "pnl_sum_period": -0.044574978225216416,
+      "pnl_gap": 0.0,
+      "pnl_gross_gap": 2.7755575615628914e-17,
+      "pnl_fees_gap": 0.0,
+      "pnl_tol": 1e-09,
+      "dd_pnl_gap": 0.0,
+      "years_ok": true,
+      "n_episodes": 1004,
+      "n_episodes_accounted": 1008,
+      "n_episodes_by_year": {
+        "2025": 655,
+        "2026": 349
+      },
+      "n_opened_before_window": 2,
+      "n_open_at_window_end": 6,
+      "n_closed_at_window_start": 4,
+      "n_zero_pnl": 0,
+      "throttled_bars": 562,
+      "max_drawdown_net": 0.23032178975666207,
+      "dd_window": [
+        "2026-01-08",
+        "2026-07-31"
+      ],
+      "turnover_ann": 264.5306119005723,
+      "net_pnl": -0.06166940037887103,
+      "seconds": 1.03
+    },
+    "catboost_yetirank_wf__ema_raw_s007": {
+      "parity_bitwise": true,
+      "parity_max_abs_diff": 0.0,
+      "replay_mismatch_bars": 0,
+      "replay_mismatch_cells": 0,
+      "net_rebuild_max_diff": 6.938893903907228e-18,
+      "pnl_sum_episodes": 0.19295473769046814,
+      "pnl_sum_period": 0.19295473769046823,
+      "pnl_gap": 8.326672684688674e-17,
+      "pnl_gross_gap": 2.7755575615628914e-17,
+      "pnl_fees_gap": 0.0,
+      "pnl_tol": 1e-09,
+      "dd_pnl_gap": 2.7755575615628914e-17,
+      "years_ok": true,
+      "n_episodes": 383,
+      "n_episodes_accounted": 386,
+      "n_episodes_by_year": {
+        "2025": 245,
+        "2026": 138
+      },
+      "n_opened_before_window": 3,
+      "n_open_at_window_end": 6,
+      "n_closed_at_window_start": 3,
+      "n_zero_pnl": 0,
+      "throttled_bars": 32,
+      "max_drawdown_net": 0.11717968742212614,
+      "dd_window": [
+        "2026-01-09",
+        "2026-02-06"
+      ],
+      "turnover_ann": 118.95334785476226,
+      "net_pnl": 0.1926626469002224,
+      "seconds": 0.81
+    },
+    "catboost_yetirank_wf__ema_rank_s001": {
+      "parity_bitwise": true,
+      "parity_max_abs_diff": 0.0,
+      "replay_mismatch_bars": 0,
+      "replay_mismatch_cells": 0,
+      "net_rebuild_max_diff": 1.3877787807814457e-17,
+      "pnl_sum_episodes": -0.044574978225216416,
+      "pnl_sum_period": -0.044574978225216416,
+      "pnl_gap": 0.0,
+      "pnl_gross_gap": 2.7755575615628914e-17,
+      "pnl_fees_gap": 0.0,
+      "pnl_tol": 1e-09,
+      "dd_pnl_gap": 0.0,
+      "years_ok": true,
+      "n_episodes": 1004,
+      "n_episodes_accounted": 1008,
+      "n_episodes_by_year": {
+        "2025": 655,
+        "2026": 349
+      },
+      "n_opened_before_window": 2,
+      "n_open_at_window_end": 6,
+      "n_closed_at_window_start": 4,
+      "n_zero_pnl": 0,
+      "throttled_bars": 562,
+      "max_drawdown_net": 0.23032178975666207,
+      "dd_window": [
+        "2026-01-08",
+        "2026-07-31"
+      ],
+      "turnover_ann": 264.5306119005723,
+      "net_pnl": -0.06166940037887103,
+      "seconds": 1.03
+    },
+    "catboost_yetirank_wf__ema_rank_s007": {
+      "parity_bitwise": true,
+      "parity_max_abs_diff": 0.0,
+      "replay_mismatch_bars": 0,
+      "replay_mismatch_cells": 0,
+      "net_rebuild_max_diff": 6.938893903907228e-18,
+      "pnl_sum_episodes": 0.1643758852622318,
+      "pnl_sum_period": 0.1643758852622318,
+      "pnl_gap": 0.0,
+      "pnl_gross_gap": 2.7755575615628914e-17,
+      "pnl_fees_gap": 0.0,
+      "pnl_tol": 1e-09,
+      "dd_pnl_gap": 1.3877787807814457e-17,
+      "years_ok": true,
+      "n_episodes": 395,
+      "n_episodes_accounted": 398,
+      "n_episodes_by_year": {
+        "2025": 251,
+        "2026": 144
+      },
+      "n_opened_before_window": 3,
+      "n_open_at_window_end": 6,
+      "n_closed_at_window_start": 3,
+      "n_zero_pnl": 0,
+      "throttled_bars": 19,
+      "max_drawdown_net": 0.10982565036361569,
+      "dd_window": [
+        "2026-01-09",
+        "2026-04-03"
+      ],
+      "turnover_ann": 124.03902623019663,
+      "net_pnl": 0.1584971421218666,
+      "seconds": 0.85
+    }
+  }
+}
