@@ -52,12 +52,16 @@ IMPLS = ("ema_raw", "ema_rank")
 ANCHOR = "equal_rank_fit"
 PRIMARY_ARM = "dual_catboost_yetirank_wf"
 
+# w2025only — описательное окно, добавлено 2026-08-21 после прочтения результатов
+# (docs/protocol/exp31_score_smoothing_addendum_w2025.md). Вместе с w202601 даёт два
+# НЕПЕРЕСЕКАЮЩИХСЯ куска отложенного периода; три окна 2025+ вложены друг в друга.
 WINDOWS = {"fit": "2014–2022",
            "val": "2023–2024",
+           "w2025only": "2025 год",
            "w202501": "январь 2025 – июль 2026",
            "w202601": "январь – июль 2026",
            "w202603": "март – июль 2026"}
-RETROSPECTIVE_WINDOWS = ("w202501", "w202601", "w202603")
+RETROSPECTIVE_WINDOWS = ("w2025only", "w202501", "w202601", "w202603")
 CONTOURS = ("net", "net_honest", "net_ruonia")
 METRICS = ("net_pnl", "cagr", "sharpe", "sortino", "calmar", "max_drawdown",
            "turnover_ann", "ulcer", "martin", "ruonia_cagr")

@@ -3,10 +3,10 @@
   "source_exp": 22,
   "reference_commit": "main@8fd586681",
   "git": {
-    "commit": "cdd6c21df5f6ee74b415ed0a8c7139ade3d0e350",
+    "commit": "e2f134de4f75fff144aa9bdd151850656c9e8a00",
     "branch": "LTR_AB_exp_lambdarank_vs_yetirank",
     "dirty": true,
-    "dirty_files": 35
+    "dirty_files": 196
   },
   "holdout": {
     "flag": "experiments/exp_22/test/UNLOCKED_ONCE.flag",
@@ -37,6 +37,7 @@
       "report_windows": [
         "fit",
         "val",
+        "w2025only",
         "w202501",
         "w202601",
         "w202603"
@@ -173,7 +174,7 @@
         "out": "/Users/pavelfo/Documents/Projects/evolve_alpha/experiments/holdout26_combiners/exp31_score_smoothing",
         "arms": "equal_rank_wf,ic_blend_wf,catboost_yetirank_wf,dual_catboost_yetirank_wf",
         "impls": "ema_raw,ema_rank",
-        "windows": "fit,val,w202501,w202601,w202603",
+        "windows": "fit,val,w2025only,w202501,w202601,w202603",
         "top_k": 3,
         "n_drop": 2,
         "dry_run": false,
@@ -236,9 +237,9 @@
         "pyarrow": "25.0.0",
         "scipy": "1.18.0"
       },
-      "started_at": "2026-08-20T22:13:48.494660+00:00",
-      "finished_at": "2026-08-20T22:17:21.686308+00:00",
-      "runtime_seconds": 213.2
+      "started_at": "2026-08-21T00:29:06.703294+00:00",
+      "finished_at": "2026-08-21T00:33:00.105242+00:00",
+      "runtime_seconds": 233.4
     },
     "base": {
       "presentation_id": "exp31_score_smoothing",
@@ -256,6 +257,7 @@
       "report_windows": [
         "fit",
         "val",
+        "w2025only",
         "w202501",
         "w202601",
         "w202603"
@@ -392,7 +394,7 @@
         "out": "/Users/pavelfo/Documents/Projects/evolve_alpha/experiments/holdout26_combiners/exp31_score_smoothing",
         "arms": "equal_rank_wf,ic_blend_wf,catboost_yetirank_wf,dual_catboost_yetirank_wf",
         "impls": "ema_raw,ema_rank",
-        "windows": "fit,val,w202501,w202601,w202603",
+        "windows": "fit,val,w2025only,w202501,w202601,w202603",
         "top_k": 3,
         "n_drop": 2,
         "dry_run": false,
@@ -455,9 +457,9 @@
         "pyarrow": "25.0.0",
         "scipy": "1.18.0"
       },
-      "started_at": "2026-08-20T22:18:40.823990+00:00",
-      "finished_at": "2026-08-20T22:22:24.228870+00:00",
-      "runtime_seconds": 223.4
+      "started_at": "2026-08-21T00:33:06.687911+00:00",
+      "finished_at": "2026-08-21T00:37:12.432896+00:00",
+      "runtime_seconds": 245.7
     }
   }
 }

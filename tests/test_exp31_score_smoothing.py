@@ -1,7 +1,9 @@
 """Тесты дисциплины exp31_score_smoothing (все четыре — гейт, не диагностика).
 
 1. Паритет span=1: обе реализации побитово воспроизводят exp30_extended_rankers
-   на всех четырёх руках и пяти окнах (медленный, требует панели).
+   на всех четырёх руках и пяти окнах эталона PARITY_WINDOWS (медленный, требует
+   панели). Описательное окно w2025only эталона в exp30 не имеет и в паритет
+   не входит — см. docs/protocol/exp31_score_smoothing_addendum_w2025.md.
 2. Причинность сглаживания: бар t не зависит ни от одного бара > t.
 3. Правило выбора span не читает доходности: сигнатура, AST, поведение.
 4. Предохранитель записи: пять замороженных каталогов поднимают SystemExit.
@@ -34,6 +36,9 @@ SCORES_ROOT = ROOT / "experiments" / "holdout26_combiners" / "exp30_extended_ran
 LIBRARIES = ("base", "strong")
 IMPLS = ("ema_raw", "ema_rank")
 EXACT_METRICS = ("turnover_ann", "net_pnl", "sharpe", "max_drawdown")
+# окна, для которых существует эталон exp30_extended_rankers; w2025only добавлен
+# позже и эталона не имеет — паритет на нём проверять не с чем
+PARITY_WINDOWS = ("fit", "val", "w202501", "w202601", "w202603")
 
 
 def _synthetic_frame(n_rows: int = 120, n_cols: int = 8, seed: int = 7) -> pd.DataFrame:
@@ -144,7 +149,7 @@ class TestSpan1Parity:
         reference = json.loads(card_path.read_text())["windows"]
         scores = sim_ctx.scores_span1(library, arm, impl)
         finding = SPAN1_DIVERGENCE_FINDING.get((library, arm, impl), {})
-        for win in runner.WINDOW_DEFS:
+        for win in PARITY_WINDOWS:
             # round_trip: дефолтный парсер pandas теряет последний ULP, и побитовое
             # сравнение с живой симуляцией ложно срабатывало бы на ~98% значений
             expected = pd.read_csv(SCORES_ROOT / library / f"daily_{arm}_{win}.csv",

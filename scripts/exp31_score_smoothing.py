@@ -52,6 +52,11 @@ DUAL_ARMS = frozenset({"dual_catboost_yetirank_wf"})
 WINDOW_DEFS: dict[str, tuple[str, str | None]] = {
     "fit": ("2014-01-01", "2022-12-31"),
     "val": ("2023-01-01", "2024-12-31"),
+    # описательное окно, добавлено 2026-08-21 после прочтения результатов:
+    # docs/protocol/exp31_score_smoothing_addendum_w2025.md. Правый край задан
+    # явно (а не None), чтобы 2025 и w202601 не пересекались. В правиле выбора
+    # span не участвует: SELECTION_WINDOW = "fit".
+    "w2025only": ("2025-01-01", "2025-12-31"),
     "w202501": ("2025-01-01", None),
     "w202601": ("2026-01-01", None),
     "w202603": ("2026-03-01", None),
@@ -211,7 +216,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--impls", default="ema_raw,ema_rank",
                     help="реализации сглаживания через запятую")
     ap.add_argument("--windows", default=",".join(WINDOW_DEFS),
-                    help="окна отчёта через запятую (дефолт все пять)")
+                    help="окна отчёта через запятую (дефолт все шесть)")
     ap.add_argument("--top-k", type=int, default=3, help="имён на ногу книги B2")
     ap.add_argument("--n-drop", type=int, default=2, help="замен за бар на ногу")
     ap.add_argument("--dry-run", action="store_true",

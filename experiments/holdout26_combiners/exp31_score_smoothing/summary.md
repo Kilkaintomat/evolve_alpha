@@ -154,6 +154,51 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | ic_blend_wf__ema_raw_s010 | sensitivity | +61.4% | +57.5% | +80.2% | +1.84 | 9.8% | 57 | 510 |
 | ic_blend_wf__ema_raw_s021 | sensitivity | +54.8% | +50.9% | +72.7% | +1.66 | 9.9% | 45 | 510 |
 
+### base, окно w2025only (ретроспективное расширение)
+
+| вариант | роль | net_pnl net | honest | ruonia | sharpe(net) | mdd(net) | оборот | дней |
+|---|---|---|---|---|---|---|---|---|
+| catboost_yetirank_wf__ema_rank_s001 | control | -7.9% | -8.8% | +0.2% | -0.69 | 14.1% | 294 | 254 |
+| catboost_yetirank_wf__ema_rank_s005 | sensitivity | +10.1% | +8.8% | +19.5% | +0.88 | 5.3% | 151 | 254 |
+| catboost_yetirank_wf__ema_rank_s007 | primary | +5.2% | +3.8% | +14.0% | +0.50 | 7.8% | 137 | 254 |
+| catboost_yetirank_wf__ema_rank_s010 | sensitivity | +19.8% | +18.5% | +30.1% | +1.65 | 7.2% | 113 | 254 |
+| catboost_yetirank_wf__ema_rank_s021 | sensitivity | +27.4% | +26.0% | +38.4% | +2.14 | 3.9% | 79 | 254 |
+| catboost_yetirank_wf__ema_raw_s001 | control | -7.9% | -8.8% | +0.2% | -0.69 | 14.1% | 294 | 254 |
+| catboost_yetirank_wf__ema_raw_s005 | sensitivity | +28.1% | +26.7% | +39.2% | +2.13 | 4.0% | 160 | 254 |
+| catboost_yetirank_wf__ema_raw_s007 | primary | +30.4% | +29.1% | +41.8% | +2.45 | 6.2% | 127 | 254 |
+| catboost_yetirank_wf__ema_raw_s010 | sensitivity | +28.3% | +26.9% | +39.3% | +2.17 | 4.6% | 110 | 254 |
+| catboost_yetirank_wf__ema_raw_s021 | sensitivity | +34.6% | +33.3% | +46.4% | +2.75 | 4.3% | 69 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s001 | control | +15.7% | +14.4% | +25.6% | +1.34 | 10.5% | 301 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s005 | sensitivity | +14.3% | +13.2% | +24.3% | +1.15 | 11.7% | 174 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s007 | primary | +17.1% | +15.9% | +27.3% | +1.34 | 10.9% | 148 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s010 | sensitivity | +16.8% | +15.6% | +27.0% | +1.37 | 7.0% | 139 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s021 | sensitivity | +33.4% | +31.9% | +44.9% | +2.69 | 7.2% | 88 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s001 | control | +15.3% | +14.0% | +25.2% | +1.31 | 10.6% | 302 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s005 | sensitivity | +22.9% | +21.7% | +33.7% | +1.77 | 7.3% | 156 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s007 | primary | +13.8% | +12.6% | +23.7% | +1.11 | 10.9% | 138 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s010 | sensitivity | +22.8% | +21.6% | +33.5% | +1.75 | 8.5% | 113 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s021 | sensitivity | +19.9% | +18.8% | +30.5% | +1.51 | 7.0% | 81 | 254 |
+| equal_rank_wf__ema_rank_s001 | control | +16.3% | +14.7% | +26.0% | +1.32 | 11.0% | 135 | 254 |
+| equal_rank_wf__ema_rank_s002 | primary | +15.8% | +14.1% | +25.3% | +1.27 | 11.6% | 107 | 254 |
+| equal_rank_wf__ema_rank_s005 | sensitivity | +22.3% | +20.7% | +32.6% | +1.65 | 11.3% | 73 | 254 |
+| equal_rank_wf__ema_rank_s010 | sensitivity | +18.0% | +16.5% | +28.1% | +1.32 | 11.9% | 57 | 254 |
+| equal_rank_wf__ema_rank_s021 | sensitivity | +12.4% | +10.9% | +21.9% | +0.89 | 11.0% | 40 | 254 |
+| equal_rank_wf__ema_raw_s001 | control | +16.3% | +14.7% | +26.0% | +1.32 | 11.0% | 135 | 254 |
+| equal_rank_wf__ema_raw_s002 | primary | +11.6% | +9.9% | +20.8% | +0.94 | 11.0% | 94 | 254 |
+| equal_rank_wf__ema_raw_s005 | sensitivity | +16.1% | +14.5% | +25.8% | +1.24 | 11.9% | 64 | 254 |
+| equal_rank_wf__ema_raw_s010 | sensitivity | +19.4% | +17.8% | +29.5% | +1.41 | 11.4% | 51 | 254 |
+| equal_rank_wf__ema_raw_s021 | sensitivity | +14.7% | +13.3% | +24.5% | +1.06 | 10.9% | 35 | 254 |
+| ic_blend_wf__ema_rank_s001 | control | +24.8% | +23.1% | +35.2% | +1.93 | 9.2% | 125 | 254 |
+| ic_blend_wf__ema_rank_s002 | primary | +22.5% | +21.0% | +33.0% | +1.83 | 10.5% | 108 | 254 |
+| ic_blend_wf__ema_rank_s005 | sensitivity | +12.6% | +11.1% | +22.0% | +1.03 | 10.8% | 71 | 254 |
+| ic_blend_wf__ema_rank_s010 | sensitivity | +12.0% | +10.4% | +21.4% | +0.98 | 10.6% | 44 | 254 |
+| ic_blend_wf__ema_rank_s021 | sensitivity | +5.9% | +4.6% | +15.0% | +0.49 | 10.7% | 37 | 254 |
+| ic_blend_wf__ema_raw_s001 | control | +24.8% | +23.1% | +35.2% | +1.93 | 9.2% | 125 | 254 |
+| ic_blend_wf__ema_raw_s002 | primary | +23.3% | +21.8% | +33.8% | +1.86 | 11.1% | 99 | 254 |
+| ic_blend_wf__ema_raw_s005 | sensitivity | +17.1% | +15.6% | +27.1% | +1.35 | 10.6% | 65 | 254 |
+| ic_blend_wf__ema_raw_s010 | sensitivity | +15.9% | +14.3% | +25.7% | +1.29 | 10.5% | 42 | 254 |
+| ic_blend_wf__ema_raw_s021 | sensitivity | +13.3% | +12.0% | +23.1% | +0.98 | 10.3% | 33 | 254 |
+
 ### base, окно w202501 (ретроспективное расширение)
 
 | вариант | роль | net_pnl net | honest | ruonia | sharpe(net) | mdd(net) | оборот | дней |
@@ -384,6 +429,51 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | ic_blend_wf__ema_raw_s010 | sensitivity | +73.6% | +69.7% | +94.1% | +2.14 | 8.8% | 52 | 510 |
 | ic_blend_wf__ema_raw_s021 | sensitivity | +52.5% | +48.7% | +70.2% | +1.59 | 11.8% | 44 | 510 |
 
+### strong, окно w2025only (ретроспективное расширение)
+
+| вариант | роль | net_pnl net | honest | ruonia | sharpe(net) | mdd(net) | оборот | дней |
+|---|---|---|---|---|---|---|---|---|
+| catboost_yetirank_wf__ema_rank_s001 | control | +19.3% | +18.0% | +29.6% | +1.52 | 7.4% | 265 | 254 |
+| catboost_yetirank_wf__ema_rank_s005 | sensitivity | +14.7% | +13.3% | +24.5% | +1.23 | 6.2% | 142 | 254 |
+| catboost_yetirank_wf__ema_rank_s007 | primary | +16.1% | +14.7% | +26.0% | +1.33 | 7.5% | 123 | 254 |
+| catboost_yetirank_wf__ema_rank_s010 | sensitivity | +17.6% | +16.0% | +27.4% | +1.39 | 8.1% | 108 | 254 |
+| catboost_yetirank_wf__ema_rank_s021 | sensitivity | +25.4% | +24.0% | +36.1% | +2.01 | 7.8% | 69 | 254 |
+| catboost_yetirank_wf__ema_raw_s001 | control | +19.3% | +18.0% | +29.6% | +1.52 | 7.4% | 265 | 254 |
+| catboost_yetirank_wf__ema_raw_s005 | sensitivity | +23.1% | +21.8% | +33.7% | +1.78 | 8.3% | 129 | 254 |
+| catboost_yetirank_wf__ema_raw_s007 | primary | +18.7% | +17.4% | +28.9% | +1.55 | 5.0% | 117 | 254 |
+| catboost_yetirank_wf__ema_raw_s010 | sensitivity | +22.9% | +21.6% | +33.5% | +1.83 | 5.7% | 92 | 254 |
+| catboost_yetirank_wf__ema_raw_s021 | sensitivity | +16.9% | +15.6% | +26.9% | +1.38 | 5.4% | 58 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s001 | control | -2.3% | -3.3% | +6.2% | -0.18 | 9.3% | 292 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s005 | sensitivity | -1.2% | -2.3% | +7.3% | -0.06 | 8.1% | 153 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s007 | primary | +1.3% | +0.0% | +9.9% | +0.17 | 9.6% | 130 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s010 | sensitivity | +8.3% | +6.9% | +17.4% | +0.78 | 6.4% | 110 | 254 |
+| dual_catboost_yetirank_wf__ema_rank_s021 | sensitivity | -1.5% | -2.7% | +6.9% | -0.06 | 7.9% | 73 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s001 | control | -3.8% | -4.8% | +4.6% | -0.34 | 9.3% | 292 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s005 | sensitivity | +0.7% | -0.3% | +9.5% | +0.12 | 8.9% | 143 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s007 | primary | +16.1% | +14.9% | +26.2% | +1.46 | 7.1% | 126 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s010 | sensitivity | +15.4% | +13.8% | +25.0% | +1.39 | 6.0% | 100 | 254 |
+| dual_catboost_yetirank_wf__ema_raw_s021 | sensitivity | +4.8% | +3.1% | +13.2% | +0.45 | 7.0% | 58 | 254 |
+| equal_rank_wf__ema_rank_s001 | control | +19.8% | +18.1% | +29.8% | +1.52 | 8.7% | 114 | 254 |
+| equal_rank_wf__ema_rank_s002 | primary | +26.8% | +25.0% | +37.3% | +1.96 | 8.2% | 96 | 254 |
+| equal_rank_wf__ema_rank_s005 | sensitivity | +22.1% | +20.5% | +32.3% | +1.63 | 9.4% | 66 | 254 |
+| equal_rank_wf__ema_rank_s010 | sensitivity | +21.1% | +19.5% | +31.3% | +1.52 | 11.2% | 51 | 254 |
+| equal_rank_wf__ema_rank_s021 | sensitivity | +18.7% | +17.2% | +28.8% | +1.32 | 10.6% | 34 | 254 |
+| equal_rank_wf__ema_raw_s001 | control | +19.8% | +18.1% | +29.8% | +1.52 | 8.7% | 114 | 254 |
+| equal_rank_wf__ema_raw_s002 | primary | +24.6% | +22.9% | +35.0% | +1.87 | 8.8% | 90 | 254 |
+| equal_rank_wf__ema_raw_s005 | sensitivity | +20.0% | +18.3% | +30.1% | +1.46 | 11.3% | 59 | 254 |
+| equal_rank_wf__ema_raw_s010 | sensitivity | +32.7% | +30.9% | +43.9% | +2.24 | 8.9% | 46 | 254 |
+| equal_rank_wf__ema_raw_s021 | sensitivity | +16.8% | +15.4% | +26.8% | +1.17 | 10.8% | 35 | 254 |
+| ic_blend_wf__ema_rank_s001 | control | +19.3% | +17.9% | +29.6% | +1.53 | 10.8% | 104 | 254 |
+| ic_blend_wf__ema_rank_s002 | primary | +21.7% | +20.3% | +32.2% | +1.69 | 10.8% | 91 | 254 |
+| ic_blend_wf__ema_rank_s005 | sensitivity | +14.9% | +13.5% | +24.7% | +1.14 | 13.2% | 61 | 254 |
+| ic_blend_wf__ema_rank_s010 | sensitivity | +17.6% | +16.1% | +27.7% | +1.39 | 10.6% | 46 | 254 |
+| ic_blend_wf__ema_rank_s021 | sensitivity | +13.3% | +11.8% | +22.9% | +0.98 | 11.1% | 37 | 254 |
+| ic_blend_wf__ema_raw_s001 | control | +19.3% | +17.9% | +29.6% | +1.53 | 10.8% | 104 | 254 |
+| ic_blend_wf__ema_raw_s002 | primary | +13.9% | +12.5% | +23.7% | +1.15 | 12.5% | 85 | 254 |
+| ic_blend_wf__ema_raw_s005 | sensitivity | +14.3% | +12.9% | +24.0% | +1.15 | 11.8% | 57 | 254 |
+| ic_blend_wf__ema_raw_s010 | sensitivity | +16.0% | +14.5% | +25.9% | +1.29 | 10.2% | 44 | 254 |
+| ic_blend_wf__ema_raw_s021 | sensitivity | +13.0% | +11.7% | +22.8% | +0.94 | 11.8% | 35 | 254 |
+
 ### strong, окно w202501 (ретроспективное расширение)
 
 | вариант | роль | net_pnl net | honest | ruonia | sharpe(net) | mdd(net) | оборот | дней |
@@ -530,6 +620,7 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 |---|---|---|---|---|---|---|---|---|
 | base | fit | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 2249 | -0.00009 | [-0.00057, +0.00032] | [-0.00068, +0.00039] | 0.597 |
 | base | val | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 510 | +0.00027 | [-0.00026, +0.00096] | [-0.00037, +0.00108] | 0.178 |
+| base | w2025only | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 254 | -0.00005 | [-0.00079, +0.00117] | [-0.00096, +0.00136] | 0.421 |
 | base | w202501 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 400 | -0.00041 | [-0.00105, +0.00047] | [-0.00120, +0.00061] | 0.749 |
 | base | w202601 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 146 | -0.00103 | [-0.00226, -0.00008] | [-0.00250, +0.00009] | 0.964 |
 | base | w202603 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 108 | -0.00154 | [-0.00295, -0.00033] | [-0.00324, -0.00009] | 0.982 |
@@ -540,6 +631,7 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | base | w202603 | dual_catboost_yetirank_wf__ema_raw_s007 | equal_rank_fit | 108 | -0.00177 | [-0.00313, -0.00105] | [-0.00339, -0.00086] | 1.000 |
 | base | fit | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 2249 | -0.00011 | [-0.00047, +0.00024] | [-0.00055, +0.00031] | 0.709 |
 | base | val | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 510 | +0.00002 | [-0.00040, +0.00057] | [-0.00048, +0.00066] | 0.401 |
+| base | w2025only | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 254 | +0.00137 | [+0.00070, +0.00223] | [+0.00056, +0.00238] | 0.000 |
 | base | w202501 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 400 | +0.00117 | [+0.00038, +0.00168] | [+0.00026, +0.00179] | 0.004 |
 | base | w202601 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 146 | +0.00082 | [-0.00088, +0.00140] | [-0.00110, +0.00159] | 0.321 |
 | base | w202603 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 108 | +0.00051 | [-0.00154, +0.00110] | [-0.00181, +0.00135] | 0.609 |
@@ -550,11 +642,13 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | base | w202603 | equal_rank_wf__ema_raw_s002 | equal_rank_fit | 108 | +0.00015 | [-0.00088, +0.00036] | [-0.00101, +0.00044] | 0.682 |
 | base | fit | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 2249 | -0.00009 | [-0.00023, +0.00004] | [-0.00026, +0.00007] | 0.853 |
 | base | val | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 510 | +0.00006 | [-0.00021, +0.00034] | [-0.00025, +0.00040] | 0.394 |
+| base | w2025only | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 254 | -0.00005 | [-0.00026, +0.00020] | [-0.00030, +0.00024] | 0.602 |
 | base | w202501 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 400 | +0.00007 | [-0.00026, +0.00032] | [-0.00030, +0.00038] | 0.512 |
 | base | w202601 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 146 | +0.00029 | [-0.00051, +0.00087] | [-0.00060, +0.00107] | 0.429 |
 | base | w202603 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 108 | +0.00036 | [-0.00076, +0.00112] | [-0.00086, +0.00135] | 0.458 |
 | base | fit | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 2249 | -0.00023 | [-0.00071, +0.00018] | [-0.00080, +0.00025] | 0.805 |
 | base | val | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 510 | +0.00057 | [+0.00013, +0.00122] | [+0.00001, +0.00134] | 0.024 |
+| base | w2025only | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 254 | +0.00006 | [-0.00061, +0.00081] | [-0.00075, +0.00096] | 0.461 |
 | base | w202501 | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 400 | +0.00041 | [-0.00046, +0.00110] | [-0.00060, +0.00126] | 0.251 |
 | base | w202601 | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 146 | +0.00103 | [-0.00114, +0.00243] | [-0.00147, +0.00274] | 0.265 |
 | base | w202603 | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 108 | +0.00063 | [-0.00224, +0.00206] | [-0.00256, +0.00252] | 0.570 |
@@ -565,6 +659,7 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | base | w202603 | dual_catboost_yetirank_wf__ema_rank_s007 | equal_rank_fit | 108 | +0.00040 | [-0.00232, +0.00124] | [-0.00257, +0.00153] | 0.741 |
 | base | fit | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 2249 | -0.00041 | [-0.00085, -0.00002] | [-0.00094, +0.00006] | 0.958 |
 | base | val | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 510 | -0.00006 | [-0.00041, +0.00050] | [-0.00048, +0.00059] | 0.450 |
+| base | w2025only | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 254 | +0.00052 | [+0.00002, +0.00123] | [-0.00010, +0.00133] | 0.044 |
 | base | w202501 | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 400 | +0.00036 | [-0.00042, +0.00095] | [-0.00059, +0.00107] | 0.221 |
 | base | w202601 | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 146 | +0.00008 | [-0.00198, +0.00124] | [-0.00239, +0.00150] | 0.547 |
 | base | w202603 | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 108 | -0.00045 | [-0.00295, +0.00100] | [-0.00347, +0.00132] | 0.752 |
@@ -575,36 +670,43 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | base | w202603 | equal_rank_wf__ema_rank_s002 | equal_rank_fit | 108 | -0.00006 | [-0.00112, +0.00018] | [-0.00135, +0.00025] | 0.795 |
 | base | fit | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 2249 | -0.00000 | [-0.00012, +0.00012] | [-0.00015, +0.00014] | 0.503 |
 | base | val | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 510 | -0.00005 | [-0.00020, +0.00010] | [-0.00023, +0.00013] | 0.708 |
+| base | w2025only | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 254 | -0.00007 | [-0.00031, +0.00017] | [-0.00036, +0.00022] | 0.686 |
 | base | w202501 | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 400 | -0.00003 | [-0.00022, +0.00020] | [-0.00025, +0.00024] | 0.548 |
 | base | w202601 | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 146 | +0.00005 | [-0.00027, +0.00054] | [-0.00035, +0.00063] | 0.303 |
 | base | w202603 | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 108 | +0.00001 | [-0.00045, +0.00066] | [-0.00054, +0.00076] | 0.406 |
 | base | fit | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 2249 | -0.00002 | [-0.00014, +0.00009] | [-0.00017, +0.00011] | 0.632 |
 | base | val | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 510 | +0.00012 | [-0.00005, +0.00030] | [-0.00009, +0.00033] | 0.117 |
+| base | w2025only | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 254 | -0.00014 | [-0.00053, +0.00019] | [-0.00063, +0.00025] | 0.738 |
 | base | w202501 | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 400 | -0.00005 | [-0.00036, +0.00018] | [-0.00041, +0.00022] | 0.667 |
 | base | w202601 | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 146 | +0.00011 | [-0.00033, +0.00046] | [-0.00041, +0.00053] | 0.360 |
 | base | w202603 | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 108 | +0.00020 | [-0.00040, +0.00065] | [-0.00049, +0.00074] | 0.327 |
 | base | fit | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 2249 | -0.00009 | [-0.00020, +0.00002] | [-0.00022, +0.00004] | 0.912 |
 | base | val | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 510 | +0.00011 | [-0.00012, +0.00035] | [-0.00015, +0.00041] | 0.251 |
+| base | w2025only | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 254 | +0.00003 | [-0.00010, +0.00019] | [-0.00013, +0.00022] | 0.344 |
 | base | w202501 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 400 | +0.00010 | [-0.00020, +0.00031] | [-0.00024, +0.00038] | 0.512 |
 | base | w202601 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 146 | +0.00023 | [-0.00055, +0.00080] | [-0.00061, +0.00096] | 0.574 |
 | base | w202603 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 108 | +0.00035 | [-0.00071, +0.00112] | [-0.00078, +0.00129] | 0.535 |
 | base | fit | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 2249 | +0.00030 | [+0.00008, +0.00054] | [+0.00004, +0.00058] | 0.012 |
 | base | val | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 510 | +0.00008 | [-0.00035, +0.00040] | [-0.00044, +0.00045] | 0.412 |
+| base | w2025only | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 254 | +0.00085 | [+0.00030, +0.00139] | [+0.00020, +0.00150] | 0.003 |
 | base | w202501 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 400 | +0.00081 | [+0.00023, +0.00125] | [+0.00016, +0.00135] | 0.004 |
 | base | w202601 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 146 | +0.00074 | [-0.00037, +0.00162] | [-0.00047, +0.00187] | 0.229 |
 | base | w202603 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 108 | +0.00096 | [-0.00058, +0.00213] | [-0.00073, +0.00247] | 0.247 |
 | base | fit | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 2249 | +0.00014 | [-0.00010, +0.00038] | [-0.00014, +0.00043] | 0.155 |
 | base | val | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 510 | -0.00031 | [-0.00080, +0.00012] | [-0.00089, +0.00020] | 0.882 |
+| base | w2025only | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 254 | -0.00011 | [-0.00054, +0.00066] | [-0.00066, +0.00075] | 0.401 |
 | base | w202501 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 400 | -0.00082 | [-0.00125, -0.00002] | [-0.00137, +0.00009] | 0.956 |
 | base | w202601 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 146 | -0.00205 | [-0.00290, -0.00085] | [-0.00315, -0.00071] | 1.000 |
 | base | w202603 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 108 | -0.00217 | [-0.00294, -0.00034] | [-0.00323, -0.00022] | 0.996 |
 | base | fit | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 2249 | -0.00001 | [-0.00002, +0.00000] | [-0.00002, +0.00000] | 0.859 |
 | base | val | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 510 | +0.00003 | [-0.00000, +0.00010] | [-0.00000, +0.00011] | 0.122 |
+| base | w2025only | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 254 | +0.00001 | [+0.00000, +0.00004] | [+0.00000, +0.00004] | 0.300 |
 | base | w202501 | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 400 | +0.00001 | [+0.00000, +0.00003] | [+0.00000, +0.00003] | 0.320 |
 | base | w202601 | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 146 | +0.00000 | [+0.00000, +0.00000] | [+0.00000, +0.00000] | 1.000 |
 | base | w202603 | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 108 | +0.00000 | [+0.00000, +0.00000] | [+0.00000, +0.00000] | 1.000 |
 | strong | fit | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 2249 | +0.00013 | [-0.00017, +0.00044] | [-0.00024, +0.00049] | 0.264 |
 | strong | val | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 510 | +0.00053 | [+0.00018, +0.00102] | [+0.00010, +0.00108] | 0.009 |
+| strong | w2025only | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 254 | +0.00074 | [+0.00035, +0.00132] | [+0.00026, +0.00143] | 0.002 |
 | strong | w202501 | dual_catboost_yetirank_wf__ema_raw_s007 **<-- первичное** | dual_catboost_yetirank_wf__ema_raw_s001 | 400 | +0.00035 | [-0.00033, +0.00091] | [-0.00046, +0.00101] | 0.195 |
 | strong | w202601 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 146 | -0.00034 | [-0.00144, +0.00093] | [-0.00165, +0.00115] | 0.617 |
 | strong | w202603 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 108 | +0.00022 | [-0.00138, +0.00091] | [-0.00158, +0.00119] | 0.643 |
@@ -615,6 +717,7 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | strong | w202603 | dual_catboost_yetirank_wf__ema_raw_s007 | equal_rank_fit | 108 | -0.00015 | [-0.00243, +0.00064] | [-0.00272, +0.00091] | 0.838 |
 | strong | fit | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 2249 | +0.00021 | [-0.00011, +0.00052] | [-0.00017, +0.00058] | 0.145 |
 | strong | val | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 510 | -0.00015 | [-0.00040, +0.00034] | [-0.00047, +0.00042] | 0.555 |
+| strong | w2025only | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 254 | -0.00002 | [-0.00035, +0.00077] | [-0.00048, +0.00086] | 0.268 |
 | strong | w202501 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 400 | +0.00059 | [+0.00002, +0.00118] | [-0.00008, +0.00130] | 0.045 |
 | strong | w202601 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 146 | +0.00167 | [+0.00071, +0.00266] | [+0.00057, +0.00288] | 0.000 |
 | strong | w202603 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_raw_s001 | 108 | +0.00206 | [+0.00079, +0.00322] | [+0.00059, +0.00346] | 0.002 |
@@ -625,11 +728,13 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | strong | w202603 | equal_rank_wf__ema_raw_s002 | equal_rank_fit | 108 | +0.00021 | [-0.00060, +0.00063] | [-0.00073, +0.00074] | 0.470 |
 | strong | fit | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 2249 | +0.00006 | [-0.00008, +0.00020] | [-0.00010, +0.00023] | 0.230 |
 | strong | val | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 510 | -0.00010 | [-0.00029, +0.00008] | [-0.00033, +0.00012] | 0.839 |
+| strong | w2025only | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 254 | -0.00018 | [-0.00048, -0.00001] | [-0.00053, +0.00003] | 0.957 |
 | strong | w202501 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 400 | -0.00028 | [-0.00046, -0.00004] | [-0.00050, -0.00000] | 0.976 |
 | strong | w202601 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 146 | -0.00045 | [-0.00066, +0.00016] | [-0.00075, +0.00025] | 0.830 |
 | strong | w202603 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_raw_s001 | 108 | -0.00033 | [-0.00077, +0.00033] | [-0.00089, +0.00042] | 0.705 |
 | strong | fit | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 2249 | +0.00003 | [-0.00027, +0.00032] | [-0.00031, +0.00038] | 0.435 |
 | strong | val | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 510 | +0.00040 | [-0.00005, +0.00081] | [-0.00012, +0.00090] | 0.075 |
+| strong | w2025only | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 254 | +0.00021 | [-0.00028, +0.00078] | [-0.00038, +0.00086] | 0.232 |
 | strong | w202501 | dual_catboost_yetirank_wf__ema_rank_s007 **<-- первичное** | dual_catboost_yetirank_wf__ema_raw_s001 | 400 | -0.00027 | [-0.00090, +0.00035] | [-0.00100, +0.00048] | 0.753 |
 | strong | w202601 | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 146 | -0.00109 | [-0.00193, +0.00044] | [-0.00210, +0.00065] | 0.849 |
 | strong | w202603 | dual_catboost_yetirank_wf__ema_rank_s007 | dual_catboost_yetirank_wf__ema_raw_s001 | 108 | -0.00106 | [-0.00235, -0.00047] | [-0.00252, -0.00030] | 0.994 |
@@ -640,6 +745,7 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | strong | w202603 | dual_catboost_yetirank_wf__ema_rank_s007 | equal_rank_fit | 108 | -0.00143 | [-0.00347, -0.00069] | [-0.00371, -0.00038] | 0.990 |
 | strong | fit | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 2249 | +0.00015 | [-0.00022, +0.00048] | [-0.00028, +0.00055] | 0.262 |
 | strong | val | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 510 | -0.00001 | [-0.00028, +0.00049] | [-0.00035, +0.00057] | 0.333 |
+| strong | w2025only | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 254 | -0.00011 | [-0.00053, +0.00066] | [-0.00065, +0.00078] | 0.390 |
 | strong | w202501 | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 400 | +0.00052 | [-0.00013, +0.00111] | [-0.00024, +0.00125] | 0.101 |
 | strong | w202601 | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 146 | +0.00162 | [+0.00038, +0.00266] | [+0.00019, +0.00289] | 0.010 |
 | strong | w202603 | catboost_yetirank_wf__ema_rank_s007 | catboost_yetirank_wf__ema_raw_s001 | 108 | +0.00191 | [+0.00018, +0.00320] | [-0.00004, +0.00350] | 0.030 |
@@ -650,31 +756,37 @@ net — комиссия 3 бп; net_honest — плюс заём коротко
 | strong | w202603 | equal_rank_wf__ema_rank_s002 | equal_rank_fit | 108 | +0.00041 | [-0.00064, +0.00106] | [-0.00082, +0.00121] | 0.339 |
 | strong | fit | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 2249 | -0.00008 | [-0.00019, +0.00003] | [-0.00021, +0.00005] | 0.892 |
 | strong | val | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 510 | -0.00005 | [-0.00021, +0.00009] | [-0.00023, +0.00013] | 0.732 |
+| strong | w2025only | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 254 | +0.00008 | [-0.00012, +0.00024] | [-0.00016, +0.00027] | 0.284 |
 | strong | w202501 | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 400 | -0.00004 | [-0.00020, +0.00013] | [-0.00024, +0.00015] | 0.639 |
 | strong | w202601 | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 146 | -0.00024 | [-0.00059, -0.00002] | [-0.00064, +0.00000] | 0.974 |
 | strong | w202603 | ic_blend_wf__ema_rank_s002 | ic_blend_wf__ema_raw_s001 | 108 | -0.00030 | [-0.00077, -0.00003] | [-0.00084, +0.00000] | 0.973 |
 | strong | fit | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 2249 | +0.00006 | [-0.00006, +0.00020] | [-0.00008, +0.00023] | 0.212 |
 | strong | val | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 510 | -0.00001 | [-0.00015, +0.00014] | [-0.00018, +0.00017] | 0.538 |
+| strong | w2025only | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 254 | -0.00007 | [-0.00025, +0.00007] | [-0.00028, +0.00011] | 0.848 |
 | strong | w202501 | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 400 | -0.00009 | [-0.00027, +0.00005] | [-0.00030, +0.00008] | 0.870 |
 | strong | w202601 | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 146 | -0.00011 | [-0.00049, +0.00021] | [-0.00055, +0.00025] | 0.727 |
 | strong | w202603 | equal_rank_wf__ema_raw_s002 | equal_rank_wf__ema_rank_s002 | 108 | -0.00020 | [-0.00063, +0.00020] | [-0.00070, +0.00026] | 0.766 |
 | strong | fit | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 2249 | +0.00014 | [+0.00001, +0.00029] | [-0.00001, +0.00032] | 0.040 |
 | strong | val | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 510 | -0.00005 | [-0.00017, +0.00006] | [-0.00019, +0.00009] | 0.783 |
+| strong | w2025only | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 254 | -0.00026 | [-0.00048, -0.00011] | [-0.00051, -0.00008] | 0.997 |
 | strong | w202501 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 400 | -0.00024 | [-0.00041, -0.00001] | [-0.00045, +0.00003] | 0.961 |
 | strong | w202601 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 146 | -0.00021 | [-0.00041, +0.00041] | [-0.00051, +0.00047] | 0.442 |
 | strong | w202603 | ic_blend_wf__ema_raw_s002 | ic_blend_wf__ema_rank_s002 | 108 | -0.00003 | [-0.00043, +0.00061] | [-0.00055, +0.00068] | 0.274 |
 | strong | fit | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 2249 | +0.00006 | [-0.00013, +0.00027] | [-0.00017, +0.00031] | 0.298 |
 | strong | val | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 510 | -0.00014 | [-0.00042, +0.00012] | [-0.00048, +0.00017] | 0.792 |
+| strong | w2025only | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 254 | +0.00008 | [-0.00020, +0.00045] | [-0.00026, +0.00051] | 0.283 |
 | strong | w202501 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 400 | +0.00007 | [-0.00023, +0.00047] | [-0.00030, +0.00054] | 0.291 |
 | strong | w202601 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 146 | +0.00005 | [-0.00059, +0.00100] | [-0.00075, +0.00114] | 0.320 |
 | strong | w202603 | catboost_yetirank_wf__ema_raw_s007 | catboost_yetirank_wf__ema_rank_s007 | 108 | +0.00015 | [-0.00071, +0.00138] | [-0.00092, +0.00156] | 0.272 |
 | strong | fit | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 2249 | +0.00010 | [-0.00011, +0.00030] | [-0.00015, +0.00033] | 0.234 |
 | strong | val | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 510 | +0.00013 | [-0.00017, +0.00061] | [-0.00025, +0.00069] | 0.189 |
+| strong | w2025only | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 254 | +0.00054 | [+0.00026, +0.00092] | [+0.00020, +0.00098] | 0.001 |
 | strong | w202501 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 400 | +0.00061 | [+0.00018, +0.00099] | [+0.00011, +0.00107] | 0.008 |
 | strong | w202601 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 146 | +0.00075 | [-0.00039, +0.00155] | [-0.00056, +0.00178] | 0.188 |
 | strong | w202603 | dual_catboost_yetirank_wf__ema_raw_s007 | dual_catboost_yetirank_wf__ema_rank_s007 | 108 | +0.00128 | [+0.00023, +0.00220] | [+0.00010, +0.00242] | 0.013 |
 | strong | fit | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 2249 | -0.00000 | [-0.00001, +0.00001] | [-0.00001, +0.00001] | 0.635 |
 | strong | val | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 510 | +0.00000 | [+0.00000, +0.00000] | [+0.00000, +0.00000] | 1.000 |
+| strong | w2025only | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 254 | +0.00006 | [+0.00000, +0.00017] | [+0.00000, +0.00019] | 0.113 |
 | strong | w202501 | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 400 | +0.00004 | [+0.00000, +0.00011] | [+0.00000, +0.00012] | 0.135 |
 | strong | w202601 | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 146 | +0.00000 | [+0.00000, +0.00000] | [+0.00000, +0.00000] | 1.000 |
 | strong | w202603 | dual_catboost_yetirank_wf__ema_rank_s001 | dual_catboost_yetirank_wf__ema_raw_s001 | 108 | +0.00000 | [+0.00000, +0.00000] | [+0.00000, +0.00000] | 1.000 |
