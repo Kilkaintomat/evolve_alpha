@@ -1,0 +1,110 @@
+exp_22: панель 2013-01-08..2026-07-31, 3409 баров
+композит fit из кэша: composite_p21fit.parquet, (3409, 76)
+  full k4n1: pnl=+201.08% sharpe=+0.63 mdd=53.46% beta=-0.122 turn=125.2
+  full k4n2: pnl=+211.98% sharpe=+0.65 mdd=51.89% beta=-0.121 turn=138.2
+  full k4n5: pnl=+204.17% sharpe=+0.64 mdd=53.02% beta=-0.121 turn=138.7
+  val k4n1: pnl=+73.43% sharpe=+2.51 mdd=6.95% beta=-0.165 turn=124.0
+  val k4n2: pnl=+78.14% sharpe=+2.70 mdd=5.54% beta=-0.145 turn=138.7
+  val k4n5: pnl=+77.61% sharpe=+2.68 mdd=5.54% beta=-0.145 turn=139.1
+  w202501 k4n1: pnl=+25.98% sharpe=+0.73 mdd=21.43% beta=-0.095 turn=117.4
+  w202501 k4n2: pnl=+18.62% sharpe=+0.58 mdd=24.95% beta=-0.111 turn=125.0
+  w202501 k4n5: pnl=+18.37% sharpe=+0.57 mdd=24.95% beta=-0.112 turn=125.1
+  w202601 k4n1: pnl=+5.04% sharpe=+0.43 mdd=21.43% beta=-0.332 turn=118.9
+  w202601 k4n2: pnl=-1.07% sharpe=+0.16 mdd=24.95% beta=-0.408 turn=128.3
+  w202601 k4n5: pnl=-1.07% sharpe=+0.16 mdd=24.95% beta=-0.408 turn=128.3
+  w202603 k4n1: pnl=+6.55% sharpe=+0.58 mdd=21.43% beta=-0.353 turn=117.7
+  w202603 k4n2: pnl=+0.49% sharpe=+0.27 mdd=24.95% beta=-0.436 turn=129.3
+  w202603 k4n5: pnl=+0.49% sharpe=+0.27 mdd=24.95% beta=-0.436 turn=129.3
+бенчмарки full: mcftrr=+219.73% imoex=+51.85% ruonia=+268.74%
+бенчмарки val: mcftrr=+51.93% imoex=+32.70% ruonia=+30.92%
+бенчмарки w202501: mcftrr=-10.74% imoex=-21.29% ruonia=+31.46%
+бенчмарки w202601: mcftrr=-13.85% imoex=-19.25% ruonia=+8.69%
+бенчмарки w202603: mcftrr=-17.44% imoex=-21.49% ruonia=+6.14%
+exp_23: панель 2013-01-08..2026-07-31, 3409 баров
+композит fit из кэша: composite_p21fit.parquet, (3409, 76)
+  full k4n1: pnl=+215.72% sharpe=+0.68 mdd=39.02% beta=-0.096 turn=138.2
+  full k4n2: pnl=+293.65% sharpe=+0.79 mdd=42.38% beta=-0.099 turn=159.6
+  full k4n5: pnl=+283.84% sharpe=+0.78 mdd=43.13% beta=-0.100 turn=161.6
+  val k4n1: pnl=+81.26% sharpe=+2.81 mdd=4.92% beta=-0.144 turn=139.2
+  val k4n2: pnl=+90.60% sharpe=+3.09 mdd=4.73% beta=-0.152 turn=157.3
+  val k4n5: pnl=+87.44% sharpe=+3.00 mdd=4.73% beta=-0.154 turn=159.4
+  w202501 k4n1: pnl=+16.71% sharpe=+0.57 mdd=22.39% beta=-0.118 turn=127.4
+  w202501 k4n2: pnl=+20.79% sharpe=+0.66 mdd=22.59% beta=-0.119 turn=144.4
+  w202501 k4n5: pnl=+19.03% sharpe=+0.62 mdd=22.59% beta=-0.125 turn=145.1
+  w202601 k4n1: pnl=+0.56% sharpe=+0.20 mdd=22.39% beta=-0.464 turn=142.1
+  w202601 k4n2: pnl=+6.76% sharpe=+0.52 mdd=22.59% beta=-0.459 turn=166.3
+  w202601 k4n5: pnl=+6.06% sharpe=+0.49 mdd=22.59% beta=-0.463 turn=166.2
+  w202603 k4n1: pnl=+0.02% sharpe=+0.20 mdd=22.39% beta=-0.503 turn=154.1
+  w202603 k4n2: pnl=+5.37% sharpe=+0.53 mdd=22.59% beta=-0.496 turn=178.1
+  w202603 k4n5: pnl=+4.68% sharpe=+0.49 mdd=22.59% beta=-0.500 turn=177.8
+бенчмарки full: mcftrr=+219.73% imoex=+51.85% ruonia=+268.74%
+бенчмарки val: mcftrr=+51.93% imoex=+32.70% ruonia=+30.92%
+бенчмарки w202501: mcftrr=-10.74% imoex=-21.29% ruonia=+31.46%
+бенчмарки w202601: mcftrr=-13.85% imoex=-19.25% ruonia=+8.69%
+бенчмарки w202603: mcftrr=-17.44% imoex=-21.49% ruonia=+6.14%
+exp_24: панель 2013-01-08..2026-07-31, 3409 баров
+композит fit из кэша: composite_p21fit.parquet, (3409, 76)
+  full k4n1: pnl=+221.13% sharpe=+0.75 mdd=28.40% beta=-0.071 turn=138.2
+  full k4n2: pnl=+166.31% sharpe=+0.64 mdd=35.49% beta=-0.075 turn=159.5
+  full k4n5: pnl=+151.88% sharpe=+0.60 mdd=35.65% beta=-0.077 turn=161.8
+  val k4n1: pnl=+83.06% sharpe=+2.55 mdd=11.28% beta=-0.161 turn=129.3
+  val k4n2: pnl=+91.82% sharpe=+2.91 mdd=10.07% beta=-0.130 turn=143.7
+  val k4n5: pnl=+84.89% sharpe=+2.68 mdd=10.39% beta=-0.136 turn=143.1
+  w202501 k4n1: pnl=+18.06% sharpe=+0.80 mdd=12.49% beta=-0.104 turn=133.3
+  w202501 k4n2: pnl=+22.38% sharpe=+0.96 mdd=11.86% beta=-0.094 turn=157.4
+  w202501 k4n5: pnl=+22.55% sharpe=+0.97 mdd=12.61% beta=-0.096 turn=160.8
+  w202601 k4n1: pnl=-9.39% sharpe=-0.80 mdd=12.26% beta=-0.293 turn=128.6
+  w202601 k4n2: pnl=-4.74% sharpe=-0.34 mdd=11.86% beta=-0.301 turn=159.9
+  w202601 k4n5: pnl=-5.35% sharpe=-0.40 mdd=12.61% beta=-0.312 turn=161.1
+  w202603 k4n1: pnl=-6.23% sharpe=-0.65 mdd=12.26% beta=-0.301 turn=132.9
+  w202603 k4n2: pnl=-1.40% sharpe=-0.06 mdd=11.86% beta=-0.310 turn=168.2
+  w202603 k4n5: pnl=-2.03% sharpe=-0.14 mdd=12.61% beta=-0.321 turn=169.9
+бенчмарки full: mcftrr=+219.73% imoex=+51.85% ruonia=+268.74%
+бенчмарки val: mcftrr=+51.93% imoex=+32.70% ruonia=+30.92%
+бенчмарки w202501: mcftrr=-10.74% imoex=-21.29% ruonia=+31.46%
+бенчмарки w202601: mcftrr=-13.85% imoex=-19.25% ruonia=+8.69%
+бенчмарки w202603: mcftrr=-17.44% imoex=-21.49% ruonia=+6.14%
+pool_a158: панель 2013-01-08..2026-07-31, 3409 баров
+композит пула: composite_p21fit_a158.parquet, (3409, 76)
+  full k4n1: pnl=+93.38% sharpe=+0.42 mdd=39.73% beta=-0.098 turn=164.9
+  full k4n2: pnl=+70.20% sharpe=+0.36 mdd=46.09% beta=-0.089 turn=219.5
+  full k4n5: pnl=+85.83% sharpe=+0.41 mdd=39.23% beta=-0.088 turn=230.2
+  val k4n1: pnl=+45.06% sharpe=+1.71 mdd=6.93% beta=-0.101 turn=165.6
+  val k4n2: pnl=+35.75% sharpe=+1.40 mdd=6.84% beta=-0.116 turn=212.2
+  val k4n5: pnl=+35.56% sharpe=+1.39 mdd=7.52% beta=-0.117 turn=219.1
+  w202501 k4n1: pnl=-10.06% sharpe=-0.22 mdd=24.84% beta=-0.156 turn=158.2
+  w202501 k4n2: pnl=+4.09% sharpe=+0.23 mdd=19.79% beta=-0.142 turn=213.4
+  w202501 k4n5: pnl=-3.82% sharpe=-0.03 mdd=20.05% beta=-0.148 turn=224.9
+  w202601 k4n1: pnl=-4.45% sharpe=-0.10 mdd=24.84% beta=-0.474 turn=153.4
+  w202601 k4n2: pnl=+4.47% sharpe=+0.42 mdd=19.79% beta=-0.440 turn=215.2
+  w202601 k4n5: pnl=+0.20% sharpe=+0.16 mdd=20.05% beta=-0.437 turn=227.4
+  w202603 k4n1: pnl=-4.67% sharpe=-0.14 mdd=24.84% beta=-0.504 turn=153.8
+  w202603 k4n2: pnl=+4.68% sharpe=+0.51 mdd=19.79% beta=-0.460 turn=215.9
+  w202603 k4n5: pnl=+4.15% sharpe=+0.47 mdd=20.05% beta=-0.446 turn=225.6
+бенчмарки full: mcftrr=+219.73% imoex=+51.85% ruonia=+268.74%
+бенчмарки val: mcftrr=+51.93% imoex=+32.70% ruonia=+30.92%
+бенчмарки w202501: mcftrr=-10.74% imoex=-21.29% ruonia=+31.46%
+бенчмарки w202601: mcftrr=-13.85% imoex=-19.25% ruonia=+8.69%
+бенчмарки w202603: mcftrr=-17.44% imoex=-21.49% ruonia=+6.14%
+pool_a448: панель 2013-01-08..2026-07-31, 3409 баров
+композит пула: composite_p21fit_a448.parquet, (3409, 76)
+  full k4n1: pnl=+261.89% sharpe=+0.82 mdd=32.25% beta=-0.103 turn=171.9
+  full k4n2: pnl=+90.97% sharpe=+0.44 mdd=41.20% beta=-0.083 turn=241.6
+  full k4n5: pnl=+83.76% sharpe=+0.42 mdd=40.24% beta=-0.083 turn=259.8
+  val k4n1: pnl=+70.56% sharpe=+2.46 mdd=5.79% beta=-0.114 turn=174.2
+  val k4n2: pnl=+58.92% sharpe=+2.16 mdd=5.24% beta=-0.151 turn=246.7
+  val k4n5: pnl=+49.52% sharpe=+1.89 mdd=5.06% beta=-0.152 turn=262.8
+  w202501 k4n1: pnl=-9.81% sharpe=-0.25 mdd=19.40% beta=-0.087 turn=174.0
+  w202501 k4n2: pnl=-20.84% sharpe=-0.64 mdd=21.84% beta=-0.104 turn=237.8
+  w202501 k4n5: pnl=-18.42% sharpe=-0.55 mdd=22.08% beta=-0.103 turn=257.8
+  w202601 k4n1: pnl=-11.56% sharpe=-0.61 mdd=19.40% beta=-0.278 turn=170.0
+  w202601 k4n2: pnl=-10.43% sharpe=-0.48 mdd=21.84% beta=-0.311 turn=240.7
+  w202601 k4n5: pnl=-9.66% sharpe=-0.44 mdd=22.08% beta=-0.337 turn=265.3
+  w202603 k4n1: pnl=-10.88% sharpe=-0.68 mdd=19.40% beta=-0.306 turn=166.8
+  w202603 k4n2: pnl=-9.78% sharpe=-0.52 mdd=21.84% beta=-0.329 turn=235.2
+  w202603 k4n5: pnl=-8.12% sharpe=-0.41 mdd=22.08% beta=-0.353 turn=254.0
+бенчмарки full: mcftrr=+219.73% imoex=+51.85% ruonia=+268.74%
+бенчмарки val: mcftrr=+51.93% imoex=+32.70% ruonia=+30.92%
+бенчмарки w202501: mcftrr=-10.74% imoex=-21.29% ruonia=+31.46%
+бенчмарки w202601: mcftrr=-13.85% imoex=-19.25% ruonia=+8.69%
+бенчмарки w202603: mcftrr=-17.44% imoex=-21.49% ruonia=+6.14%
