@@ -66,6 +66,14 @@ NDROPS = (1, 2, 5)
 FEE = 3e-4
 
 
+def _rel(path: Path) -> str:
+    """Путь относительно корня репозитория, если он внутри него."""
+    try:
+        return str(Path(path).resolve().relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def _bootstrap_env(exp: int | None) -> dict:
     """ALPHA_* прогона до импорта foundation; панель принудительно holdout-каталог.
 
@@ -276,7 +284,7 @@ def main() -> None:
                    "sign(rank_icir_val)/n, знаки заморожены"),
         "book": "B1 long-only top-k/drop-n (qlib TopkDropoutStrategy), fee=3bp, "
                 "кэш без ставки, исполнение close t+1",
-        "panel_dir": str(PANEL_DIR),
+        "panel_dir": _rel(PANEL_DIR),
         "grid": {"k": sorted({int(t[1:].split("n")[0])
                               for w in all_metrics.values()
                               if isinstance(w, dict)

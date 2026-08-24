@@ -64,6 +64,14 @@ KS = (2, 3, 5, 10, 15)
 NDROPS = (1, 2, 5)
 
 
+def _rel(path: Path) -> str:
+    """Путь относительно корня репозитория, если он внутри него."""
+    try:
+        return str(Path(path).resolve().relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def _bootstrap_env(exp: int | None) -> dict:
     """ALPHA_* прогона до импорта foundation; панель принудительно holdout-каталог.
 
@@ -288,7 +296,7 @@ def main() -> None:
         "book": "B2 бета-нейтральная (beta_neutral): хвосты top-k/bottom-k с drop-n, "
                 "гросс 1, потолок 20%, комиссия 3 бп за сторону, без займа шорта, "
                 "исполнение close t+1; k имён на КАЖДУЮ ногу",
-        "panel_dir": str(PANEL_DIR),
+        "panel_dir": _rel(PANEL_DIR),
         "grid": {"k": sorted({int(t[1:].split("n")[0])
                               for w in all_metrics.values()
                               if isinstance(w, dict)
