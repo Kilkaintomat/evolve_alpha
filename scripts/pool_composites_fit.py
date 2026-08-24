@@ -51,8 +51,13 @@ def build_pool(pool: str, signs: dict[str, float]) -> None:
     print(f"{out.name}: n={n}", flush=True)
 
 
-def build_exp(exp: int, signs: dict[str, float]) -> None:
-    wdir = CMB_DIR / "wides" / f"exp_{exp}"
+def exp_composite(wdir: Path, signs: dict[str, float], *, tag: str = "") -> pd.DataFrame:
+    """Fit-композит экспа из каталога вайдов: вклад x (знак/n), формула свипов.
+
+    Вынесено из build_exp без изменения поведения, чтобы тот же якорь можно было
+    перегенерировать поверх другого каталога вайдов и без записи в sweep_fit
+    (приёмка З-1 exp33, амендмент А-1).
+    """
     comp = None
     files = sorted(wdir.glob("*.parquet"))
     n = len(files)
@@ -63,7 +68,13 @@ def build_exp(exp: int, signs: dict[str, float]) -> None:
         term = (r.sub(r.mean(axis=1), axis=0)) * (signs[f.stem] / n)
         comp = term if comp is None else comp.add(term, fill_value=0.0)
         if i % 100 == 0 or i == n:
-            print(f"  exp_{exp}: {i}/{n}", flush=True)
+            print(f"  {tag or wdir.name}: {i}/{n}", flush=True)
+    return comp
+
+
+def build_exp(exp: int, signs: dict[str, float]) -> None:
+    comp = exp_composite(CMB_DIR / "wides" / f"exp_{exp}", signs, tag=f"exp_{exp}")
+    n = len(sorted((CMB_DIR / "wides" / f"exp_{exp}").glob("*.parquet")))
     for book in ("b1", "b2"):
         out_dir = ROOT / "experiments" / f"holdout26_{book}" / "sweep_fit" / f"exp_{exp}"
         out_dir.mkdir(parents=True, exist_ok=True)
