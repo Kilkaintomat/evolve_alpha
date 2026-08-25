@@ -1,0 +1,69 @@
+{
+ "amendment": "А-1 к §З-1 (docs/protocol/exp33_amendments.md)",
+ "passed": true,
+ "checks": {
+  "equal_rank": {
+   "max_abs_delta_vs_regenerated": 0.0,
+   "rank_order_parity_vs_regenerated": 1.0,
+   "passed": true
+  },
+  "ic_blend": {
+   "max_abs_delta_vs_regenerated": 0.0,
+   "rank_order_parity_vs_regenerated": 1.0,
+   "passed": true
+  },
+  "lightgbm_self_consistency": {
+   "bitwise_identical_on_repeat": true,
+   "passed": true,
+   "note": "сверка с архивным +65.4 % снята (А-1): архивная модель фитилась без сида (run_stage3.py:218), её значение не воспроизводимая величина"
+  },
+  "no_fallback": {
+   "passed": true,
+   "note": "фолбэк в ic_blend роняет атом на месте (§6), поэтому досчитанная стадия его исключает"
+  },
+  "score_grid": {
+   "passed": true,
+   "shape": [
+    510,
+    76
+   ],
+   "note": "каждый атом сверяется с общей сеткой в _check_grid"
+  }
+ },
+ "published_archive_findings": {
+  "equal_rank": {
+   "max_abs_delta_vs_published": 0.004377340785836114,
+   "rank_order_parity_vs_published": 0.33725490196078434,
+   "net_pnl": 0.8127966302220127,
+   "published_net_pnl": 0.8712139903778735,
+   "net_pnl_delta_pp": -5.841736015586085,
+   "published_n_days": 510,
+   "n_days": 510,
+   "reference_matches_raw_archive": true
+  },
+  "ic_blend": {
+   "max_abs_delta_vs_published": 0.012685269598821935,
+   "rank_order_parity_vs_published": 0.36470588235294116,
+   "net_pnl": 0.7490800699277991,
+   "published_net_pnl": 0.7216024864599004,
+   "net_pnl_delta_pp": 2.7477583467898636,
+   "published_n_days": 510,
+   "n_days": 510,
+   "reference_matches_raw_archive": true
+  },
+  "lightgbm": {
+   "max_abs_delta_vs_published": 0.004431837746332307,
+   "rank_order_parity_vs_published": 0.0,
+   "net_pnl": 0.6420418121287643,
+   "published_net_pnl": 0.6535074629071169,
+   "net_pnl_delta_pp": -1.1465650778352598,
+   "published_n_days": 510,
+   "n_days": 510,
+   "reference_matches_raw_archive": true
+  }
+ },
+ "tolerances": {
+  "score_max_abs_delta": 1e-12,
+  "rank_order_parity": 1.0
+ }
+}
