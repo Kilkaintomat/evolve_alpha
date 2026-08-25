@@ -189,3 +189,10 @@ experiments/comparison_e3/wides_cache/
 # .DS_Store: правило в шапке перекрыто более поздними "!experiments/**" и "!data/**"
 experiments/**/.DS_Store
 data/**/.DS_Store
+
+# 2026-08-25: exp33 — кэш вайдов (326 МБ) и промежуточные score-матрицы с
+# моделями (383 МБ) пересобираются прогоном scripts/exp33_run.py; в git идут
+# отчёт, метрики, influence и ledger, эти каталоги — нет
+experiments/exp33_feature_pruning/wides/
+experiments/exp33_feature_pruning/*/scores/
+experiments/exp33_feature_pruning/*/models/
