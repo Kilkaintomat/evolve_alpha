@@ -59,10 +59,56 @@ def _entrypoint(path: Path):
     return mod.entrypoint
 
 
+_CTX: dict = {}
+
+
+def _axes_init(partition: str) -> None:
+    """Инициализация воркера: панель и цель считаются по разу на процесс.
+
+    Панель грузится в каждом воркере отдельно, а не наследуется форком: pandas-объекты
+    после fork разделяются копированием при первой же записи, и на часовой панели
+    (1.7 млн строк) выигрыш от общей памяти всё равно съедается первым же unstack.
+    """
+    panel = load_panel(partition, include_warmup=True)
+    panel = panel[panel.index.get_level_values("begin") <= TRAIN_END]
+    ret = panel["ret"].unstack("secid")
+    _CTX["panel"] = panel
+    _CTX["ret"] = ret
+    _CTX["target"] = ic_target(ret, panel, beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
+    _CTX["mask"] = liquid_mask(panel)
+
+
+def _axes_one(path_str: str) -> dict | None:
+    """Три поведенческие координаты одного фактора; None если он неприменим к панели."""
+    panel, ret = _CTX["panel"], _CTX["ret"]
+    mask, target = _CTX["mask"], _CTX["target"]
+    try:
+        F = _entrypoint(Path(path_str))(panel)
+        F = F.unstack("secid") if isinstance(F, pd.Series) else F
+        F = apply_universe(F.astype(float).reindex(columns=ret.columns), panel)
+        cov = (F.notna() & mask).sum(axis=1) / mask.sum(axis=1).replace(0, np.nan)
+        if float(cov.dropna().mean() or 0.0) < V.COVERAGE_MIN:
+            return None
+        rep = ic_report(F, target)
+        return {
+            AXES[0]: float(rep["ic_decay_horizon"]),
+            AXES[1]: float(rep["factor_autocorr"]),
+            AXES[2]: float(V._style_max_corr(F, panel, ret)),
+        }
+    except Exception:  # noqa: BLE001 - сид может быть неприменим к панели
+        return None
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pool", default="alpha_448")
     ap.add_argument("--limit", type=int, default=0)
+    # Часовая панель тяжелее дневной примерно в десять раз, и последовательный проход по
+    # пулу занимает часы. Оси считаются по факторам НЕЗАВИСИМО, поэтому проход раскладывается
+    # по процессам без изменения результата: порядок строк опорной выборки не важен, узлы
+    # это отсортированные значения.
+    ap.add_argument("--jobs", type=int, default=1,
+                    help="процессов на проход по пулу (1 = прежнее последовательное поведение)")
     ap.add_argument("--bins", type=int, default=8,
                     help="число интервалов первой оси для условного распределения F2|1 "
                          "(по умолчанию совпадает с разрешением оси в сетке ниш)")
@@ -70,37 +116,33 @@ def main() -> None:
                     help="сетка ниш, по которой считается число достижимых клеток")
     a = ap.parse_args()
 
-    panel = load_panel("train_val", include_warmup=True)
-    panel = panel[panel.index.get_level_values("begin") <= TRAIN_END]
-    ret = panel["ret"].unstack("secid")
-    target = ic_target(ret, panel, beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
-    mask = liquid_mask(panel)
-
     files = sorted((ROOT / "src" / "seed_pools" / a.pool).glob("seed_*.py"))
     if a.limit:
         files = files[:a.limit]
-    print(f"пул {a.pool}: {len(files)} факторов")
+    print(f"пул {a.pool}: {len(files)} факторов, процессов {a.jobs}")
 
     rows: list[dict] = []
     t0 = time.time()
-    for i, path in enumerate(files, 1):
-        try:
-            F = _entrypoint(path)(panel)
-            F = F.unstack("secid") if isinstance(F, pd.Series) else F
-            F = apply_universe(F.astype(float).reindex(columns=ret.columns), panel)
-            cov = (F.notna() & mask).sum(axis=1) / mask.sum(axis=1).replace(0, np.nan)
-            if float(cov.dropna().mean() or 0.0) < V.COVERAGE_MIN:
-                continue
-            rep = ic_report(F, target)
-            rows.append({
-                AXES[0]: float(rep["ic_decay_horizon"]),
-                AXES[1]: float(rep["factor_autocorr"]),
-                AXES[2]: float(V._style_max_corr(F, panel, ret)),
-            })
-        except Exception:  # noqa: BLE001 - сид может быть неприменим к панели
-            continue
-        if i % 50 == 0:
-            print(f"  {i}/{len(files)}, {time.time() - t0:.0f} c, годных {len(rows)}")
+    if a.jobs > 1:
+        from multiprocessing import Pool
+        with Pool(processes=a.jobs, initializer=_axes_init,
+                  initargs=("train_val",)) as pool:
+            for i, r in enumerate(pool.imap_unordered(
+                    _axes_one, [str(p) for p in files], chunksize=1), 1):
+                if r is not None:
+                    rows.append(r)
+                if i % 50 == 0:
+                    print(f"  {i}/{len(files)}, {time.time() - t0:.0f} c, "
+                          f"годных {len(rows)}", flush=True)
+    else:
+        _axes_init("train_val")
+        for i, path in enumerate(files, 1):
+            r = _axes_one(str(path))
+            if r is not None:
+                rows.append(r)
+            if i % 50 == 0:
+                print(f"  {i}/{len(files)}, {time.time() - t0:.0f} c, годных {len(rows)}",
+                      flush=True)
 
     df = pd.DataFrame(rows).dropna()
     print(f"\nопорная выборка: {len(df)} факторов")

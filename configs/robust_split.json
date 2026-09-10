@@ -1,0 +1,224 @@
+{
+  "version": 3,
+  "seed": 20260909,
+  "development_start": "2014-01-01",
+  "development_end_exclusive": "2022-01-01",
+  "reserved_2022": true,
+  "test_start": "2023-01-01",
+  "test_end_exclusive": "2025-01-01",
+  "purge_bars": 50,
+  "horizon_bars": 10,
+  "rebalance_bars": 10,
+  "fitness_block_dispersion_penalty": 0.5,
+  "selection_fdr_q": 0.1,
+  "selection_positive_pair_fraction": 0.75,
+  "selection_positive_block_fraction": 0.625,
+  "selection_max_factors": 32,
+  "selection_max_abs_correlation": 0.85,
+  "blocks": [
+    {
+      "id": "2014Q1",
+      "start": "2014-01-01",
+      "end_exclusive": "2014-04-01",
+      "role": "admission"
+    },
+    {
+      "id": "2014Q2",
+      "start": "2014-04-01",
+      "end_exclusive": "2014-07-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2014Q3",
+      "start": "2014-07-01",
+      "end_exclusive": "2014-10-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2014Q4",
+      "start": "2014-10-01",
+      "end_exclusive": "2015-01-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2015Q1",
+      "start": "2015-01-01",
+      "end_exclusive": "2015-04-01",
+      "role": "admission"
+    },
+    {
+      "id": "2015Q2",
+      "start": "2015-04-01",
+      "end_exclusive": "2015-07-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2015Q3",
+      "start": "2015-07-01",
+      "end_exclusive": "2015-10-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2015Q4",
+      "start": "2015-10-01",
+      "end_exclusive": "2016-01-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2016Q1",
+      "start": "2016-01-01",
+      "end_exclusive": "2016-04-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2016Q2",
+      "start": "2016-04-01",
+      "end_exclusive": "2016-07-01",
+      "role": "admission"
+    },
+    {
+      "id": "2016Q3",
+      "start": "2016-07-01",
+      "end_exclusive": "2016-10-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2016Q4",
+      "start": "2016-10-01",
+      "end_exclusive": "2017-01-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2017Q1",
+      "start": "2017-01-01",
+      "end_exclusive": "2017-04-01",
+      "role": "admission"
+    },
+    {
+      "id": "2017Q2",
+      "start": "2017-04-01",
+      "end_exclusive": "2017-07-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2017Q3",
+      "start": "2017-07-01",
+      "end_exclusive": "2017-10-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2017Q4",
+      "start": "2017-10-01",
+      "end_exclusive": "2018-01-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2018Q1",
+      "start": "2018-01-01",
+      "end_exclusive": "2018-04-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2018Q2",
+      "start": "2018-04-01",
+      "end_exclusive": "2018-07-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2018Q3",
+      "start": "2018-07-01",
+      "end_exclusive": "2018-10-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2018Q4",
+      "start": "2018-10-01",
+      "end_exclusive": "2019-01-01",
+      "role": "admission"
+    },
+    {
+      "id": "2019Q1",
+      "start": "2019-01-01",
+      "end_exclusive": "2019-04-01",
+      "role": "admission"
+    },
+    {
+      "id": "2019Q2",
+      "start": "2019-04-01",
+      "end_exclusive": "2019-07-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2019Q3",
+      "start": "2019-07-01",
+      "end_exclusive": "2019-10-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2019Q4",
+      "start": "2019-10-01",
+      "end_exclusive": "2020-01-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2020Q1",
+      "start": "2020-01-01",
+      "end_exclusive": "2020-04-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2020Q2",
+      "start": "2020-04-01",
+      "end_exclusive": "2020-07-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2020Q3",
+      "start": "2020-07-01",
+      "end_exclusive": "2020-10-01",
+      "role": "admission"
+    },
+    {
+      "id": "2020Q4",
+      "start": "2020-10-01",
+      "end_exclusive": "2021-01-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2021Q1",
+      "start": "2021-01-01",
+      "end_exclusive": "2021-04-01",
+      "role": "admission"
+    },
+    {
+      "id": "2021Q2",
+      "start": "2021-04-01",
+      "end_exclusive": "2021-07-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2021Q3",
+      "start": "2021-07-01",
+      "end_exclusive": "2021-10-01",
+      "role": "evolution"
+    },
+    {
+      "id": "2021Q4",
+      "start": "2021-10-01",
+      "end_exclusive": "2022-01-01",
+      "role": "evolution"
+    }
+  ],
+  "min_ic_observations_per_block": 30,
+  "min_coverage_per_block": 0.5,
+  "require_all_blocks": true,
+  "min_valid_ic_fraction_per_block": 0.8,
+  "selection_hourly_hac_lags": 50,
+  "selection_session_hac_lags": 5,
+  "selection_alternative": "greater",
+  "selection_fdr_method": "bh",
+  "monitor_every_epochs": 5,
+  "monitor_top_n": 16,
+  "planned_epochs": 30,
+  "sha256": "ca52bd9290cc2a49c342e51c0b70a051aad8546791a2fdefe1a866dd672dd432"
+}

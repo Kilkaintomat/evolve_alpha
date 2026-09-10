@@ -101,6 +101,16 @@ def main() -> None:
     ap.add_argument("--n-drop", type=int, default=2, help="замен за бар")
     ap.add_argument("--fee-bps", type=float, default=FEE_BPS,
                     help="комиссия, базисные пункты за сторону")
+    # Устойчивость к издержкам (2026-09-03). Комиссия 3 б.п. это ДОПУЩЕНИЕ, а не
+    # измеренная величина: реальный сбор зависит от тарифа, проскальзывания и глубины
+    # стакана, а на часовом контуре книга торгует в десять раз чаще, поэтому чувствитель-
+    # ность к этому числу там качественно выше. Прогон exp_30 разбился ровно об издержки:
+    # медианный годовой оборот B2 1240 при 3 б.п. с каждой стороны съедал около 37%
+    # капитала в год. Свип пересчитывает ТУ ЖЕ книгу на нескольких уровнях комиссии и
+    # пишет отдельную таблицу; основной результат считается на --fee-bps, как и раньше.
+    ap.add_argument("--fee-sweep", default="",
+                    help="уровни комиссии в б.п. через запятую (например 3,5,10): книга "
+                         "пересчитывается на каждом, результат в fee_sweep.{json,csv}")
     ap.add_argument("--windows", default=DEF_WINDOWS,
                     help="окна через запятую; только val не требует холдаута")
     ap.add_argument("--signs", choices=("fit", "val"), default="fit",
@@ -504,6 +514,53 @@ def main() -> None:
     }
     (out_dir / "metrics.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=1))
+
+    # --- свип по комиссии ------------------------------------------------------------
+    if args.fee_sweep.strip():
+        try:
+            levels = [float(x) for x in args.fee_sweep.split(",") if x.strip()]
+        except ValueError:
+            raise SystemExit(f"--fee-sweep {args.fee_sweep!r}: нужны числа через запятую")
+        sweep: dict[str, dict] = {}
+        for bps in levels:
+            f = bps * 1e-4
+            for win, (start, stop) in windows.items():
+                panel_win = panel if stop >= sim_stop else panel[begin_lv <= stop]
+                if args.book == "b1":
+                    sim = simulate_topk_dropout(comp, panel_win, sim_start=start,
+                                                k=args.k, n_drop=args.n_drop, fee=f)
+                    net = sim["net"]
+                    turn = float(sim.get("turnover_ann", float("nan")))
+                else:
+                    from factor_portfolio.beta_neutral import simulate_beta_neutral
+                    res = simulate_beta_neutral(comp, panel_win, sim_start=start,
+                                                sim_stop=stop, top_k=args.k,
+                                                n_drop=args.n_drop, fee=f)
+                    net = res.net
+                    turn = float(res.metrics.get("turnover_ann", float("nan")))
+                path = (1.0 + net).cumprod().to_numpy()
+                n_days = max(len(path), 1)
+                peak = np.maximum.accumulate(path) if len(path) else np.array([1.0])
+                sweep[f"{win}@{bps:g}bp"] = {
+                    "window": win, "fee_bps": bps,
+                    "net_pnl": float(path[-1] - 1.0) if len(path) else float("nan"),
+                    "cagr": float(path[-1] ** (ANNUAL_BARS / n_days) - 1.0) if len(path) else float("nan"),
+                    "sharpe": (float(net.mean() / net.std(ddof=1) * np.sqrt(ANNUAL_BARS))
+                               if float(net.std(ddof=1)) > 0 else float("nan")),
+                    "max_drawdown": float((1.0 - path / peak).max()) if len(path) else float("nan"),
+                    "turnover_ann": turn,
+                }
+        (out_dir / "fee_sweep.json").write_text(
+            json.dumps({"book": args.book, "k": args.k, "n_drop": args.n_drop,
+                        "levels_bps": levels, "rows": sweep},
+                       ensure_ascii=False, indent=1))
+        sw = pd.DataFrame.from_dict(sweep, orient="index")
+        sw.index.name = "window@fee"
+        sw.to_csv(out_dir / "fee_sweep.csv", float_format="%.6g")
+        print("свип по комиссии:")
+        for key, row in sweep.items():
+            print(f"  {key:28s} pnl={row['net_pnl']:+8.2%} sharpe={row['sharpe']:+6.2f} "
+                  f"mdd={row['max_drawdown']:6.2%} оборот={row['turnover_ann']:8.1f}")
     cols = ["start", "stop", "n_days", "net_pnl", "net_pnl_honest",
             "net_pnl_ruonia", "cagr", "cagr_honest", "cagr_ruonia",
             "sharpe", "sharpe_honest", "sharpe_ruonia",

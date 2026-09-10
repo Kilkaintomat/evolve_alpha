@@ -1,0 +1,159 @@
+TASK: SINGLE-STOCK ALPHA FACTOR (MOEX, HOURLY BARS)
+
+OBJECTIVE
+Return one deterministic continuous cross-sectional factor from entrypoint(panel).
+The output ranks securities by their future relative returns. Use trailing data only.
+The starting pool has 448 factors (alpha_448_hourly). Seek different mechanisms, not only
+different windows of the same signal. No learnable model or external I/O is allowed.
+
+INPUT
+panel: pandas DataFrame, MultiIndex (begin, secid), HOURLY bars (10 per trading day), past-only by construction. Unstack
+a column to a wide (begin x secid) frame, transform it, and return the wide factor. Columns:
+  close       raw close price (rubles)
+  adj_close   split- and dividend-adjusted price (use this for returns and momentum)
+  ret         total return from adj_close, open-to-open on the hourly grid
+  dividend    cash dividend on the bar (0 on most bars)
+  div_yield   trailing 2520-bar (about one year) dividend sum over close
+  open, high, low   raw prices of the hour bar (rubles)
+  volume      shares traded on the bar
+  value       ruble turnover on the bar
+  vwap        volume-weighted average price
+  turnover    volume / shares outstanding (turnover ratio of the bar)
+  imoex       IMOEX price-index level
+  mkt_ret     IMOEX return on the bar (use for beta and residual factors)
+  usdrub, ruonia, brent   exogenous context (FX, risk-free rate, oil), same value across names
+
+A name enters the cross-section on a bar only if it is liquid there: median ruble turnover of
+the last 60 bars at least 1 million, at least 250 bars of history, and trading on at least 90%
+of the last 60 bars; of the names that pass, the 50 with the highest turnover are kept.
+Membership is recomputed every bar, so names enter and leave; your factor may return NaN for a
+name and abstain.
+
+OUTPUT
+A wide pandas DataFrame indexed by begin with secid columns (or a (begin, secid) Series): the
+factor value for every bar. NaN abstains on that name and bar. The value on the last bar is the
+live decision; earlier bars let the world model measure the factor over time.
+
+
+ROBUST FITNESS
+fitness = 100 * (equal-weight mean of evolution-quarter RankIC minus 0.5 * sample
+standard deviation of quarter RankIC) minus 0.0025 * actual annual B1 turnover.
+Target: cumulative market-beta-residual forward return over 10 bars, using a trailing
+250-bar beta with lag. Signal at close t executes at open t+1 and first earns the
+open(t+1) to open(t+2) move. The forward target follows the same execution lag.
+All 24 evolution quarters are required. Each needs at least
+30 finite IC observations and mean universe
+coverage at least 50%. At least
+80% of the block IC observations must be finite.
+Missing quarters are invalid.
+Only frozen evolution blocks contribute; admission quarters do not contribute.
+Prices preceding a block can provide causal warmup. Each block is purged at both ends.
+
+B1 BOOK AND METRICS
+Top-10/drop-1, rebalance every 10 hourly bars, fee 0.0003 on each trade side.
+Each quarter starts with cash=1 and ends with fee-paid liquidation. Idle cash earns zero.
+An entry is limited by 20% current NAV and the lagged ADV allowance in rubles;
+the latter does not grow automatically with NAV. An exit requires available open.
+Failure to liquidate a suspended holding at block end invalidates that evaluation.
+Initial entry fees are included. Turnover uses traded notional / pre-bar current NAV.
+Annualization is 2458 bars/year. Sharpe uses raw net returns and sample standard deviation;
+Sortino uses raw mean return / RMS negative returns over all bars. Calmar uses a 0.01
+drawdown denominator floor. Concatenated block paths are reset diagnostics, not a
+continuous investable history. B2 and recency metrics are disabled; sentinels are not results.
+Axes use fixed scaling: horizon/40, (lag-1 autocorrelation+1)/2, and style correlation.
+They are not independent empirical quantiles. VWAP inconsistent with low/high is masked.
+
+ADMISSION AND FINAL TEST
+Fit signs only on the 24 evolution quarters. Admission is on eight separate quarters
+before 2022: positive IC in at least 5/8, positive pair means in at least 21/28,
+positive mean block B1 PnL with at least 4/8 positive blocks. Use blockwise hourly
+Newey-West with 50 lags and session-average Newey-West
+with 5 lags; keep the larger one-sided p-value.
+Apply BH FDR q=0.10 counting all stored tried programs.
+The 28 overlapping pairs are a stability check, not independent samples or retrained CPCV.
+Deduplicate exact source, rank survivors by the 10th percentile of pair IC, then apply
+absolute rank-signature correlation <=0.85 and two prefix checks. Keep at most 32 factors.
+No legacy AST-clone rejection or recency objective is promised in this robust branch.
+Freeze membership, signs and equal rank weights before the single continuous 2023-2024 test.
+No selection thresholds may be tuned to that test; 2025+ stays locked. If none pass, keep cash.
+
+HELPERS
+IMPORT RULE: take EVERY operator from `helper`, and only from there
+(`from helper import *`). helper also
+RE-EXPORTS the pool operators, so `from seed_pools.ops import ...` is never needed and
+FAILS for every name helper defines itself (REGBETA, ZSCORE, EMA, TS_*, RANK...).
+EXHAUSTIVE OPERATOR LIST: the names below are the complete public helper API.
+Do not invent operator names, alternate spellings, imports, or argument counts.
+If an operator is absent, express it with the listed operators and permitted
+Python/NumPy/pandas operations; do not assume another helper exists.
+Signatures are exact: a wrong argument COUNT is a hard failure, not a warning.
+PANDAS ALIGNMENT: factor rows are timestamps and columns are secids.
+A timestamp-indexed Series must be combined with a factor DataFrame using
+`.mul(series, axis=0)`, `.sub(series, axis=0)`, or the matching explicit-axis method.
+Plain DataFrame * Series aligns the Series to COLUMNS and may create thousands
+of timestamp columns. reindex_like(DataFrame) does not broadcast a Series to rows.
+Preserve the close-price matrix index and secid columns throughout the factor.
+  cross-sectional (per bar):
+      RANK(x)
+      ZSCORE(x)
+      SCALE(x)
+  time series (trailing):
+      TS_MEAN(x, window)
+      TS_STD(x, window)
+      TS_SKEW(x, window)
+      TS_MAX(x, window)
+      TS_MIN(x, window)
+      TS_SUM(x, window)
+      TS_RANK(x, window)
+      TS_ARGMAX(x, window)
+      TS_ARGMIN(x, window)
+      EMA(x, span)
+      DELTA(x, periods)
+      SHIFT(x, periods)
+      DECAYLINEAR(x, window)
+      REGBETA(y, x, window)
+      CORR(y, x, window)
+      TS_CORR(a, b, window)
+  elementwise:
+      SIGN(x)
+      LOG(x)
+      ABS(x)
+  pool operators (same import, re-exported by helper):
+      COVARIANCE(x, y, d)
+      SIGNEDPOWER(x, a)
+      PRODUCT(x, d)
+      SLOPE_T(x, d)
+      RSQUARE_T(x, d)
+      RESI_T(x, d)
+      QUANTILE(x, d, q)
+      GREATER(x, y)
+      LESS(x, y)
+      IMAX(x, d)
+      IMIN(x, d)
+      SMA_CN(x, n, m)
+      WMA_CN(x, n)
+      COUNT(cond, d)
+      SUMIF(x, cond, d)
+      HIGHDAY(x, d)
+      LOWDAY(x, d)
+      REGRESI(y, x, d)
+  explicit aliases (same import):
+      abs(x) = ABS; absolute value, preserving labels and missing values
+Window arguments count HOURLY bars: 10 bars is one trading day, 50 is a week, 2458 a year. RANK/ZSCORE rank across names per bar; TS_* roll into the past.
+SHIFT/DELTA require positive periods (negative periods read the future and are rejected). Never
+normalize with full-history statistics (e.g. (x - x.mean()) / x.std() over the whole frame),
+backfill, interpolate, use center=True windows, or reverse the time axis: a prefix-replay check
+recomputes the factor on a truncated panel and rejects any candidate whose past values change.
+For residual (beta-neutral) factors, estimate beta with REGBETA(ret, mkt_ret, window) and subtract
+beta.shift(1) * mkt_ret.
+
+CONSTRAINTS
+- No look-ahead. Use only trailing windows and positive shifts. Never use shift(-k), a negative
+  DELTA, pct_change(-k), diff(-k), or iloc[t+1]-style forward indexing. The harness rejects these.
+- The factor body stays deterministic. No learnable model inside the factor. No file, network, or
+  os access; no sklearn or statsmodels. The combiner and boosting live downstream, never here.
+- Keep it simple and legible. Favor one clear cross-sectional transform.
+
+
+FROZEN DEVELOPMENT PROTOCOL
+{"version": 3, "seed": 20260909, "development_start": "2014-01-01", "development_end_exclusive": "2022-01-01", "reserved_2022": true, "test_start": "2023-01-01", "test_end_exclusive": "2025-01-01", "purge_bars": 50, "horizon_bars": 10, "rebalance_bars": 10, "fitness_block_dispersion_penalty": 0.5, "selection_fdr_q": 0.1, "selection_positive_pair_fraction": 0.75, "selection_positive_block_fraction": 0.625, "selection_max_factors": 32, "selection_max_abs_correlation": 0.85, "blocks": [{"id": "2014Q1", "start": "2014-01-01", "end_exclusive": "2014-04-01", "role": "admission"}, {"id": "2014Q2", "start": "2014-04-01", "end_exclusive": "2014-07-01", "role": "evolution"}, {"id": "2014Q3", "start": "2014-07-01", "end_exclusive": "2014-10-01", "role": "evolution"}, {"id": "2014Q4", "start": "2014-10-01", "end_exclusive": "2015-01-01", "role": "evolution"}, {"id": "2015Q1", "start": "2015-01-01", "end_exclusive": "2015-04-01", "role": "admission"}, {"id": "2015Q2", "start": "2015-04-01", "end_exclusive": "2015-07-01", "role": "evolution"}, {"id": "2015Q3", "start": "2015-07-01", "end_exclusive": "2015-10-01", "role": "evolution"}, {"id": "2015Q4", "start": "2015-10-01", "end_exclusive": "2016-01-01", "role": "evolution"}, {"id": "2016Q1", "start": "2016-01-01", "end_exclusive": "2016-04-01", "role": "evolution"}, {"id": "2016Q2", "start": "2016-04-01", "end_exclusive": "2016-07-01", "role": "admission"}, {"id": "2016Q3", "start": "2016-07-01", "end_exclusive": "2016-10-01", "role": "evolution"}, {"id": "2016Q4", "start": "2016-10-01", "end_exclusive": "2017-01-01", "role": "evolution"}, {"id": "2017Q1", "start": "2017-01-01", "end_exclusive": "2017-04-01", "role": "admission"}, {"id": "2017Q2", "start": "2017-04-01", "end_exclusive": "2017-07-01", "role": "evolution"}, {"id": "2017Q3", "start": "2017-07-01", "end_exclusive": "2017-10-01", "role": "evolution"}, {"id": "2017Q4", "start": "2017-10-01", "end_exclusive": "2018-01-01", "role": "evolution"}, {"id": "2018Q1", "start": "2018-01-01", "end_exclusive": "2018-04-01", "role": "evolution"}, {"id": "2018Q2", "start": "2018-04-01", "end_exclusive": "2018-07-01", "role": "evolution"}, {"id": "2018Q3", "start": "2018-07-01", "end_exclusive": "2018-10-01", "role": "evolution"}, {"id": "2018Q4", "start": "2018-10-01", "end_exclusive": "2019-01-01", "role": "admission"}, {"id": "2019Q1", "start": "2019-01-01", "end_exclusive": "2019-04-01", "role": "admission"}, {"id": "2019Q2", "start": "2019-04-01", "end_exclusive": "2019-07-01", "role": "evolution"}, {"id": "2019Q3", "start": "2019-07-01", "end_exclusive": "2019-10-01", "role": "evolution"}, {"id": "2019Q4", "start": "2019-10-01", "end_exclusive": "2020-01-01", "role": "evolution"}, {"id": "2020Q1", "start": "2020-01-01", "end_exclusive": "2020-04-01", "role": "evolution"}, {"id": "2020Q2", "start": "2020-04-01", "end_exclusive": "2020-07-01", "role": "evolution"}, {"id": "2020Q3", "start": "2020-07-01", "end_exclusive": "2020-10-01", "role": "admission"}, {"id": "2020Q4", "start": "2020-10-01", "end_exclusive": "2021-01-01", "role": "evolution"}, {"id": "2021Q1", "start": "2021-01-01", "end_exclusive": "2021-04-01", "role": "admission"}, {"id": "2021Q2", "start": "2021-04-01", "end_exclusive": "2021-07-01", "role": "evolution"}, {"id": "2021Q3", "start": "2021-07-01", "end_exclusive": "2021-10-01", "role": "evolution"}, {"id": "2021Q4", "start": "2021-10-01", "end_exclusive": "2022-01-01", "role": "evolution"}], "min_ic_observations_per_block": 30, "min_coverage_per_block": 0.5, "require_all_blocks": true, "min_valid_ic_fraction_per_block": 0.8, "selection_hourly_hac_lags": 50, "selection_session_hac_lags": 5, "selection_alternative": "greater", "selection_fdr_method": "bh", "monitor_every_epochs": 5, "monitor_top_n": 16, "planned_epochs": 30, "sha256": "ca52bd9290cc2a49c342e51c0b70a051aad8546791a2fdefe1a866dd672dd432"}

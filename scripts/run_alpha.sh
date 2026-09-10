@@ -25,7 +25,18 @@ set -u
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 PYBIN=.venv/bin/python
-RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"
+# Двоичный redis-server. Его даёт пакет redislite, который уже есть в requirements.lock.txt,
+# поэтому у собственного venv репозитория он лежит в .venv/bin. Прежний путь вёл в СОСЕДНИЙ
+# репозиторий (../evolve_strategies/gigaevo_env), то есть работал только там, где рядом лежит
+# чужое дерево: в свежем клоне лончер падал на предполётной проверке. Порядок поиска:
+# явная переменная, свой venv, историческое место.
+if [ -n "${ALPHA_REDIS_SERVER:-}" ]; then
+  RS="$ALPHA_REDIS_SERVER"
+elif [ -x "$B/.venv/bin/redis-server" ]; then
+  RS="$B/.venv/bin/redis-server"
+else
+  RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"
+fi
 # Панель, на которой будет считаться фитнес: то же значение по умолчанию, что и в
 # src/foundation/panel_loader.py. Нужно паспорту прогона, чтобы отпечаток брался с тех
 # самых файлов, которые прочитает симуляция.
@@ -67,6 +78,8 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     intraday_hour выставляет: ALPHA_PANEL_DIR=data/panel_hourly,
                     ALPHA_EVAL_RESAMPLE=1h, ALPHA_EVAL_LAG=decide_t_trade_t1_open,
                     ALPHA_ANNUAL_BARS=2458, ALPHA_B2_TOPK=3, ALPHA_B2_NDROP=2
+  --log-level L     DEBUG, INFO, WARNING или ERROR (по умолчанию INFO)
+  --metrics-interval N  период трёх сборщиков телеметрии, секунды (по умолчанию 120)
   --redis-port N    служебный: порт уже выбран и забронирован внешним вызовом, взять
                     именно его. Руками задавать не нужно, лончер проставляет сам
   --open-holdout    вскрыть выборку 2025+ (один раз на номер эксперимента)
@@ -76,6 +89,7 @@ EOF
 }
 
 NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""
+LOG_LEVEL=INFO; METRICS_INTERVAL=120
 # Дефолты повторяют эталонный прогон exp_22 (experiments/exp_22/run_meta.json):
 # f2_ic на книге b1, 100 эпох, 40 кандидатов за эпоху, 25 мутаций в работе, 12 DAG.
 # Дефолт портфеля бэктеста k=3/n_drop=2 живёт в scripts/backtest.py и сюда НЕ переносится:
@@ -88,7 +102,23 @@ DEF_CANDIDATES=40
 DEF_PARALLEL=25
 DEF_FIT="ic"        # псевдоним f2_ic (см. _FITNESS_ALIASES в validate.py)
 DEF_DAGS=12         # 56 ядер дают nproc/4=14; вся серия Э-3 считалась на 12
-SEEDS="alpha_448"   # WF/WF_LOOKBACK/WF_TEST убраны вместе с ключом --walkforward
+# Часовой контур: 24. Оценка одного кандидата на часовой панели идёт 46 с против 1.7 с на
+# дневной (замер 2026-09-03, scripts/measure_hourly_contour.py), то есть узкое место это
+# CPU, а не память: часовая панель занимает 250 МБ на процесс при 551 ГБ на машине.
+# Замер пропускной способности exp_30 при 12 графах: 310 завершённых DAG в час, ровно
+# (314/310/349/292/327 по часам), то есть 2.3 минуты слота на кандидата, из них счёта около
+# минуты — остальное латентность LLM и накладные расходы стадий. Слоты загружены примерно
+# на 40%, поэтому 24 графа упираются не в ядра (нужно около десяти из 56), а в потолок
+# одновременных мутаций --parallel.
+# 16, а не 24: пул исполнителей движка жёстко ограничен _MAX_POOL_WORKERS=32, и при 32
+# графах каждый получает по одному воркеру, а его стадии стоят в общей очереди. При 16
+# графах на графа приходится по два воркера, очередь вдвое короче, и граф доходит до конца
+# вместо того, чтобы умереть по таймауту. Меньше графов, которые досчитываются, лучше, чем
+# вдвое больше, половина из которых выбрасывается.
+DEF_DAGS_HOURLY=16
+SEEDS=""            # пусто = дефолт контура (см. блок контура ниже); --seeds перекрывает
+DEF_SEEDS="alpha_448"          # дневной контур: пул с дневными окнами
+DEF_SEEDS_HOURLY="alpha_448_hourly"   # часовой: те же формулы, окна умножены на 10
 FITBOOK="b1"        # книга фитнеса: b1 (Э-3) или b2 (Э-4, только f1 и f5)
 CONTOUR="daily"     # daily или intraday_hour (часовая панель, тайминг по опенам)
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""
@@ -100,6 +130,8 @@ while [ $# -gt 0 ]; do
     --candidates)   CANDIDATES="${2:-}"; shift 2 ;;
     --parallel)     PARALLEL="${2:-}"; shift 2 ;;
     --dags)         DAGS="${2:-}"; shift 2 ;;
+    --log-level)    LOG_LEVEL="${2:-}"; shift 2 ;;
+    --metrics-interval) METRICS_INTERVAL="${2:-}"; shift 2 ;;
     --fitness)      FIT="${2:-}"; shift 2 ;;
     --seeds)        SEEDS="${2:-}"; shift 2 ;;
     --fitness-book) FITBOOK="${2:-}"; shift 2 ;;
@@ -191,6 +223,19 @@ ask(){ # $1=вопрос $2=значение по умолчанию; ответ
   [ -n "$reply" ] || reply="$def"
   printf '%s' "$reply"
 }
+
+# Дефолты, зависящие от контура, разрешаются ДО диалога: в диалоге они предлагаются как
+# значение в скобках, и часовой прогон не должен предлагать дневной пул.
+if [ -z "$SEEDS" ]; then
+  case "$CONTOUR" in
+    intraday_hour) SEEDS="$DEF_SEEDS_HOURLY" ;;
+    *)             SEEDS="$DEF_SEEDS" ;;
+  esac
+fi
+# Число одновременных DAG тоже зависит от контура: см. блок контура ниже, там же замер.
+if [ -z "$DAGS" ] && [ "$CONTOUR" = intraday_hour ]; then
+  DAGS="$DEF_DAGS_HOURLY"
+fi
 
 NEED_ASK=0
 for v in "$NAME" "$MODEL" "$EPOCHS" "$CANDIDATES" "$PARALLEL" "$FIT"; do
@@ -294,6 +339,41 @@ case "$CONTOUR" in
     export ALPHA_PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_hourly}"
     export ALPHA_EVAL_RESAMPLE="1h"
     export ALPHA_EVAL_LAG="decide_t_trade_t1_open"
+    # --- горизонт удержания и каденция книги (2026-09-03) --------------------------
+    # Одна величина в двух местах, и разводить их нельзя: цель предсказания это
+    # накопленная остаточная доходность 10 баров (торговый день основной сессии), и книга
+    # держит состав ровно эти 10 баров. Прогон exp_30 шёл с единицей в обоих местах, то
+    # есть отбирал факторы по способности угадать СЛЕДУЮЩИЙ ЧАС и переставлял книгу
+    # каждый час. Замер на 32 семенах (scripts/measure_hourly_contour.py, медианы):
+    #
+    #   режим                     оборот сигнала  оборот B2  pnl B2    Sharpe B1
+    #   exp_30 (1/1)                        1458       2550   -99.8%        0.19
+    #   контур сейчас (10/10)                151        262   -43.5%        0.60
+    #   дневной контур для сверки            121         72   -12.3%        0.64
+    #
+    # То есть комиссия перестала съедать книгу: оборот упал в десять раз и вернулся в ту
+    # шкалу, в которой калибровался штраф за оборот (П-16).
+    export ALPHA_EVAL_HORIZON_BARS="${ALPHA_EVAL_HORIZON_BARS:-10}"
+    export ALPHA_TK_REBALANCE="${ALPHA_TK_REBALANCE:-10}"
+    # Узлы ниш MAP-Elites, посчитанные НА ЧАСОВОЙ панели по часовому пулу. Дневные узлы
+    # (src/foundation/behavior_knots.json) на часовой сетке вырождаются: ic_decay_horizon
+    # у четверти архива exp_30 упирался в пол 1 бар, и все они попадали в одну клетку,
+    # отчего покрытие печаталось как 178 клеток из 148 достижимых.
+    export ALPHA_BEHAVIOR_KNOTS="${ALPHA_BEHAVIOR_KNOTS:-$PWD/src/foundation/behavior_knots_hourly.json}"
+    # Экономический гейт стадии 2 (см. factor_research.pool.factor_gate_report). На
+    # часовой панели окно допуска это 29 461 бар, |t_NW| доходит до 23 при среднем RankIC
+    # 0.003, и статистическая конъюнкция допускает факторы, у которых после комиссии не
+    # остаётся ничего: exp_30 допустил 236 таких, композит дал -44.65% на окне допуска.
+    export ALPHA_ECON_GATE="${ALPHA_ECON_GATE:-1}"
+    # Потолок длины окна: год часовой сетки. Фактор с окном длиннее года на десятилетнем
+    # спане обучения оставляет считанные независимые наблюдения, а по всем признакам
+    # устойчивости выглядит образцовым.
+    export ALPHA_MAX_WINDOW_BARS="${ALPHA_MAX_WINDOW_BARS:-2458}"
+    # Разрез по рыночным режимам: на первом прогоне контура это ДИАГНОСТИКА (0), не гейт.
+    # Порог допуска по режимам объявляется до прогона и меняет состав библиотеки, поэтому
+    # включать его вслепую, не увидев ни одного разреза, значило бы гадать: сначала числа
+    # по режимам в stage2_report, потом решение о пороге.
+    export ALPHA_REGIME_GATE="${ALPHA_REGIME_GATE:-0}"
     # среднее число часовых баров основной сессии в год на FIT-спане 2014-2022
     # (печатает scripts/build_panel_hourly.py)
     export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-2458}"
@@ -302,9 +382,20 @@ case "$CONTOUR" in
     export ALPHA_B2_NDROP="${ALPHA_B2_NDROP:-2}"
     # часовая панель в pickle ~219 МБ, дефолтный потолок вывода стадии 64 МБ её режет
     export GIGAEVO_MAX_OUTPUT_SIZE="${GIGAEVO_MAX_OUTPUT_SIZE:-536870912}"
-    DAG_TIMEOUT=2400
+    # 7200 с. Замер прогона 2026-09-04 (448 семян часового пула, 32 графа): тяжёлая
+    # стадия идёт p50=107 с, p90=140 с, max=211 с — равномерно, без выбросов. Кандидат
+    # проходит три такие стадии (фактор, префиксный повтор, валидатор), и при 32 графах на
+    # пул из 32 воркеров они встают в очередь друг за другом, из-за чего граф не
+    # укладывался в 2400 с: 193 программы из 448 вылетели по таймауту, а таймаутнутая
+    # помечается DISCARDED без повтора, то есть работа выбрасывается.
+    # ПОЧЕМУ ДОРОЖЕ ПРЕЖНЕГО ЗАМЕРА: 46 с измерялись на семенах с ДНЕВНЫМИ окнами; после
+    # растяжки окон x10 (пул alpha_448_hourly) скользящие операции стали вдвое-втрое
+    # тяжелее. Растяжка при этом себя оправдывает — валидность семян 75% против 50%,
+    # лучший фитнес 3.03 против 1.03 у exp_30, — но её цену надо было пересчитать.
+    DAG_TIMEOUT=7200
     PANEL_DIR="$ALPHA_PANEL_DIR"
     [ -f "$PANEL_DIR/train.parquet" ] || die "контур intraday_hour: нет $PANEL_DIR/train.parquet (соберите: $PYBIN scripts/build_panel_hourly.py)"
+    [ -f "$ALPHA_BEHAVIOR_KNOTS" ] || die "контур intraday_hour: нет узлов ниш $ALPHA_BEHAVIOR_KNOTS (соберите: PYTHONPATH=src $PYBIN scripts/build_behavior_knots.py --pool $SEEDS --jobs 28)"
     ;;
   *) die "--contour '$CONTOUR': допустимы daily и intraday_hour" ;;
 esac
@@ -337,7 +428,10 @@ esac
 # Полный набор ключей прогона после диалога и подстановки значений по умолчанию. Именно
 # он уходит во вложенный запуск внутри tmux, поэтому там ничего спрашивать не нужно, а в
 # логе запуска остаётся строка, которую можно повторить руками.
-FINAL_ARGS=(--name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CANDIDATES"
+case "$LOG_LEVEL" in DEBUG|INFO|WARNING|ERROR) : ;; *) die "--log-level: DEBUG, INFO, WARNING или ERROR" ;; esac
+case "$METRICS_INTERVAL" in ''|*[!0-9]*|0) die "--metrics-interval: положительное целое" ;; esac
+export ALPHA_LOG_LEVEL="$LOG_LEVEL" ALPHA_METRICS_INTERVAL="$METRICS_INTERVAL"
+FINAL_ARGS=(--log-level "$LOG_LEVEL" --metrics-interval "$METRICS_INTERVAL" --name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CANDIDATES"
             --parallel "$PARALLEL" --fitness "$FIT" --seeds "$SEEDS" --dags "$DAGS"
             --fitness-book "$FITBOOK" --contour "$CONTOUR")
 # --redis-port дописывается ниже, после выбора и брони порта: внутренний вызов обязан взять
@@ -359,6 +453,10 @@ CONTRACT="$B/src/alpha_factors_run/$NAME"
 RUNTIME="$B/.redis_runtime_$NAME"
 RUN_LOG="experiments/logs/${NAME}_run.log"
 EXP_DIR="experiments/exp_$EXP_ID"
+if [ "${ALPHA_LOCAL_CONTEXT:-0}" = 1 ]; then
+  export ALPHA_LLM_COST_LEDGER="$B/reports/parallel/${NAME}_llm_usage.jsonl"
+  export ALPHA_LLM_COST_SUMMARY="$B/reports/parallel/${NAME}_cost.json"
+fi
 
 preflight(){
   [ -f .env ] || die ".env нет (OPENAI_API_KEY для OpenRouter)"
@@ -369,14 +467,27 @@ preflight(){
   # validate.py осталась прежней, и прогон ушёл бы с одним штрафом за оборот, тогда как
   # протокол описывал бы другой. Проверка стоит до первой мутации, а не в тестах, потому
   # что калибровка идёт своим темпом и файл меняется между прогоном тестов и запуском.
-  PYTHONPATH=src "$PYBIN" - <<'PY' || die "константы П-16 разошлись с протоколом"
-import json, sys
+  PYTHONPATH=src ALPHA_CONTOUR="$CONTOUR" "$PYBIN" - <<'PY' || die "константы П-16 разошлись с протоколом"
+import json, os, sys
 from pathlib import Path
 import alpha_factors.validate as v
 p = Path("docs/protocol/p16_calibration.json")
 if not p.exists():
     print(f"FATAL: {p} нет: калибровка П-16 не записана", file=sys.stderr); sys.exit(1)
-reg = json.loads(p.read_text()).get("registered") or {}
+doc = json.loads(p.read_text())
+# Регистрация ведётся ПО КОНТУРАМ (2026-09-03): величина, откалиброванная на дневных
+# барах, обязана быть отдельно подтверждена на часовых, даже когда совпадает с дневной.
+# Отсутствие блока контура это провал проверки, а не повод взять дневное значение.
+contour = os.environ.get("ALPHA_CONTOUR", "daily")
+by_contour = doc.get("registered_by_contour") or {}
+if by_contour:
+    if contour not in by_contour:
+        print(f"FATAL: контур {contour!r} не зарегистрирован в {p} "
+              f"(есть: {sorted(by_contour)})", file=sys.stderr)
+        sys.exit(1)
+    reg = by_contour[contour]
+else:
+    reg = doc.get("registered") or {}
 pairs = [("ALPHA_TURNOVER_PENALTY", v.TURNOVER_PENALTY), ("ALPHA_MARTIN_LAMBDA_D", v.MARTIN_LAMBDA_D)]
 bad = []
 for k, got in pairs:
@@ -399,7 +510,11 @@ PY
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
-  echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена" 
+  if [ "${ALPHA_ROBUST_PROTOCOL:-0}" = 1 ]; then
+    echo "[dry-run] robust: 24 frozen evolution quarters, 8 admission quarters, one frozen 2023-2024 test"
+  else
+    echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена"
+  fi
   [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
   [ -f .env ] || echo "[dry-run] ВНИМАНИЕ: .env нет (OPENAI_API_KEY)"
   [ -x "$RS" ] || echo "[dry-run] ВНИМАНИЕ: redis-server нет: $RS"
@@ -516,7 +631,7 @@ RUN_ENV=(
   "ALPHA_FITNESS_BOOK=$FITBOOK"
   "ALPHA_LLM_MODEL=$MODEL"
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-  PYTHONPATH=src
+  PYTHONPATH=src:src/gigaevo_core
 )
 # Контур intraday_hour: переменные уже экспортированы выше, но эволюция получает их и
 # явно, чтобы строка запуска в dry-run/логе была самодостаточной.
@@ -529,6 +644,12 @@ if [ "$CONTOUR" = intraday_hour ]; then
     "ALPHA_B2_TOPK=$ALPHA_B2_TOPK"
     "ALPHA_B2_NDROP=$ALPHA_B2_NDROP"
     "GIGAEVO_MAX_OUTPUT_SIZE=$GIGAEVO_MAX_OUTPUT_SIZE"
+    "ALPHA_EVAL_HORIZON_BARS=$ALPHA_EVAL_HORIZON_BARS"
+    "ALPHA_TK_REBALANCE=$ALPHA_TK_REBALANCE"
+    "ALPHA_BEHAVIOR_KNOTS=$ALPHA_BEHAVIOR_KNOTS"
+    "ALPHA_ECON_GATE=$ALPHA_ECON_GATE"
+    "ALPHA_MAX_WINDOW_BARS=$ALPHA_MAX_WINDOW_BARS"
+    "ALPHA_REGIME_GATE=$ALPHA_REGIME_GATE"
   )
 fi
 RUN_ARGV=(
@@ -540,7 +661,23 @@ RUN_ARGV=(
   "experiment_name=alpha_factors_$NAME"
   "max_concurrent_dags=$DAGS" "engine_config.max_in_flight=$PARALLEL"
   "max_mutations_per_generation=$CANDIDATES"
+  "logging.level=$LOG_LEVEL"
+  "++engine_config.metrics_collection_interval=$METRICS_INTERVAL"
+  "++runner_config.metrics_collection_interval=$METRICS_INTERVAL"
+  "++redis_storage.config.metrics_interval=$METRICS_INTERVAL"
 )
+if [ "${ALPHA_ROBUST_PROTOCOL:-0}" = 1 ] && [ "${ALPHA_OBSERVE_EPOCHS:-0}" = 1 ]; then
+  RUN_ARGV+=("evolution_engine._target_=alpha_pipeline.observed_engine.ObservedEvolutionEngine")
+  export ALPHA_CHECKPOINT_DIR="$B/$EXP_DIR/checkpoints"
+fi
+if [ "${ALPHA_LOCAL_CONTEXT:-0}" = 1 ]; then
+  RUN_ARGV+=("pipeline_builder._target_=alpha_pipeline.parallel_builder.ParallelContextPipelineBuilder"
+             "++runner_config.prefetch_factor=1"
+             "llm.models.0._target_=alpha_pipeline.llm_cost.AccountedChatOpenAI"
+             "+llm.models.0.extra_body.reasoning.effort=low"
+             "+llm.models.0.extra_body.provider.max_price.prompt=0.5"
+             "+llm.models.0.extra_body.provider.max_price.completion=3.0")
+fi
 # Набор порогов допуска здесь НЕ передаётся намеренно (П-8): он зафиксирован по умолчанию
 # в scripts/postrun_alpha.sh (ensemble) и обязан быть одним и тем же во всех сравниваемых
 # прогонах. Другой набор берётся только ручным вызовом постобработки с ключом --gates, и
@@ -574,6 +711,12 @@ if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   fi
   LAUNCH_LOG="experiments/logs/${NAME}_launch.log"
   INNER="cd $(printf '%q' "$B") && ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
+  if [ "${ALPHA_OBSERVE_EPOCHS:-0}" = 1 ]; then
+    INNER="cd $(printf '%q' "$B") && source scripts/robust_proxy_env.sh && ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
+  fi
+  if [ "${ALPHA_LOCAL_CONTEXT:-0}" = 1 ]; then
+    INNER="cd $(printf '%q' "$B") && source scripts/parallel_env.sh && ALPHA_RUN_IN_TMUX=1 taskset -c $(printf '%q' "${ALPHA_CPU_LIST:?Set ALPHA_CPU_LIST via scripts/run_parallel.sh}") bash scripts/run_alpha.sh"
+  fi
   INNER="$INNER $(printf '%q ' "${FINAL_ARGS[@]}")2>&1 | tee $(printf '%q' "$LAUNCH_LOG")"
   if [ -z "$TMUX_BIN" ]; then
     die "tmux не найден ни в PATH, ни в $HOME/miniforge3/bin/tmux. Поставьте tmux и запустите: tmux new-session -d -s alpha_$NAME '$INNER'"
@@ -639,6 +782,17 @@ meta = {
     "seed_pool": "$SEEDS",
     "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
     "max_in_flight": $PARALLEL, "max_concurrent_dags": $DAGS,
+    "log_level": "$LOG_LEVEL", "metrics_interval_seconds": $METRICS_INTERVAL,
+    "local_worker_context": os.environ.get("ALPHA_LOCAL_CONTEXT") == "1",
+    "executor_workers": int(os.environ.get("ALPHA_EXECUTOR_WORKERS", "32")),
+    "cpu_affinity": sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,
+    "factor_timeout_seconds": int(os.environ.get("ALPHA_FACTOR_TIMEOUT_SECONDS", "2400")),
+    "factor_memory_mb": int(os.environ.get("ALPHA_FACTOR_MEMORY_MB", "32768")),
+    "cost_ledger": os.environ.get("ALPHA_LLM_COST_LEDGER"),
+    "cost_summary": os.environ.get("ALPHA_LLM_COST_SUMMARY"),
+    "reasoning_effort": "low" if os.environ.get("ALPHA_LOCAL_CONTEXT") == "1" else None,
+    "performance_draft": os.environ.get("ALPHA_DRAFT_ONLY") == "1",
+    "checkpoint_every_epochs": 5 if os.environ.get("ALPHA_OBSERVE_EPOCHS")=="1" else None,
     "redis_port": $PORT, "redis_runtime": "$RUNTIME", "contract_dir": "$CONTRACT",
     "algorithm": "factor_3d_roles_wide", "pipeline": "with_context_prefix",
     "market_provider": "imoex", "target_mode": "market", "book": "long",
@@ -656,6 +810,16 @@ meta = {
     # вселенной, на которой считался архив.
     "constants": {"ALPHA_TURNOVER_PENALTY": v.TURNOVER_PENALTY,
                   "ALPHA_MARTIN_LAMBDA_D": v.MARTIN_LAMBDA_D,
+                  # Горизонт удержания, каденция книги, узлы ниш и экономический гейт:
+                  # они меняют И приспособленность, И допуск, поэтому прогон обязан
+                  # записать их в паспорт наравне с константами П-16.
+                  "ALPHA_EVAL_HORIZON_BARS": os.environ.get("ALPHA_EVAL_HORIZON_BARS", "1"),
+                  "ALPHA_TK_REBALANCE": os.environ.get("ALPHA_TK_REBALANCE", "1"),
+                  "ALPHA_BEHAVIOR_KNOTS": os.environ.get("ALPHA_BEHAVIOR_KNOTS", ""),
+                  "ALPHA_ECON_GATE": os.environ.get("ALPHA_ECON_GATE", ""),
+                  "ALPHA_MAX_WINDOW_BARS": os.environ.get("ALPHA_MAX_WINDOW_BARS", ""),
+                  "ALPHA_REGIME_GATE": os.environ.get("ALPHA_REGIME_GATE", ""),
+                  "ALPHA_ANNUAL_BARS": os.environ.get("ALPHA_ANNUAL_BARS", "252"),
                   "ALPHA_BOOK_CAPITAL": u.BOOK_CAPITAL_RUB,
                   "ALPHA_ADV_PARTICIPATION": u.PARTICIPATION,
                   "ALPHA_MAX_WEIGHT": u.MAX_WEIGHT,
@@ -672,6 +836,9 @@ meta = {
                   "ALPHA_B2_NDROP": int(os.environ.get("ALPHA_B2_NDROP", "1")),
                   "eval_protocol": v.EVAL_PROTOCOL.fingerprint()},
 }
+if os.environ.get("ALPHA_ROBUST_PROTOCOL") == "1":
+    from foundation.development_protocol import load_manifest
+    meta["robust_protocol"] = load_manifest()
 p = pathlib.Path(sys.argv[1])
 if p.exists():           # продолжение прогона дописывает историю, а не затирает её
     old = json.loads(p.read_text())
@@ -733,10 +900,22 @@ if [ "$RESUME" != 1 ] && [ -s "$RUN_LOG" ]; then
   mv "$RUN_LOG" "$ARCHIVED" && log "прошлый лог отодвинут: $ARCHIVED"
 fi
 log "эволюция: лог $RUN_LOG"
+if [ -n "${ALPHA_LLM_COST_LEDGER:-}" ]; then
+  mkdir -p "$EXP_DIR/monitor"
+  setsid env "${RUN_ENV[@]}" "$PYBIN" scripts/watch_llm_cost.py --checkpoint-dir "$ALPHA_CHECKPOINT_DIR" \
+    >> "$EXP_DIR/monitor/cost_watch.log" 2>&1 < /dev/null &
+fi
 env "${RUN_ENV[@]}" "${RUN_ARGV[@]}" >> "$RUN_LOG" 2>&1 &
 PID=$!
 echo "$PID" > "experiments/logs/${NAME}_run.pid"
 log "PID $PID (redis :$PORT), жду завершения"
+OBSERVER=""
+if [ "${ALPHA_OBSERVE_EPOCHS:-0}" = 1 ]; then
+  setsid env "${RUN_ENV[@]}" "$PYBIN" scripts/observe_robust.py --exp "$EXP_ID" --watch \
+    >> "$EXP_DIR/observer.log" 2>&1 &
+  OBSERVER=$!
+  echo "$OBSERVER" > "$EXP_DIR/observer.pid"
+fi
 
 # Папка эксперимента обновляется ПО ХОДУ прогона: раз в REFRESH_SEC живой архив redis
 # выкладывается в experiments/exp_N/all_elites вместе с SUMMARY.md, где видно число
@@ -791,6 +970,24 @@ size = f"{rdb.stat().st_size / 2**20:.0f} МБ" if rdb else "файл не на�
 print(f"  ключей {r.dbsize()}, файл {rdb} ({size})")
 PY
 
+if [ "${ALPHA_DRAFT_ONLY:-0}" = 1 ]; then
+  "$PYBIN" - "$EXP_DIR" "$EPOCHS" "$RUN_RC" <<'PY'
+import json,sys
+from pathlib import Path
+exp=Path(sys.argv[1]); expected=int(sys.argv[2]); rc=int(sys.argv[3])
+finished=json.loads((exp/"checkpoints/engine_finished.json").read_text())
+ok=rc==0 and finished["generations"]==expected and not finished.get("error") and not finished.get("export_errors")
+(exp/"performance_draft_finished.json").write_text(json.dumps({"complete":ok,"planned_epochs":expected,"final_test_opened":False,"engine":finished},indent=2))
+sys.exit(0 if ok else 1)
+PY
+  exit "$?"
+fi
+if [ "${ALPHA_OBSERVE_EPOCHS:-0}" = 1 ]; then
+  if [ "$RUN_RC" != 0 ] || [ ! -f "$EXP_DIR/checkpoints/epoch_030.json" ]; then
+    log "30 эпох не завершены: отчётный тест не открываю; архив сохранён"
+    exit 1
+  fi
+fi
 log "постобработка: ${POSTRUN_ARGV[*]}"
 "${POSTRUN_ARGV[@]}"; POST_RC=$?
 

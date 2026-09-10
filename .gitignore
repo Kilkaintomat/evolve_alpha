@@ -171,3 +171,14 @@ data/panel_backup_*/
 experiments/holdout26_combiners/wides/
 # фигуры, которые скрипт по ошибке клал в корень репозитория
 /fig_*.png
+
+# Isolated runtime and generated audit artifacts
+.cache/
+.tmp/
+.runtime/
+/reports/
+launch_instructions.pdf
+
+# New experiment outputs are reproducible artifacts, not source edits.
+/experiments/
+/src/alpha_factors_run/exp32/

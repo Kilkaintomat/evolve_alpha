@@ -155,7 +155,8 @@ def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors",
     # попадал под очистку и удалялся первым же шагом постобработки: у exp_90 и exp_106
     # паспорта на диске не осталось, хотя лончер их писал. Без него прогон нельзя привязать
     # к состоянию кода и данных, то есть серия сравниваемых прогонов теряет смысл.
-    _KEEP = ("champion", "REPORT.md", "run_meta.json")
+    _KEEP = ("champion", "REPORT.md", "run_meta.json", "robust",
+             "checkpoints", "monitor", "launch_verified.json")
     for child in list(out.iterdir()):
         if (child.name in _KEEP or child.suffix in (".log", ".pid")
                 or child.name.startswith(("stage2_", ".nfs"))):

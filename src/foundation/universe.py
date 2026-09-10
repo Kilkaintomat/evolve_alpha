@@ -103,7 +103,8 @@ def liquid_mask(panel: pd.DataFrame, *,
                 min_history_bars: int = MIN_HISTORY_BARS,
                 min_traded_frac: float = MIN_TRADED_FRAC,
                 max_names: int | None = None,
-                mode: str | None = None) -> pd.DataFrame:
+                mode: str | None = None,
+                prepared_adv: pd.DataFrame | None = None) -> pd.DataFrame:
     """Булева маска (begin x secid): имя входит во вселенную оценивания на баре t.
 
     Режим ``listed`` (ALPHA_UNIVERSE=listed) возвращает прежнее членство по наличию
@@ -115,7 +116,7 @@ def liquid_mask(panel: pd.DataFrame, *,
     if mode == "listed" or not has_turnover(panel):
         return listed
 
-    adv = adv_rub(panel, window=window)
+    adv = adv_rub(panel, window=window) if prepared_adv is None else prepared_adv
     liquid = adv >= min_adv_rub
 
     # История: сколько баров с доходностью было у имени ДО текущего включительно.

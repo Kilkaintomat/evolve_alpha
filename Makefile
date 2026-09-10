@@ -5,7 +5,7 @@
 # который сам создаёт сессию tmux, поэтому make их не блокирует.
 
 PY := .venv/bin/python
-PYTEST := PYTHONPATH=src $(PY) -m pytest
+PYTEST := TMPDIR=$(CURDIR)/.tmp PYTHONPATH=src:src/gigaevo_core $(PY) -m pytest
 
 .DEFAULT_GOAL := help
 .PHONY: help env test test-fast test-file lint smoke run stop panel audit-fitness clean
@@ -29,17 +29,20 @@ env: ## проверить окружение: интерпретатор, за�
 	@ls data/panel/*.parquet >/dev/null 2>&1 && echo "панель на месте" || echo "панели нет, см. make panel"
 
 test: ## весь набор тестов
+	@mkdir -p .tmp
 	$(PYTEST) tests/ -q
 
 test-fast: ## тесты до первого падения, начиная с упавших в прошлый раз
+	@mkdir -p .tmp
 	$(PYTEST) tests/ -q -x --last-failed --last-failed-no-failures all
 
 test-file: ## один файл: make test-file FILE=tests/test_tz_sim.py
+	@mkdir -p .tmp
 	$(PYTEST) $(FILE) -q
 
 lint: ## синтаксис python-модулей и shell-скриптов
 	$(PY) -m compileall -q src/alpha_factors src/foundation src/factor_research \
-		src/factor_portfolio scripts
+		src/factor_portfolio src/alpha_pipeline scripts
 	@for f in scripts/*.sh; do bash -n "$$f" || exit 1; done
 	@echo "синтаксис в порядке"
 

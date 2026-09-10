@@ -151,7 +151,7 @@ def fig_factor(sid: str, sims: dict[str, dict], out_png: Path | str, *,
             ax_eq.set_axis_off()
             ax_dd.set_axis_off()
             continue
-        eq = sim["equity"] / sim["equity"].iloc[0]
+        eq = sim["equity"]  # Already based on initial capital 1, before entry fees.
         dd = (eq / eq.cummax() - 1.0) * 100.0
         ax_eq.plot(eq.index, eq.values, lw=1.4, color=tk.COLORS[col])
         ax_eq.set_title(SPAN_TITLES[span_key], fontsize=11)
@@ -292,7 +292,7 @@ def main() -> None:
             sim = run_span(f["code"], panels[span_key], SPANS[span_key],
                            k=a.k, n_drop=a.n_drop, fee=fee)
             sims[span_key] = sim
-            equity[span_key][sid] = sim["equity"] / sim["equity"].iloc[0]
+            equity[span_key][sid] = sim["equity"]
             factor_rows.setdefault(sid, {})[span_key] = metrics_row(sim)
         fig_factor(sid, sims, out_dir / f"backtest_{sid}.png",
                    research_only=research_only)

@@ -61,7 +61,8 @@ class TestRunSpan:
 
     def test_net_pnl_matches_equity(self):
         sim = ptb.run_span(FACTOR_CODE, _panel(), SPAN, k=5, n_drop=1, fee=3e-4)
-        eq = sim["equity"] / sim["equity"].iloc[0]
+        eq = sim["equity"]
+        assert eq.iloc[0] < 1.0  # Entry commission must remain in the plotted return.
         assert sim["net_pnl"] == pytest.approx(eq.iloc[-1] - 1.0, rel=1e-9)
 
 

@@ -107,6 +107,23 @@ case "$CONTOUR" in
     export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-2458}"
     export ALPHA_B2_TOPK="${ALPHA_B2_TOPK:-3}"
     export ALPHA_B2_NDROP="${ALPHA_B2_NDROP:-2}"
+    # Горизонт, каденция, узлы ниш и экономический гейт (2026-09-03) обязаны совпадать с
+    # теми, на которых считалась эволюция: стадия 2 строит ту же цель предсказания
+    # (forward_return) и ту же книгу, и разойдись они — отбор шёл бы по величине, которой
+    # архив не оптимизировал.
+    export ALPHA_EVAL_HORIZON_BARS="${ALPHA_EVAL_HORIZON_BARS:-10}"
+    export ALPHA_TK_REBALANCE="${ALPHA_TK_REBALANCE:-10}"
+    export ALPHA_BEHAVIOR_KNOTS="${ALPHA_BEHAVIOR_KNOTS:-$PWD/src/foundation/behavior_knots_hourly.json}"
+    export ALPHA_ECON_GATE="${ALPHA_ECON_GATE:-1}"
+    # Потолок длины окна: год часовой сетки. Фактор с окном длиннее года на десятилетнем
+    # спане обучения оставляет считанные независимые наблюдения, а по всем признакам
+    # устойчивости выглядит образцовым.
+    export ALPHA_MAX_WINDOW_BARS="${ALPHA_MAX_WINDOW_BARS:-2458}"
+    # Разрез по рыночным режимам: на первом прогоне контура это ДИАГНОСТИКА (0), не гейт.
+    # Порог допуска по режимам объявляется до прогона и меняет состав библиотеки, поэтому
+    # включать его вслепую, не увидев ни одного разреза, значило бы гадать: сначала числа
+    # по режимам в stage2_report, потом решение о пороге.
+    export ALPHA_REGIME_GATE="${ALPHA_REGIME_GATE:-0}"
     ;;
   *) echo "--contour: допустимы daily и intraday_hour, получено '$CONTOUR'" >&2; exit 2 ;;
 esac
@@ -161,6 +178,9 @@ run(){ # запустить стадию (или напечатать её по�
 logt(){ if [ "$DRY" = 1 ]; then log "$@"; else log "$@" | tee -a "$LOG"; fi; }
 
 postrun_one(){
+  if [ "${ALPHA_ROBUST_PROTOCOL:-0}" = 1 ] && [ -f "experiments/exp_${EXP}/robust/result.json" ] && [ -f "experiments/exp_${EXP}/robust/report.html" ]; then
+    log "exp_$EXP: frozen robust test already complete"; return 0
+  fi
   # Идемпотентность: полная постобработка заканчивается графиками роста и графиками эволюции.
   # Если оба на месте, эксперимент уже обработан: перезапуск не переделывает stage2/stage3
   # и не бьётся о однократный замок холдаута. Маркер зависит от режима: без --open-holdout
@@ -201,6 +221,11 @@ postrun_one(){
       --out "experiments/exp_${EXP}/plots" \
     && log "exp_$EXP: метрики эпох -> experiments/exp_${EXP}/plots" \
     || log "exp_$EXP: plot_epoch_metrics WARN (продолжаю)"
+
+  if [ "${ALPHA_ROBUST_PROTOCOL:-0}" = 1 ]; then
+    run env "${COMMON_ENV[@]}" "$PY" scripts/robust_postrun.py --exp "$EXP" || return 1
+    logt "exp_$EXP: ROBUST_POSTRUN_DONE"; return 0
+  fi
 
   # П-8: набор порогов выбран ДО прогонов и одинаков для всех вариантов приспособленности.
   # Взят ensemble (t>=2.0, DSR>=0.1, FDR q=0.25): research_relaxed (t>=2.0, DSR>=0.5) на

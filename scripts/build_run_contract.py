@@ -57,6 +57,106 @@ POOL_OPS = ("COVARIANCE", "SIGNEDPOWER", "PRODUCT", "SLOPE_T", "RSQUARE_T", "RES
             "QUANTILE", "GREATER", "LESS", "IMAX", "IMIN", "SMA_CN", "WMA_CN", "COUNT",
             "SUMIF", "HIGHDAY", "LOWDAY", "REGRESI")
 
+HELPERS_BLOCK_START = "Available via `from helper import *`:\n"
+
+# Группы операторов для текста. Имена берутся из настоящих сигнатур (см. _helpers_block),
+# здесь задан только ПОРЯДОК подачи: как оператор классифицируется, из кода не выводится.
+HELPER_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("cross-sectional (per bar)", ("RANK", "ZSCORE", "SCALE")),
+    ("time series (trailing)", ("TS_MEAN", "TS_STD", "TS_SKEW", "TS_MAX", "TS_MIN", "TS_SUM",
+                                "TS_RANK", "TS_ARGMAX", "TS_ARGMIN", "EMA", "DELTA", "SHIFT",
+                                "DECAYLINEAR", "REGBETA", "CORR", "TS_CORR")),
+    ("elementwise", ("SIGN", "LOG", "ABS")),
+)
+HELPER_ALIASES = {"abs": "ABS"}
+
+
+def _helper_exports(path: Path) -> list[str]:
+    """Read the literal public API without importing candidate dependencies."""
+    exports: list[str] = []
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
+            exports = ast.literal_eval(node.value)
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name) \
+                and node.target.id == "__all__" and isinstance(node.op, ast.Add):
+            exports = exports + ast.literal_eval(node.value)
+    if not exports or not all(isinstance(n, str) for n in exports):
+        raise SystemExit("helper.py: __all__ must be a nonempty literal list of names")
+    if len(exports) != len(set(exports)):
+        raise SystemExit("helper.py: duplicate names in __all__")
+    return exports
+
+
+def _signatures(path: Path) -> dict[str, str]:
+    """{'RESI_T': 'RESI_T(x, d)'} по определениям верхнего уровня модуля."""
+    out: dict[str, str] = {}
+    for m in re.finditer(r"(?m)^def ([A-Z][A-Z_0-9]*)\(([^)]*)\)", path.read_text()):
+        name, args = m.group(1), m.group(2)
+        # аннотации типов в тексте контракта лишние: важны имена и ЧИСЛО аргументов
+        clean = ", ".join(a.split(":")[0].split("=")[0].strip()
+                          for a in args.split(",") if a.strip())
+        out[name] = f"{name}({clean})"
+    return out
+
+
+def _helpers_block(src: Path) -> str:
+    """Секция HELPERS с ТОЧНЫМИ сигнатурами, собранная из helper.py и ops.py.
+
+    Прогон exp31 2026-09-03 дал 45% падений стадий на браке от модели, и почти половина
+    приходилась ровно на эти две вещи: RESI_T вызывался тремя аргументами вместо двух
+    (28 раз), а REGBETA / ZSCORE / EMA импортировались из seed_pools.ops, где их нет
+    (17 раз) — helper определяет их сам, а пуловые операторы РЕЭКСПОРТИРУЕТ, поэтому
+    второй импорт не нужен вовсе. Ни сигнатур, ни правила импорта в контракте не было.
+
+    Сигнатуры берутся из кода; перечень сверяется с __all__. Новый экспорт без
+    документации останавливает сборку, чтобы список оставался исчерпывающим.
+    """
+    helper_sigs = _signatures(src / "helper.py")
+    ops_sigs = _signatures(OPS)
+    missing = [n for _, names in HELPER_GROUPS for n in names if n not in helper_sigs]
+    if missing:
+        raise SystemExit(f"helper.py: в HELPER_GROUPS есть имена без определения: {missing}")
+    missing_ops = [n for n in POOL_OPS if n not in ops_sigs]
+    if missing_ops:
+        raise SystemExit(f"seed_pools/ops.py: нет определений {missing_ops}")
+    documented = {n for _, names in HELPER_GROUPS for n in names} | set(POOL_OPS) \
+        | set(HELPER_ALIASES)
+    exported = set(_helper_exports(src / "helper.py"))
+    if documented != exported:
+        raise SystemExit("helper.py: exhaustive operator list differs from __all__: "
+                         f"undocumented={sorted(exported - documented)}, "
+                         f"not_exported={sorted(documented - exported)}")
+
+    lines = ["IMPORT RULE: take EVERY operator from `helper`, and only from there\n",
+             "(`from helper import *`). helper also\n",
+             "RE-EXPORTS the pool operators, so `from seed_pools.ops import ...` is never needed and\n",
+             "FAILS for every name helper defines itself (REGBETA, ZSCORE, EMA, TS_*, RANK...).\n",
+             "EXHAUSTIVE OPERATOR LIST: the names below are the complete public helper API.\n",
+             "Do not invent operator names, alternate spellings, imports, or argument counts.\n",
+             "If an operator is absent, express it with the listed operators and permitted\n",
+             "Python/NumPy/pandas operations; do not assume another helper exists.\n",
+             "Signatures are exact: a wrong argument COUNT is a hard failure, not a warning.\n",
+             "PANDAS ALIGNMENT: factor rows are timestamps and columns are secids.\n",
+             "A timestamp-indexed Series must be combined with a factor DataFrame using\n",
+             "`.mul(series, axis=0)`, `.sub(series, axis=0)`, or the matching explicit-axis method.\n",
+             "Plain DataFrame * Series aligns the Series to COLUMNS and may create thousands\n",
+             "of timestamp columns. reindex_like(DataFrame) does not broadcast a Series to rows.\n",
+             "Preserve the close-price matrix index and secid columns throughout the factor.\n"]
+    for title, names in HELPER_GROUPS:
+        lines.append(f"  {title}:\n")
+        for n in names:
+            lines.append(f"      {helper_sigs[n]}\n")
+    lines.append("  pool operators (same import, re-exported by helper):\n")
+    for n in POOL_OPS:
+        lines.append(f"      {ops_sigs[n]}\n")
+    lines.append("  explicit aliases (same import):\n")
+    for alias, target in HELPER_ALIASES.items():
+        lines.append(f"      {alias}{helper_sigs[target][len(target):]} = {target}; "
+                     "absolute value, preserving labels and missing values\n")
+    return "".join(lines)
+
+
 HELPERS_LINE_OLD = "  elementwise:               SIGN, LOG\n"
 HELPERS_LINE_NEW = ("  elementwise:               SIGN, LOG\n"
                     "  pool ops (same import):    COVARIANCE, SIGNEDPOWER, PRODUCT, SLOPE_T (rolling OLS slope), RSQUARE_T,\n"
@@ -101,7 +201,81 @@ def _rubles(x: float) -> str:
 # --- Общая часть текста: книга, вселенная, исполнение -------------------------------
 # Один и тот же абзац у всех пяти вариантов: между ними различается ровно одна величина,
 # та, что стоит в `fitness`, и текст обязан это отражать (ограничение 7 отчёта).
-def _book_text(src: Path = DEFAULT_SRC) -> str:
+# --- параметры контура для ТЕКСТА контракта (2026-09-03) -------------------------------
+#
+# Всё, что ниже, было зашито дневными числами, и на часовом прогоне exp_30 контракт
+# противоречил и себе, и коду: заголовок объявлял DAILY BARS, врезка контура ниже —
+# HOURLY; текст обещал x sqrt(252), тогда как код после правки аннуализации считает
+# sqrt(2458); в metrics.yaml строка про фитнес говорила «MINUS 0.005 x annual turnover»,
+# а строка про сам оборот — «0.0025 x this is SUBTRACTED», расходясь вдвое с кодом.
+# Модель-мутатор читает ровно этот текст и ничего кроме него, поэтому числа здесь
+# берутся из констант кода, а не переписываются руками.
+_CONTOUR_BARS = {"daily": 252.0, "intraday_hour": 2458.0}
+_CONTOUR_HORIZON = {"daily": 1, "intraday_hour": 10}
+
+
+def _contour_params(contour: str) -> dict:
+    """Числа контура для текста: год в барах, горизонт удержания, каденция книги.
+
+    Переменные окружения перекрывают дефолт контура, потому что их выставляет лончер и
+    именно их прочитает код кандидата; текст обязан описывать ТО ЖЕ, что посчитается.
+    """
+    annual = float(os.environ.get("ALPHA_ANNUAL_BARS", _CONTOUR_BARS[contour]))
+    horizon = int(os.environ.get("ALPHA_EVAL_HORIZON_BARS", _CONTOUR_HORIZON[contour]))
+    rebalance = int(os.environ.get("ALPHA_TK_REBALANCE", _CONTOUR_HORIZON[contour]))
+    bars_per_day = 10 if contour == "intraday_hour" else 1
+    return {"annual": annual, "horizon": horizon, "rebalance": rebalance,
+            "bars_per_day": bars_per_day, "bar": "hour" if bars_per_day > 1 else "day",
+            "contour": contour}
+
+
+def _churn_sentence(p: dict) -> str:
+    """Порядок величины штрафа. Дневные числа замерены на дневном контуре (П-16) и на
+    часовом не проверялись, поэтому туда идёт качественная формулировка, а не чужие цифры."""
+    if p["bars_per_day"] == 1:
+        return ("a ranking that reshuffles daily burns ~0.15-0.3, a slow one\n"
+                "(rank autocorrelation >= 0.9) loses ~0.025.")
+    return ("a ranking that reshuffles at\nevery rebalance burns the most, a slow one "
+            "(rank autocorrelation >= 0.9) the least.")
+
+
+def _exec_sentence(p: dict) -> str:
+    """Тайминг исполнения словами контура: на часовом он по ОТКРЫТИЮ следующего бара."""
+    if p["contour"] == "intraday_hour":
+        return ("Execution: the weight decided at the close of hour h is filled at the OPEN of hour\n"
+                "h+1 and first earns the open(h+1)->open(h+2) move, so a signal that is gone within one\n"
+                "hour earns nothing.")
+    return ("Execution is T+1: the weight decided on\n"
+            "bar t fills at the t+1 close and first earns the t+1->t+2 return, so a signal that dies within\n"
+            "a day earns nothing.")
+
+
+def _holding_sentence(p: dict) -> str:
+    """Горизонт удержания. Пока он равен единице, говорить о нём отдельно нечего."""
+    if p["horizon"] <= 1 and p["rebalance"] <= 1:
+        return ""
+    return (f"HOLDING HORIZON: the book is rebalanced once every {p['rebalance']} bars "
+            f"({p['rebalance'] / p['bars_per_day']:.0f} trading day{'' if p['rebalance'] == p['bars_per_day'] else 's'}) and\n"
+            f"between rebalances it just drifts with prices, paying no commission. You are graded on the\n"
+            f"CUMULATIVE beta-residual return of those {p['horizon']} bars, not on the next bar alone. A ranking\n"
+            f"that is right about the next hour but wrong about the rest of the day scores nothing here,\n"
+            f"and a mechanism that needs to be re-traded every hour cannot be expressed at all.")
+
+
+def _span(bars: float, p: dict) -> str:
+    """Словами: сколько торгового времени занимает столько баров этого контура."""
+    if p["bars_per_day"] == 1:
+        return f"{bars:g} bars"
+    days = bars / p["bars_per_day"]
+    if days < 1.5:
+        return f"{bars:g} bars ({days:.1f} trading days)"
+    if days < 45:
+        return f"{bars:g} bars (about {days:.0f} trading days)"
+    return f"{bars:g} bars (about {days / 252:.1f} trading years)"
+
+
+def _book_text(src: Path = DEFAULT_SRC, contour: str = "daily") -> str:
+    p = _contour_params(contour)
     turnover_penalty = _module_const(src / "validate.py", "TURNOVER_PENALTY")
     # TK_FEE записан как float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0, поэтому
     # из строки читается значение В БАЗИСНЫХ ПУНКТАХ, оно и стоит в тексте.
@@ -117,85 +291,89 @@ def _book_text(src: Path = DEFAULT_SRC) -> str:
     max_weight = _module_const(UNIVERSE_PY, "MAX_WEIGHT")
     capital = _module_const(UNIVERSE_PY, "BOOK_CAPITAL_RUB")
     return f"""The book your ranking drives is long-only: it holds the {top_k} top-ranked names, swaps at most
-{n_drop} name per bar (sell the worst held once it leaves the top ten, buy the best not-held),
+{n_drop} name per rebalance (sell the worst held once it leaves the top ten, buy the best not-held),
 enters each position with an equal share that then drifts with prices, and pays {fee_bps:g} basis
 points on both sides of every trade. A position is additionally capped at
-min({max_weight:g}, {participation:g} x ADV / C) of the book, where ADV is the name's median daily ruble turnover
+min({max_weight:g}, {participation:g} x ADV / C) of the book, where ADV is the name's median ruble turnover per bar
 and C is the book capital, {_rubles(capital)} rubles. An illiquid name therefore earns its place in the
 ranking but not the size, and what the cap holds back stays in cash earning nothing rather
 than moving to another name.
 A name enters the cross-section only while it is liquid: median turnover of the last {adv_window} bars
 at least {_rubles(min_adv)} rubles, at least {min_history} bars of history, trading on at least {min_traded:.0%} of the last
 {adv_window} bars; of those the {max_names} names with the highest turnover are kept, so the cross-section is
-{max_names} names wide once the market is deep enough to fill it. Execution is T+1: the weight decided on
-bar t fills at the t+1 close and first earns the t+1->t+2 return, so a signal that dies within
-a day earns nothing.
+{max_names} names wide once the market is deep enough to fill it. {_exec_sentence(p)}
+
+{_holding_sentence(p)}
 
 Every variant subtracts the SAME turnover regularizer, {turnover_penalty:g} x the annual gross turnover of
-the book built from your ranking: a ranking that reshuffles daily burns ~0.15-0.3, a slow one
-(rank autocorrelation >= 0.9) loses ~0.025. It is identical across variants, so it never
-decides which variant wins. Costs themselves are charged inside the simulator, once.
+the book built from your ranking (annual = {p['annual']:g} bars of this grid): {_churn_sentence(p)} It is
+identical across variants, so it never decides which variant wins. Costs themselves are
+charged inside the simulator, once.
 
 The target you are graded against is the BETA-RESIDUAL return: the stock's return minus its
-own beta times the market return, beta estimated on a trailing 250-bar window and applied
-with a one-bar lag. Index exposure earns nothing; stock-specific skill does.
+own beta times the market return, beta estimated on a trailing window of {_span(250, p)} and
+applied with a one-bar lag. Index exposure earns nothing; stock-specific skill does.
 The full metric card (rank_ic, rank_icir, rank_icir_recency, martin_recency,
 signal_turnover_ann, plus the book's net_pnl / sharpe / calmar / mdd and the decay and
 autocorrelation axes) is reported per candidate.
 """
 
 
-_BOOK_TEXT = _book_text()
+def _fitness_texts(src: Path, contour: str) -> dict[str, str]:
+    """Секции FITNESS под контур: все числа берутся из констант кода, не из памяти.
 
-FITNESS_F1 = ("Primary key is `fitness` = the NET PnL of the long-only top-10 book driven by your ranking,\n"
-              "minus the turnover regularizer: the cumulative compounded net return over the whole fitness\n"
-              "span, after fees. Nothing in this variant charges for volatility or drawdown, so a factor\n"
-              "that earned everything in one episode scores as high as one that earned it steadily; the\n"
-              "consistency gates at selection are what decide whether a spike counts.\n"
-              + _BOOK_TEXT)
+    До 2026-09-03 это были модульные константы с зашитыми sqrt(252), «half-life 252 bars:
+    the last year dominates» и «126-bar half-year blocks». На часовом контуре каждое из
+    этих утверждений ложно: 252 бара это 25 торговых дней, 126 баров — 12.6, а
+    аннуализация идёт по 2458 барам.
+    """
+    p = _contour_params(contour)
+    book = _book_text(src, contour)
+    ann = p["annual"]
+    halflife = _module_const(src / "validate.py", "FITNESS_HALFLIFE")
+    block = int(_module_const(src / "validate.py", "MARTIN_BLOCK"))
+    horizon = p["horizon"]
+    tgt = (f"the CUMULATIVE beta-residual return of the {horizon} bars the book holds"
+           if horizon > 1 else "the T+2 beta-residual forward return")
 
-FITNESS_F2 = ("Primary key is `fitness` = the mean RankIC of your factor (scaled x100), minus the turnover\n"
-              "regularizer. RankIC on a bar is the cross-sectional Spearman correlation between your factor\n"
-              "and the T+2 beta-residual forward return; fitness averages it over the span, so a factor that\n"
-              "orders the cross-section correctly EVERY bar wins. Because the ordering is what is scored, a\n"
-              "monotone factor (wide quantile spread, both tails informative) beats one that only separates\n"
-              "the extreme top.\n"
-              + _BOOK_TEXT)
+    f1 = ("Primary key is `fitness` = the NET PnL of the long-only top-10 book driven by your ranking,\n"
+          "minus the turnover regularizer: the cumulative compounded net return over the whole fitness\n"
+          "span, after fees. Nothing in this variant charges for volatility or drawdown, so a factor\n"
+          "that earned everything in one episode scores as high as one that earned it steadily; the\n"
+          "consistency gates at selection are what decide whether a spike counts.\n" + book)
 
-FITNESS_F3 = ("Primary key is `fitness` = the annualized RankIC information ratio, minus the turnover\n"
-              "regularizer: the mean daily RankIC divided by its own standard deviation, x sqrt(252). A\n"
-              "factor with a small but steady edge beats one with the same average IC delivered through a\n"
-              "few violent bars. All bars weigh the same here, so an edge that worked years ago counts as\n"
-              "much as one that works now.\n"
-              + _BOOK_TEXT)
+    f2 = (f"Primary key is `fitness` = the mean RankIC of your factor (scaled x100), minus the turnover\n"
+          f"regularizer. RankIC on a bar is the cross-sectional Spearman correlation between your factor\n"
+          f"and {tgt};\nfitness averages it over the span, so a factor that\n"
+          f"orders the cross-section correctly EVERY bar wins. Because the ordering is what is scored, a\n"
+          f"monotone factor (wide quantile spread, both tails informative) beats one that only separates\n"
+          f"the extreme top.\n" + book)
 
-FITNESS_F4 = ("Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR, minus the turnover\n"
-              "regularizer. Mechanics: the daily RankICs are averaged with exponential recency weights\n"
-              "(half-life 252 bars: the last year dominates, the first years barely count), divided by\n"
-              "their weighted std and annualized (x sqrt(252)). A factor tuned to one old episode scores\n"
-              "nothing; a factor whose edge is alive in the recent regime scores.\n"
-              + _BOOK_TEXT)
+    f3 = (f"Primary key is `fitness` = the annualized RankIC information ratio, minus the turnover\n"
+          f"regularizer: the mean per-bar RankIC divided by its own standard deviation, x sqrt({ann:g}). A\n"
+          f"factor with a small but steady edge beats one with the same average IC delivered through a\n"
+          f"few violent bars. All bars weigh the same here, so an edge that worked years ago counts as\n"
+          f"much as one that works now.\n" + book)
 
-FITNESS_F5 = ("Primary key is `fitness` = the recency-weighted MARTIN RATIO of the SELECTION series of the\n"
-              "book, minus a dispersion penalty and the turnover regularizer. The selection series is the\n"
-              "book's daily path with its market part removed (the invested fraction times the market\n"
-              "return), so what is scored is the contribution of your RANKING, not the market the book is\n"
-              "riding. That series is cut into 126-bar half-year blocks; the Martin ratio of each block\n"
-              "(annualized return over the Ulcer index of that block) is averaged with exponential recency\n"
-              "weights (half-life 2 blocks), and the recency-weighted dispersion of the block ratios is\n"
-              "subtracted. High return delivered through SHALLOW drawdowns, repeated across blocks, wins;\n"
-              "a score that sits in one lucky half-year is given back through the dispersion term.\n"
-              + _BOOK_TEXT)
+    f4 = (f"Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR, minus the turnover\n"
+          f"regularizer. Mechanics: the per-bar RankICs are averaged with exponential recency weights\n"
+          f"(half-life {_span(halflife, p)}: recent bars dominate, the earliest barely count), divided by\n"
+          f"their weighted std and annualized (x sqrt({ann:g})). A factor tuned to one old episode scores\n"
+          f"nothing; a factor whose edge is alive in the recent regime scores.\n" + book)
 
-FITNESS_TEXT = {
-    "f1_net_pnl": FITNESS_F1,
-    "f2_ic": FITNESS_F2,
-    "f3_icir": FITNESS_F3,
-    "f4_ricir": FITNESS_F4,
-    "f5_martin": FITNESS_F5,
-}
+    f5 = (f"Primary key is `fitness` = the recency-weighted MARTIN RATIO of the SELECTION series of the\n"
+          f"book, minus a dispersion penalty and the turnover regularizer. The selection series is the\n"
+          f"book's path with its market part removed (the invested fraction times the market\n"
+          f"return), so what is scored is the contribution of your RANKING, not the market the book is\n"
+          f"riding. That series is cut into blocks of {_span(block, p)}; the Martin ratio of each block\n"
+          f"(annualized return over the Ulcer index of that block) is averaged with exponential recency\n"
+          f"weights (half-life 2 blocks), and the recency-weighted dispersion of the block ratios is\n"
+          f"subtracted. High return delivered through SHALLOW drawdowns, repeated across blocks, wins;\n"
+          f"a score that sits in one lucky block is given back through the dispersion term.\n" + book)
 
-# --- вариант приспособленности на бета-нейтральной книге (Э-4, второй вопрос) --------
+    return {"f1_net_pnl": f1, "f2_ic": f2, "f3_icir": f3, "f4_ricir": f4, "f5_martin": f5}
+
+
 # Ключ ALPHA_FITNESS_BOOK=b2 переводит f1 и f5 на книгу B2. Осмыслен он только для этих
 # двух: f2, f3 и f4 считаются по рангам и книжной величины не содержат вовсе, поэтому
 # прогон «F2 на B2» был бы побитовой копией «F2 на B1». Сборка контракта такую пару
@@ -219,54 +397,286 @@ bottom of your ranking is sold short and pays the borrow cost; a ranking that on
 identifies winners leaves the short leg to lose money on its own.
 """
 
-FITNESS_F1_B2 = ("Primary key is `fitness` = the NET PnL of the BETA-NEUTRAL long-short book driven by your\n"
-                 "ranking, minus the turnover regularizer: the cumulative compounded net return over the whole\n"
-                 "fitness span, after fees, borrow cost and dividends paid to the lender. Nothing in this\n"
-                 "variant charges for volatility or drawdown, so a factor that earned everything in one episode\n"
-                 "scores as high as one that earned it steadily; the consistency gates at selection are what\n"
-                 "decide whether a spike counts.\n"
-                 + _BOOK_TEXT + _B2_TEXT)
+def _fitness_texts_b2(src: Path, contour: str) -> dict[str, str]:
+    """Секции FITNESS для книги B2. Те же числа из кода, что и у книги B1."""
+    p = _contour_params(contour)
+    book = _book_text(src, contour)
+    block = int(_module_const(src / "validate.py", "MARTIN_BLOCK"))
 
-FITNESS_F5_B2 = ("Primary key is `fitness` = the recency-weighted MARTIN RATIO of the BETA-NEUTRAL book's daily\n"
-                 "path, minus a dispersion penalty and the turnover regularizer. No market part is subtracted\n"
-                 "here: the book is neutral by construction, so its path is already the contribution of your\n"
-                 "RANKING. That path is cut into 126-bar half-year blocks; the Martin ratio of each block\n"
-                 "(annualized return over the Ulcer index of that block) is averaged with exponential recency\n"
-                 "weights (half-life 2 blocks), and the recency-weighted dispersion of the block ratios is\n"
-                 "subtracted. High return delivered through SHALLOW drawdowns, repeated across blocks, wins;\n"
-                 "a score that sits in one lucky half-year is given back through the dispersion term.\n"
-                 + _BOOK_TEXT + _B2_TEXT)
+    f1 = ("Primary key is `fitness` = the NET PnL of the BETA-NEUTRAL long-short book driven by your\n"
+          "ranking, minus the turnover regularizer: the cumulative compounded net return over the whole\n"
+          "fitness span, after fees, borrow cost and dividends paid to the lender. Nothing in this\n"
+          "variant charges for volatility or drawdown, so a factor that earned everything in one episode\n"
+          "scores as high as one that earned it steadily; the consistency gates at selection are what\n"
+          "decide whether a spike counts.\n" + book + _B2_TEXT)
 
-FITNESS_TEXT_B2 = {"f1_net_pnl": FITNESS_F1_B2, "f5_martin": FITNESS_F5_B2}
+    f5 = (f"Primary key is `fitness` = the recency-weighted MARTIN RATIO of the BETA-NEUTRAL book's\n"
+          f"path, minus a dispersion penalty and the turnover regularizer. No market part is subtracted\n"
+          f"here: the book is neutral by construction, so its path is already the contribution of your\n"
+          f"RANKING. That path is cut into blocks of {_span(block, p)}; the Martin ratio of each block\n"
+          f"(annualized return over the Ulcer index of that block) is averaged with exponential recency\n"
+          f"weights (half-life 2 blocks), and the recency-weighted dispersion of the block ratios is\n"
+          f"subtracted. High return delivered through SHALLOW drawdowns, repeated across blocks, wins;\n"
+          f"a score that sits in one lucky block is given back through the dispersion term.\n"
+          + book + _B2_TEXT)
+
+    return {"f1_net_pnl": f1, "f5_martin": f5}
 
 
-def fitness_text(fitness: str, fitness_book: str = "b1") -> str:
-    """Секция FITNESS выбранного варианта под объявленную книгу приспособленности."""
+def fitness_text(fitness: str, fitness_book: str = "b1", *,
+                 src: Path = DEFAULT_SRC, contour: str = "daily") -> str:
+    """Секция FITNESS выбранного варианта под объявленную книгу и контур."""
     if fitness_book == "b2":
-        if fitness not in FITNESS_TEXT_B2:
+        texts = _fitness_texts_b2(src, contour)
+        if fitness not in texts:
             raise SystemExit(
                 f"--fitness-book b2 бессмыслен для {fitness!r}: эта формула считается по "
                 f"рангам и книжной величины не содержит, поэтому прогон был бы копией "
-                f"прогона на b1. Допустимы {sorted(FITNESS_TEXT_B2)}")
-        return FITNESS_TEXT_B2[fitness]
-    return FITNESS_TEXT[fitness]
+                f"прогона на b1. Допустимы {sorted(texts)}")
+        return texts[fitness]
+    return _fitness_texts(src, contour)[fitness]
+
 
 # --- metrics.yaml fitness descriptions ---------------------------------------------
-METRICS_FIT = {
-    "f1_net_pnl": ('"Primary fitness (f1_net_pnl): cumulative compounded net return of the long-only '
-                   'top-10/drop-1 book MINUS 0.005 x annual turnover; volatility and drawdown are '
-                   'unpriced here, this is the control variant."'),
-    "f2_ic": ('"Primary fitness (f2_ic): mean per-bar cross-sectional Spearman IC of the factor against '
-              'the T+2 beta-residual forward return, scaled x100, MINUS 0.005 x annual turnover."'),
-    "f3_icir": ('"Primary fitness (f3_icir): annualized RankIC information ratio (mean daily RankIC over '
-                'its own standard deviation, x sqrt(252)) MINUS 0.005 x annual turnover; every bar weighs '
-                'the same."'),
-    "f4_ricir": ('"Primary fitness (f4_ricir): annualized RECENCY-weighted RankICIR (half-life 252 bars) '
-                 'MINUS 0.005 x annual turnover; the recent regime dominates."'),
-    "f5_martin": ('"Primary fitness (f5_martin): recency-weighted Martin ratio of the book SELECTION series '
-                  '(book path net of the invested fraction times the market return) over 126-bar blocks '
-                  'MINUS the block dispersion MINUS 0.005 x annual turnover."'),
-}
+def _metrics_fit(src: Path, contour: str) -> dict[str, str]:
+    """Строка description для поля fitness в metrics.yaml, по варианту.
+
+    Раньше это была таблица с зашитым «MINUS 0.005 x annual turnover» — вдвое больше
+    фактического штрафа 0.0025, причём соседняя строка того же metrics.yaml называла
+    правильное число. Теперь величина одна и берётся из validate.py.
+    """
+    p = _contour_params(contour)
+    pen = _module_const(src / "validate.py", "TURNOVER_PENALTY")
+    halflife = _module_const(src / "validate.py", "FITNESS_HALFLIFE")
+    block = int(_module_const(src / "validate.py", "MARTIN_BLOCK"))
+    ann = p["annual"]
+    tgt = (f"the CUMULATIVE beta-residual return of the {p['horizon']} bars held"
+           if p["horizon"] > 1 else "the T+2 beta-residual forward return")
+    reg = f"MINUS {pen:g} x annual turnover"
+    return {
+        "f1_net_pnl": ('"Primary fitness (f1_net_pnl): cumulative compounded net return of the long-only '
+                       f'top-10/drop-1 book {reg}; volatility and drawdown are '
+                       'unpriced here, this is the control variant."'),
+        "f2_ic": ('"Primary fitness (f2_ic): mean per-bar cross-sectional Spearman IC of the factor against '
+                  f'{tgt}, scaled x100, {reg}."'),
+        "f3_icir": ('"Primary fitness (f3_icir): annualized RankIC information ratio (mean per-bar RankIC over '
+                    f'its own standard deviation, x sqrt({ann:g})) {reg}; every bar weighs '
+                    'the same."'),
+        "f4_ricir": ('"Primary fitness (f4_ricir): annualized RECENCY-weighted RankICIR (half-life '
+                     f'{halflife:g} bars) {reg}; the recent regime dominates."'),
+        "f5_martin": ('"Primary fitness (f5_martin): recency-weighted Martin ratio of the book SELECTION series '
+                      f'(book path net of the invested fraction times the market return) over {block}-bar blocks '
+                      f'MINUS the block dispersion {reg}."'),
+    }
+
+
+# --- адаптация исходной прозы под часовой контур (2026-09-03) -----------------------
+#
+# src/alpha_factors/task_description.txt остаётся ДНЕВНЫМ документом: он описывает
+# основной контур, и переписывать его под второй значило бы держать два расходящихся
+# текста. Часовой контур получает те же слова с точечными заменами, каждая из которых
+# обязана сработать РОВНО ОДИН раз — иначе сборка падает. Это тот же приём, которым
+# сборка уже защищает якоря FITNESS и HELPERS: дрейф исходника ломает сборку, а не
+# превращается молча в контракт, под который считается пятидесятиэпоховый прогон.
+_HOURLY_SUBS: tuple[tuple[str, str], ...] = (
+    ("TASK: SINGLE-STOCK ALPHA FACTOR (MOEX, DAILY BARS)",
+     "TASK: SINGLE-STOCK ALPHA FACTOR (MOEX, HOURLY BARS)"),
+    ("MultiIndex (begin, secid), daily bars, past-only by construction",
+     "MultiIndex (begin, secid), HOURLY bars (10 per trading day), past-only by construction"),
+    ("  ret         daily total return from adj_close",
+     "  ret         total return from adj_close, open-to-open on the hourly grid"),
+    ("  div_yield   trailing 252-bar dividend sum over close",
+     "  div_yield   trailing 2520-bar (about one year) dividend sum over close"),
+    ("  open, high, low   raw daily prices (rubles)",
+     "  open, high, low   raw prices of the hour bar (rubles)"),
+    ("  turnover    volume / shares outstanding (daily turnover ratio)",
+     "  turnover    volume / shares outstanding (turnover ratio of the bar)"),
+    ("  mkt_ret     IMOEX daily return (use for beta and residual factors)",
+     "  mkt_ret     IMOEX return on the bar (use for beta and residual factors)"),
+    ("Admission reads the ABSOLUTE t-statistic of your daily IC series",
+     "Admission reads the ABSOLUTE t-statistic of your per-bar IC series"),
+    ("  * short-term reversal re-spellings (1-5-21 day return flips);",
+     "  * short-term reversal re-spellings (return flips over 10-50-210 bars, i.e. 1-5-21 days);"),
+    ("  * one-day signals of any mechanism (they die on the t+1 fill and the turnover costs).",
+     "  * signals that live one or two BARS (they die on the next-open fill and the turnover costs)."),
+    ("Window arguments count daily bars.",
+     "Window arguments count HOURLY bars: 10 bars is one trading day, 50 is a week, 2458 a year."),
+    ("beta, distance to the rolling high, MAX-daily-return lottery (negative), dividend yield, and their",
+     "beta, distance to the rolling high, MAX-return lottery (negative), dividend yield, and their"),
+    ("is reported next to it; slow signals survive the fill lag and the turnover costs, one-day signals",
+     "is reported next to it; slow signals survive the fill lag and the turnover costs, one-bar signals"),
+)
+
+# Слова, которых в часовом контракте быть не должно ни при каких условиях. Проверка идёт
+# по СОБРАННОМУ тексту, то есть покрывает и прозу, и подставленную секцию FITNESS, и
+# врезку контура: одна забытая формулировка в любом из трёх мест уводит мутации на
+# дневной масштаб, а заметить это по результату прогона невозможно.
+_HOURLY_FORBIDDEN = (
+    "DAILY BARS", "daily bars", "daily total return", "daily prices",
+    "daily turnover ratio", "IMOEX daily return", "daily IC series", "daily RankIC",
+    "count daily bars", "sqrt(252)", "t+1 close", "one-day signals",
+    "half-life 252 bars: the last year", "126-bar half-year",
+    "x 252)", "sum|dw| x 252", "0.005 x annual turnover",
+)
+
+
+# Те же замены для metrics.yaml: карта метрик тоже уезжает в контекст модели, и её
+# описания были дневными («half-life 252 bars», «sum|dw| x 252», «daily returns»).
+_HOURLY_SUBS_YAML: tuple[tuple[str, str], ...] = (
+    ("Annualized Sharpe of the ТЗ walk-forward book's daily returns in excess of RUONIA",
+     "Annualized Sharpe of the ТЗ walk-forward book's per-bar returns in excess of RUONIA"),
+    ("Annualized recency-weighted RankICIR (half-life 252 bars) vs the residual return at t+2",
+     "Annualized recency-weighted RankICIR (half-life 252 bars = 25 trading days on this grid) "
+     "vs the cumulative residual return of the bars the book holds"),
+    ("(sum|dw| x 252); 0.0025 x this is SUBTRACTED",
+     "(sum|dw| x 2458 bars per year); 0.0025 x this is SUBTRACTED"),
+    ("Realized beta of the B2 book measured after the fact by regressing its daily return on the market",
+     "Realized beta of the B2 book measured after the fact by regressing its per-bar return on the market"),
+    ("Recency-weighted Martin ratio of the B2 daily path",
+     "Recency-weighted Martin ratio of the B2 path"),
+)
+
+
+def _contourize_yaml(text: str, contour: str) -> str:
+    """Часовые замены карты метрик, с тем же требованием ровно одного попадания."""
+    if contour != "intraday_hour":
+        return text
+    for old, new in _HOURLY_SUBS_YAML:
+        n = text.count(old)
+        if n != 1:
+            raise SystemExit(
+                f"часовая адаптация metrics.yaml: строка {old[:60]!r} встречается {n} раз, "
+                "ожидался ровно один; обновите _HOURLY_SUBS_YAML.")
+        text = text.replace(old, new, 1)
+    return text
+
+
+def _robust_task(text: str, manifest: dict, n_seeds: int, pool: str) -> str:
+    """Reuse the data/helper API, replacing the entire obsolete research protocol."""
+    def section(start: str, end: str) -> str:
+        match = re.search(rf"(?ms)^{start}\n.*?(?=^{end}\n)", text)
+        if match is None:
+            raise ValueError(f"Missing robust contract section: {start}")
+        return match.group(0)
+    return f'''{text.splitlines()[0]}
+
+OBJECTIVE
+Return one deterministic continuous cross-sectional factor from entrypoint(panel).
+The output ranks securities by their future relative returns. Use trailing data only.
+The starting pool has {n_seeds} factors ({pool}). Seek different mechanisms, not only
+different windows of the same signal. No learnable model or external I/O is allowed.
+
+{section("INPUT", "OUTPUT")}{section("OUTPUT", "FITNESS")}
+ROBUST FITNESS
+fitness = 100 * (equal-weight mean of evolution-quarter RankIC minus 0.5 * sample
+standard deviation of quarter RankIC) minus 0.0025 * actual annual B1 turnover.
+Target: cumulative market-beta-residual forward return over 10 bars, using a trailing
+250-bar beta with lag. Signal at close t executes at open t+1 and first earns the
+open(t+1) to open(t+2) move. The forward target follows the same execution lag.
+All 24 evolution quarters are required. Each needs at least
+{manifest['min_ic_observations_per_block']} finite IC observations and mean universe
+coverage at least {manifest['min_coverage_per_block']:.0%}. At least
+{manifest['min_valid_ic_fraction_per_block']:.0%} of the block IC observations must be finite.
+Missing quarters are invalid.
+Only frozen evolution blocks contribute; admission quarters do not contribute.
+Prices preceding a block can provide causal warmup. Each block is purged at both ends.
+
+B1 BOOK AND METRICS
+Top-10/drop-1, rebalance every 10 hourly bars, fee 0.0003 on each trade side.
+Each quarter starts with cash=1 and ends with fee-paid liquidation. Idle cash earns zero.
+An entry is limited by 20% current NAV and the lagged ADV allowance in rubles;
+the latter does not grow automatically with NAV. An exit requires available open.
+Failure to liquidate a suspended holding at block end invalidates that evaluation.
+Initial entry fees are included. Turnover uses traded notional / pre-bar current NAV.
+Annualization is 2458 bars/year. Sharpe uses raw net returns and sample standard deviation;
+Sortino uses raw mean return / RMS negative returns over all bars. Calmar uses a 0.01
+drawdown denominator floor. Concatenated block paths are reset diagnostics, not a
+continuous investable history. B2 and recency metrics are disabled; sentinels are not results.
+Axes use fixed scaling: horizon/40, (lag-1 autocorrelation+1)/2, and style correlation.
+They are not independent empirical quantiles. VWAP inconsistent with low/high is masked.
+
+ADMISSION AND FINAL TEST
+Fit signs only on the 24 evolution quarters. Admission is on eight separate quarters
+before 2022: positive IC in at least 5/8, positive pair means in at least 21/28,
+positive mean block B1 PnL with at least 4/8 positive blocks. Use blockwise hourly
+Newey-West with {manifest['selection_hourly_hac_lags']} lags and session-average Newey-West
+with {manifest['selection_session_hac_lags']} lags; keep the larger one-sided p-value.
+Apply BH FDR q={manifest['selection_fdr_q']:.2f} counting all stored tried programs.
+The 28 overlapping pairs are a stability check, not independent samples or retrained CPCV.
+Deduplicate exact source, rank survivors by the 10th percentile of pair IC, then apply
+absolute rank-signature correlation <=0.85 and two prefix checks. Keep at most 32 factors.
+No legacy AST-clone rejection or recency objective is promised in this robust branch.
+Freeze membership, signs and equal rank weights before the single continuous 2023-2024 test.
+No selection thresholds may be tuned to that test; 2025+ stays locked. If none pass, keep cash.
+
+{section("HELPERS", "CONSTRAINTS")}{section("CONSTRAINTS", "HINTS")}
+FROZEN DEVELOPMENT PROTOCOL
+{json.dumps(manifest)}
+'''
+
+
+def _robust_metrics(text: str) -> str:
+    """Keep schema compatibility while making every changed metric label accurate."""
+    import yaml
+    card = yaml.safe_load(text)
+    specs = card["specs"]
+    descriptions = {
+        "fitness": "100*(equal-quarter mean RankIC - 0.5*sample SD of quarter RankIC) - 0.0025*actual annual B1 turnover; all 24 frozen evolution quarters required",
+        "fitness_core": "100*(equal-quarter mean RankIC - 0.5*sample SD of quarter RankIC), before turnover regularization",
+        "sharpe": "Raw B1 net-return mean / sample SD, annualized with sqrt(2458), across reset evolution blocks; not excess over RUONIA",
+        "sortino": "Raw B1 net-return mean / RMS of negative returns across all bars, annualized with sqrt(2458)",
+        "calmar": "B1 annualized compound return / max(maximum drawdown, 0.01), across reset blocks",
+        "mdd": "Maximum drawdown of the concatenated diagnostic B1 block path, including initial capital 1",
+        "ulcer": "RMS drawdown of the diagnostic B1 block path relative to peaks including initial capital 1",
+        "net_pnl": "Compound net B1 return across reset evolution quarters including entry/exit fees; not a continuous investment",
+        "rank_ic": "Equal-weight mean of the 24 quarter mean cross-sectional Spearman IC values",
+        "ic": "Compatibility alias for equal-quarter mean RankIC in robust mode, not Pearson IC",
+        "signal_turnover_ann": "Compatibility alias: actual B1 traded notional / pre-bar NAV, mean times 2458; includes block entries and exits",
+        "turnover_ann": "Actual B1 traded notional / pre-bar NAV, mean times 2458; includes block entries and exits",
+        "turnover_reg": "0.0025 times actual annual B1 turnover; a fitness regularizer, not a second subtraction of trading fees from PnL",
+        "style_max_corr": "Maximum mean absolute cross-sectional Spearman correlation with momentum, reversal, volatility and value anchors, clipped to [0,1]",
+        "style_max_corr_raw": "Maximum mean absolute cross-sectional Spearman correlation with the four style anchors",
+        "ic_decay_horizon": "Raw IC decay horizon divided by 40 and clipped to [0,1]; fixed scaling",
+        "factor_autocorr": "(Raw lag-1 rank autocorrelation + 1)/2 clipped to [0,1]; fixed scaling",
+        "ic_tstat": "Unadjusted training IC diagnostic; admission separately uses blockwise Newey-West and BH FDR",
+        "selection_pnl": "Diagnostic compounded B1 net return minus pre-bar invested fraction times market return, across reset blocks",
+        "coverage": "Mean fraction of the liquid universe with a finite factor on evolution bars; each quarter also must average >=50%",
+        "fitness_book": "1: robust fitness regularizes the actual B1 book turnover",
+    }
+    for key, description in descriptions.items():
+        specs[key]["description"] = description
+    for key in specs:
+        if key.startswith("b2_") or key in {"rank_icir_recency", "martin_recency", "clone_rejected"}:
+            specs[key]["description"] = "Not evaluated in robust evolution; compatibility sentinel only"
+            specs[key]["include_in_prompts"] = False
+    return yaml.safe_dump(card, sort_keys=False, allow_unicode=True)
+
+
+def _contourize(text: str, contour: str) -> str:
+    """Часовые замены с обязательным попаданием ровно один раз."""
+    if contour != "intraday_hour":
+        return text
+    for old, new in _HOURLY_SUBS:
+        n = text.count(old)
+        if n != 1:
+            raise SystemExit(
+                f"часовая адаптация контракта: строка {old[:60]!r} встречается {n} раз, "
+                "ожидался ровно один. Исходник task_description.txt разошёлся с таблицей "
+                "_HOURLY_SUBS в scripts/build_run_contract.py — обновите таблицу.")
+        text = text.replace(old, new, 1)
+    return text
+
+
+def _assert_contour_wording(text: str, contour: str, what: str) -> None:
+    """Последняя проверка: в часовом тексте не осталось дневных формулировок."""
+    if contour != "intraday_hour":
+        return
+    hits = sorted({w for w in _HOURLY_FORBIDDEN if w in text})
+    if hits:
+        raise SystemExit(
+            f"{what}: в часовом контракте остались дневные формулировки {hits}. "
+            "Контур сравнивает формулы с часовой сеткой, и модель-мутатор читает только "
+            "этот текст; расхождение уводит поиск на дневной масштаб.")
 
 
 def _sha256(path: Path) -> str:
@@ -347,6 +757,9 @@ side) and first earns the open(h+1)->open(h+2) return. All rolling windows are c
 BARS of this hourly grid: 250 bars is about five trading weeks, not a year. Overnight and
 weekend gaps live in the first bar of each day. Intraday mechanisms (liquidity, momentum
 and reversal at hour scale, time-of-day structure, overnight gaps) are in scope.
+A rolling window longer than one trading year (2458 bars) is rejected at selection: on a
+ten-year fit span such a window leaves a handful of independent observations while making
+the factor look maximally stable, and stability measured that way is an artifact.
 """
 
 
@@ -359,7 +772,9 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
 
     # 1. fitness vocabulary, read out of the source validator
     valid = _valid_fitness(src / "validate.py")
-    for name, table in (("FITNESS_TEXT", FITNESS_TEXT), ("METRICS_FIT", METRICS_FIT)):
+    metrics_fit = _metrics_fit(src, contour)
+    for name, table in (("FITNESS_TEXT", _fitness_texts(src, contour)),
+                        ("METRICS_FIT", metrics_fit)):
         if set(table) != valid:
             missing, extra = sorted(valid - set(table)), sorted(set(table) - valid)
             raise SystemExit(
@@ -428,12 +843,16 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     m = re.search(r"(?ms)^FITNESS\n(.*?)(?=^Selection later applies)", t)
     if not m:
         raise SystemExit("task_description.txt: FITNESS anchor missing")
-    body = fitness_text(fitness, fitness_book)
+    body = fitness_text(fitness, fitness_book, src=src, contour=contour)
     t = t[:m.start(1)] + body + t[m.end(1):]
-    if HELPERS_LINE_OLD not in t:
+    # Секция HELPERS целиком пересобирается из настоящих сигнатур: от строки-заголовка
+    # до строки elementwise включительно. Оба якоря обязаны найтись ровно один раз.
+    if HELPERS_BLOCK_START not in t or HELPERS_LINE_OLD not in t:
         raise SystemExit("task_description.txt: HELPERS anchor missing "
-                         f"({HELPERS_LINE_OLD.strip()!r})")
-    t = t.replace(HELPERS_LINE_OLD, HELPERS_LINE_NEW, 1)
+                         f"({HELPERS_BLOCK_START.strip()!r} / {HELPERS_LINE_OLD.strip()!r})")
+    a = t.index(HELPERS_BLOCK_START)
+    b = t.index(HELPERS_LINE_OLD, a) + len(HELPERS_LINE_OLD)
+    t = t[:a] + _helpers_block(src) + t[b:]
     title, sep, rest = t.partition("\n")
     if not sep:
         raise SystemExit("task_description.txt: title line missing")
@@ -443,6 +862,14 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
            "the family). Improve the MECHANISM.\n"
          + (_INTRADAY_NOTE if contour == "intraday_hour" else "")
          + rest)
+    # Часовые замены идут ПОСЛЕ подстановки секции FITNESS и врезки контура, чтобы
+    # проверка ниже видела текст ровно в том виде, в каком его прочитает модель.
+    t = _contourize(t, contour)
+    _assert_contour_wording(t, contour, "task_description.txt")
+    if __import__("os").environ.get("ALPHA_ROBUST_PROTOCOL") == "1":
+        from foundation.development_protocol import load_manifest
+        robust = load_manifest()
+        t = _robust_task(t, robust, n_seeds, pool)
     (out / "task_description.txt").write_text(t)
 
     # 9. metrics.yaml: описание приспособленности выбранного варианта
@@ -450,11 +877,15 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     if not y_src.is_file():
         raise SystemExit(f"metrics.yaml not found in {src}")
     y = y_src.read_text()
-    desc = METRICS_FIT[fitness]
+    desc = metrics_fit[fitness]
     y, n_sub = re.subn(r'(?m)^(  fitness:\n    description: ).*$',
                        lambda mo: mo.group(1) + desc, y, count=1)
     if n_sub != 1:
         raise SystemExit("metrics.yaml: fitness description anchor missing")
+    y = _contourize_yaml(y, contour)
+    _assert_contour_wording(y, contour, "metrics.yaml")
+    if __import__("os").environ.get("ALPHA_ROBUST_PROTOCOL") == "1":
+        y = _robust_metrics(y)
     (out / "metrics.yaml").write_text(y)
 
     # 10. manifest
@@ -474,6 +905,10 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
             "ops.py": _sha256(OPS),
         },
     }
+    if os.environ.get("ALPHA_ROBUST_PROTOCOL") == "1":
+        manifest["robust_protocol_sha256"] = robust["sha256"]
+        manifest["sha256"]["task_description.txt"] = _sha256(out / "task_description.txt")
+        manifest["sha256"]["metrics.yaml"] = _sha256(out / "metrics.yaml")
     (out / "BUILD_INFO.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 

@@ -50,7 +50,21 @@ def _resolve_partition(requested: Partition) -> Partition:
 def _read_clean(path: Path, *, columns: tuple[str, ...] = _EXPOSED_COLUMNS) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(f"{path} not found; build it with scripts/build_panel.py")
+    robust = os.environ.get("ALPHA_ROBUST_PROTOCOL") == "1"
+    phase = os.environ.get("ALPHA_ROBUST_PHASE", "evolution")
+    if robust and path.name in ("val.parquet", "test.parquet"):
+        if path.name == "test.parquet" or phase != "test":
+            raise PermissionError("Robust protocol: evaluation partition is locked")
     df = pd.read_parquet(path)
+    if robust:
+        from foundation.development_protocol import load_manifest
+        spec = load_manifest()
+        if phase != "test":
+            df = df[df.index.get_level_values("begin") < pd.Timestamp(spec["development_end_exclusive"])]
+        if {"vwap", "low", "high"} <= set(df.columns):
+            bad = (df["vwap"] <= 0) | (df["vwap"] < df["low"] * .98) | (df["vwap"] > df["high"] * 1.02)
+            df.loc[bad, "vwap"] = float("nan")
+            df.attrs["robust_masked_vwap_rows"] = int(bad.sum())
     df = df.drop(columns=[c for c in _REALIZED_COLUMNS if c in df.columns], errors="ignore")
     keep = [c for c in columns if c in df.columns]
     return df[keep].sort_index()

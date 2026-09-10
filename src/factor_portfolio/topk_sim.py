@@ -29,6 +29,8 @@ byte-identical for the exp11/12 contour.
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pandas as pd
 
@@ -38,6 +40,12 @@ from foundation.scoring import calmar_from_path, sharpe_from_returns
 from foundation.universe import apply_universe, position_cap
 
 ANNUAL_DAYS = ANNUAL_BARS
+# Каденция ребаланса в барах (2026-09-03). 1 это прежнее поведение: книга пересматривает
+# состав КАЖДЫЙ бар. На часовом контуре лончер ставит 10 = горизонт удержания
+# EVAL_PROTOCOL.horizon_bars, то есть один торговый день, и книга между пересмотрами
+# дрейфует вместе с ценами. Величина обязана совпадать с горизонтом цели: фактор
+# отбирается по накопленной доходности H баров, и книга держит состав ровно эти H баров.
+REBALANCE_EVERY = max(int(os.environ.get("ALPHA_TK_REBALANCE", "1")), 1)
 _UI_FLOOR = 1e-3  # Ulcer floor: a near-zero-drawdown path would explode the ratio
 
 
@@ -45,7 +53,7 @@ def _ulcer_index(path: np.ndarray) -> float:
     """Ulcer Index in return fractions: sqrt(mean(drawdown^2)) over the path."""
     if path.size == 0:
         return 0.0
-    peak = np.maximum.accumulate(path)
+    peak = np.maximum.accumulate(np.r_[1.0, path])[1:]
     dd = path / peak - 1.0  # <= 0
     return float(np.sqrt(np.mean(dd * dd)))
 
@@ -58,6 +66,7 @@ def simulate_topk_dropout(
     n_drop: int = 1,
     fee: float = 3e-4,
     sim_start: str | pd.Timestamp | None = None,
+    rebalance_every: int | None = None,
 ) -> dict[str, object]:
     """Run the long-only top-k/drop-n book of ``factor`` over ``panel``.
 
@@ -65,6 +74,10 @@ def simulate_topk_dropout(
     daily net-return series ("net"), the equity path ("equity") and the metric
     card (net_pnl fraction, cagr, ulcer, martin over RUONIA, sharpe/sortino on
     the raw book return, mdd, turnover, swaps, fees).
+
+    ``rebalance_every`` это каденция пересмотра состава в барах (по умолчанию
+    ALPHA_TK_REBALANCE, на дневном контуре 1 = прежнее поведение). Между пересмотрами
+    книга только дрейфует вместе с ценами: ни покупок, ни продаж, ни комиссии.
     """
     ret_wide = panel["ret"].unstack("secid")  # total return: dividends already embedded
     factor = factor.reindex(index=ret_wide.index, columns=ret_wide.columns)
@@ -107,11 +120,29 @@ def simulate_topk_dropout(
     fees_total = 0.0
     swaps_total = 0
     traded_notional = 0.0
+    traded_equity_units = 0.0
+    fee_path = np.zeros(len(dates))
+    turnover_path = np.zeros(len(dates))
+    invested_before = np.zeros(len(dates))
+
+    step = max(int(rebalance_every if rebalance_every is not None else REBALANCE_EVERY), 1)
 
     for t in range(len(dates)):
+        equity_before = float(pos.sum() + cash)
+        invested_before[t] = float(pos.sum()) / max(equity_before, 1e-12)
+        fees_before = fees_total
+        traded_before = traded_notional
         # 1) total-return price move (dividends already embedded in ret) accrues
         #    to the standing book
         pos = pos * (1.0 + ret_a[t])
+
+        # Бар вне каденции: книга стоит. Путь капитала пишется ниже как обычно, поэтому
+        # доходность такого бара это чистый дрейф позиций без комиссии.
+        if t % step:
+            equity_path.append(float(pos.sum() + cash))
+            held_path.append(len(held))
+            invested_path.append(float(pos.sum()) / max(float(pos.sum() + cash), 1e-12))
+            continue
 
         # 2) trade at the close, qlib TopkDropoutStrategy selection
         s = score_a[t]
@@ -161,15 +192,19 @@ def simulate_topk_dropout(
                 traded_notional += take
                 held.add(j)
 
+        fee_path[t] = (fees_total - fees_before) / max(equity_before, 1e-12)
+        turnover_path[t] = (traded_notional - traded_before) / max(equity_before, 1e-12)
+        traded_equity_units += turnover_path[t]
         equity_path.append(float(pos.sum() + cash))
         held_path.append(len(held))
         invested_path.append(float(pos.sum()) / max(float(pos.sum() + cash), 1e-12))
 
     equity = pd.Series(equity_path, index=dates, name="equity")
     net = equity.pct_change().fillna(equity.iloc[0] - 1.0 if len(equity) else 0.0)
-    path = (equity / (equity.iloc[0] if len(equity) else 1.0)).to_numpy()
+    # Capital starts at one BEFORE entry fees; preserve the first purchase cost.
+    path = equity.to_numpy()
 
-    peak = np.maximum.accumulate(path) if path.size else np.array([1.0])
+    peak = np.maximum.accumulate(np.r_[1.0, path])[1:] if path.size else np.array([1.0])
     mdd = float((1.0 - path / peak).max()) if path.size else 0.0
     ulcer = _ulcer_index(path)
     n_days = max(len(path), 1)
@@ -192,7 +227,9 @@ def simulate_topk_dropout(
         # Доля капитала в бумагах на каждом баре. Нужна селекционному ряду (П-2):
         # вклад отбора это дневная доходность книги за вычетом invested * рыночной
         # доходности, то есть путь книги, очищенный от общей для всех кандидатов беты.
-        "invested": pd.Series(invested_path, index=dates, name="invested"),
+        "invested": pd.Series(invested_before, index=dates, name="invested"),
+        "fee_returns": pd.Series(fee_path, index=dates, name="fee_returns"),
+        "turnover": pd.Series(turnover_path, index=dates, name="turnover"),
         "net_pnl": float(path[-1] - 1.0) if path.size else 0.0,
         "cagr": cagr,
         "ruonia_cagr": ruonia_cagr,
@@ -200,9 +237,10 @@ def simulate_topk_dropout(
         "martin": float((cagr - ruonia_cagr) / max(ulcer, _UI_FLOOR)),
         "sharpe": float(sharpe_from_returns(raw)),
         "sortino": sortino,
-        "calmar": float(calmar_from_path(path)),
+        "calmar": float(cagr / max(mdd, .01)),
         "max_drawdown": mdd,
-        "turnover_ann": float(traded_notional / n_days * ANNUAL_DAYS),
+        "turnover_ann": float(traded_equity_units / n_days * ANNUAL_DAYS),
+        "traded_notional_initial_capital": float(traded_notional),
         "swaps": int(swaps_total),
         "fees_total": float(fees_total),
         "days": int(len(dates)),

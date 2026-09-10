@@ -46,7 +46,7 @@ from foundation.behavior_axes import to_uniform
 from factor_portfolio.topk_sim import simulate_topk_dropout
 from factor_portfolio.beta_neutral import simulate_beta_neutral
 from factor_research.ic_metrics import (residualize_returns, ic_report, ic_series, _xs_corr,
-                                        shrunk_beta as _shrunk_beta)
+                                        forward_return, shrunk_beta as _shrunk_beta)
 
 COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
 # Point-in-time universe (2026-07-24 leak fix). A causal factor ABSTAINS (NaN) on a name
@@ -100,6 +100,10 @@ FITNESS_BOOK = fitness_book()
 TK_TOPK = int(os.environ.get("ALPHA_TK_TOPK", "10"))
 TK_NDROP = int(os.environ.get("ALPHA_TK_NDROP", "1"))
 TK_FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0
+# Каденция ребаланса обеих книг (одна величина на весь контур, см. topk_sim.REBALANCE_EVERY).
+# Здесь она нужна ровно для того, чтобы регуляризатор оборота считал ту же книгу, которую
+# симуляторы торгуют.
+TK_REBALANCE = max(int(os.environ.get("ALPHA_TK_REBALANCE", "1")), 1)
 # Fail loud at import if the fitness key is unknown: a silent fallback would optimize a
 # different objective than the one the run is labelled with.
 if FITNESS_METRIC not in _VALID_FITNESS:
@@ -319,7 +323,7 @@ def _block_upis(net: pd.Series) -> np.ndarray:
         if path[-1] <= 0:
             upis.append(-10.0)
             continue
-        ann = path[-1] ** (252.0 / MARTIN_BLOCK) - 1.0
+        ann = path[-1] ** (ANNUAL_BARS / MARTIN_BLOCK) - 1.0
         peak = np.maximum.accumulate(path)
         ulcer = float(np.sqrt(np.mean(((path - peak) / peak) ** 2)))
         upis.append(float(np.clip(ann / ulcer, -10.0, 10.0)) if ulcer > 1e-6 else 0.0)
@@ -339,7 +343,13 @@ def _recency_martin(net: pd.Series) -> float:
 
 
 def _recency_icir(ics: pd.Series, halflife: float) -> float:
-    """Annualized RankICIR with exponential recency weights (bar HL days old weighs 0.5)."""
+    """Annualized RankICIR with exponential recency weights (bar HL days old weighs 0.5).
+
+    Аннуализация идёт по ANNUAL_BARS, а не по зашитой 252 (правка 2026-09-03): на часовом
+    контуре в году 2458 баров, и прежняя константа занижала f4_ricir в sqrt(2458/252) ≈ 3.1
+    раза. Число сравнимо между прогонами одного контура и несравнимо между контурами —
+    ровно так же, как остальные аннуализированные величины карты.
+    """
     v = ics.dropna().values
     if len(v) < 20:
         return SENTINEL
@@ -347,10 +357,10 @@ def _recency_icir(ics: pd.Series, halflife: float) -> float:
     w = 0.5 ** (age / max(halflife, 1.0))
     mu = float(np.average(v, weights=w))
     sd = float(np.sqrt(np.average((v - mu) ** 2, weights=w)))
-    return float(mu / sd * np.sqrt(252.0)) if sd > 1e-12 else SENTINEL
+    return float(mu / sd * np.sqrt(ANNUAL_BARS)) if sd > 1e-12 else SENTINEL
 
 
-def _sortino(net: np.ndarray, annual_days: int = 252) -> float:
+def _sortino(net: np.ndarray, annual_days: float = ANNUAL_BARS) -> float:
     r = net[np.isfinite(net)]
     if r.size < 2:
         return SENTINEL
@@ -375,6 +385,23 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         panel = context
         ret_wide = panel["ret"].unstack("secid")
         factor = _to_wide(result).astype(float).reindex(columns=ret_wide.columns)
+
+        if os.environ.get("ALPHA_ROBUST_PROTOCOL") == "1":
+            from foundation.robust_evaluation import score_factor
+            robust_out = score_factor(panel, factor, _sentinels())
+            if CLONE_CACHE and robust_out.get("is_valid") == 1:
+                from foundation.development_protocol import load_manifest, role_mask
+                fit_rows = role_mask(factor.index, load_manifest(), "evolution")
+                fit_factor = factor.loc[fit_rows]
+                fit_listed = liquid_mask(panel).reindex(index=fit_factor.index, columns=fit_factor.columns, fill_value=False)
+                sig = _clone_signature(fit_factor, fit_listed)
+                corr, cached_fit = _clone_scan(sig)
+                if corr >= CLONE_CORR and robust_out["fitness"] <= cached_fit + 1e-6:
+                    rejected = _sentinels()
+                    rejected.update(clone_rejected=1.0, coverage=robust_out["coverage"])
+                    return rejected
+                _clone_save(sig, robust_out["fitness"])
+            return robust_out
 
         # IC target under the configured mode: beta-residual vs the market (default),
         # raw, or excess over the RUONIA cash rate (ALPHA_TARGET_MODE=ruonia_excess).
@@ -407,13 +434,20 @@ def validate(context, result=_MISSING) -> dict[str, float]:
 
         rep = ic_report(factor, target)
 
-        # Компоненты IC-семейства: дневной ряд RankIC, его recency-взвешенный ICIR и
-        # годовой оборот книги сигнала. Оборот считается одинаково для всех пяти вариантов
-        # (П-18), поэтому регуляризатор R не создаёт между ними различий.
-        skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
-        ics = ic_series(factor, target.shift(-skip), method="spearman")
+        # Компоненты IC-семейства: ряд RankIC, его recency-взвешенный ICIR и годовой оборот
+        # книги сигнала. Оборот считается одинаково для всех пяти вариантов (П-18), поэтому
+        # регуляризатор R не создаёт между ними различий.
+        #
+        # Цель это накопленная остаточная доходность горизонта удержания (forward_return):
+        # при horizon_bars=1 величина побитово совпадает с прежним target.shift(-skip).
+        ics = ic_series(factor, forward_return(target), method="spearman")
         rank_icir_recency = _recency_icir(ics, FITNESS_HALFLIFE)
+        # Оборот книги сигнала считается на той же каденции, на которой торгует книга: вне
+        # каденции веса не пересматриваются, значит и оборота в эти бары нет. Без
+        # прореживания регуляризатор мерил бы перестановку рангов, которой книга не следует.
         w_sig = _signal_weights_wide(factor, listed, SIGNAL_TAIL)
+        if TK_REBALANCE > 1:
+            w_sig = w_sig.iloc[::TK_REBALANCE].reindex(w_sig.index).ffill()
         signal_turnover_ann = float(
             w_sig.diff().abs().sum(axis=1).iloc[1:].mean() * ANNUAL_BARS)
         turnover_reg = TURNOVER_PENALTY * signal_turnover_ann
@@ -577,9 +611,12 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # rank_ic умножается на 100 (единицы: процентные пункты RankIC): сырые дневные
         # RankIC лежат в 0.01-0.04, и на таком плоском ландшафте эволюция голодала
         # (exp_4: 8750 осиротевших мутаций к пятому поколению).
-        # f3 берётся АННУАЛИЗИРОВАННЫМ (x sqrt(252)), как и f4: иначе соседние ступеньки
-        # лестницы различались бы двумя решениями сразу, взвешиванием по свежести и
-        # масштабом, и разницу между ними не к чему было бы отнести.
+        # f3 берётся АННУАЛИЗИРОВАННЫМ (x sqrt(ANNUAL_BARS)), как и f4: иначе соседние
+        # ступеньки лестницы различались бы двумя решениями сразу, взвешиванием по свежести
+        # и масштабом, и разницу между ними не к чему было бы отнести. До 2026-09-03 здесь
+        # стояла зашитая 252: на часовом контуре f3 и f4 аннуализировались дневной
+        # константой при 2458 барах в году, то есть занижались втрое, а f1 и f5 брались из
+        # книги, где ANNUAL_BARS учтён. Лестница переставала быть лестницей.
         # Книжные величины берутся из той книги, которая объявлена до запуска
         # (ALPHA_FITNESS_BOOK). У B1 для f5 берётся селекционный ряд, у B2 её собственный:
         # она нейтральна по построению, вычитать рыночную часть не из чего.
@@ -592,7 +629,7 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         fitness_core = {
             "f1_net_pnl": book_net_pnl,
             "f2_ic": float(rep["rank_ic"]) * 100.0,
-            "f3_icir": float(rep["rank_icir"]) * np.sqrt(252.0),
+            "f3_icir": float(rep["rank_icir"]) * np.sqrt(ANNUAL_BARS),
             "f4_ricir": float(rank_icir_recency),
             "f5_martin": book_martin,
         }[FITNESS_METRIC]

@@ -1,5 +1,10 @@
 # evolve_alpha
 
+Для нового часового контура используйте [инструкцию запуска](docs/fast_hourly.md).
+[Два отчёта по exp35](docs/reports/20260910_fast_hourly/README.md) содержат ревизию,
+измерение ускорения и сравнение с исходным пулом. Ниже сохранено описание дневного
+контура и прежнего эталона exp22; его defaults не заменяют часовой профиль.
+
 Эволюционный поиск альфа-факторов на акциях MOEX. LLM переписывает python-код факторов,
 MAP-Elites хранит лучших по нишам поведения, симуляция портфеля считает фитнес. Отобранные
 факторы проходят статистические тесты, собираются в комбинацию с равными весами рангов и
@@ -142,8 +147,8 @@ exp_22, обязателен только `--name`; в терминале нед
 --epochs N          поколений эволюции                              (100)
 --candidates N      кандидатов за поколение                         (40)
 --parallel N        мутаций одновременно в работе                   (25)
---dags N            параллельных вычислительных графов              (12)
---seeds POOL        пул стартовых альфа-факторов                    (alpha_448)
+--dags N            параллельных вычислительных графов              (12; 24 на часовом)
+--seeds POOL        пул стартовых альфа-факторов        (alpha_448; часовой alpha_448_hourly)
 --model ID          модель OpenRouter для мутаций                   (google/gemini-3.1-flash-lite)
 --contour C         контур данных: daily или intraday_hour          (daily)
 --open-holdout      однократное вскрытие выборки 2025+              (закрыта)
@@ -212,7 +217,17 @@ scripts/run_alpha.sh --name exp30 --resume      # продолжить с тог
 #    ALPHA_EVAL_RESAMPLE=1h, ALPHA_EVAL_LAG=decide_t_trade_t1_open,
 #    ALPHA_ANNUAL_BARS=2458 (часовых баров в год на FIT-спане),
 #    ALPHA_B2_TOPK=3, ALPHA_B2_NDROP=2 (книга B2 контура) и
-#    GIGAEVO_MAX_OUTPUT_SIZE=512МБ (панель в pickle ~219 МБ, дефолт 64 МБ мал)
+#    GIGAEVO_MAX_OUTPUT_SIZE=512МБ (панель в pickle ~219 МБ, дефолт 64 МБ мал);
+#    с 2026-09-03 дополнительно ALPHA_EVAL_HORIZON_BARS=10 и ALPHA_TK_REBALANCE=10
+#    (горизонт удержания = торговый день, книга держит состав те же 10 баров),
+#    ALPHA_BEHAVIOR_KNOTS=src/foundation/behavior_knots_hourly.json (узлы ниш,
+#    посчитанные на часовой панели) и ALPHA_ECON_GATE=1 (экономический гейт
+#    стадии 2). Пул семян по умолчанию alpha_448_hourly, DAG по умолчанию 24.
+#    Подготовка часового контура делается ОДИН раз:
+#      PYTHONPATH=src .venv/bin/python scripts/build_seed_pool_hourly.py
+#      ALPHA_BEHAVIOR_KNOTS=$PWD/src/foundation/behavior_knots_hourly.json \
+#        PYTHONPATH=src .venv/bin/python scripts/build_behavior_knots.py \
+#        --pool alpha_448_hourly --jobs 28
 scripts/run_alpha.sh --name exp50 --contour intraday_hour \
     --fitness ic --fitness-book b1 \
     --epochs 100 --candidates 40 --parallel 25 --dags 12 \

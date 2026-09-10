@@ -62,6 +62,10 @@ MIN_BETA_BARS = int(os.environ.get("ALPHA_B2_MIN_BETA_BARS", "125"))
 # короткой ногой и нейтрализацией. Значения объявлены до прогонов и пишутся в паспорт.
 TOP_K = int(os.environ.get("ALPHA_B2_TOPK", "10"))
 N_DROP = int(os.environ.get("ALPHA_B2_NDROP", "1"))
+# Каденция пересмотра состава в барах (2026-09-03), та же величина и тот же смысл, что у
+# книги B1 (factor_portfolio.topk_sim.REBALANCE_EVERY): 1 это прежнее поведение (состав
+# проверяется каждый бар), на часовом контуре лончер ставит 10 = горизонт удержания.
+REBALANCE_EVERY = max(int(os.environ.get("ALPHA_TK_REBALANCE", "1")), 1)
 
 
 @dataclass
@@ -180,6 +184,8 @@ def membership_weights(longs, shorts, beta_row: np.ndarray,
     if gross < 1e-12:
         return w, False, retention
     x = x / gross
+    if np.abs(x).max() > CAP:
+        x *= CAP / np.abs(x).max()
     ok = abs(float(b @ x)) < TOL and abs(float(x.sum())) < TOL
     w[idx] = x
     return w, ok, retention
@@ -188,7 +194,8 @@ def membership_weights(longs, shorts, beta_row: np.ndarray,
 def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
                           sim_start=None, sim_stop=None,
                           top_k: int = TOP_K, n_drop: int = N_DROP,
-                          fee: float = FEE) -> BetaNeutralResult:
+                          fee: float = FEE,
+                          rebalance_every: int | None = None) -> BetaNeutralResult:
     """Книга B2: хвосты top-k/bottom-k с drop-n, ребаланс только при смене состава.
 
     До 2026-07-29 книга решала веса заново КАЖДЫЙ бар из полного вектора центрированных
@@ -229,6 +236,7 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     # Счёт бара t торгуется на баре t+1: тот же сдвиг, что score_wide = factor.shift(1)
     # в книге B1. Первая заработанная доходность приходится на t+2.
     lag = max(EVAL_PROTOCOL.exec_lag_bars - 1, 1)
+    step = max(int(rebalance_every if rebalance_every is not None else REBALANCE_EVERY), 1)
 
     held_l: set[int] = set()
     held_s: set[int] = set()
@@ -252,6 +260,8 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     purged = 0
 
     for i in range(n_bars):
+        in_scope = ((sim_start is None or ret.index[i] >= pd.Timestamp(sim_start))
+                    and (sim_stop is None or ret.index[i] <= pd.Timestamp(sim_stop)))
         if i:
             # дрейф: позиции едут вместе с ценами, капитал меняется на PnL книги
             w_long = np.where(cur > 0.0, cur, 0.0)
@@ -266,7 +276,10 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
             cur = (cur * (1.0 + r_a[i]) / equity) if abs(equity) > 1e-9 else cur
 
         j = i - lag
-        if j >= 0:
+        # Каденция: вне её бар состав не пересматривается вовсе, книга дрейфует. Принуди-
+        # тельный выход по потере беты тоже ждёт своего бара — закрыть позицию значит
+        # торговать, а торговля вне каденции и есть то, что каденция запрещает.
+        if j >= 0 and i % step == 0:
             s = f_a[j]
             live = np.isfinite(s) & np.isfinite(b_a[i])
             # Шаг 0 приложения А.3: имя остаётся в книге, только пока у него ЕСТЬ оценка
@@ -279,7 +292,7 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
             if forced:
                 held_l.difference_update(forced)
                 held_s.difference_update(forced)
-                purged += len(forced)
+                purged += len(forced) if in_scope else 0
             cand = np.flatnonzero(live)
             if cand.size >= 2 * top_k + 2:
                 order = cand[np.argsort(-s[cand])]
@@ -313,10 +326,11 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
                         # нейтральность проверяется постфактум шагом 7.
                         turn_path[i] = float(np.abs(tgt - cur).sum())
                         cur = tgt
-                        retentions.append(retention)
-                        n_rebalances += 1
-                        cap_hit += int(np.abs(tgt).max() > CAP + 1e-9)
-                    if not ok:
+                        if in_scope:
+                            retentions.append(retention)
+                            n_rebalances += 1
+                            cap_hit += int(np.abs(tgt).max() > CAP + 1e-9)
+                    if not ok and in_scope:
                         unconverged += 1
         rows[i] = cur
 

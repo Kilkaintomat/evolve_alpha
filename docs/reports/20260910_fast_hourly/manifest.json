@@ -1,0 +1,29 @@
+{
+  "results_pdf_pages": 4,
+  "technical_pdf_pages": 3,
+  "conclusion": "На одинаковом тесте улучшения перечисленных финансовых метрик не получено. Не улучшились: PnL, CAGR, Sharpe, Sortino, Calmar, просадка.",
+  "artifacts": {
+    "results_for_colleagues.pdf": "784db073413b2a88e06664a3053c59ad510d8902c8a1179ec53b9f280d4aa659",
+    "technical_changes.html": "4ef623da0d258a6e6634ec3668796723efa2f4a76ba409ae45e4af8ea1a68b45",
+    "technical_changes.pdf": "42dac9e87a7ca500e92568f49f189b1bb73f13e2aeba2c2510d626ab6552dde4",
+    "results_for_colleagues.html": "1bc26e1d8992f0493cf9a53906854cab38b433af2e28951caab14c8bb3341a84",
+    "README.md": "99d02dcc74ffda07d7e80126846db1eba41e9049930d950f58e13e30533abcce",
+    "figures/test_drawdown.png": "9e7998ca6b9db4f29c6dc5d9ff61ac5faa14066f58252fdf471ae9e3d1d361c3",
+    "figures/epochs.png": "adf2bac889327011204f38965e68e2dac20885f339235b986490902aad15fc67",
+    "figures/test_equity.png": "04b078897becbdfea988a7bbc5ceb242ee49c3df2b998bc6c82d6e98857c82a5",
+    "evidence/test_drawdown.csv": "a215525dce064aafde7d2780c246330f9a5c245f7101d9e1d24cc78c32973a3c",
+    "evidence/metrics_comparison.csv": "653b31336e293fabac4edcb909b93ffd9de02d7490ad0643ef672440e34af7a9",
+    "evidence/seed_selection.json": "45f692ce21f33774dbba25da48e376966004238648b52406cd5fd616ddbf8534",
+    "evidence/overnight_example.csv": "934df32115e0fc9b39b16db283a0427023d5901b0fdd1900af0b19372afd063c",
+    "evidence/evolution_candidates.json": "cd4aea5672517f878412e6d54b84f7280da1283b191c9a4f01a395a9abd6a74d",
+    "evidence/llm_failure_summary.json": "efc5d3a67e382c56726e2e155cb80913dc50e20554a08c58cc68a937dde4884d",
+    "evidence/comparison.json": "874cc84b1f24750d1166a248d86861300e70e72650a4dc076645b3813e86001c",
+    "evidence/test_equity.csv": "1d102acae0dfddc297c6a9f3169016d7bdb8780e11c909a80b1bae7b22b2c689",
+    "evidence/seed_candidates.json": "27a0baaed95265aceaf2eb1d23e034a3e8b2c8ad351a7213f8f8561053f38425",
+    "evidence/quality_curve.csv": "256f24e1015cf194c4fac99545b477a4c6e32742eab9ce5f5a7fd13e1d8e8e32",
+    "evidence/trade_example.csv": "1e50b640684c99095a14243535b0e1c3c7f4932c2cc90bf6996976754843dbef",
+    "evidence/execution_reproduction.json": "add3f4f96e17f5793b266fb223dda96f742e6374308387f863f1040aad21d251",
+    "evidence/comparison_spec.json": "8dd75bf346003b1bd51f7605e4a68e60242271846a1c50fc70f672c5e6a5c903",
+    "evidence/evolution_selection.json": "7b800e61f405847d40e50ba7a13879ecd56b234479555f03e0a2abeaa76be634"
+  }
+}

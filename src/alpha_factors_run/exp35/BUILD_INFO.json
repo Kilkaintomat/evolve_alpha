@@ -1,0 +1,19 @@
+{
+  "builder": "scripts/build_run_contract.py",
+  "built_at": "2026-09-10T00:24:48Z",
+  "fitness": "f2_ic",
+  "fitness_book": "b1",
+  "contour": "intraday_hour",
+  "pool": "alpha_448_hourly",
+  "n_seeds": 448,
+  "src": "/home/kulichenko/rakhmankin/evolve_alpha_parallel_20260910/src/alpha_factors",
+  "sha256": {
+    "validate.py": "1c56bcb86b9deab00bec11475d5de3e6ec88c359c5327e305bbd4c6d1c366101",
+    "context.py": "ebcc25e2b331b59baaeaab9dc4cb30471a41bcbdd14387e28ae3392ba7959c5c",
+    "helper_source": "c2be210051c1dc7d0a1c66033846f06d6c627d8075b84de1b9935eb259230f15",
+    "ops.py": "b18b30affa6eac01bc2f0371e9b0f47cd0dc07e805a5403f43ffbfcab1d9749b",
+    "task_description.txt": "05292ab6e9d52085090ff09b05e072a1a1a9ce90b2cf84b5c0abbaa17e200f8f",
+    "metrics.yaml": "b77a206aff7b009e3e8819e11f6315472e0f5f8e3e7631b4be826e158356c139"
+  },
+  "robust_protocol_sha256": "ca52bd9290cc2a49c342e51c0b70a051aad8546791a2fdefe1a866dd672dd432"
+}

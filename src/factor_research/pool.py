@@ -771,6 +771,8 @@ def factor_gate_report(
     style_flag: float = 0.6,
     stability_use_year: bool = False,
     quantile_spread: float | None = None,
+    econ_gate: bool = False,
+    net_edge_bp: float = 0.0,
 ) -> dict:
     """Assemble every statistic + boolean gate of report Table 4 into one dict.
 
@@ -819,11 +821,15 @@ def factor_gate_report(
         Flat dict of statistics and gate booleans.
     """
     from factor_research.ic_metrics import ic_series as _ic_series
+    from factor_research.ic_metrics import forward_return as _forward_return
 
     if skip_bars is None:
         from foundation.eval_protocol import EVAL_PROTOCOL
         skip_bars = EVAL_PROTOCOL.ic_skip_bars
-    fwd = resid_wide.shift(-(int(skip_bars) + int(horizon_bars)))
+    # Та же цель, что у приспособленности: накопленная остаточная доходность горизонта
+    # удержания. При horizon_bars=1 выражение побитово совпадает с прежним одиночным
+    # сдвигом, поэтому отбор дневных прогонов не меняется.
+    fwd = _forward_return(resid_wide, skip_bars=skip_bars, horizon_bars=horizon_bars)
     ics = _ic_series(F_wide, fwd, method="spearman")
     ret_arr = np.asarray(ls_returns, dtype=float)
 
@@ -896,6 +902,40 @@ def factor_gate_report(
         np.sign(tails["top_minus_universe"]) == sign
         and np.sign(tails["universe_minus_bottom"]) == sign)
 
+    # ЭКОНОМИЧЕСКИЙ ГЕЙТ (2026-09-03, ключ --economic-gate / ALPHA_ECON_GATE).
+    #
+    # Вся конъюнкция выше статистическая: она отвечает на вопрос «отличима ли связь от
+    # нуля», а не «остаётся ли от неё что-нибудь после комиссии». На дневном контуре
+    # разница между этими вопросами невелика, на часовом она решающая: t-статистика растёт
+    # как корень из числа баров, и на 29 461 часовом баре окна допуска |t_NW| доходит до 23
+    # при среднем RankIC 0.003. Прогон exp_30 допустил так 236 факторов, у которых торгуемое
+    # преимущество верхнего хвоста равно 3.4 базисных пункта на бар при комиссии 3 б.п. с
+    # каждой стороны; композит отобранного на окне допуска дал -44.65% против +51.93% у
+    # MCFTRR. Ни один статистический гейт этого не увидел, потому что ни один из них не
+    # смотрит на издержки.
+    #
+    # Гейт состоит из двух условий, оба на окне допуска:
+    #   book_pnl_pass — собственная книга кандидата ПОСЛЕ комиссии вышла в плюс. Это ряд
+    #                   ls_returns, который сюда и так передаётся; величина не требует ни
+    #                   одной новой калибровки и ловит ровно тот провал, что случился.
+    #   edge_pass     — торгуемое преимущество хвоста, взятое в знаке кандидата, не ниже
+    #                   порога net_edge_bp (по умолчанию 0: хвост обязан хотя бы смотреть
+    #                   в сторону собственного знака фактора).
+    #
+    # По умолчанию гейт ВЫКЛЮЧЕН: econ_pass = True, и допуск дневных прогонов (exp_22 и
+    # далее) не меняется ни на одном кандидате.
+    ret_finite = ret_arr[np.isfinite(ret_arr)]
+    book_net_pnl = float(np.prod(1.0 + ret_finite) - 1.0) if ret_finite.size else float("nan")
+    traded_edge_bp = 1e4 * float(sign) * float(tails["top_minus_universe"])
+    book_pnl_pass = bool(book_net_pnl > 0.0)
+    edge_pass = bool(traded_edge_bp >= float(net_edge_bp))
+    report["book_net_pnl"] = book_net_pnl
+    report["traded_edge_bp"] = traded_edge_bp
+    report["book_pnl_pass"] = book_pnl_pass
+    report["edge_pass"] = edge_pass
+    report["econ_gate_on"] = bool(econ_gate)
+    report["econ_pass"] = (book_pnl_pass and edge_pass) if econ_gate else True
+
     if style_signals is not None:
         # ranks, not raw values: styles are pct-ranked panels, and a monotone-nonlinear
         # factor (exp(momentum)) is rank-identical while raw-Pearson-dissimilar
@@ -944,6 +984,11 @@ def gate_regime_admit(rep: dict, *, gates: str) -> bool:
     admissible = (bool(rep.get("admissible", False))
                   and bool(rep.get("leak_ok", False))
                   and bool(rep.get("stability_full_pass", False)))  # П-6, безусловно
+    # Экономический гейт входит в конъюнкцию под любым пресетом, когда он включён.
+    # Отсутствие ключа читается как «гейт выключен» (True), а не как провал: в отличие от
+    # остальных полей это не измерение кандидата, а режим прогона, и его отсутствие в
+    # архивах, снятых до 2026-09-03, означает ровно прежний допуск.
+    admissible = admissible and bool(rep.get("econ_pass", True))
     if gates == "strong":
         admissible = (admissible
                       and bool(rep.get("hlz_pass", False))

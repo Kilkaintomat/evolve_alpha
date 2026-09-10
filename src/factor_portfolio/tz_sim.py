@@ -109,7 +109,7 @@ def build_tz_data(panel: pd.DataFrame, *, price_basis: str = "close",
         raise ValueError(f"unknown price basis {price_basis!r} (want close or vwap)")
 
     ruonia = panel["ruonia"].groupby(level="begin").first().reindex(dates).ffill()
-    cal_days = pd.Series(dates, index=dates).diff().dt.days.clip(lower=1.0).fillna(0.0)
+    cal_days = (pd.Series(dates, index=dates).diff().dt.total_seconds() / 86400.0).fillna(0.0)
     # ALPHA_RUONIA_HAIRCUT (annual pp, default 0): evolve_strategies pair-book convention —
     # capital engaged in positions accrues RUONIA minus a haircut instead of paying an
     # explicit stock-borrow rate (pair with ALPHA_BORROW_SPREAD=0 to reproduce it fully).

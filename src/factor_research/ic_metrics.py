@@ -18,10 +18,11 @@ def _xs_corr(a: pd.DataFrame, b: pd.DataFrame, *, method: str = "pearson",
              min_names: int = MIN_NAMES) -> pd.Series:
     """Per-bar cross-sectional correlation between two aligned wide frames."""
     a, b = a.align(b, join="inner")
+    mask = a.notna() & b.notna()
+    a, b = a.where(mask), b.where(mask)
     if method == "spearman":
         a = a.rank(axis=1)
         b = b.rank(axis=1)
-    mask = a.notna() & b.notna()
     am = a.where(mask)
     bm = b.where(mask)
     n = mask.sum(axis=1)
@@ -202,6 +203,33 @@ def factor_autocorr(factor: pd.DataFrame) -> float:
     return float(c.mean()) if len(c) else 0.0
 
 
+def forward_return(resid: pd.DataFrame, *, skip_bars: int | None = None,
+                   horizon_bars: int | None = None) -> pd.DataFrame:
+    """Цель предсказания: НАКОПЛЕННАЯ остаточная доходность горизонта, выровненная на бар t.
+
+    Кандидат решает по закрытию бара t, сделка проходит на t+1, первый заработанный бар это
+    t + skip_bars + 1. Если книга держит состав horizon_bars баров, то заработанное это
+    сумма остаточных доходностей баров [t+skip+1, t+skip+H], и именно её обязан ранжировать
+    фактор. Сдвиг resid на один бар вперёд (прежнее поведение) это частный случай H=1, он
+    воспроизводится побитово: rolling(1).sum() тождественен самому ряду.
+
+    Величины складываются, а не перемножаются: остаточная доходность это уже разность
+    доходности имени и его рыночной части, произведение таких разностей арифметического
+    смысла не имеет. Сумма задаёт аддитивную цель IC; фактический PnL книги считается
+    отдельно с геометрическим накоплением доходности, поэтому это разные величины.
+    """
+    from foundation.eval_protocol import EVAL_PROTOCOL
+    if skip_bars is None:
+        skip_bars = EVAL_PROTOCOL.ic_skip_bars
+    if horizon_bars is None:
+        horizon_bars = EVAL_PROTOCOL.horizon_bars
+    h = max(int(horizon_bars), 1)
+    s = int(skip_bars)
+    if h == 1:
+        return resid.shift(-(s + 1))
+    return resid.rolling(h, min_periods=h).sum().shift(-(s + h))
+
+
 def ic_decay(factor: pd.DataFrame, resid: pd.DataFrame, *, horizons: tuple[int, ...] = (1, 5, 10, 20, 40),
              skip_bars: int | None = None) -> dict[int, float]:
     """RankIC at each tradable forward horizon (resid shifted back by skip + h).
@@ -236,25 +264,41 @@ def ic_half_life(decay: dict[int, float]) -> float:
 
 def ic_report(factor: pd.DataFrame, resid: pd.DataFrame, *,
               horizons: tuple[int, ...] = (1, 5, 10, 20, 40),
-              skip_bars: int | None = None) -> dict[str, float]:
+              skip_bars: int | None = None,
+              horizon_bars: int | None = None,
+              rank_series: pd.Series | None = None) -> dict[str, float]:
     """Full diagnostic panel. *resid* is the same-bar residual return; forward shifts here.
 
     The 1-bar IC target respects the execution gap: with the ТЗ convention (decide at t,
     fill at t+1 close) the factor is scored against ret(t+2), not ret(t+1).
+
+    horizon_bars это горизонт удержания книги (EVAL_PROTOCOL.horizon_bars, по умолчанию 1
+    на дневном контуре и 10 на часовом): целью служит накопленная остаточная доходность
+    этих баров. Ряд decay остаётся ПОБАРОВЫМ по построению — он меряет, как быстро гаснет
+    предсказание, и обязан смотреть на одиночные бары, иначе ось ниш измеряла бы горизонт
+    книги, а не свойство фактора.
     """
     if skip_bars is None:
         from foundation.eval_protocol import EVAL_PROTOCOL
         skip_bars = EVAL_PROTOCOL.ic_skip_bars
-    h1 = horizons[0]
-    fwd = resid.shift(-(skip_bars + h1))
+    fwd = forward_return(resid, skip_bars=skip_bars, horizon_bars=horizon_bars)
     decay = ic_decay(factor, resid, horizons=horizons, skip_bars=skip_bars)
+    # Rank once per target: five report fields used to repeat identical large-frame work.
+    ranks = (ic_series(factor, fwd, method="spearman") if rank_series is None
+             else rank_series.reindex(factor.index).dropna())
+    pearson = ic_series(factor, fwd, method="pearson")
+    rank_mean = float(ranks.mean()) if len(ranks) else float("nan")
+    rank_sd = float(ranks.std())
+    pearson_mean = float(pearson.mean()) if len(pearson) else float("nan")
+    pearson_sd = float(pearson.std())
+    rank_ratio = rank_mean / rank_sd if len(ranks) > 1 and rank_sd > 1e-12 else 0.0
     return {
-        "rank_ic": rank_ic(factor, fwd),
-        "ic": ic(factor, fwd),
-        "rank_icir": icir(factor, fwd, method="spearman"),
-        "icir": icir(factor, fwd, method="pearson"),
-        "ic_tstat": ic_tstat(factor, fwd, method="spearman"),
-        "pos_ic_bars": pos_ic_bars(factor, fwd),
+        "rank_ic": rank_mean,
+        "ic": pearson_mean,
+        "rank_icir": float(rank_ratio),
+        "icir": float(pearson_mean / pearson_sd) if len(pearson) > 1 and pearson_sd > 1e-12 else 0.0,
+        "ic_tstat": float(rank_ratio * np.sqrt(len(ranks))),
+        "pos_ic_bars": float((ranks > 0).mean()) if len(ranks) else 0.0,
         "quantile_spread": quantile_spread(factor, fwd),
         "ic_decay_horizon": ic_half_life(decay),
         "factor_autocorr": factor_autocorr(factor),

@@ -64,10 +64,12 @@ from foundation.universe import apply_universe
 import foundation.tz_walkforward as tzwf
 from foundation.tz_walkforward import book_side, run_walkforward, selection_series
 from factor_research.ic_metrics import (residualize_returns, ic_series, icir,
-                                        quantile_spread)
+                                        forward_return, quantile_spread)
 from factor_research import pool
 from factor_research.dedup import DEFAULT_THRESHOLD, dedup_codes
 from factor_research.leakcheck import check_factor_code
+from factor_research.windows import max_window_bars
+from factor_research import regimes as rg
 from factor_portfolio.beta_neutral import simulate_beta_neutral
 from factor_portfolio.stage2_book import stage2_book, topk_v1_book
 
@@ -244,6 +246,37 @@ def main() -> None:
                          "must carry the V1 sign (hard gate in paper_strict, "
                          "diagnostic in research_relaxed)")
     ap.add_argument("--style-flag", type=float, default=0.6)
+    # Экономический гейт (2026-09-03). Выключен по умолчанию, включается лончером на
+    # часовом контуре: там статистическая значимость достаётся числом баров, а не
+    # величиной связи. Подробности в factor_research.pool.factor_gate_report.
+    ap.add_argument("--economic-gate", action="store_true",
+                    default=os.environ.get("ALPHA_ECON_GATE", "").strip() in ("1", "true", "yes"),
+                    help="требовать положительную после комиссии книгу кандидата и "
+                         "торгуемое преимущество хвоста не ниже --net-edge-bp")
+    # Потолок длины скользящего окна (2026-09-03). Окно записано числом БАРОВ, и на часовой
+    # сетке фактор с окном в 5000 баров съедает почти всю историю обучения: на спане
+    # 2013-2022 (24 365 баров) в нём остаётся четыре независимых наблюдения, а выглядит он
+    # предельно устойчивым — почти не меняется, ранговая автокорреляция под единицу, гейт
+    # стабильности проходит. 0 = потолка нет (дневной контур не меняется).
+    ap.add_argument("--max-window-bars", type=int,
+                    default=int(os.environ.get("ALPHA_MAX_WINDOW_BARS", "0")),
+                    help="отклонять кандидата, чьё самое длинное окно длиннее N баров "
+                         "(0 = без потолка); величина идёт в отчёт в любом случае")
+    # Walk-forward по рыночным режимам (2026-09-03). Разрез идёт по УЖЕ посчитанным рядам
+    # IC и книги, поэтому фактор второй раз не считается и стадия 2 не дорожает. Порог
+    # объявляется до прогона: 0 = только диагностика в отчёте, N = требовать, чтобы знак
+    # среднего IC кандидата держался не менее чем в N непустых режимах из четырёх.
+    ap.add_argument("--regime-gate", type=int,
+                    default=int(os.environ.get("ALPHA_REGIME_GATE", "0")),
+                    help="сколько рыночных режимов кандидат обязан пройти со своим знаком "
+                         "(0 = диагностика без гейта)")
+    ap.add_argument("--regime-min-bars", type=int, default=30,
+                    help="режим с меньшим числом баров считается тонким: он не даёт ни "
+                         "провала, ни зачёта")
+    ap.add_argument("--net-edge-bp", type=float,
+                    default=float(os.environ.get("ALPHA_NET_EDGE_BP", "0")),
+                    help="порог торгуемого преимущества верхнего хвоста в базисных пунктах "
+                         "на бар, в знаке кандидата (действует при --economic-gate)")
     ap.add_argument("--book", choices=["long_only", "long_short"], default=None,
                     help="selection book; default follows ALPHA_BOOK so gates can't "
                          "silently diverge from the fitness/champion book")
@@ -372,6 +405,7 @@ def main() -> None:
         fid = f["id"]
         try:
             leak = check_factor_code(f["code"], val_panel)
+            win = max_window_bars(f["code"])
             # П-23: гейты судят кандидата на вселенной оценивания, той же, на которой
             # считалась приспособленность; иначе IC и книга смотрят разные кросс-секции.
             F_val = apply_universe(_factor_wide(f["code"], val_panel).astype(float),
@@ -444,13 +478,19 @@ def main() -> None:
           f"participation ratio {n_eff:.1f}; book={book}")
 
     # PASS 2 — gate battery per candidate on the V1 selection series.
-    fwd_val = resid_val.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
+    # Цель окна допуска строится тем же forward_return, что и в приспособленности и в
+    # батарее гейтов: при horizon_bars=1 это прежний одиночный сдвиг, при H>1 накопленная
+    # доходность горизонта удержания. Три места обязаны считать ОДНУ величину.
+    fwd_val = forward_return(resid_val)
 
     # Deviation #10 level 2: the fit-span panel for the full FIT span (2014-2022) IC
     # stability. IC only — no walk-forward, so one factor eval per candidate.
     # Load train_val and cap at TRAIN_END so the fit series covers the whole FIT span
     # without leaking the gate window into this "fit" side of the disjoint-span
     # comparison; the last two bars are dropped for the same reason (П-7).
+    # Разметка режимов: порог напряжения замораживается по окну ОБУЧЕНИЯ, метки ставятся
+    # на барах окна допуска. Порог с окна допуска подстроился бы под те самые бары, на
+    # которых выносится вердикт.
     fit_panel = load_panel("train_val", include_warmup=True)
     ret_fit = fit_panel["ret"].unstack("secid")
     target_fit = ic_target(ret_fit, fit_panel,
@@ -459,7 +499,19 @@ def main() -> None:
     fit_dates = trim_window_tail(
         ret_fit.index[(ret_fit.index >= SIM_START) & (ret_fit.index <= TRAIN_END)])
     resid_fit = target_fit.loc[fit_dates]
-    fwd_fit = resid_fit.shift(-(EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars))
+    fwd_fit = forward_return(resid_fit)
+    # Схема режимов: порог с окна обучения, метки на барах окна допуска.
+    try:
+        mkt_fit_full = market_return(fit_panel).loc[fit_dates]
+        vol_thr = rg.fit_scheme(mkt_fit_full)
+        scheme = rg.label_bars(mkt_val.reindex(val_dates), vol_thr)
+        regime_counts = scheme.counts()
+        print(f"режимы окна допуска (порог напряжения {vol_thr:.5f} с окна обучения): "
+              + ", ".join(f"{k}={v}" for k, v in regime_counts.items()))
+    except Exception as exc:  # noqa: BLE001 - разметка не должна ронять отбор
+        scheme, regime_counts = None, {}
+        print(f"разметка режимов недоступна: {exc!r:.90}")
+
     ic_paths: dict[str, pd.Series] = {}
     for f in factors:
         fid = f["id"]
@@ -475,6 +527,7 @@ def main() -> None:
                 dsr_gate=args.dsr_gate, autocorr_gate=args.autocorr_gate,
                 stability_roll_frac=args.stability_roll_frac,
                 sr_var_trials=sr_var_trials, style_flag=args.style_flag,
+                econ_gate=args.economic_gate, net_edge_bp=args.net_edge_bp,
                 # П-20: квантильный разброс на окне допуска идёт в отчёт рядом с полным
                 # RankIC; вердикт требует совпадения знаков.
                 quantile_spread=quantile_spread(F_val, fwd_val),
@@ -529,7 +582,27 @@ def main() -> None:
                               "end": str(pd.Timestamp(b["end"]).date()),
                               "net_pnl": float(b["net_pnl"]), "mdd": float(b["mdd"])}
                              for b in getattr(wf_val, "blocks", []) or []]
-            rep["admissible"] = pool.gate_regime_admit(rep, gates=args.gates)
+            # Длина окна: величина в отчёт всегда, в допуск — только при объявленном
+            # потолке. Ноль означает «окон-литералов в коде нет», и потолком он не режется:
+            # гейт обязан отсекать по измеренному, а не по отсутствию измерения.
+            # Разрез по режимам: те же ряды IC и книги, что уже посчитаны выше.
+            if scheme is not None:
+                bd = rg.regime_breakdown(
+                    ics_val_s, scheme,
+                    book_returns=pd.Series(val_series[fid], index=val_dates),
+                    min_bars=args.regime_min_bars)
+                rep["regimes"] = bd
+                rep["regimes_available"] = rg.regimes_available(bd)
+                rep["regimes_passed"] = rg.regimes_passed(bd, rep.get("ic_sign", 1.0))
+                rep["regime_pass"] = bool(
+                    args.regime_gate <= 0
+                    or rep["regimes_passed"] >= min(args.regime_gate, rep["regimes_available"]))
+            else:
+                rep["regime_pass"] = True
+            rep["max_window_bars"] = int(win)
+            rep["window_pass"] = bool(args.max_window_bars <= 0 or win <= args.max_window_bars)
+            rep["admissible"] = (pool.gate_regime_admit(rep, gates=args.gates)
+                                 and rep["window_pass"] and rep["regime_pass"])
             rows[fid] = rep
         except Exception as exc:  # noqa: BLE001
             rows[fid] = {"error": f"{type(exc).__name__}: {exc}", "admissible": False,
@@ -680,6 +753,20 @@ def main() -> None:
              f"компонента [П-11] + stab9y>={args.full_span_year_frac} жёстко [П-6])",
              f"- диагностика, из конъюнкции выведено (П-9): DSR>={args.dsr_gate}, "
              f"autocorr>={args.autocorr_gate}, ADF",
+             (f"- РЕЖИМЫ: гейт {args.regime_gate} из {len(regime_counts) or 4}; "
+              f"бары окна допуска по режимам: "
+              + ", ".join(f"{k}={v}" for k, v in regime_counts.items())
+              if args.regime_gate > 0 else
+              "- режимы: разрез в отчёте, гейта нет"
+              + (" (" + ", ".join(f"{k}={v}" for k, v in regime_counts.items()) + ")"
+                 if regime_counts else "")),
+             (f"- потолок окна: {args.max_window_bars} баров"
+              if args.max_window_bars > 0 else "- потолок длины окна: не объявлен"),
+             (f"- ЭКОНОМИЧЕСКИЙ ГЕЙТ: включён (книга кандидата после комиссии > 0 И "
+              f"торгуемое преимущество хвоста >= {args.net_edge_bp} б.п. на бар); "
+              f"горизонт удержания {EVAL_PROTOCOL.horizon_bars} бар(ов)"
+              if args.economic_gate else
+              "- экономический гейт: выключен (допуск чисто статистический)"),
              f"- book: {book}; окно допуска {val_dates[0].date()}..{val_dates[-1].date()} "
              f"(один статистический отбор; гонки комбайнера нет, П-7/П-21)",
              f"- candidates: {len(rows)}; programs tried (m для DSR/FDR): {n_trials_dsr}; "
