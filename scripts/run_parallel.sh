@@ -40,6 +40,9 @@ if [[ "$DRY_RUN" == 0 && "${ALPHA_PARALLEL_LAUNCH_IN_TMUX:-0}" != 1 ]]; then
              ALPHA_FACTOR_TIMEOUT_SECONDS ALPHA_FACTOR_MEMORY_MB ALPHA_PROXY_CONFIG; do
     if [[ -v "$key" ]]; then TMUX_ENV+=(-e "$key=${!key}"); fi
   done
+  TMUX_ENV+=(-e "ALPHA_MUTATION_MAX_ATTEMPTS=${ALPHA_MUTATION_MAX_ATTEMPTS:-4}"
+             -e "ALPHA_MUTATION_TIMEOUT_SECONDS=${ALPHA_MUTATION_TIMEOUT_SECONDS:-180}"
+             -e "ALPHA_MUTATION_MAX_AGE_SECONDS=${ALPHA_MUTATION_MAX_AGE_SECONDS:-1800}")
   "$TMUX_BIN" new-session -d "${TMUX_ENV[@]}" -s "parallel_${RUN_NAME}_launch" \
     "cd $QUOTED_ROOT && ALPHA_PARALLEL_LAUNCH_IN_TMUX=1 bash scripts/run_parallel.sh$QUOTED_ARGS > reports/parallel/${RUN_NAME}_launch.log 2>&1"
   echo "Detached launch: parallel_${RUN_NAME}_launch"

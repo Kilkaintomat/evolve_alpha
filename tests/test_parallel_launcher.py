@@ -25,7 +25,7 @@ export ALPHA_LLM_MODEL="${ALPHA_LLM_MODEL:-default}"
     (scripts/'run_alpha.sh').write_text('''.venv/bin/python - <<'PY'
 import json,os
 from pathlib import Path
-Path('received.json').write_text(json.dumps({k:os.environ.get(k) for k in ['ALPHA_EXECUTOR_WORKERS','ALPHA_CPU_LIST','ALPHA_LLM_MODEL','ALPHA_FACTOR_TIMEOUT_SECONDS','ALPHA_FACTOR_MEMORY_MB','ALPHA_PROXY_CONFIG','ALPHA_RUN_IN_TMUX']}))
+Path('received.json').write_text(json.dumps({k:os.environ.get(k) for k in ['ALPHA_EXECUTOR_WORKERS','ALPHA_CPU_LIST','ALPHA_LLM_MODEL','ALPHA_FACTOR_TIMEOUT_SECONDS','ALPHA_FACTOR_MEMORY_MB','ALPHA_PROXY_CONFIG','ALPHA_RUN_IN_TMUX','ALPHA_MUTATION_MAX_ATTEMPTS','ALPHA_MUTATION_TIMEOUT_SECONDS','ALPHA_MUTATION_MAX_AGE_SECONDS']}))
 PY
 ''')
     bin_dir = tmp_path/'bin'
@@ -53,6 +53,8 @@ raise SystemExit(subprocess.run(['bash','-c',args[-1]],env=env).returncode)
     env=dict(os.environ,PATH=str(bin_dir)+os.pathsep+os.environ['PATH'],
              ALPHA_EXECUTOR_WORKERS='2',ALPHA_CPU_LIST=cpus,
              ALPHA_FACTOR_TIMEOUT_SECONDS='17',ALPHA_FACTOR_MEMORY_MB='1024',
+             ALPHA_MUTATION_MAX_ATTEMPTS='3', ALPHA_MUTATION_TIMEOUT_SECONDS='42',
+             ALPHA_MUTATION_MAX_AGE_SECONDS='600',
              ALPHA_PROXY_CONFIG=str(tmp_path/'primary.json'))
     env.pop('ALPHA_PARALLEL_LAUNCH_IN_TMUX',None)
     proc=subprocess.run(['bash',str(scripts/'run_parallel.sh'),'--name','exp60099',
@@ -67,4 +69,7 @@ raise SystemExit(subprocess.run(['bash','-c',args[-1]],env=env).returncode)
     assert received['ALPHA_FACTOR_MEMORY_MB']=='1024'
     assert received['ALPHA_PROXY_CONFIG']==str(tmp_path/'primary.json')
     assert received['ALPHA_RUN_IN_TMUX']=='1'
+    assert received['ALPHA_MUTATION_MAX_ATTEMPTS']=='3'
+    assert received['ALPHA_MUTATION_TIMEOUT_SECONDS']=='42'
+    assert received['ALPHA_MUTATION_MAX_AGE_SECONDS']=='600'
     assert (tmp_path/'preflight.ok').exists()

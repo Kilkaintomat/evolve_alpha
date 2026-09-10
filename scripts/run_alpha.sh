@@ -677,6 +677,10 @@ if [ "${ALPHA_LOCAL_CONTEXT:-0}" = 1 ]; then
              "+llm.models.0.extra_body.reasoning.effort=low"
              "+llm.models.0.extra_body.provider.max_price.prompt=0.5"
              "+llm.models.0.extra_body.provider.max_price.completion=3.0")
+  if [ "${ALPHA_ROBUST_PROTOCOL:-0}" = 1 ] && [ "${ALPHA_OBSERVE_EPOCHS:-0}" = 1 ]; then
+    export ALPHA_MUTATION_JOURNAL="$RUNTIME/mutations.sqlite3"
+    RUN_ARGV+=("evolution_engine._target_=alpha_pipeline.reliable_mutation.ReliableEvolutionEngine")
+  fi
 fi
 # Набор порогов допуска здесь НЕ передаётся намеренно (П-8): он зафиксирован по умолчанию
 # в scripts/postrun_alpha.sh (ensemble) и обязан быть одним и тем же во всех сравниваемых
