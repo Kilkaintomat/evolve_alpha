@@ -3,9 +3,9 @@
   "technical_pdf_pages": 3,
   "conclusion": "На одинаковом тесте улучшения перечисленных финансовых метрик не получено. Не улучшились: PnL, CAGR, Sharpe, Sortino, Calmar, просадка.",
   "artifacts": {
-    "results_for_colleagues.pdf": "784db073413b2a88e06664a3053c59ad510d8902c8a1179ec53b9f280d4aa659",
-    "technical_changes.html": "4ef623da0d258a6e6634ec3668796723efa2f4a76ba409ae45e4af8ea1a68b45",
-    "technical_changes.pdf": "42dac9e87a7ca500e92568f49f189b1bb73f13e2aeba2c2510d626ab6552dde4",
+    "results_for_colleagues.pdf": "b707f5c5ac47936d47670b2cd564279e29b7612bcc2c38edc521b34864907177",
+    "technical_changes.html": "b3312c98aed5b1f497684bd4fde086a586503096a5731a5caf498992b1d4478b",
+    "technical_changes.pdf": "8bd532ecf1af9f3d72f77b43567e689aac7d43d5f22090480afb388585ca3dd4",
     "results_for_colleagues.html": "1bc26e1d8992f0493cf9a53906854cab38b433af2e28951caab14c8bb3341a84",
     "README.md": "99d02dcc74ffda07d7e80126846db1eba41e9049930d950f58e13e30533abcce",
     "figures/test_drawdown.png": "9e7998ca6b9db4f29c6dc5d9ff61ac5faa14066f58252fdf471ae9e3d1d361c3",

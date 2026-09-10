@@ -23,7 +23,7 @@ jobs:
       - name: Компиляция python-модулей
         run: |
           python -m compileall -q src/alpha_factors src/foundation src/factor_research \
-            src/factor_portfolio src/seed_pools scripts tests
+            src/factor_portfolio src/alpha_pipeline src/seed_pools scripts tests
 
       - name: Разбор shell-скриптов
         run: |
@@ -32,7 +32,11 @@ jobs:
       - name: Контракт лончера на месте
         run: |
           grep -q -- '--fitness metric' scripts/run_alpha.sh
-          grep -q -- '--block-consistency' scripts/postrun_alpha.sh
+          # --block-consistency was removed with the obsolete gate in August.
+          POSTRUN_HELP=$(bash scripts/postrun_alpha.sh --help)
+          grep -Fq -- '--gates preset' <<< "$POSTRUN_HELP"
+          grep -Fq 'scripts/run_stage2.py --exp' scripts/postrun_alpha.sh
+          grep -Fq 'scripts/robust_postrun.py --exp' scripts/postrun_alpha.sh
 
       - name: Книга фитнеса осталась top-10 / drop-1 / 3bp
         run: |
