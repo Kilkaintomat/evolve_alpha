@@ -52,6 +52,9 @@ def main():
     def add(text): sections.append(text.strip())
     def figure(name, fig, caption):
         path = out/'figures'/f'{name}.png'
+        for axis in fig.axes:
+            if axis.get_yscale() != 'linear':
+                axis.set_yscale('linear')
         fig.tight_layout(); fig.savefig(path, dpi=165, bbox_inches='tight'); plt.close(fig)
         add(f'![{caption}](figures/{name}.png)\n\n{caption}')
     add('# Аудит часовых альф: исполнение, утечки и устойчивость\n\n14 сентября 2026. Расчёт на Яне; исходные эксперименты сохранены. Все доходности ниже относятся к симуляции, комиссия включена. Данные 2025 года и позже не открывались.')
@@ -100,14 +103,16 @@ def main():
             rows.append([name, 'недоступно', '—', '—', '—', '—', '—']); continue
         fullcard = r['metrics']['full_2014_2024']; test = r['metrics']['reporting_2023_2024']
         rows.append([name, f'{r["actual"]}/{r["intended"]}'+(' частичный' if r['status']=='partial' else ''),
-                     pct(fullcard['net_pnl']), pct(fullcard['cagr']), pct(test['net_pnl']),
+                     pct(fullcard['net_pnl']), pct(fullcard['cagr']),
+                     f'{fullcard["sharpe"]:.3f}', f'{fullcard["max_drawdown"]*100:.2f}%', pct(test['net_pnl']),
                      f'{test["sharpe"]:.3f}', f'{test["max_drawdown"]*100:.2f}%'])
-    add(table(['Портфель', 'Факторов', 'PnL 2014–24', 'CAGR 2014–24', 'PnL 2023–24', 'Sharpe 2023–24', 'MDD 2023–24'], rows))
+    add(table(['Портфель', 'Факторов', 'PnL 2014–24', 'CAGR 2014–24', 'Sharpe 2014–24', 'MDD 2014–24', 'PnL 2023–24', 'Sharpe 2023–24', 'MDD 2023–24'], rows))
+    add('Во всех графиках этого отчёта вертикальная шкала линейная. Кривая капитала учитывает реинвестирование: PnL = 100 × (произведение (1 + r) − 1). Это отличается от арифметической суммы 100 × сумма r. Периоды риска и доходности явно разделены в таблице: например, для b1_10_seed_pool просадка за 2014–2024 равна 49.92%, за 2023–2024 — 26.91%.')
     add('Для сопоставления со старыми серверными отчётами отдельно приведён старт с нулевыми позициями в 2023 году и запрос закрытия на последнем баре. Для exp34 и exp38 он воспроизводит прежние +107.2608% и +51.4711%. У exp39/40 остаётся шорт POLY без доступного open в конце панели; это оценка капитала с обязательством, а не полностью реализованный денежный результат.')
     add(table(['Портфель','PnL теста с нуля','Sharpe','Незакрытых позиций'],[
         [name,pct(comparison[name]['standalone_test_with_exit']['net_pnl']),f'{comparison[name]["standalone_test_with_exit"]["sharpe"]:.3f}',comparison[name]['standalone_test_with_exit']['unresolved_exit_count']]
         for name in protocol['scenarios'] if comparison[name]['status']!='unavailable']))
-    pd.DataFrame(rows, columns=['portfolio','coverage','pnl_2014_2024','cagr_2014_2024','pnl_2023_2024','sharpe_2023_2024','mdd_2023_2024']).to_csv(out/'summary.csv',index=False)
+    pd.DataFrame(rows, columns=['portfolio','coverage','pnl_2014_2024','cagr_2014_2024','sharpe_2014_2024','mdd_2014_2024','pnl_2023_2024','sharpe_2023_2024','mdd_2023_2024']).to_csv(out/'summary.csv',index=False)
     for name, arm in protocol['scenarios'].items():
         if comparison[name]['status']=='unavailable': continue
         family = f'{arm["book"]}_{arm["manifest"]["horizon_bars"]}'

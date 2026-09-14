@@ -1,0 +1,48 @@
+{
+  "first_return_difference": "2024-08-06 15:00:00",
+  "different_return_bars": 5,
+  "same_key_order": true,
+  "same_symbols": true,
+  "decision_time": "2024-08-06 14:00:00",
+  "rank_changes": [
+    {
+      "sha256": "b73fa2cf8eb8a6c4aa9f3d4de447109ab6e1c0a97e29c7dbb73ad56d7e5ff2d7",
+      "symbol": "SFIN",
+      "old_raw": -0.4307692307692308,
+      "new_raw": -0.4307692307692308,
+      "old_rank": 0.7272727272727273,
+      "new_rank": 0.7386363636363636
+    },
+    {
+      "sha256": "b73fa2cf8eb8a6c4aa9f3d4de447109ab6e1c0a97e29c7dbb73ad56d7e5ff2d7",
+      "symbol": "TRMK",
+      "old_raw": -0.4230769230769231,
+      "new_raw": -0.4307692307692308,
+      "old_rank": 0.75,
+      "new_rank": 0.7386363636363636
+    }
+  ],
+  "old_top3": [
+    "FESH",
+    "ASTR",
+    "SIBN"
+  ],
+  "new_top3": [
+    "FESH",
+    "ASTR",
+    "SFIN"
+  ],
+  "scores": {
+    "SFIN": {
+      "old": 0.119578624155663,
+      "new": 0.11960416041715434
+    },
+    "SIBN": {
+      "old": 0.11958702540697726,
+      "new": 0.11958702540697726
+    }
+  },
+  "old_pnl": 3.266133993074795,
+  "new_pnl": 3.2771204049328286,
+  "interpretation": "First divergent decision localized to the cached/recomputed Alpha96 signal and the third-long entry threshold; the internal numerical source of the Alpha96 change was not isolated."
+}
