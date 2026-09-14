@@ -1,0 +1,502 @@
+[
+  {
+    "portfolio": "exp34",
+    "control": "b1_10_seed_top32",
+    "control_status": "computed",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": -0.023955237803612025,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": -0.24354963860890086,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.1548150859669908,
+            0.11453463625062507
+          ],
+          "daily_sharpe_ci95": [
+            -1.514243776838403,
+            1.198748764508875
+          ],
+          "one_sided_centered_mean_p": 0.6436781609195402
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.17866426544719768,
+            0.12710378511940149
+          ],
+          "daily_sharpe_ci95": [
+            -1.7295730492282408,
+            1.3617218811643461
+          ],
+          "one_sided_centered_mean_p": 0.6346826586706646
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.16769375759283953,
+            0.12458877452896264
+          ],
+          "daily_sharpe_ci95": [
+            -1.6468392193133001,
+            1.3743935897405952
+          ],
+          "one_sided_centered_mean_p": 0.6341829085457271
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp34",
+    "control": "b1_10_seed_pool",
+    "control_status": "partial",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": -0.027253839033113583,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": -0.3186101918290947,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.14321671240562758,
+            0.10215922677995505
+          ],
+          "daily_sharpe_ci95": [
+            -1.7560640102648093,
+            1.1585551263388403
+          ],
+          "one_sided_centered_mean_p": 0.6826586706646677
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.15604056764800306,
+            0.10225585031337116
+          ],
+          "daily_sharpe_ci95": [
+            -1.8919608237197665,
+            1.176649930246046
+          ],
+          "one_sided_centered_mean_p": 0.6746626686656672
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.16686221405332055,
+            0.11308487466487174
+          ],
+          "daily_sharpe_ci95": [
+            -2.0164204759427093,
+            1.2613989018725733
+          ],
+          "one_sided_centered_mean_p": 0.6511744127936032
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp38",
+    "control": "b2_10_seed_top32",
+    "control_status": "computed",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": 0.016016176813821136,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": 0.1242336069415903,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.16487277639822562,
+            0.18512018707079633
+          ],
+          "daily_sharpe_ci95": [
+            -1.2698831713276544,
+            1.4947219385829846
+          ],
+          "one_sided_centered_mean_p": 0.4192903548225887
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.13076346303811331,
+            0.1743597128544307
+          ],
+          "daily_sharpe_ci95": [
+            -1.0216458270001698,
+            1.3749508358827414
+          ],
+          "one_sided_centered_mean_p": 0.44577711144427784
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.13077609351868433,
+            0.15950156006648283
+          ],
+          "daily_sharpe_ci95": [
+            -1.0315847370715847,
+            1.2540609627554014
+          ],
+          "one_sided_centered_mean_p": 0.4107946026986507
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp38",
+    "control": "b2_10_seed_pool",
+    "control_status": "partial",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": 0.04472733072501315,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": 0.3104483612391077,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.1437225493219755,
+            0.23930399562203664
+          ],
+          "daily_sharpe_ci95": [
+            -0.9679818660845464,
+            1.7284789558163067
+          ],
+          "one_sided_centered_mean_p": 0.3263368315842079
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.1297566653688456,
+            0.21107414656127602
+          ],
+          "daily_sharpe_ci95": [
+            -0.8828178155054224,
+            1.5481125006921104
+          ],
+          "one_sided_centered_mean_p": 0.3003498250874563
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.13558809295327023,
+            0.19098966582183605
+          ],
+          "daily_sharpe_ci95": [
+            -0.8868506042862414,
+            1.3956805693756813
+          ],
+          "one_sided_centered_mean_p": 0.30684657671164417
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp39",
+    "control": "b2_2_seed_top32",
+    "control_status": "computed",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": 0.10788182237954949,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": 0.6804211122182904,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.12616430370338005,
+            0.3528951289056623
+          ],
+          "daily_sharpe_ci95": [
+            -0.8030201039899929,
+            2.198608068848864
+          ],
+          "one_sided_centered_mean_p": 0.19890054972513743
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.13927261175938874,
+            0.35638840410086525
+          ],
+          "daily_sharpe_ci95": [
+            -0.9173168066503747,
+            2.2322716057842826
+          ],
+          "one_sided_centered_mean_p": 0.18940529735132433
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.12091503119931499,
+            0.3362683882963379
+          ],
+          "daily_sharpe_ci95": [
+            -0.7671918322896325,
+            2.062974249821112
+          ],
+          "one_sided_centered_mean_p": 0.17991004497751126
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp39",
+    "control": "b2_2_seed_pool",
+    "control_status": "partial",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": 0.05252963475869008,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": 0.33045296081999354,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.1891177466260799,
+            0.29881042721993145
+          ],
+          "daily_sharpe_ci95": [
+            -1.25734608716043,
+            1.8273104313416044
+          ],
+          "one_sided_centered_mean_p": 0.3423288355822089
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.21277034599957229,
+            0.3193241461988028
+          ],
+          "daily_sharpe_ci95": [
+            -1.3779941888364897,
+            1.918802470265891
+          ],
+          "one_sided_centered_mean_p": 0.3403298350824588
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.2383853163118934,
+            0.3231842470525474
+          ],
+          "daily_sharpe_ci95": [
+            -1.5204809510196773,
+            1.9819953161736932
+          ],
+          "one_sided_centered_mean_p": 0.36681659170414793
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp40",
+    "control": "b2_2_seed_top32",
+    "control_status": "computed",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": 0.002575657838578109,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": 0.016602140029674924,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.20240795329687866,
+            0.20573587394674134
+          ],
+          "daily_sharpe_ci95": [
+            -1.3262446583800953,
+            1.328156499521766
+          ],
+          "one_sided_centered_mean_p": 0.4927536231884058
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.18748796921572658,
+            0.18766106007345768
+          ],
+          "daily_sharpe_ci95": [
+            -1.2231313833378479,
+            1.1978315109024713
+          ],
+          "one_sided_centered_mean_p": 0.4912543728135932
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.13480186056766302,
+            0.1417121296297306
+          ],
+          "daily_sharpe_ci95": [
+            -0.8676842868898424,
+            0.9014226192476382
+          ],
+          "one_sided_centered_mean_p": 0.48225887056471767
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp40",
+    "control": "b2_2_seed_pool",
+    "control_status": "partial",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": -0.05277652978228129,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": -0.3656339708128559,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.22754179246619896,
+            0.12444686486726439
+          ],
+          "daily_sharpe_ci95": [
+            -1.6109516942029238,
+            0.8737595176566364
+          ],
+          "one_sided_centered_mean_p": 0.7106446776611695
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.24367735580076588,
+            0.1323428466969496
+          ],
+          "daily_sharpe_ci95": [
+            -1.6260487973308875,
+            0.9275979993879389
+          ],
+          "one_sided_centered_mean_p": 0.7096451774112944
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.2763410361253699,
+            0.12914295458390576
+          ],
+          "daily_sharpe_ci95": [
+            -1.846080661108438,
+            0.9336255302279471
+          ],
+          "one_sided_centered_mean_p": 0.7031484257871065
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp36_epoch25",
+    "control": "b2_10_seed_top32",
+    "control_status": "computed",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": 0.012342385539217822,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": 0.08240702600318732,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.17778044002970153,
+            0.20603701647318065
+          ],
+          "daily_sharpe_ci95": [
+            -1.1614213172430428,
+            1.3961530546304826
+          ],
+          "one_sided_centered_mean_p": 0.4427786106946527
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.13908612729454256,
+            0.16457641096124204
+          ],
+          "daily_sharpe_ci95": [
+            -0.944115127887711,
+            1.1234507207015207
+          ],
+          "one_sided_centered_mean_p": 0.4387806096951524
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.10398854185699098,
+            0.12925434069736882
+          ],
+          "daily_sharpe_ci95": [
+            -0.6988106992617283,
+            0.8433434298394944
+          ],
+          "one_sided_centered_mean_p": 0.42128935532233885
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  },
+  {
+    "portfolio": "exp36_epoch25",
+    "control": "b2_10_seed_pool",
+    "control_status": "partial",
+    "blend": "centered for both portfolios; retrospective diagnostic",
+    "annual_mean_difference": 0.04105353945040984,
+    "bootstrap": {
+      "n_sessions": 510,
+      "daily_sharpe": 0.2429963921085026,
+      "blocks": [
+        {
+          "mean_block_sessions": 5,
+          "annual_mean_return_ci95": [
+            -0.21424987530368977,
+            0.2777543481065975
+          ],
+          "daily_sharpe_ci95": [
+            -1.1486557461818458,
+            1.7802490547320236
+          ],
+          "one_sided_centered_mean_p": 0.3873063468265867
+        },
+        {
+          "mean_block_sessions": 20,
+          "annual_mean_return_ci95": [
+            -0.21424105433260798,
+            0.27101076430300775
+          ],
+          "daily_sharpe_ci95": [
+            -1.1635988656273843,
+            1.7660448811221379
+          ],
+          "one_sided_centered_mean_p": 0.3588205897051474
+        },
+        {
+          "mean_block_sessions": 60,
+          "annual_mean_return_ci95": [
+            -0.212227439532861,
+            0.26365537448360754
+          ],
+          "daily_sharpe_ci95": [
+            -1.0959898088359281,
+            1.7501162987174002
+          ],
+          "one_sided_centered_mean_p": 0.36531734132933535
+        }
+      ],
+      "interpretation": "Conditional on the already selected portfolio; no correction for the adaptive factor search or past inspection of this test."
+    }
+  }
+]

@@ -10,8 +10,8 @@ def main():
  assert os.environ.get("ALPHA_ROBUST_PROTOCOL")=="1"
  assert os.environ.get("ALPHA_FITNESS_PARTITION")=="train"
  assert os.environ.get("ALPHA_ROBUST_PHASE")=="evolution"
- assert os.environ.get("ALPHA_TK_REBALANCE")=="10"
- assert os.environ.get("ALPHA_EVAL_HORIZON_BARS")=="10"
+ assert os.environ.get("ALPHA_TK_REBALANCE")==str(m["rebalance_bars"])
+ assert os.environ.get("ALPHA_EVAL_HORIZON_BARS")==str(m["horizon_bars"])
  assert m["development_end_exclusive"]=="2022-01-01"
  for key in ["TMPDIR","XDG_CACHE_HOME","MPLCONFIGDIR","TMUX_TMPDIR"]:
   path=Path(os.environ[key]).resolve()
@@ -22,7 +22,9 @@ def main():
  if os.environ.get("ALPHA_LLM_COST_LEDGER"):
   from alpha_pipeline.llm_cost import AccountedChatOpenAI as ChatOpenAI
  model_name=os.environ.get("ALPHA_LLM_MODEL", "google/gemini-3.1-flash-lite")
- extra={"reasoning":{"effort":"low"},"provider":{"max_price":{"prompt":0.5,"completion":3.0}}} if model_name=="google/gemini-3-flash-preview" else {}
+ caps={"google/gemini-3.1-flash-lite":(.25,1.5),"google/gemini-3-flash-preview":(.5,3.),"google/gemini-3.8-flash":(.75,3.75)}
+ if model_name not in caps:raise ValueError("Model has no registered price cap")
+ extra={"reasoning":{"effort":"low"},"provider":{"max_price":{"prompt":caps[model_name][0],"completion":caps[model_name][1]}}}
  status={"manifest_sha256":m["sha256"],"epochs":m.get("planned_epochs",20),"checked_at_utc":__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()}
  try:
   print("LLM_PREFLIGHT_BEGIN",flush=True)

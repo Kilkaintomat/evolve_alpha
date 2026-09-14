@@ -1,0 +1,3266 @@
+[
+  {
+    "experiment": "exp34",
+    "index": 0,
+    "id": "e3f82b8e",
+    "sha256": "9e1614dfebf9d852a1ad4ecfaf6184213e70fa51b9c35428f3927c5d58a12bf3",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_00_9e1614dfebf9.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 1,
+    "id": "26146b6f",
+    "sha256": "e64bf07744105beaa35c5fa09a6bb21d6b303b56a74165609805ed5a7294f6d7",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_01_e64bf0774410.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 2,
+    "id": "21539435",
+    "sha256": "2a4244f9ef6b304f5fb06ddd408853b7377377a6f79d91fa5755f703564a2f12",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_RANK",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_02_2a4244f9ef6b.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 3,
+    "id": "c88b1dd6",
+    "sha256": "af1b9696ba043870656716ee82011d11697873a1b790e144981feb4b583c6114",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_03_af1b9696ba04.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 4,
+    "id": "6b0e69f2",
+    "sha256": "53df073f94c7528797ac6103e04466638f0999091aa7dee85b8a289353b126d7",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_04_53df073f94c7.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 5,
+    "id": "cfd7fec1",
+    "sha256": "702a98ef69beab839da8b941243729fd8b45f455164f8a18e484cf6cd48405a1",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_05_702a98ef69be.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 6,
+    "id": "56022431",
+    "sha256": "6e2ec9382bc88c6154f73726ec8d2550b3d28f195cc4fe7edd851e88adf329ef",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_06_6e2ec9382bc8.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 7,
+    "id": "dcf57e54",
+    "sha256": "21a078e14ef0ed8eea04e92310602d2509a77556375f1d69bf585f90951172f2",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_07_21a078e14ef0.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 8,
+    "id": "16a514ed",
+    "sha256": "47b3b1942abb24731cc03b99ac09b2c4dbceff40bcb14d5c833447d9c56e009e",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "mkt_ret"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT"
+    ],
+    "file": "formulas/exp34_08_47b3b1942abb.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 9,
+    "id": "86e13e24",
+    "sha256": "f85f7d62fe4d5833110688720a7377348b9d8d4031b24232a0cc18629fbe7345",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret"
+    ],
+    "helpers": [
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_09_f85f7d62fe4d.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 10,
+    "id": "293b02db",
+    "sha256": "663826eb658a98d85b102ab08ae94a6cc2bce661dd6b494bb0e1be355d62a49c",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_10_663826eb658a.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 11,
+    "id": "eb3a3825",
+    "sha256": "d5bc335280d808226459812132e68478014bad790fb54d4fa690294800d1a7b5",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_11_d5bc335280d8.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 12,
+    "id": "31abb9b6",
+    "sha256": "6695244338dfb8dc1c7ab37137479748cc583c5d8f8bc0f9b0ddb8b7084b5cfa",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_12_6695244338df.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 13,
+    "id": "c84438b2",
+    "sha256": "c6c8afc4450d72941d8f12d3e69c1d90aede6f29c89a67b4de4f23d2c1b8fe8d",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_13_c6c8afc4450d.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 14,
+    "id": "b6bfdc91",
+    "sha256": "ac0fc49159614e4954704ec5b17a7265e658bfaf727c32ea272b31dca27986c1",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_14_ac0fc4915961.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 15,
+    "id": "cec23533",
+    "sha256": "8b4f40b278ceeb5419d54a2b32e949c8177a9a2e74d077f38780c140d3fe937e",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_MEAN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_15_8b4f40b278ce.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 16,
+    "id": "870ebc42",
+    "sha256": "d7897d897651e36c60ec874933ec1351880b8942a95b29e2f8610df4119e5070",
+    "sign": 1,
+    "fields": [
+      "close",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "RANK",
+      "REGBETA",
+      "TS_MEAN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_16_d7897d897651.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 17,
+    "id": "cd83b29d",
+    "sha256": "1b7785eeca4ed2af638d99a3ce4bef4510481a1a155e6d30dfd5ec9db34eab3c",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "LOG",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_17_1b7785eeca4e.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 18,
+    "id": "c0ec056d",
+    "sha256": "b9de04912e7aca97342fe10c64542d7d99f070a0ba27f73c472bcc02eb4dec5a",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_18_b9de04912e7a.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 19,
+    "id": "72127d8c",
+    "sha256": "67d8d3c7c725b06335205bd000ccab188dbd4fff7efde917394f79a9ea034a51",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "TS_SUM",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_19_67d8d3c7c725.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 20,
+    "id": "83cf8e5b",
+    "sha256": "02d2891b707d18778533257ccbdbf888d00bfdaa079377660d3c6d0d600e1884",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret"
+    ],
+    "helpers": [
+      "REGBETA",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_20_02d2891b707d.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 21,
+    "id": "8a7014d6",
+    "sha256": "af72510dbc05ed01c9b74088120c1a71f3f70efaa1459e604717b21be5a53f42",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_21_af72510dbc05.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 22,
+    "id": "1911687c",
+    "sha256": "7b077edf076bf3a20ed96af2066fb89ca1bcad11b4c377dcb6ba584d5430771c",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_RANK",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_22_7b077edf076b.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 23,
+    "id": "c230bb44",
+    "sha256": "8bacd9755819871038cc23726edccac46dc12c278b1313fb4da660f5b389eb43",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "CORR",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_23_8bacd9755819.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 24,
+    "id": "d91858ef",
+    "sha256": "a4d70eaccc13ea17541cd219fa124ccef7e661705cbd674162865deff17bf1d9",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "DELTA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_24_a4d70eaccc13.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 25,
+    "id": "ed9d175d",
+    "sha256": "a379e2d61a4b1f35986fd67fd313ac08e8d54d843bdc7c0a0500f848a059e027",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "DELTA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_25_a379e2d61a4b.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 26,
+    "id": "6a9643c5",
+    "sha256": "8bc8c02033764fda3e64c106f28f3d209b8d16492a603c13281795a1ed13eb4f",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp34_26_8bc8c0203376.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 27,
+    "id": "f3b23622",
+    "sha256": "f5d91523e31e19cf3c38e602df2ee23908b533cc2030e8bf661d2cf98100748a",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret"
+    ],
+    "helpers": [
+      "DELTA",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_27_f5d91523e31e.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 28,
+    "id": "eef8539d",
+    "sha256": "9f5a421e06542a18cabbe70f6b283461d098f90cc7e87370b72c09ed0e6fdd33",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_28_9f5a421e0654.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 29,
+    "id": "f9074b31",
+    "sha256": "8e085c54887a360d2dd1ac9bd64c0a0f29a809e9b09909dbbd3c13d82b6f753d",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value"
+    ],
+    "helpers": [
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_29_8e085c54887a.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 30,
+    "id": "f36c9f90",
+    "sha256": "5619ee27b259018a9c23899465c66e26caf7e67256cbda32dea6749c5e35e0fc",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_30_5619ee27b259.py"
+  },
+  {
+    "experiment": "exp34",
+    "index": 31,
+    "id": "0751922d",
+    "sha256": "8cec4e986401aeba274499122bc211b3015e6efaf897ab110f6b202ff42c5b3c",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "LOG",
+      "REGBETA",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp34_31_8cec4e986401.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 0,
+    "id": "d6a7cba2",
+    "sha256": "7ad9725b67c509d85e9d3fe05ab2951247dc15bfe26fb87f9a0fe468026567c8",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "usdrub",
+      "vwap"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_00_7ad9725b67c5.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 1,
+    "id": "06776801",
+    "sha256": "eeac8dc8a2b346cd39a870d09adbba2d9cb35ce4a27a73365574eb9996fdf9d3",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low"
+    ],
+    "helpers": [
+      "TS_MAX",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_01_eeac8dc8a2b3.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 2,
+    "id": "25aca174",
+    "sha256": "8986e83003a5c5a233b524708f89b9c9c478621e5f2d73f1c0cbacced8dfd3c1",
+    "sign": -1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "open"
+    ],
+    "helpers": [
+      "RANK",
+      "SHIFT"
+    ],
+    "file": "formulas/exp38_02_8986e83003a5.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 3,
+    "id": "5eecafba",
+    "sha256": "235d79e3ca144e773bdd84cf826cc24948d934b876e88294e783d3ee6ac9cde2",
+    "sign": -1,
+    "fields": [
+      "close"
+    ],
+    "helpers": [
+      "DELTA",
+      "RANK",
+      "TS_MAX",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_03_235d79e3ca14.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 4,
+    "id": "4a4fa73d",
+    "sha256": "ea12a1f673c403186dd91d183c5df9b7ebc6f974c311f263c644dd7ba663010e",
+    "sign": 1,
+    "fields": [
+      "close",
+      "open"
+    ],
+    "helpers": [],
+    "file": "formulas/exp38_04_ea12a1f673c4.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 5,
+    "id": "fe05c1ca",
+    "sha256": "aca9ee3da520e49235f679515f84a215459ea6b802225d60aa5191807799b73f",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "ABS",
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_05_aca9ee3da520.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 6,
+    "id": "47974167",
+    "sha256": "b0e037ae60350b3faf21dbc44ff3157cf4b6394b8012ac1927a4faab4f1fa0e7",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "open"
+    ],
+    "helpers": [
+      "ABS",
+      "EMA",
+      "GREATER",
+      "RANK",
+      "SHIFT"
+    ],
+    "file": "formulas/exp38_06_b0e037ae6035.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 7,
+    "id": "e71e5113",
+    "sha256": "93169c83742558595e65330ac36456dcdfe28f9d590524e82f77734137822fd8",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "turnover",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp38_07_93169c837425.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 8,
+    "id": "0c70c4bf",
+    "sha256": "75acc37f3212c5d48924d6c7bb5fc69d48e12967953b3fef7ba181d8469885a6",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "ABS",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "TS_SUM"
+    ],
+    "file": "formulas/exp38_08_75acc37f3212.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 9,
+    "id": "6c6afb77",
+    "sha256": "7b83721e2b8d006c67704f07ef1a125f38ccaa2033dce9bc2a572427d436c7f7",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "imoex",
+      "mkt_ret",
+      "ret"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "REGBETA",
+      "SHIFT",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp38_09_7b83721e2b8d.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 10,
+    "id": "42a25381",
+    "sha256": "39f0079a2a6d19316f879ad5de8244e7df1d2a68df713f742a739a8618e29326",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "open"
+    ],
+    "helpers": [
+      "ABS",
+      "EMA",
+      "RANK",
+      "SHIFT"
+    ],
+    "file": "formulas/exp38_10_39f0079a2a6d.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 11,
+    "id": "db87a1e6",
+    "sha256": "9fc92e4525db7155182fdeca6e98e150254a572fb31335b0c8d4d678e50d7a1e",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "turnover",
+      "usdrub",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_11_9fc92e4525db.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 12,
+    "id": "8a0a48c6",
+    "sha256": "f46563bb9798acad441529433df93b0b305452e388ef3644fb9fd6232a6d6d34",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "close",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "vwap"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "TS_MEAN",
+      "TS_STD",
+      "TS_SUM"
+    ],
+    "file": "formulas/exp38_12_f46563bb9798.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 13,
+    "id": "172ec309",
+    "sha256": "7d273f363170d0bdea7e5fba5b7d4a07ce731435738827ef5936c5e6f99167a1",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "vwap"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp38_13_7d273f363170.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 14,
+    "id": "eea3eec3",
+    "sha256": "aeef0786987344e1bf3825b2d03cf72e45dbc206a56dd45b831b851d3129a26d",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low"
+    ],
+    "helpers": [
+      "TS_MAX",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_14_aeef07869873.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 15,
+    "id": "72449c37",
+    "sha256": "ccc80a65f3b84b315094c1c70ce0ca857f9a7a46b5cbc0f6917f748eb49363e3",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "ABS",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "TS_MEAN",
+      "TS_STD"
+    ],
+    "file": "formulas/exp38_15_ccc80a65f3b8.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 16,
+    "id": "8ae6b6e9",
+    "sha256": "ad2de3858fe7c414ec23e021532868223875cbbc3aea5bd70fecfb37c2f8ed48",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "turnover"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "RANK",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_16_ad2de3858fe7.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 17,
+    "id": "38bbf97f",
+    "sha256": "5027c723ff0c0bb98fec6dbe9e606e5f8b47ec68cb817eaa262a04263ea64a06",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "turnover",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_17_5027c723ff0c.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 18,
+    "id": "d66a8d71",
+    "sha256": "59e5cf1826d418c20e518c9e4353c84c20b272f840a9e9a33a00d419eb549d52",
+    "sign": -1,
+    "fields": [
+      "volume"
+    ],
+    "helpers": [
+      "TS_STD"
+    ],
+    "file": "formulas/exp38_18_59e5cf1826d4.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 19,
+    "id": "fcf310d5",
+    "sha256": "b26c0bd31cae025a55e7ca45de723adb6a740e8a50ad714fb74d1b7e993fbb4a",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low"
+    ],
+    "helpers": [
+      "TS_MAX",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_19_b26c0bd31cae.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 20,
+    "id": "c4365da6",
+    "sha256": "36000f79ebaa07d2cddb131d33d00a2f6bad0a8579d102b15a07fdc4cd403ca5",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN"
+    ],
+    "file": "formulas/exp38_20_36000f79ebaa.py"
+  },
+  {
+    "experiment": "exp38",
+    "index": 21,
+    "id": "34749ec1",
+    "sha256": "1a903429209f41fd012af5fddc8f64af05628ab9f8f9cac6edbf2a8738883ff5",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "volume"
+    ],
+    "helpers": [
+      "SHIFT",
+      "SMA_CN"
+    ],
+    "file": "formulas/exp38_21_1a903429209f.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 0,
+    "id": "6d1b65a5",
+    "sha256": "5ebfbdb68a95a618d099dfa6d58e83fe0d4a935b2c41c909b2610eb27d85ed58",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "ruonia",
+      "value",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "DELTA",
+      "EMA",
+      "LOG",
+      "QUANTILE",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_MEAN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_00_5ebfbdb68a95.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 1,
+    "id": "4c9bb438",
+    "sha256": "1305545695e6a304ef72e7b3e13a4fcf5f7735a730c8c9eb781de812fa35da66",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "brent",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "value",
+      "vwap"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_MEAN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_01_1305545695e6.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 2,
+    "id": "898ed775",
+    "sha256": "9ab0bb1e646bf850824cf4a7931a3642d08f161c8f13805761610f033fb4cde3",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "value",
+      "vwap"
+    ],
+    "helpers": [
+      "B2",
+      "DELTA",
+      "EMA",
+      "LOG",
+      "QUANTILE",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_MEAN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_02_9ab0bb1e646b.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 3,
+    "id": "f08860db",
+    "sha256": "0ca0bf45cad91b51349916c17e59ee26e2b054de485cc4a3920b13ecde2d0244",
+    "sign": 1,
+    "fields": [
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "value",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DELTA",
+      "EMA",
+      "LOG",
+      "QUANTILE",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_MEAN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_03_0ca0bf45cad9.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 4,
+    "id": "7a38aa24",
+    "sha256": "4a7b918a6596021cc8ee984fe2b8f25db268a4f06841be51404a429d3e80cc73",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "value",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "DELTA",
+      "EMA",
+      "LOG",
+      "QUANTILE",
+      "RANK",
+      "REGBETA",
+      "RSQUARE_T",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_CORR",
+      "TS_MEAN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_04_4a7b918a6596.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 5,
+    "id": "34749ec1",
+    "sha256": "1a903429209f41fd012af5fddc8f64af05628ab9f8f9cac6edbf2a8738883ff5",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "volume"
+    ],
+    "helpers": [
+      "SHIFT",
+      "SMA_CN"
+    ],
+    "file": "formulas/exp39_05_1a903429209f.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 6,
+    "id": "038f71a1",
+    "sha256": "5b994df700f924d0d5c0d1d0f9c66b1674ae23dfe31ee2fa3a553389b2a69413",
+    "sign": 1,
+    "fields": [
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "value",
+      "vwap"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_MEAN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_06_5b994df700f9.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 7,
+    "id": "f0b5b6f8",
+    "sha256": "af3b13c5eae0ac8c0e00c8906027f340bdea3386d13ba705fff0ab400e3c68f4",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_CORR",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_07_af3b13c5eae0.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 8,
+    "id": "1d7beb69",
+    "sha256": "0114e141db5486f59304e84d2980f62b9a816e3f9c81f99870ec344fb35ada10",
+    "sign": 1,
+    "fields": [
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "value",
+      "vwap"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_CORR",
+      "TS_MEAN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_08_0114e141db54.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 9,
+    "id": "958c4ace",
+    "sha256": "ead423fc1191df23cdc9f1a7682b3a7b24203489e2f936f369fa3db5bb657c1e",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "value"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "SHIFT",
+      "SIGNEDPOWER"
+    ],
+    "file": "formulas/exp39_09_ead423fc1191.py"
+  },
+  {
+    "experiment": "exp39",
+    "index": 10,
+    "id": "a75b6df7",
+    "sha256": "5007f8dcc431f2187139a6debc10b507467a94a13187f26c827bd4c48431eadb",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "usdrub",
+      "value",
+      "vwap"
+    ],
+    "helpers": [
+      "DELTA",
+      "FX",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "RSQUARE_T",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SMA_CN",
+      "TS_CORR",
+      "TS_MEAN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp39_10_5007f8dcc431.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 0,
+    "id": "316d26bf",
+    "sha256": "7c7aa269cad85c9d90814707dfb9de2f890a0d33f051650a33804387f3d28b99",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SCALE",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_00_7c7aa269cad8.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 1,
+    "id": "0b32ead2",
+    "sha256": "4a3559a2c243e490896f19a8b8f7bf95dba95d4c52a1ed41c9e6affd5536ffbe",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_01_4a3559a2c243.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 2,
+    "id": "46419b3a",
+    "sha256": "aeb78a7310f15ca2be18487f19dadb52e2b4775cd030692d8aead28df9f38ae0",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "TS_MEAN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_02_aeb78a7310f1.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 3,
+    "id": "1ef2afd1",
+    "sha256": "3088f03e8bdd39cca12dcb1857d95d44bef296981b1c6165b158c8ff8bf385a9",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_03_3088f03e8bdd.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 4,
+    "id": "5537ebd7",
+    "sha256": "51c5a1a2b0a2ad449d9cd2347b13040730621f7489790e2a8a11ce4dc4e35714",
+    "sign": 1,
+    "fields": [
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_MEAN",
+      "TS_SUM"
+    ],
+    "file": "formulas/exp40_04_51c5a1a2b0a2.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 5,
+    "id": "03186bea",
+    "sha256": "bc9294a1af14a147f69e2121894caf30de9a8a3a4715ac02b0359f173d17239b",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_05_bc9294a1af14.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 6,
+    "id": "727d3adf",
+    "sha256": "e8b373e9ebb15254b6d6a6011a78949d2a72463e45e54a14b1c8b615b8bcda17",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_06_e8b373e9ebb1.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 7,
+    "id": "ce8e7dac",
+    "sha256": "95205d075f3e5e006b7370f340fa9afad2448d1d0c0268c2d0c1710afbf43867",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "TS_MEAN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_07_95205d075f3e.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 8,
+    "id": "d9802e98",
+    "sha256": "3d35608d88d92de12cdd1cd2e7fdf3d8a244a95c49674b397a946cbcebdd0fc5",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_08_3d35608d88d9.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 9,
+    "id": "1ebb9aa5",
+    "sha256": "3ceb70ef40c68c05094bf07ad3efbd244a34be72f4ca1659a17506e078ea6046",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_09_3ceb70ef40c6.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 10,
+    "id": "a075e0d2",
+    "sha256": "7626a187448a96e3b62b5fd46ace79a2948d7e033b26163df24ebad2b780da90",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_10_7626a187448a.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 11,
+    "id": "d3ba9889",
+    "sha256": "97cc2d9193ac9002639d06ae0f77514c02b78b2850d5a04e25eadd1c69ced65a",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_11_97cc2d9193ac.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 12,
+    "id": "47608171",
+    "sha256": "8c307d46a1eea25c67962d6a2098d9d80f5cf49d65befca6e236b4f28989e6f2",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_12_8c307d46a1ee.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 13,
+    "id": "9ac66284",
+    "sha256": "3739291856b572a2720c0ae45c7ab960c03958b642c5aa2c491a4fb5b9c411a0",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_13_3739291856b5.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 14,
+    "id": "c5494c45",
+    "sha256": "476c012a5390b0e977d510231aad6749450507fd8300f4518d414c5c69557502",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_14_476c012a5390.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 15,
+    "id": "f32d7b6d",
+    "sha256": "f81fd5dc488e0205b5015e50e284bc96efe1563b92d0476f4bba56555b589d66",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA"
+    ],
+    "file": "formulas/exp40_15_f81fd5dc488e.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 16,
+    "id": "8f1b704c",
+    "sha256": "bd8d369820b9d6c4fcaecec6630afe222d10e0d7f2ca17d0c341e50b96b0ee5e",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "volume"
+    ],
+    "helpers": [
+      "RANK",
+      "SHIFT",
+      "SMA_CN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_16_bd8d369820b9.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 17,
+    "id": "c76bf122",
+    "sha256": "3b272e3b131e3fd6268ca2f81599b537cba7f6ca7c28bb1db3d5d32598c8b023",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_17_3b272e3b131e.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 18,
+    "id": "552e41e7",
+    "sha256": "c038070f4a3ab4d62fc930a4f7e8f52f72f95d42e7951fa5161d819c7f4ada40",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_18_c038070f4a3a.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 19,
+    "id": "156b2f30",
+    "sha256": "454c702c6438dbe663122efe64351151eecfc74bbec5bc06af2726c7e9d23294",
+    "sign": 1,
+    "fields": [
+      "close"
+    ],
+    "helpers": [
+      "GREATER",
+      "SHIFT",
+      "TS_SUM"
+    ],
+    "file": "formulas/exp40_19_454c702c6438.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 20,
+    "id": "ec54c8fb",
+    "sha256": "f9cbabf53a1a30d29f53300b4d3992bed8ece0756ae98816fbfaa59af4b386a5",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "mkt_ret",
+      "volume"
+    ],
+    "helpers": [
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "TS_RANK",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_20_f9cbabf53a1a.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 21,
+    "id": "74bb7293",
+    "sha256": "6ff76868ad7681b371efe8144fa3b7d7192553f4f2ecb7b94601f931012f373e",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "REGBETA",
+      "SHIFT",
+      "TS_MEAN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_21_6ff76868ad76.py"
+  },
+  {
+    "experiment": "exp40",
+    "index": 22,
+    "id": "44679617",
+    "sha256": "6dd587af1cf13599aba6a1c9e587b3e0122d953df1400c0b6c44994143d60263",
+    "sign": 1,
+    "fields": [
+      "high",
+      "low",
+      "volume"
+    ],
+    "helpers": [
+      "RANK",
+      "SHIFT",
+      "SMA_CN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp40_22_6dd587af1cf1.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 0,
+    "id": "3d90bf2c-be5e-4c2e-82ee-28c73805d202",
+    "sha256": "4e296939649bd2340504449f8bf791ca56ded76f13f5ab2e5f3ddc52e0100c61",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_00_4e296939649b.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 1,
+    "id": "cee048bc-68ff-4400-8e54-94bdf2fa7a24",
+    "sha256": "bb399ffd19f6a8aa063b77d412132fdc22b2e49004e10211c5203db99e0aff21",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "CORR",
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGRESI",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_01_bb399ffd19f6.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 2,
+    "id": "693f6c59-22eb-4c2f-aa54-33e82b8f3dd4",
+    "sha256": "44fd305ba5a6f18298e88902d969df7a76ad49639102636a961143bed45424b4",
+    "sign": 1,
+    "fields": [
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "GREATER",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_02_44fd305ba5a6.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 3,
+    "id": "593287ed-d6ca-4e11-bc40-f51ab0998255",
+    "sha256": "ef8a70769f47651da7d83d9b4083295f200063b3218a23637d18b6f51fa5d886",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "imoex",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_03_ef8a70769f47.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 4,
+    "id": "ff45c7fe-bdb0-4650-8312-9cb67c64674a",
+    "sha256": "3d4030869c3bc2d916667887cf0d230e94146af1e26394dfcbcd90649df8c984",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value"
+    ],
+    "helpers": [
+      "ABS",
+      "DECAYLINEAR",
+      "EMA",
+      "GREATER",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_04_3d4030869c3b.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 5,
+    "id": "c6eed5ea-be9b-4d6c-bf7b-3acd71198308",
+    "sha256": "3c7f063273bbca9ac9c464328a07a6e3e146c0a2dd5a1a6eac3078bacc594de6",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "EMA",
+      "GREATER",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_RANK",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_05_3c7f063273bb.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 6,
+    "id": "1dc5c11b-62f1-4179-97b8-b748f9dea02c",
+    "sha256": "e8bb5e4a7fdec52084f0645d1d509792e526119ecb6d1e1437a6e960872f2de4",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "GREATER",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "WMA_CN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_06_e8bb5e4a7fde.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 7,
+    "id": "adf17fc5-d291-4d3f-ad81-7673a9c49df7",
+    "sha256": "a97ae00e921656e8ef7aa38b6dd01d98ef0a3adb2e04f4f9cb42873ea315c044",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "WMA_CN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_07_a97ae00e9216.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 8,
+    "id": "010fcebf-82b0-4d5e-acc2-c7582111a150",
+    "sha256": "f2d2e2516cc155b54c505f214b0e6c360304d5038e32fe71a44cf9d08b4a0ab5",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "ABS",
+      "DECAYLINEAR",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_RANK",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_08_f2d2e2516cc1.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 9,
+    "id": "40c117c4-9e22-43c9-a228-c9f6554bbb78",
+    "sha256": "8a227b11c34fd8db3a235de49bbba8cb125d89602c7d95c921b703d5f292b849",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "CORR",
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGRESI",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_09_8a227b11c34f.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 10,
+    "id": "cd3f8a1e-1666-452f-91b8-5898cc527aea",
+    "sha256": "057f092e22fbebd2e48f56da9efea9f9be78db07aa50e3494c16cb1f4affe7b9",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "CORR",
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGRESI",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_10_057f092e22fb.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 11,
+    "id": "f0d5f568-1275-407b-9743-d0fd701e634e",
+    "sha256": "e62bec4ee502ac440e66e0a5b8f093dbfac90db064503b05d8aac56de2b33ff2",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "GREATER",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_RANK",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_11_e62bec4ee502.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 12,
+    "id": "7d08807c-a926-46b2-8edb-c5b3d6803876",
+    "sha256": "41bcd7508da011cbd0e9481124caaf21bb55a41f6de81d65a44aa7f9fd7dc8e9",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "CORR",
+      "DELTA",
+      "EMA",
+      "GREATER",
+      "RANK",
+      "REGRESI",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_12_41bcd7508da0.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 13,
+    "id": "ee9274f1-1a69-4d3f-8202-c619e6c5b0d8",
+    "sha256": "ebe4c0fcd8c28317044d54195145ad5f84db8dd4b40d7485d2267d335007245c",
+    "sign": 1,
+    "fields": [
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_RANK",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_13_ebe4c0fcd8c2.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 14,
+    "id": "6df53502-6fca-4862-8257-ca92d5c9fa15",
+    "sha256": "99c3d54fa790a18a9db627b66fbe1d73fca33e35d3808c4730b773b45dcb492e",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "CORR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGRESI",
+      "SCALE",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_14_99c3d54fa790.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 15,
+    "id": "1efcdc34-8f9f-4b61-a3d7-54bbdccf1668",
+    "sha256": "76efc234c2e6508961d1bd8a3f6f6cde8a080845744752466750597d970c814f",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "DECAYLINEAR",
+      "GREATER",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_15_76efc234c2e6.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 16,
+    "id": "b45d7c44-dc7c-4eb7-b8b5-d4996b94f870",
+    "sha256": "c94c056f47fbd86476b92facdd8446fa626a3fa7cade1389c8878067bac3a9cb",
+    "sign": 1,
+    "fields": [
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_16_c94c056f47fb.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 17,
+    "id": "3ad7ac07-a771-4e46-9f6d-3435f6a75219",
+    "sha256": "9d16edabb0294238ea9c38e5f399237fc4eb44e41d524b8b9f3febb75c4dfa67",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "volume"
+    ],
+    "helpers": [
+      "CORR",
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGRESI",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_17_9d16edabb029.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 18,
+    "id": "2fdf1efe-aea7-4b8e-b672-aa57ededcc73",
+    "sha256": "03afc2049525d98edf8bd2287f22bc48689509bf7524a556ebf7e588c15211c9",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "EMA",
+      "RANK",
+      "REGRESI",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_18_03afc2049525.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 19,
+    "id": "37224515-185a-4c7d-80f6-34c6a5a86590",
+    "sha256": "720bee7f42e55caf3489ab6542d3a98eec12e3c1d98a39481eb50484d00e2c64",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_19_720bee7f42e5.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 20,
+    "id": "a90ac437-84b0-4d93-ac27-a8504547a83b",
+    "sha256": "87d088cb9125bf302e1814d6080b0edacd25eb5c86bbf5983b5a286739f2a037",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "CORR",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_20_87d088cb9125.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 21,
+    "id": "2e2d5555-8631-497b-8097-bfa53316a525",
+    "sha256": "c7b6ee22c7dff9568faa5ad883a369d24df73c1a01ebc5e397b97620f9718fd8",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover"
+    ],
+    "helpers": [
+      "CORR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGRESI",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_RANK",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_21_c7b6ee22c7df.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 22,
+    "id": "4d7913b5-a65a-46e8-8676-78a4752e1694",
+    "sha256": "4b237c3447067ac84298fef57c0f5a4fec8ed2d5b07a5c279a66ad41827f479f",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "usdrub",
+      "value"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "GREATER",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_22_4b237c344706.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 23,
+    "id": "51d19cd6-e5e3-4ab5-a3aa-683574c8a6ca",
+    "sha256": "fa670964ecc5f7b8e3cbf3bc90fc4253573f6b911629d68cc1937d6f30132441",
+    "sign": 1,
+    "fields": [
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "GREATER",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_23_fa670964ecc5.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 24,
+    "id": "d111f15f-e665-4cb7-9e13-41218618eab9",
+    "sha256": "a593594b41a79619fae18604920b5468abf82a9aa947eea0c66b83a4e8f79d43",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "DECAYLINEAR",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD"
+    ],
+    "file": "formulas/exp36_epoch25_24_a593594b41a7.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 25,
+    "id": "f8dc6a38-b536-4f93-827b-2493a1abbd88",
+    "sha256": "cae34fdb6a1820afe4b588c99d3f14611f3d6444d79c4d3061fdb7a05babc4f7",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "volume"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_25_cae34fdb6a18.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 26,
+    "id": "ffc6205c-bb73-40e7-afc8-1e852370f67a",
+    "sha256": "66bb3386e9326b5d0369eea6adeba8a357460c413e57bc8a9c75e46c39732a8b",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "volume"
+    ],
+    "helpers": [
+      "CORR",
+      "DECAYLINEAR",
+      "DELTA",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_26_66bb3386e932.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 27,
+    "id": "786ae59f-07aa-4644-b074-85d029efed7d",
+    "sha256": "2ec0d4dcb3b20e7561934b0165db6e2ae53659a673d34bca03db4f5a1b3010d3",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "EMA",
+      "LOG",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_RANK",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_27_2ec0d4dcb3b2.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 28,
+    "id": "8d12cf2c-8933-4a0d-807b-2a6237fd27a2",
+    "sha256": "5eaa0017cf2a3297a3f31ef8348613289d20eec906196117174b38d5a815215b",
+    "sign": 1,
+    "fields": [
+      "brent",
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "open",
+      "ret",
+      "turnover",
+      "value",
+      "volume"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DELTA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_CORR",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_RANK",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_28_5eaa0017cf2a.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 29,
+    "id": "f7dd00f6-c9e4-42e1-a30e-5e8cb087b2b5",
+    "sha256": "c7484a08f67aff3ed6892397bae378761d267314f5c68462b31abda07dca7d14",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "ABS",
+      "CORR",
+      "DECAYLINEAR",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "RSV",
+      "SHIFT",
+      "SIGN",
+      "SIGNEDPOWER",
+      "SLOPE_T",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_29_c7484a08f67a.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 30,
+    "id": "9b7ad491-ed97-4eb4-96e9-1efafa12a495",
+    "sha256": "9174be976a44f87eb4cb3bb9070dcd21ae4e2ec4e447820480d717565d3e6e5e",
+    "sign": 1,
+    "fields": [
+      "adj_close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "turnover",
+      "vwap"
+    ],
+    "helpers": [
+      "CORR",
+      "DELTA",
+      "RANK",
+      "REGBETA",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MEAN",
+      "TS_MIN",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_30_9174be976a44.py"
+  },
+  {
+    "experiment": "exp36_epoch25",
+    "index": 31,
+    "id": "0e09728c-ae8f-4a8c-85b3-932bcdc7b5ee",
+    "sha256": "c1243921d2e9f80b4018bc63255f8dcad2bca275652baba6b296709614568eea",
+    "sign": 1,
+    "fields": [
+      "close",
+      "high",
+      "low",
+      "mkt_ret",
+      "ret",
+      "value",
+      "volume",
+      "vwap"
+    ],
+    "helpers": [
+      "CORR",
+      "DELTA",
+      "EMA",
+      "RANK",
+      "REGBETA",
+      "SHIFT",
+      "SIGNEDPOWER",
+      "TS_MAX",
+      "TS_MIN",
+      "TS_SKEW",
+      "TS_STD",
+      "ZSCORE"
+    ],
+    "file": "formulas/exp36_epoch25_31_c1243921d2e9.py"
+  }
+]

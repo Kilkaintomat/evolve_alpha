@@ -426,7 +426,7 @@ def _fitness_texts_b2(src: Path, contour: str) -> dict[str, str]:
 def fitness_text(fitness: str, fitness_book: str = "b1", *,
                  src: Path = DEFAULT_SRC, contour: str = "daily") -> str:
     """Секция FITNESS выбранного варианта под объявленную книгу и контур."""
-    if fitness_book == "b2":
+    if fitness_book == "b2" and not (__import__("os").environ.get("ALPHA_ROBUST_PROTOCOL") == "1" and fitness == "f2_ic"):
         texts = _fitness_texts_b2(src, contour)
         if fitness not in texts:
             raise SystemExit(
@@ -551,14 +551,26 @@ def _contourize_yaml(text: str, contour: str) -> str:
     return text
 
 
-def _robust_task(text: str, manifest: dict, n_seeds: int, pool: str) -> str:
+def _evolution_prompt_manifest(manifest: dict) -> dict:
+    """Explicit allowlist: private evaluation dates and selection rules never serialize."""
+    keys = ("development_start", "development_end_exclusive", "purge_bars",
+            "horizon_bars", "rebalance_bars", "fitness_block_dispersion_penalty",
+            "min_ic_observations_per_block", "min_coverage_per_block",
+            "min_valid_ic_fraction_per_block", "require_all_blocks", "execution")
+    public = {key: manifest[key] for key in keys if key in manifest}
+    public["blocks"] = [{key: block[key] for key in ("id", "start", "end_exclusive")}
+                        for block in manifest["blocks"] if block["role"] == "evolution"]
+    return public
+
+
+def _robust_task(text: str, manifest: dict, n_seeds: int, pool: str, fitness_book: str = "b1") -> str:
     """Reuse the data/helper API, replacing the entire obsolete research protocol."""
     def section(start: str, end: str) -> str:
         match = re.search(rf"(?ms)^{start}\n.*?(?=^{end}\n)", text)
         if match is None:
             raise ValueError(f"Missing robust contract section: {start}")
         return match.group(0)
-    return f'''{text.splitlines()[0]}
+    result = f'''{text.splitlines()[0]}
 
 OBJECTIVE
 Return one deterministic continuous cross-sectional factor from entrypoint(panel).
@@ -578,15 +590,16 @@ All 24 evolution quarters are required. Each needs at least
 coverage at least {manifest['min_coverage_per_block']:.0%}. At least
 {manifest['min_valid_ic_fraction_per_block']:.0%} of the block IC observations must be finite.
 Missing quarters are invalid.
-Only frozen evolution blocks contribute; admission quarters do not contribute.
+Only frozen evolution blocks contribute to the reported metrics.
 Prices preceding a block can provide causal warmup. Each block is purged at both ends.
 
 B1 BOOK AND METRICS
 Top-10/drop-1, rebalance every 10 hourly bars, fee 0.0003 on each trade side.
-Each quarter starts with cash=1 and ends with fee-paid liquidation. Idle cash earns zero.
+Each quarter starts with cash=1 and requests fee-paid liquidation at its end. Idle cash earns zero.
 An entry is limited by 20% current NAV and the lagged ADV allowance in rubles;
 the latter does not grow automatically with NAV. An exit requires available open.
-Failure to liquidate a suspended holding at block end invalidates that evaluation.
+Unavailable exits remain open at their marked value. They are never sold fictitiously.
+Close orders retry on each supplied settlement bar; an unfinished exit is reported explicitly.
 Initial entry fees are included. Turnover uses traded notional / pre-bar current NAV.
 Annualization is 2458 bars/year. Sharpe uses raw net returns and sample standard deviation;
 Sortino uses raw mean return / RMS negative returns over all bars. Calmar uses a 0.01
@@ -611,11 +624,49 @@ No selection thresholds may be tuned to that test; 2025+ stays locked. If none p
 
 {section("HELPERS", "CONSTRAINTS")}{section("CONSTRAINTS", "HINTS")}
 FROZEN DEVELOPMENT PROTOCOL
-{json.dumps(manifest)}
+{json.dumps(_evolution_prompt_manifest(manifest))}
 '''
+    if fitness_book == 'b2':
+        result = result.replace('actual annual B1 turnover', 'actual annual B2 turnover').replace('block B1 PnL', 'block B2 PnL')
+        a, b = result.index('B1 BOOK AND METRICS'), result.index('ADMISSION AND FINAL TEST')
+        result = result[:a] + '''B2 BOOK AND METRICS
+Three upper and three lower tail members, up to two replacements per side every 10 bars.
+Joint dollar/beta-neutral projection within membership; target gross <=1, max absolute weight 20%.
+Betas and scores precede execution; only availability of the current open is observed at the fill.
+The projection may change individual signs. Between membership changes weights drift.
+Each purged quarter starts flat and requests actual fee-paid liquidation. An unavailable
+exit remains open at its marked value; retry on each supplied settlement bar. Unfinished
+exits are reported explicitly, never sold fictitiously. Fees are 0.0003 per traded side and
+reduce both NAV and subsequent allocations. Cash earns zero; borrowing costs, short
+availability, slippage and ADV participation limits are not modeled in this B2 convention.
+Annualization is 2458 bars/year. Sharpe uses raw net returns and sample SD; Sortino uses
+mean / RMS negative returns over all bars. Calmar floors its drawdown denominator at 0.01.
+Concatenated block paths are reset diagnostics, not a continuous investable history.
+The ordinary net_pnl/sharpe/sortino/calmar/mdd/turnover fields now describe B2.
+Only documented B2 aliases are calculated; recency and realized-beta sentinels are not results.
+Axes keep fixed scaling: horizon/40, (lag-1 autocorrelation+1)/2, style correlation.
+
+''' + result[b:]
+    if 'execution' in manifest:
+        if fitness_book != 'b2':raise ValueError('Intraday study requires B2')
+        cfg=manifest['execution']
+        result=result.replace('forward return over 10 bars',f"forward return over {manifest['horizon_bars']} bars")
+        result=result.replace('up to two replacements per side every 10 bars',
+                              f"up to {cfg['n_drop']} membership replacements per side every {cfg['rebalance_every']} trading bars")
+        result=result.replace('Between membership changes weights drift.',
+            f"Between membership changes weights drift. Entry requires top/bottom {cfg['top_k']}; "
+            f"keep an existing member within the best/worst {cfg['top_k']+cfg['rank_buffer']} ranks "
+            "unless it crosses into the opposite entry tail. A membership replacement may trade all "
+            "weights after projection. There is no forced end-of-day close; positions and cash carry overnight.")
+        result=result.replace('positive mean block B2 PnL with at least 4/8 positive blocks.',
+            f"positive mean block B2 PnL with at least 4/8 positive blocks, both at fee "
+            f"{cfg['fee']} and the fixed stress fee {manifest['selection_stress_fee']}. "
+            "These are economic filters, not a statistical PnL significance test. Borrow fees are excluded in both cases.")
+    result = re.sub(r"(?ms)^ADMISSION AND FINAL TEST\n.*?(?=^HELPERS\n)", "", result)
+    return result
 
 
-def _robust_metrics(text: str) -> str:
+def _robust_metrics(text: str, fitness_book: str = "b1") -> str:
     """Keep schema compatibility while making every changed metric label accurate."""
     import yaml
     card = yaml.safe_load(text)
@@ -638,7 +689,7 @@ def _robust_metrics(text: str) -> str:
         "style_max_corr_raw": "Maximum mean absolute cross-sectional Spearman correlation with the four style anchors",
         "ic_decay_horizon": "Raw IC decay horizon divided by 40 and clipped to [0,1]; fixed scaling",
         "factor_autocorr": "(Raw lag-1 rank autocorrelation + 1)/2 clipped to [0,1]; fixed scaling",
-        "ic_tstat": "Unadjusted training IC diagnostic; admission separately uses blockwise Newey-West and BH FDR",
+        "ic_tstat": "Unadjusted training IC diagnostic on evolution blocks",
         "selection_pnl": "Diagnostic compounded B1 net return minus pre-bar invested fraction times market return, across reset blocks",
         "coverage": "Mean fraction of the liquid universe with a finite factor on evolution bars; each quarter also must average >=50%",
         "fitness_book": "1: robust fitness regularizes the actual B1 book turnover",
@@ -649,6 +700,21 @@ def _robust_metrics(text: str) -> str:
         if key.startswith("b2_") or key in {"rank_icir_recency", "martin_recency", "clone_rejected"}:
             specs[key]["description"] = "Not evaluated in robust evolution; compatibility sentinel only"
             specs[key]["include_in_prompts"] = False
+    if fitness_book == "b2":
+        for key in descriptions:
+            specs[key]["description"] = specs[key]["description"].replace("B1", "B2")
+        specs["fitness_book"]["description"] = "2: robust fitness regularizes actual B2 turnover"
+        specs["selection_pnl"]["description"] = "B2 net PnL alias; no additional market subtraction"
+        for key, description in {
+            "b2_ok": "1 if the B2 simulation succeeded; 0 for an invalid candidate",
+            "b2_net_pnl": "Alias of net_pnl for the actual B2 book",
+            "b2_sharpe": "Alias of sharpe for the actual B2 book",
+            "b2_mdd": "Alias of mdd for the actual B2 book",
+            "b2_turnover_ann": "Alias of actual B2 turnover_ann",
+            "b2_signal_retention": "Mean norm of projected membership signal / original norm",
+        }.items():
+            specs[key]["description"] = description
+            specs[key]["include_in_prompts"] = True
     return yaml.safe_dump(card, sort_keys=False, allow_unicode=True)
 
 
@@ -869,7 +935,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     if __import__("os").environ.get("ALPHA_ROBUST_PROTOCOL") == "1":
         from foundation.development_protocol import load_manifest
         robust = load_manifest()
-        t = _robust_task(t, robust, n_seeds, pool)
+        t = _robust_task(t, robust, n_seeds, pool, fitness_book)
     (out / "task_description.txt").write_text(t)
 
     # 9. metrics.yaml: описание приспособленности выбранного варианта
@@ -885,7 +951,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     y = _contourize_yaml(y, contour)
     _assert_contour_wording(y, contour, "metrics.yaml")
     if __import__("os").environ.get("ALPHA_ROBUST_PROTOCOL") == "1":
-        y = _robust_metrics(y)
+        y = _robust_metrics(y, fitness_book)
     (out / "metrics.yaml").write_text(y)
 
     # 10. manifest

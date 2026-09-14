@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 from foundation.annualization import ANNUAL_BARS
+from factor_portfolio.liquidation import exit_start, close_available, terminal_state
 from foundation.universe import liquid_mask,has_turnover,adv_rub,BOOK_CAPITAL_RUB,PARTICIPATION,MAX_WEIGHT
 from foundation.market_series import ruonia_daily_rate
 
@@ -50,27 +51,31 @@ def metric_card(net,rf=None,annual_bars=ANNUAL_BARS):
   result["martin"]=float((cagr-rcagr)/max(result["ulcer"],.001))
  return result
 
-def simulate_prepared(data: PreparedBook,factor: pd.DataFrame,segments=None,*,k=10,n_drop=1,fee=.0003,rebalance_every=10,liquidate=False,absolute_adv_cap=True,strict_execution=True,trace=False):
+def simulate_prepared(data: PreparedBook,factor: pd.DataFrame,segments=None,*,k=10,n_drop=1,fee=.0003,rebalance_every=10,liquidate=False,absolute_adv_cap=True,strict_execution=True,trace=False,liquidation_starts=None):
  f=factor.reindex(index=data.dates,columns=data.names).to_numpy(float,copy=True)
  f[~data.universe]=np.nan
  if segments is None:segments=[("full",np.arange(len(data.dates)))]
- nets=[];fees=[];turns=[];invested=[];indices=[];blocks=[];trades=[];positions=[]
+ nets=[];fees=[];turns=[];invested=[];indices=[];blocks=[];trades=[];positions=[];terminal_states=[];deferred_exit_bars=0
  for name,ix in segments:
   ix=np.asarray(ix,int)
   if not len(ix):continue
   if len(ix)>1 and not np.all(np.diff(ix)==1):raise ValueError("A simulated block must be contiguous")
+  close_from=exit_start(name,ix,liquidate,liquidation_starts)
   pos=np.zeros(len(data.names));cash=1.;held=set();block_nets=[]
   for offset,t in enumerate(ix):
    before=float(pos.sum()+cash)
    inv=float(pos.sum())/before
    pos*=1+data.ret[t]
    paid=0.;traded=0.
-   terminal=liquidate and offset==len(ix)-1
+   terminal=liquidate and offset>=close_from
    if terminal:
-    if strict_execution and np.any((pos>1e-12)&~data.tradeable[t]):raise ValueError("Block cannot liquidate a suspended holding")
+    available=data.tradeable[t] if strict_execution else np.ones(len(pos),bool)
     if trace:
-     for j in sorted(held):trades.append({'time':data.dates[t],'signal_time':None,'symbol':str(data.names[j]),'side':'sell','notional':float(pos[j]),'fee':float(pos[j]*fee),'reason':'block_exit'})
-    v=float(pos.sum());paid=fee*v;traded=v;cash+=v-paid;pos[:]=0;held.clear()
+     for j in sorted(held):
+      if available[j]:trades.append({'time':data.dates[t],'signal_time':None,'symbol':str(data.names[j]),'side':'sell','notional':float(pos[j]),'fee':float(pos[j]*fee),'reason':'block_exit'})
+    pos,cash,paid,traded=close_available(pos,cash,available,fee)
+    held={j for j in held if pos[j]>1e-12}
+    deferred_exit_bars+=int(bool(held))
    elif offset%rebalance_every==0 and t>0:
     scores=f[t-1]
     held_list=sorted(held,key=lambda j:-(scores[j] if np.isfinite(scores[j]) else -np.inf))
@@ -96,7 +101,11 @@ def simulate_prepared(data: PreparedBook,factor: pd.DataFrame,segments=None,*,k=
    if trace:positions.append({'time':data.dates[t],'equity':after,'cash':float(cash),'holdings':{str(data.names[j]):float(pos[j]) for j in sorted(held)},'rebalance_due':offset%rebalance_every==0,'terminal':bool(terminal)})
    value=after/before-1
    nets.append(value);block_nets.append(value);fees.append(paid/before);turns.append(traded/before);invested.append(inv);indices.append(t)
-  card=metric_card(block_nets);card["block"]=name;blocks.append(card)
+  state=terminal_state(name,data.dates[ix[-1]],data.names,pos,cash,liquidate)
+  terminal_states.append(state)
+  card=metric_card(block_nets);card["block"]=name
+  card.update(liquidation_complete=state['liquidation_complete'],pending_exit_count=len(state['pending_exit_symbols']))
+  blocks.append(card)
  idx=data.dates[np.asarray(indices,int)]
  net=pd.Series(nets,index=idx,name="net")
  rf=data.ruonia[np.asarray(indices,int)].copy()
@@ -104,7 +113,7 @@ def simulate_prepared(data: PreparedBook,factor: pd.DataFrame,segments=None,*,k=
  for _,ix in segments:
   if len(ix):rf[cursor]=0.;cursor+=len(ix)
  card=metric_card(net,rf)
- card.update({"turnover_ann":float(np.mean(turns)*ANNUAL_BARS) if turns else 0.,"fee_drag_ann":float(np.mean(fees)*ANNUAL_BARS) if fees else 0.,"liquidated_at_block_end":bool(liquidate),"capacity_uses_current_equity":bool(absolute_adv_cap),"requires_open_for_exit":bool(strict_execution)})
- result={"net":net,"equity":(1+net).cumprod(),"fee_returns":pd.Series(fees,index=idx),"turnover":pd.Series(turns,index=idx),"invested":pd.Series(invested,index=idx),"blocks":blocks,"metrics":card}
+ card.update({"turnover_ann":float(np.mean(turns)*ANNUAL_BARS) if turns else 0.,"fee_drag_ann":float(np.mean(fees)*ANNUAL_BARS) if fees else 0.,"liquidation_requested":bool(liquidate),"liquidated_at_block_end":bool(liquidate and all(x["liquidation_complete"] for x in terminal_states)),"deferred_exit_bars":deferred_exit_bars,"unresolved_exit_count":sum(len(x["pending_exit_symbols"]) for x in terminal_states),"capacity_uses_current_equity":bool(absolute_adv_cap),"requires_open_for_exit":bool(strict_execution)})
+ result={"terminal_states":terminal_states,"net":net,"equity":(1+net).cumprod(),"fee_returns":pd.Series(fees,index=idx),"turnover":pd.Series(turns,index=idx),"invested":pd.Series(invested,index=idx),"blocks":blocks,"metrics":card}
  if trace:result.update(trades=trades,positions=positions)
  return result

@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from alpha_pipeline.observed_engine import write_json_atomic
-from factor_portfolio.prepared_b1 import prepare_book
+from foundation.portfolio_evaluation import prepare_evaluation_book
 from factor_research.ic_metrics import forward_return
 from foundation.development_protocol import load_manifest
 from foundation.market_series import ic_target
@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def configure_contract(exp):
     """Resolve candidate imports against this run's frozen helper, as its DAG does."""
     meta = json.loads((exp/'run_meta.json').read_text())
+    if 'fitness_book' in meta:
+        os.environ['ALPHA_FITNESS_BOOK'] = meta['fitness_book']
     contract = Path(meta['contract_dir']).resolve()
     if not contract.is_relative_to(ROOT) or not (contract/'helper.py').is_file():
         raise ValueError('Observer requires the frozen contract inside this repository')
@@ -91,7 +93,8 @@ def report_checkpoint(snapshot, panel, book, target, manifest, cache):
             'candidate_ids_fixed_on_train': [p['id'] for p in candidates],
             'candidates': rows, 'errors': errors, 'simulation_errors': simulation_errors,
             'ensemble': ensemble,
-            'test_data_opened': False, 'feeds_evolution': False}
+            'test_data_opened': False, 'feeds_evolution': False,
+            'fitness_book': os.environ.get('ALPHA_FITNESS_BOOK', 'b1')}
 
 
 def update_curve(out):
@@ -114,7 +117,7 @@ def update_curve(out):
         matplotlib.use('Agg')
         import matplotlib.pyplot as plt
         fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
-        for ax, metric in zip(axes, ('rank_ic', 'sharpe_excess_ruonia')):
+        for ax, metric in zip(axes, ('rank_ic', 'sharpe')):
             for role in ('evolution', 'admission'):
                 column = f'{role}_{metric}'
                 if column in frame:
@@ -157,7 +160,7 @@ def main():
                 continue
             if panel is None:
                 panel = load_panel('train', include_warmup=True)
-                book = prepare_book(panel)
+                book = prepare_evaluation_book(panel)
                 target = forward_return(ic_target(panel['ret'].unstack('secid'), panel, beta_window_bars=250))
             snapshot = json.loads(path.read_text())
             report = report_checkpoint(snapshot, panel, book, target, manifest, cache)

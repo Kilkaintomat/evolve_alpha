@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from foundation.development_protocol import load_manifest,block_indices,role_mask,required_block_means
-from factor_portfolio.prepared_b1 import prepare_book,simulate_prepared
+from foundation.portfolio_evaluation import prepare_evaluation_book,simulate_evaluation,B2EvaluationBook
 from foundation.market_series import ic_target,market_return
 from factor_research.ic_metrics import ic_report,ic_series,forward_return,_xs_corr
 from foundation.annualization import ANNUAL_BARS
@@ -14,7 +14,7 @@ def score_factor(panel,factor,base):
  dates=pd.DatetimeIndex(panel.index.get_level_values("begin").unique()).sort_values()
  if len(dates) and dates.max()>=pd.Timestamp(manifest["development_end_exclusive"]):
   raise ValueError("Evolution context exceeds frozen development boundary")
- prepared=prepare_book(panel)
+ prepared=prepare_evaluation_book(panel)
  factor=factor.reindex(index=prepared.dates,columns=prepared.names).replace([np.inf,-np.inf],np.nan)
  factor=factor.where(prepared.universe)
  fit=role_mask(prepared.dates,manifest,"evolution")
@@ -33,7 +33,7 @@ def score_factor(panel,factor,base):
   means=required_block_means(ics,cov,prepared.dates,manifest,"evolution",segments=segments)
  except ValueError:
   return out
- sim=simulate_prepared(prepared,factor,segments,k=10,n_drop=1,fee=.0003,rebalance_every=10,liquidate=True,absolute_adv_cap=True)
+ sim=simulate_evaluation(prepared,factor,segments,liquidate=True)
  if float(sim["net"].std()) <= 1e-12:return out
  core=100*(float(np.mean(means))-manifest["fitness_block_dispersion_penalty"]*float(np.std(means,ddof=1)))
  # The regularizer follows actual traded turnover at the fixed cadence, including block exits.
@@ -45,7 +45,10 @@ def score_factor(panel,factor,base):
  style=max([float(_xs_corr(masked,x,method="spearman").abs().mean()) for x in anchors if not x.empty]+[0.])
  style=style if np.isfinite(style) else 0.
  out.update({k:float(v) for k,v in rep.items() if np.isscalar(v) and isinstance(v,(float,int,np.number)) and np.isfinite(v)})
- out.update({"fitness":float(core-penalty),"fitness_core":core,"turnover_reg":penalty,"signal_turnover_ann":turnover,"turnover_ann":turnover,"is_valid":1.,"coverage":coverage,"fitness_book":1.,"rank_ic":float(np.mean(means)),"ic":float(np.mean(means)),"robust_ic_block_std":float(np.std(means,ddof=1)),"robust_fit_blocks":float(len(means)),"robust_fit_bars":float(fit.sum()),"ic_decay_horizon_raw":decay,"ic_decay_horizon":float(np.clip(decay/40,0,1)),"factor_autocorr_raw":autoc,"factor_autocorr":float(np.clip((autoc+1)/2,0,1)),"style_max_corr_raw":style,"style_max_corr":float(np.clip(style,0,1)),"net_pnl":sim["metrics"]["net_pnl"],"sharpe":sim["metrics"]["sharpe"],"sortino":sim["metrics"]["sortino"],"calmar":sim["metrics"]["calmar"],"mdd":sim["metrics"]["max_drawdown"],"ulcer":sim["metrics"]["ulcer"]})
+ out.update({"fitness":float(core-penalty),"fitness_core":core,"turnover_reg":penalty,"signal_turnover_ann":turnover,"turnover_ann":turnover,"is_valid":1.,"coverage":coverage,"fitness_book":2. if isinstance(prepared,B2EvaluationBook) else 1.,"rank_ic":float(np.mean(means)),"ic":float(np.mean(means)),"robust_ic_block_std":float(np.std(means,ddof=1)),"robust_fit_blocks":float(len(means)),"robust_fit_bars":float(fit.sum()),"ic_decay_horizon_raw":decay,"ic_decay_horizon":float(np.clip(decay/40,0,1)),"factor_autocorr_raw":autoc,"factor_autocorr":float(np.clip((autoc+1)/2,0,1)),"style_max_corr_raw":style,"style_max_corr":float(np.clip(style,0,1)),"net_pnl":sim["metrics"]["net_pnl"],"sharpe":sim["metrics"]["sharpe"],"sortino":sim["metrics"]["sortino"],"calmar":sim["metrics"]["calmar"],"mdd":sim["metrics"]["max_drawdown"],"ulcer":sim["metrics"]["ulcer"]})
+ if isinstance(prepared,B2EvaluationBook):
+  out.update(b2_ok=1.,b2_net_pnl=sim["metrics"]["net_pnl"],b2_sharpe=sim["metrics"]["sharpe"],b2_mdd=sim["metrics"]["max_drawdown"],b2_turnover_ann=turnover,b2_signal_retention=sim["metrics"]["signal_retention"],selection_pnl=sim["metrics"]["net_pnl"])
+  return out
  mkt=market_return(panel).reindex(sim["net"].index).fillna(0)
  selection=sim["net"]-sim["invested"]*mkt
  out["selection_pnl"]=float((1+selection).prod()-1)

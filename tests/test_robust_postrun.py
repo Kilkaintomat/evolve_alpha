@@ -6,8 +6,10 @@ import numpy as np
 import pandas as pd
 from foundation.development_protocol import make_manifest
 
+@pytest.mark.parametrize("book_name", ["b1", "b2"])
 @pytest.mark.parametrize("fail_during_report", [False, True])
-def test_freezes_membership_before_test_access(tmp_path,monkeypatch,fail_during_report):
+def test_freezes_membership_before_test_access(tmp_path,monkeypatch,fail_during_report,book_name):
+ monkeypatch.setenv("ALPHA_FITNESS_BOOK",book_name)
  spec=importlib.util.spec_from_file_location("robust_postrun_test",Path(__file__).parents[1]/"scripts/robust_postrun.py")
  mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
  monkeypatch.setattr(mod,"ROOT",tmp_path)
@@ -47,6 +49,13 @@ def test_freezes_membership_before_test_access(tmp_path,monkeypatch,fail_during_
  mod.main()
  result=json.loads((exp/"robust/result.json").read_text())
  assert result["status"]=="tested_frozen_selection"
+ assert result["fitness_book"]==book_name
+ if book_name=="b2":
+  continuous=pd.read_csv(exp/"robust/continuous_curves.csv",index_col=0,parse_dates=True)
+  assert continuous.index.min().year==2014
+  assert continuous.index.max().year==2024
+  assert result["continuous"]["full"]["top_k"]==3
+  assert result["continuous"]["full"]["liquidated_at_block_end"] is False
  assert calls==["train","train_val"]
  curve=pd.read_csv(exp/"robust/test_curves.csv",index_col=0,parse_dates=True)
  assert curve.index.min()>=pd.Timestamp("2023-01-01")

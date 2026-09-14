@@ -1,0 +1,3 @@
+# Preserve byte-for-byte frozen evidence, including whitespace and line endings.
+formulas/*.py -text -whitespace
+evidence/*.log -text -whitespace

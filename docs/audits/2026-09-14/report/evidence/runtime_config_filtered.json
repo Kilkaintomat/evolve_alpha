@@ -1,0 +1,337 @@
+{
+  "34": {
+    "matching_resolved_configs": [
+      {
+        "file": "/home/kulichenko/rakhmankin/evolve_alpha_robust_20260909/outputs/2026-09-10/01-56-46/.hydra/config.yaml",
+        "memory_provider": {
+          "_target_": "gigaevo.memory.provider.NullMemoryProvider"
+        },
+        "pipeline_builder": {
+          "_target_": "alpha_pipeline.builder.PrefixReplayPipelineBuilder",
+          "ctx": "${evolution_context}",
+          "dag_timeout": "${dag_timeout}"
+        },
+        "primary_key": {
+          "_target_": "gigaevo.config.helpers.get_primary_key",
+          "metrics_context": "${metrics_context}"
+        },
+        "parent_selector": {
+          "_target_": "gigaevo.evolution.mutation.parent_selector.RoleBasedParentSelector",
+          "num_parents": "${num_parents}",
+          "fitness_key": "${primary_key}",
+          "fitness_key_higher_is_better": "${higher_is_better}",
+          "num_inspirations": 2,
+          "lambda_": 10.0
+        }
+      },
+      {
+        "file": "/home/kulichenko/rakhmankin/evolve_alpha_robust_20260909/outputs/2026-09-10/01-32-06/.hydra/config.yaml",
+        "memory_provider": {
+          "_target_": "gigaevo.memory.provider.NullMemoryProvider"
+        },
+        "pipeline_builder": {
+          "_target_": "alpha_pipeline.builder.PrefixReplayPipelineBuilder",
+          "ctx": "${evolution_context}",
+          "dag_timeout": "${dag_timeout}"
+        },
+        "primary_key": {
+          "_target_": "gigaevo.config.helpers.get_primary_key",
+          "metrics_context": "${metrics_context}"
+        },
+        "parent_selector": {
+          "_target_": "gigaevo.evolution.mutation.parent_selector.RoleBasedParentSelector",
+          "num_parents": "${num_parents}",
+          "fitness_key": "${primary_key}",
+          "fitness_key_higher_is_better": "${higher_is_better}",
+          "num_inspirations": 2,
+          "lambda_": 10.0
+        }
+      }
+    ],
+    "source_defaults": [
+      {
+        "/constants": "base"
+      },
+      {
+        "/redis": "default"
+      },
+      {
+        "/llm": "qwen_local"
+      },
+      {
+        "/prompts": "default"
+      },
+      {
+        "/prompt_fetcher": "fixed"
+      },
+      {
+        "/evolution": "steady_state"
+      },
+      {
+        "/algorithm": "single_island"
+      },
+      {
+        "/pipeline": "auto"
+      },
+      {
+        "/runner": "default"
+      },
+      {
+        "/scheduling": "fifo"
+      },
+      {
+        "/loader": "directory"
+      },
+      {
+        "/logging": "tensorboard"
+      },
+      {
+        "/metrics": "default"
+      },
+      {
+        "/memory": "none"
+      },
+      {
+        "/ideas_tracker": "none"
+      },
+      {
+        "/migration_bus": "disabled"
+      },
+      "_self_"
+    ]
+  },
+  "38": {
+    "matching_resolved_configs": [
+      {
+        "file": "/home/kulichenko/rakhmankin/evolve_alpha_model_cost_20260911/outputs/2026-09-11/02-44-24/.hydra/config.yaml",
+        "memory_provider": {
+          "_target_": "gigaevo.memory.provider.NullMemoryProvider"
+        },
+        "pipeline_builder": {
+          "_target_": "alpha_pipeline.parallel_builder.ParallelContextPipelineBuilder",
+          "ctx": "${evolution_context}",
+          "dag_timeout": "${dag_timeout}"
+        },
+        "primary_key": {
+          "_target_": "gigaevo.config.helpers.get_primary_key",
+          "metrics_context": "${metrics_context}"
+        },
+        "parent_selector": {
+          "_target_": "gigaevo.evolution.mutation.parent_selector.RoleBasedParentSelector",
+          "num_parents": "${num_parents}",
+          "fitness_key": "${primary_key}",
+          "fitness_key_higher_is_better": "${higher_is_better}",
+          "num_inspirations": 2,
+          "lambda_": 10.0
+        }
+      }
+    ],
+    "source_defaults": [
+      {
+        "/constants": "base"
+      },
+      {
+        "/redis": "default"
+      },
+      {
+        "/llm": "qwen_local"
+      },
+      {
+        "/prompts": "default"
+      },
+      {
+        "/prompt_fetcher": "fixed"
+      },
+      {
+        "/evolution": "steady_state"
+      },
+      {
+        "/algorithm": "single_island"
+      },
+      {
+        "/pipeline": "auto"
+      },
+      {
+        "/runner": "default"
+      },
+      {
+        "/scheduling": "fifo"
+      },
+      {
+        "/loader": "directory"
+      },
+      {
+        "/logging": "tensorboard"
+      },
+      {
+        "/metrics": "default"
+      },
+      {
+        "/memory": "none"
+      },
+      {
+        "/ideas_tracker": "none"
+      },
+      {
+        "/migration_bus": "disabled"
+      },
+      "_self_"
+    ]
+  },
+  "39": {
+    "matching_resolved_configs": [
+      {
+        "file": "/home/kulichenko/rakhmankin/evolve_alpha_intraday_2h_20260911/outputs/2026-09-11/03-04-17/.hydra/config.yaml",
+        "memory_provider": {
+          "_target_": "gigaevo.memory.provider.NullMemoryProvider"
+        },
+        "pipeline_builder": {
+          "_target_": "alpha_pipeline.parallel_builder.ParallelContextPipelineBuilder",
+          "ctx": "${evolution_context}",
+          "dag_timeout": "${dag_timeout}"
+        },
+        "primary_key": {
+          "_target_": "gigaevo.config.helpers.get_primary_key",
+          "metrics_context": "${metrics_context}"
+        },
+        "parent_selector": {
+          "_target_": "gigaevo.evolution.mutation.parent_selector.RoleBasedParentSelector",
+          "num_parents": "${num_parents}",
+          "fitness_key": "${primary_key}",
+          "fitness_key_higher_is_better": "${higher_is_better}",
+          "num_inspirations": 2,
+          "lambda_": 10.0
+        }
+      }
+    ],
+    "source_defaults": [
+      {
+        "/constants": "base"
+      },
+      {
+        "/redis": "default"
+      },
+      {
+        "/llm": "qwen_local"
+      },
+      {
+        "/prompts": "default"
+      },
+      {
+        "/prompt_fetcher": "fixed"
+      },
+      {
+        "/evolution": "steady_state"
+      },
+      {
+        "/algorithm": "single_island"
+      },
+      {
+        "/pipeline": "auto"
+      },
+      {
+        "/runner": "default"
+      },
+      {
+        "/scheduling": "fifo"
+      },
+      {
+        "/loader": "directory"
+      },
+      {
+        "/logging": "tensorboard"
+      },
+      {
+        "/metrics": "default"
+      },
+      {
+        "/memory": "none"
+      },
+      {
+        "/ideas_tracker": "none"
+      },
+      {
+        "/migration_bus": "disabled"
+      },
+      "_self_"
+    ]
+  },
+  "40": {
+    "matching_resolved_configs": [
+      {
+        "file": "/home/kulichenko/rakhmankin/evolve_alpha_intraday_2h_20260911/outputs/2026-09-11/03-04-07/.hydra/config.yaml",
+        "memory_provider": {
+          "_target_": "gigaevo.memory.provider.NullMemoryProvider"
+        },
+        "pipeline_builder": {
+          "_target_": "alpha_pipeline.parallel_builder.ParallelContextPipelineBuilder",
+          "ctx": "${evolution_context}",
+          "dag_timeout": "${dag_timeout}"
+        },
+        "primary_key": {
+          "_target_": "gigaevo.config.helpers.get_primary_key",
+          "metrics_context": "${metrics_context}"
+        },
+        "parent_selector": {
+          "_target_": "gigaevo.evolution.mutation.parent_selector.RoleBasedParentSelector",
+          "num_parents": "${num_parents}",
+          "fitness_key": "${primary_key}",
+          "fitness_key_higher_is_better": "${higher_is_better}",
+          "num_inspirations": 2,
+          "lambda_": 10.0
+        }
+      }
+    ],
+    "source_defaults": [
+      {
+        "/constants": "base"
+      },
+      {
+        "/redis": "default"
+      },
+      {
+        "/llm": "qwen_local"
+      },
+      {
+        "/prompts": "default"
+      },
+      {
+        "/prompt_fetcher": "fixed"
+      },
+      {
+        "/evolution": "steady_state"
+      },
+      {
+        "/algorithm": "single_island"
+      },
+      {
+        "/pipeline": "auto"
+      },
+      {
+        "/runner": "default"
+      },
+      {
+        "/scheduling": "fifo"
+      },
+      {
+        "/loader": "directory"
+      },
+      {
+        "/logging": "tensorboard"
+      },
+      {
+        "/metrics": "default"
+      },
+      {
+        "/memory": "none"
+      },
+      {
+        "/ideas_tracker": "none"
+      },
+      {
+        "/migration_bus": "disabled"
+      },
+      "_self_"
+    ]
+  }
+}

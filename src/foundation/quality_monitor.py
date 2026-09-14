@@ -8,7 +8,7 @@ from contextlib import contextmanager
 import numpy as np
 import pandas as pd
 
-from factor_portfolio.prepared_b1 import simulate_prepared
+from foundation.portfolio_evaluation import simulate_evaluation
 from factor_research.ic_metrics import ic_series
 from foundation.development_protocol import block_indices, required_block_means
 
@@ -26,8 +26,8 @@ def evaluation_timeout(seconds=120):
         signal.signal(signal.SIGALRM, previous)
 
 
-def evaluate_code(code, panel):
-    with evaluation_timeout():
+def evaluate_code(code, panel, *, timeout_seconds=120):
+    with evaluation_timeout(timeout_seconds):
         scope = {'__name__': 'report_candidate'}
         exec(compile(code, '<report_candidate>', 'exec'), scope)
         value = scope['entrypoint'](panel.copy(deep=True))
@@ -67,7 +67,7 @@ def role_quality(factor, book, target, manifest, role):
         'positive_ic_blocks': int((means > 0).sum()),
     }
     try:
-        sim = simulate_prepared(book, factor, segments, liquidate=True)
+        sim = simulate_evaluation(book, factor, segments, liquidate=True)
         result.update(block_pnl=[row['net_pnl'] for row in sim['blocks']], **sim['metrics'])
     except ValueError as exc:
         result['simulation_error'] = str(exc)

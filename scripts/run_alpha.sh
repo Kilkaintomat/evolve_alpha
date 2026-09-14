@@ -308,7 +308,7 @@ case "$FITBOOK" in b1|b2) : ;; *) die "--fitness-book '$FITBOOK': допусти
 # Прогон «F2 на B2» был бы побитовой копией «F2 на B1»: эти три формулы считаются по
 # рангам и книжной величины не содержат. Отклоняем здесь, а не в сборке контракта, чтобы
 # ошибка вылезла в терминале пользователя до создания папки эксперимента.
-if [ "$FITBOOK" = b2 ]; then
+if [ "$FITBOOK" = b2 ] && [ "${ALPHA_ROBUST_PROTOCOL:-0}" != 1 ]; then
   case "$FIT" in
     f1_net_pnl|f5_martin|net_pnl|pnl|f1|martin|martin_recency|upi|f5) : ;;
     *) die "--fitness-book b2 бессмыслен для --fitness '$FIT': формула считается по рангам и книгу не читает, прогон был бы копией прогона на b1" ;;
@@ -991,7 +991,11 @@ fi
 log "постобработка: ${POSTRUN_ARGV[*]}"
 "${POSTRUN_ARGV[@]}"; POST_RC=$?
 
-log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, redis :$PORT, контракт $CONTRACT"
+if [ "$POST_RC" = 0 ]; then
+  log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, redis :$PORT, контракт $CONTRACT"
+else
+  log "ОШИБКА постобработки (код $POST_RC): эволюция сохранена в $EXP_DIR; итоговый отчёт не завершён"
+fi
 log "остановить redis и освободить память: scripts/stop_alpha.sh --name $NAME --shutdown"
 [ "$RUN_RC" = 0 ] || exit "$RUN_RC"
 exit "$POST_RC"

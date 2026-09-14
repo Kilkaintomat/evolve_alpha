@@ -1,0 +1,23 @@
+{
+  "first_curve_difference": "2015-02-11 17:00:00",
+  "signal_time": "2015-02-11 16:00:00",
+  "formula_sha256": "3c7f063273bbca9ac9c464328a07a6e3e146c0a2dd5a1a6eac3078bacc594de6",
+  "examples": [
+    {
+      "symbol": "ROSN",
+      "old": 0.8212765957446808,
+      "new": 0.8212765957446808,
+      "delta": 0.0,
+      "old_rank": 0.825,
+      "new_rank": 0.8375
+    },
+    {
+      "symbol": "SBERP",
+      "old": 0.8212765957446809,
+      "new": 0.8212765957446808,
+      "delta": -1.1102230246251565e-16,
+      "old_rank": 0.85,
+      "new_rank": 0.8375
+    }
+  ]
+}
