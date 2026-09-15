@@ -1,0 +1,11 @@
+Using CPython 3.12.3 interpreter at: /usr/bin/python3.12
+Creating virtual environment at: .venv
+Activate with: source .venv/bin/activate
+python 3.12.3
+numpy 2.5.1
+pandas 2.2.2
+scipy 1.18.0
+sklearn 1.9.0
+lightgbm 4.7.0
+statsmodels 0.14.6
+venv ok
