@@ -93,6 +93,43 @@ def equal_rank_blend(factors):
     return None if blend is None else blend / len(factors)
 
 
+def signal_component(factor):
+    """Center and scale each causal cross-section; no cross-sectional ranks.
+
+    Common mean absolute scale keeps alpha units comparable. Missing/constant
+    components contribute zero with a fixed denominator, not a larger weight
+    for the remaining alphas.
+    """
+    f=factor.replace([np.inf,-np.inf],np.nan)
+    # Two common scales avoid overflow without changing relative deviations.
+    f=f.div(f.abs().max(axis=1).replace(0.,np.nan),axis=0)
+    centered=f.sub(f.mean(axis=1),axis=0)
+    return centered.div(centered.abs().mean(axis=1).replace(0.,np.nan),axis=0).fillna(0.)
+
+
+def blend_component(factor, mode):
+    if mode=="signal":return signal_component(factor)
+    if mode=="rank":return factor.rank(axis=1,pct=True)
+    raise ValueError("Unknown ensemble blend mode")
+
+
+def configured_blend_mode():
+    import os
+    if os.environ.get("ALPHA_ROBUST_PROTOCOL")=="1":
+        from foundation.development_protocol import load_manifest
+        return load_manifest().get("ensemble_blend","rank")
+    return "rank"
+
+
+def ensemble_blend(factors, mode=None):
+    mode=configured_blend_mode() if mode is None else mode
+    blend=None
+    for factor in factors:
+        part=blend_component(factor,mode)
+        blend=part if blend is None else blend.add(part,fill_value=0)
+    return None if blend is None else blend/len(factors)
+
+
 def plateau_diagnostic(reports):
     valid = [r for r in reports if r.get('ensemble')]
     if len(valid) < 3:

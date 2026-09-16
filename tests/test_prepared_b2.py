@@ -62,7 +62,7 @@ def test_b2_suspension_is_not_a_fictitious_fill():
     data,factor=fixture()
     factor.iloc[1:]=factor.iloc[1:].to_numpy()[:,::-1]
     data.book.tradeable[2,0]=False
-    result=simulate_prepared_b2(data,factor,[('test',np.arange(1,4))],fee=0.,trace=True,rebalance_every=1)
+    result=simulate_prepared_b2(data,factor,[('test',np.arange(1,4))],fee=0.,trace=True,rebalance_every=1,suspension_policy="block")
     assert not any(t['time']==data.book.dates[2] for t in result['trades'])
     assert result['metrics']['untradeable_rebalances']==1
     assert 'A' in result['positions'][1]['holdings']

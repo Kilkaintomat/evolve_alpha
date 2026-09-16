@@ -1,0 +1,11 @@
+# @package _global_
+defaults:
+  - factor_3d_roles_wide
+  - _self_
+parent_selector:
+  _target_: alpha_pipeline.mechanism_evolution.DiverseParentSelector
+  num_inspirations: 0
+mutation_operator:
+  _target_: alpha_pipeline.mechanism_evolution.MechanismMutationOperator
+  num_inspirations: 0
+  fresh_every: 4

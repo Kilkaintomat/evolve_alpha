@@ -662,6 +662,34 @@ Axes keep fixed scaling: horizon/40, (lag-1 autocorrelation+1)/2, style correlat
             f"positive mean block B2 PnL with at least 4/8 positive blocks, both at fee "
             f"{cfg['fee']} and the fixed stress fee {manifest['selection_stress_fee']}. "
             "These are economic filters, not a statistical PnL significance test. Borrow fees are excluded in both cases.")
+    if manifest.get('execution',{}).get('suspension_policy') == 'partial':
+        result += """
+PARTIAL EXECUTION
+An unavailable holding is frozen at its marked signed notional. Other available
+holdings rebalance. Its gross exposure consumes the risk budget. Joint dollar/beta
+neutrality is attempted for the combined portfolio, but may be infeasible under
+caps: residuals are reported. A stale frozen beta uses only its last causal estimate.
+Frozen names are outside the executable tail membership and can temporarily
+increase the total holding count. Resume trading at the next scheduled open.
+"""
+    if manifest.get('execution',{}).get('weighting') == 'signal':
+        result = result.replace('The output ranks securities by their future relative returns.',
+                                'The output encodes relative return conviction, including its magnitude.')
+        result = result.replace('Between membership changes weights drift.',
+                                'Recompute magnitude weights on every scheduled rebalance, even with unchanged membership.')
+        result += """
+SIGNAL MAGNITUDE ALLOCATION
+Within the retained top/bottom membership use centered raw alpha values, project
+out the constant and lagged beta exposures, then normalize L1 gross to at most one
+and enforce the 20% cap by a common scaling. Projection can change signs and ratios.
+Common scaling preserves relative projected magnitudes; equal +/-1 membership
+scores and an additional final rank transform are NOT used. Avoid an unnecessary
+final RANK: intermediate ranks are allowed. Output units must have economic meaning.
+A constant or fully risk-explained cross-section produces cash. The ensemble equally
+averages cross-sectionally centered, mean-absolute-normalized raw components.
+Fitness REMAINS RankIC with actual turnover penalty: it does not reward amplitude
+calibration directly. Better portfolio performance is an empirical hypothesis.
+"""
     result = re.sub(r"(?ms)^ADMISSION AND FINAL TEST\n.*?(?=^HELPERS\n)", "", result)
     return result
 

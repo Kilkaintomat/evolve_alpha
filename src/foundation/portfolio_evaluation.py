@@ -38,7 +38,7 @@ def execution_parameters():
         from foundation.development_protocol import load_manifest
         manifest=load_manifest()
         registered=manifest['execution']
-        if set(registered)!=set(params):
+        if set(registered)-set(params)-{'weighting','suspension_policy'} or not set(params)<=set(registered):
             raise ValueError('Incomplete or unknown registered B2 execution parameters')
         if (registered['rebalance_every']!=manifest['rebalance_bars']
                 or int(os.environ['ALPHA_TK_REBALANCE'])!=manifest['rebalance_bars']

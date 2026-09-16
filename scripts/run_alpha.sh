@@ -655,7 +655,7 @@ fi
 RUN_ARGV=(
   "$PYBIN" src/gigaevo_core/run.py
   problem.name=alpha_factors "problem.dir=$CONTRACT" experiment=alpha_factors
-  algorithm=factor_3d_roles_wide llm=openrouter
+  "algorithm=${ALPHA_EVOLUTION_ALGORITHM:-factor_3d_roles_wide}" llm=openrouter
   "max_generations=$EPOCHS" redis.host=127.0.0.1 "redis.port=$PORT" redis.db=0
   "redis.resume=$RESUME_FLAG" redis_connection_pool_timeout=60 "dag_timeout=$DAG_TIMEOUT"
   "experiment_name=alpha_factors_$NAME"
@@ -792,9 +792,11 @@ meta = {
     "cost_summary": os.environ.get("ALPHA_LLM_COST_SUMMARY"),
     "reasoning_effort": "low" if os.environ.get("ALPHA_LOCAL_CONTEXT") == "1" else None,
     "performance_draft": os.environ.get("ALPHA_DRAFT_ONLY") == "1",
+    "experiment_random_seed": os.environ.get("ALPHA_EXPERIMENT_RANDOM_SEED"),
+    "mechanism_ledger": os.environ.get("ALPHA_MECHANISM_LEDGER"),
     "checkpoint_every_epochs": 5 if os.environ.get("ALPHA_OBSERVE_EPOCHS")=="1" else None,
     "redis_port": $PORT, "redis_runtime": "$RUNTIME", "contract_dir": "$CONTRACT",
-    "algorithm": "factor_3d_roles_wide", "pipeline": "with_context_prefix",
+    "algorithm": os.environ.get("ALPHA_EVOLUTION_ALGORITHM", "factor_3d_roles_wide"), "pipeline": "with_context_prefix",
     "market_provider": "imoex", "target_mode": "market", "book": "long",
     "resume": bool($RESUME), "open_holdout": bool($OPEN_HOLDOUT),
     "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -983,8 +985,9 @@ PY
   exit "$?"
 fi
 if [ "${ALPHA_OBSERVE_EPOCHS:-0}" = 1 ]; then
-  if [ "$RUN_RC" != 0 ] || [ ! -f "$EXP_DIR/checkpoints/epoch_030.json" ]; then
-    log "30 эпох не завершены: отчётный тест не открываю; архив сохранён"
+  printf -v FINAL_CHECKPOINT 'epoch_%03d.json' "$EPOCHS"
+  if [ "$RUN_RC" != 0 ] || [ ! -f "$EXP_DIR/checkpoints/$FINAL_CHECKPOINT" ]; then
+    log "$EPOCHS эпох не завершены: отчётный тест не открываю; архив сохранён"
     exit 1
   fi
 fi

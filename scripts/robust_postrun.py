@@ -12,7 +12,7 @@ from factor_research.ic_metrics import ic_series,forward_return
 from foundation.portfolio_evaluation import prepare_evaluation_book as prepare_book,simulate_evaluation as simulate_prepared
 from factor_portfolio.prepared_b1 import metric_card
 from foundation.universe import liquid_mask
-from foundation.quality_monitor import evaluate_code,equal_rank_blend,role_quality,quality_ratios
+from foundation.quality_monitor import evaluate_code,ensemble_blend,blend_component,role_quality,quality_ratios
 from alpha_pipeline.observed_engine import write_json_atomic
 from foundation.cost_stress import admission_cost_stress
 ROOT=Path(__file__).resolve().parents[1]
@@ -115,10 +115,10 @@ def main():
     if not np.allclose(got,ref,equal_nan=True,rtol=1e-7,atol=1e-9):okay=False;break
   if okay:selected.append(r)
   if len(selected)>=m["selection_max_factors"]:break
- frozen={"fitness_book":os.environ.get("ALPHA_FITNESS_BOOK","b1"),"manifest":m,"frozen_at_utc":pd.Timestamp.now(tz="UTC").isoformat(),"n_trials":trials,"selected":selected,"weights":"equal percentile ranks; signs from evolution only","errors":errors,"admission_rows":rows,
+ frozen={"fitness_book":os.environ.get("ALPHA_FITNESS_BOOK","b1"),"manifest":m,"frozen_at_utc":pd.Timestamp.now(tz="UTC").isoformat(),"n_trials":trials,"selected":selected,"weights":m.get("ensemble_blend","rank")+"; equal component weights; signs from evolution only","errors":errors,"admission_rows":rows,
          "method":"Disjoint random quarter admission, purged forward labels, 28 overlapping pairs of 8 blocks. This is blocked combinatorial stability, not 28 independent tests or retrained CPCV."}
  if selected:
-  devblend=equal_rank_blend([pd.read_parquet(cache/f'{r["cache_key"]}.parquet') for r in selected])
+  devblend=ensemble_blend([pd.read_parquet(cache/f'{r["cache_key"]}.parquet') for r in selected])
   frozen["ensemble_evolution"]=role_quality(devblend,book,target,m,"evolution")
   frozen["ensemble_admission"]=role_quality(devblend,book,target,m,"admission")
   frozen["admission_is_ratios"]=quality_ratios(frozen["ensemble_evolution"],frozen["ensemble_admission"])
@@ -140,7 +140,7 @@ def evaluate_frozen(exp,out,frozen):
   for r in selected:
    code=(exp/"all_elites"/r["id"]/"strategy.py").read_text()
    if hashlib.sha256(code.encode()).hexdigest()!=r["code_sha256"]:raise RuntimeError("Frozen candidate changed")
-   f=evaluate(code,testpanel)*r["sign"];rank=f.where(liquid_mask(testpanel)).rank(axis=1,pct=True)
+   f=evaluate(code,testpanel)*r["sign"];rank=blend_component(f.where(liquid_mask(testpanel)),m.get("ensemble_blend","rank"))
    blend=rank if blend is None else blend.add(rank,fill_value=0)
   blend=blend/len(selected)
   ix=np.flatnonzero((tb.dates>=pd.Timestamp(m["test_start"]))&(tb.dates<pd.Timestamp(m["test_end_exclusive"])))

@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from factor_portfolio.beta_neutral import membership_weights, shrink_beta
+from factor_portfolio.value_allocation import signal_weights, fund_partial
 from factor_portfolio.prepared_b1 import PreparedBook, prepare_book, metric_card
 from foundation.annualization import ANNUAL_BARS
 from foundation.market_series import market_return
@@ -55,11 +56,15 @@ def _fund_target(positions, nav, target, fee):
 def simulate_prepared_b2(data: PreparedB2,factor: pd.DataFrame,segments=None,*,
                          top_k=3,n_drop=2,rebalance_every=10,fee=.0003,rank_buffer=0,
                          liquidate=False,trace=False,annual_bars=ANNUAL_BARS,
-                         liquidation_starts=None):
+                         liquidation_starts=None, weighting="membership", suspension_policy="partial"):
     if (top_k<2 or n_drop<1 or n_drop>top_k or rebalance_every<1 or not 0<=fee<.05
             or not isinstance(rank_buffer,int) or rank_buffer<0):
         raise ValueError('Invalid B2 portfolio parameters')
+    if weighting not in {"membership", "signal"} or suspension_policy not in {"partial", "block"}:
+        raise ValueError('Unknown weighting or suspension policy')
     b=data.book
+    causal_beta=pd.DataFrame(data.beta).ffill().to_numpy()
+    partial_rebalances=0;neutrality_residuals=[];unknown_frozen_beta=0;stale_frozen_beta=0
     f=factor.reindex(index=b.dates,columns=b.names).to_numpy(float,copy=True)
     f[~b.universe]=np.nan
     if segments is None:segments=[('full',np.arange(len(b.dates)))]
@@ -72,7 +77,7 @@ def simulate_prepared_b2(data: PreparedB2,factor: pd.DataFrame,segments=None,*,
         if np.any(ix<0) or np.any(ix>=len(b.dates)) or (len(ix)>1 and not np.all(np.diff(ix)==1)):
             raise ValueError('A B2 block must be contiguous and inside the panel')
         close_from=exit_start(name,ix,liquidate,liquidation_starts)
-        pos=np.zeros(len(b.names));cash=1.;held_l=set();held_s=set();start=len(nets)
+        pos=np.zeros(len(b.names));cash=1.;held_l=set();held_s=set();start=len(nets);previous_frozen=False
         for offset,t in enumerate(ix):
             before=float(cash+pos.sum())
             long_pnl=float((np.maximum(pos,0.)*b.ret[t]).sum())/before
@@ -91,25 +96,25 @@ def simulate_prepared_b2(data: PreparedB2,factor: pd.DataFrame,segments=None,*,
                 held_s={j for j in held_s if pos[j]<-1e-12}
                 deferred_exit_bars+=int(np.any(np.abs(pos)>1e-12))
             elif offset%rebalance_every==0 and t>0:
-                if np.any((np.abs(pos)>1e-12)&~b.tradeable[t]):
-                    # A suspended position remains marked in the account. Reconsider
-                    # the whole rebalance at the next scheduled executable open.
-                    untradeable+=1
-                else:
+                frozen=(np.abs(pos)>1e-12)&~b.tradeable[t]
+                has_frozen=bool(frozen.any())
+                untradeable+=int(has_frozen)
+                if not (has_frozen and suspension_policy=="block"):
                     score=f[t-1];beta=data.beta[t]
                     live=np.isfinite(score)&np.isfinite(beta)&b.tradeable[t]
                     cand=np.flatnonzero(live)
-                    if len(cand)<2*top_k+2:
+                    # Frozen names are accounted for separately, not sold or allowed
+                    # to block entry/exit of the executable sleeve.
+                    frozen_ids=set(np.flatnonzero(frozen))
+                    next_l-=frozen_ids;next_s-=frozen_ids
+                    if len(cand)<2*top_k+(0 if has_frozen else 2):
                         target=np.zeros(len(b.names));next_l=set();next_s=set()
                     else:
                         order=cand[np.argsort(-score[cand],kind='stable')]
                         top=set(order[:top_k]);bottom=set(order[-top_k:])
-                        # Hysteresis: entry still requires the top/bottom k, but a
-                        # held name can drift a few ranks before replacement.
-                        # Never retain a name after it enters the opposite entry tail.
                         keep_l=set(order[:top_k+rank_buffer])-bottom
                         keep_s=set(order[-(top_k+rank_buffer):])-top
-                        forced={j for j in held_l|held_s if not np.isfinite(beta[j])}
+                        forced={j for j in next_l|next_s if not np.isfinite(beta[j])}
                         next_l-=forced;next_s-=forced
                         def value(j):return score[j] if np.isfinite(score[j]) else -np.inf
                         out_l=sorted(next_l-keep_l,key=lambda j:(value(j),j))[:n_drop]
@@ -121,16 +126,36 @@ def simulate_prepared_b2(data: PreparedB2,factor: pd.DataFrame,segments=None,*,
                         for j in order[::-1]:
                             if len(next_s)>=top_k:break
                             if j in bottom and j not in next_l:next_s.add(int(j))
-                        if next_l!=held_l or next_s!=held_s:
-                            proposed,ok,retained=membership_weights(next_l,next_s,beta,len(b.names))
-                            if ok and np.abs(proposed).sum()>1e-12:
+                        if (next_l!=held_l or next_s!=held_s or has_frozen or (previous_frozen and suspension_policy=="partial")
+                                or weighting=="signal"):
+                            if weighting=="signal":
+                                proposed,ok,retained=signal_weights(next_l|next_s,score,beta,len(b.names))
+                            else:
+                                proposed,ok,retained=membership_weights(next_l,next_s,beta,len(b.names))
+                            if ok and (np.abs(proposed).sum()>1e-12 or weighting=="signal"):
                                 target=proposed;retention.append(retained)
                             else:
                                 unconverged+=1
-            if target is not None:
-                pos,cash,paid,traded=_fund_target(pos,nav,target,fee)
-                held_l,held_s=next_l,next_s
-                rebalances+=int(not terminal and traded>1e-12)
+                    if target is not None:
+                        if has_frozen:
+                            eligible=np.zeros(len(b.names),dtype=bool)
+                            eligible[list(next_l|next_s)]=True
+                            risk_beta=beta.copy()
+                            risk_beta[frozen]=causal_beta[t,frozen]
+                            stale_frozen_beta+=int(np.any(frozen&~np.isfinite(beta)))
+                            unknown_frozen_beta+=int(np.any(frozen&~np.isfinite(risk_beta)))
+                            pos,cash,paid,traded=fund_partial(pos,nav,target,fee,frozen,eligible,risk_beta)
+                            partial_rebalances+=1
+                            weights=pos/(nav-paid)
+                            dollar=abs(float(weights.sum()))
+                            known=np.isfinite(risk_beta)|(np.abs(weights)<1e-12)
+                            residual=max(dollar,abs(float(np.nan_to_num(risk_beta)@weights))) if known.all() else dollar
+                            neutrality_residuals.append(residual)
+                        else:
+                            pos,cash,paid,traded=_fund_target(pos,nav,target,fee)
+                        held_l,held_s=next_l,next_s
+                        rebalances+=int(traded>1e-12)
+                previous_frozen=has_frozen
             after=float(cash+pos.sum())
             net=after/before-1.
             if not np.isclose(net,long_pnl+short_pnl-paid/before,rtol=1e-10,atol=1e-12):
@@ -170,7 +195,11 @@ def simulate_prepared_b2(data: PreparedB2,factor: pd.DataFrame,segments=None,*,
                    untradeable_rebalances=untradeable,
                    signal_retention=float(np.mean(retention)) if retention else 0.,
                    top_k=top_k,n_drop=n_drop,rebalance_every=rebalance_every,
-                   rank_buffer=rank_buffer,
+                   rank_buffer=rank_buffer,weighting=weighting,suspension_policy=suspension_policy,
+                   partial_rebalances=partial_rebalances,
+                   partial_neutrality_residual_max=max(neutrality_residuals,default=0.),
+                   partial_neutrality_unmet=sum(x>1e-6 for x in neutrality_residuals),
+                   unknown_frozen_beta=unknown_frozen_beta,stale_frozen_beta=stale_frozen_beta,
                    fee=fee,annual_bars=annual_bars,
                    liquidation_requested=bool(liquidate),
                    liquidated_at_block_end=bool(liquidate and all(x['liquidation_complete'] for x in terminal_states)),

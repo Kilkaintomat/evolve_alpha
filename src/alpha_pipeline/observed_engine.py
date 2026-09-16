@@ -32,6 +32,11 @@ class ObservedEvolutionEngine(SteadyStateEvolutionEngine):
     """
 
     def __init__(self, **kwargs):
+        seed=os.environ.get("ALPHA_EXPERIMENT_RANDOM_SEED")
+        if seed is not None:
+            import random
+            import numpy as np
+            random.seed(int(seed));np.random.seed(int(seed))
         super().__init__(**kwargs)
         self._exports = []
         self._checkpoint_dir = Path(os.environ['ALPHA_CHECKPOINT_DIR'])
@@ -58,7 +63,9 @@ class ObservedEvolutionEngine(SteadyStateEvolutionEngine):
             'captured_at_utc': datetime.now(timezone.utc).isoformat(),
             'manifest_sha256': self._manifest['sha256'],
             'n_trials': trials, 'archive_ids': ids,
-            'programs': [p.model_dump(mode='json', exclude={'metadata', 'stage_results'})
+            'programs': [{**p.model_dump(mode='json', exclude={'metadata', 'stage_results'}),
+                          'generation_origin': {k:p.metadata[k] for k in
+                              ('generation_kind','attempt','mechanism') if k in p.metadata}}
                          for p in programs],
         }
         path = self._checkpoint_dir / f'epoch_{epoch:03d}.json'

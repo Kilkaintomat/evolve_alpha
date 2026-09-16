@@ -182,3 +182,9 @@ launch_instructions.pdf
 # New experiment outputs are reproducible artifacts, not source edits.
 /experiments/
 /src/alpha_factors_run/exp32/
+
+# Isolated value-evolution runtime, credentials, generated prompts
+.runtime/
+.tmp/
+.cache/
+reports/value_evolution/

@@ -76,6 +76,9 @@ async def generate_mutations(
                     )
                     return None
 
+                # The operator can create an independent mechanism. Only actual
+                # spec parents may receive lineage children or supply memory flags.
+                parents = mutation_spec.parents
                 program = Program.from_mutation_spec(mutation_spec)
                 program.set_metadata("iteration", iteration)
 

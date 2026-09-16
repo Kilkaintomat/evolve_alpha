@@ -19,7 +19,7 @@ from factor_research.ic_metrics import forward_return
 from foundation.development_protocol import load_manifest
 from foundation.market_series import ic_target
 from foundation.panel_loader import load_panel
-from foundation.quality_monitor import (equal_rank_blend, evaluate_code, plateau_diagnostic,
+from foundation.quality_monitor import (ensemble_blend, evaluate_code, plateau_diagnostic,
                                        quality_ratios, role_quality, select_train_candidates)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,7 +68,7 @@ def report_checkpoint(snapshot, panel, book, target, manifest, cache):
     # Do not silently choose a different ensemble by dropping validation failures.
     ensemble = None
     if factors and len(factors) == len(candidates):
-        blend = equal_rank_blend(factors)
+        blend = ensemble_blend(factors)
         try:
             inside = role_quality(blend, book, target, manifest, 'evolution')
             outside = role_quality(blend, book, target, manifest, 'admission')
