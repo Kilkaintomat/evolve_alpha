@@ -1,0 +1,23 @@
+{
+  "source_commit": "67f7fdff1634466d077462d8bdad137100c2bfe5",
+  "checked_at_date": "2026-09-17",
+  "code_tests_location": "Iana: /home/kulichenko/rakhmankin/evolve_alpha_value_20260916",
+  "make_lint": {
+    "exit_code": 0
+  },
+  "make_test": {
+    "exit_code": 0,
+    "passed": 928,
+    "skipped": 2,
+    "warnings": 823
+  },
+  "export_checks": {
+    "exp44_alpha_count": 7,
+    "exp39_alpha_count": 32,
+    "source_sha256_matches": true,
+    "helper_sha256_matches": true,
+    "alpha_syntax_valid": true,
+    "relative_documentation_links_exist": true
+  },
+  "notes": "Tests cover the launch-version code. The publication commit adds documentation and frozen alpha source exports only."
+}
