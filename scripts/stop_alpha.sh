@@ -18,7 +18,11 @@
 # RUNNING-программы, восстанавливает счётчик поколений и состояние стратегии, а 448 альфа-факторов
 # ЗАНОВО НЕ ГРУЗИТ (src/gigaevo_core/run.py:56-70).
 set -u
-B=/home/kulichenko/trading/evolve_alpha
+# Корень репозитория берётся от самого скрипта, а не жёстким путём: прежняя строка
+# указывала на дерево той машины, где считались exp_22..exp_30, и на любой другой
+# останов падал с «cd: No such file or directory», то есть остановить прогон штатно было
+# нельзя (run_alpha.sh уже давно определяет корень так же).
+B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$B"
 PYBIN=.venv/bin/python
 log(){ echo "[stop $(date '+%H:%M:%S')] $*"; }
@@ -50,6 +54,9 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$NAME" ] || { usage >&2; exit 2; }
 case "$NAME" in exp[0-9]*|[0-9]*) : ;; *) die "--name '$NAME': ожидается expN или N" ;; esac
+# То же имя, что даёт лончер: --name 907 и --name exp907 обозначают один прогон
+# (.redis_runtime_exp907). Без этого «907» отвечал «прогон не найден».
+case "$NAME" in [0-9]*) NAME="exp$((10#$NAME))" ;; esac
 case "$TIMEOUT" in ''|*[!0-9]*) die "--timeout: нужно целое, получено '$TIMEOUT'" ;; esac
 
 RUNTIME="$B/.redis_runtime_$NAME"

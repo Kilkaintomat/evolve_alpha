@@ -25,7 +25,19 @@ set -u
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 PYBIN=.venv/bin/python
+# redis-server: сначала соседний репозиторий (так он лежит на машине, где считались
+# exp_22..exp_30), затем ALPHA_REDIS_SERVER, затем PATH. Раньше путь был единственным, и
+# на любой другой машине лончер падал с «redis-server нет» на пути к чужому дереву, хотя
+# бинарник стоял системно. Порядок именно такой: если соседний репозиторий на месте,
+# берётся ровно тот же бинарник, что и в прежних прогонах, и сравнимость не теряется.
 RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"
+if [ ! -x "$RS" ]; then
+  if [ -n "${ALPHA_REDIS_SERVER:-}" ]; then
+    RS="$ALPHA_REDIS_SERVER"
+  elif command -v redis-server >/dev/null 2>&1; then
+    RS="$(command -v redis-server)"
+  fi
+fi
 # Панель, на которой будет считаться фитнес: то же значение по умолчанию, что и в
 # src/foundation/panel_loader.py. Нужно паспорту прогона, чтобы отпечаток брался с тех
 # самых файлов, которые прочитает симуляция.
@@ -38,7 +50,9 @@ usage(){
 scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                      [--candidates <N>] [--parallel <N>] [--fitness <metric>]
                      [--seeds <pool>] [--dags <N>] [--contour <daily|intraday_hour>]
-                     [--open-holdout] [--resume] [--dry-run] [--help]
+                     [--fit-exclude <spec|manifest.json>] [--fit-exclude-embargo <N>]
+                     [--fitness-end <YYYY-MM-DD|none>]
+                     [--open-holdout] [--resume] [--no-postrun] [--dry-run] [--help]
 
 Запускается один прогон. Значения по умолчанию повторяют эталонный прогон exp_22
 (experiments/exp_22/run_meta.json). В терминале недостающие ключи спрашиваются в диалоге
@@ -59,6 +73,12 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
                     f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
   --dags N          max_concurrent_dags (по умолчанию 12, как в exp_22)
+  --metrics-interval N
+                    период MetricsTracker в секундах (по умолчанию 120). Штатные 5
+                    заставляют перечитывать весь архив каждые 5 секунд и упирают
+                    прогон в одно ядро; на числа прогона период не влияет
+  --log-level L     уровень лога эволюции (по умолчанию INFO). DEBUG добавляет
+                    трассировку каждой стадии каждого DAG и раздувает лог в разы
   --contour C       контур данных и тайминга: daily (по умолчанию, дневная панель,
                     исполнение по клоузу t+1) или intraday_hour (часовая панель
                     data/panel_hourly, сигнал по клоузу часа h, исполнение по опену
@@ -67,15 +87,31 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     intraday_hour выставляет: ALPHA_PANEL_DIR=data/panel_hourly,
                     ALPHA_EVAL_RESAMPLE=1h, ALPHA_EVAL_LAG=decide_t_trade_t1_open,
                     ALPHA_ANNUAL_BARS=2458, ALPHA_B2_TOPK=3, ALPHA_B2_NDROP=2
+  --fit-exclude S   вырез окон из окна обучения (задача В-1): либо строка
+                    "2014-04:2014-06,2015-07:2015-09", либо путь к манифесту розыгрыша
+                    scripts/cutout_windows.py (берётся поле alpha_fit_exclude). Уходит в
+                    ALPHA_FIT_EXCLUDE; окна и отпечаток манифеста пишутся в паспорт
+  --fit-exclude-embargo N
+                    баров эмбарго с каждой стороны каждой дыры, скрываемых от эволюции
+                    ДОПОЛНИТЕЛЬНО (по умолчанию 0). Окно допуска стадии 2 не расширяет
+  --fitness-end D   правый край окна обучения; none снимает отсечку и даёт эволюции всю
+                    панель train_val минус вырез. По умолчанию значение из
+                    src/alpha_factors/context.py (2022-12-31, буква П-7); ЛЮБОЕ другое
+                    значение — осознанное отклонение от П-7, и оно попадает в паспорт
   --redis-port N    служебный: порт уже выбран и забронирован внешним вызовом, взять
                     именно его. Руками задавать не нужно, лончер проставляет сам
   --open-holdout    вскрыть выборку 2025+ (один раз на номер эксперимента)
   --resume          продолжить прогон: тот же redis и тот же номер эксперимента
+  --no-postrun      не звать scripts/postrun_alpha.sh после эволюции. Прогон кончается
+                    снимком архива на диск, redis остаётся поднятым. Нужен кампании
+                    розыгрышей (scripts/cutout_campaign.py): она считает свои стадии
+                    сама, с другим набором порогов, и лишний прогон стадии 2 на вырезе
+                    стоит дороже самой эволюции
   --dry-run         напечатать план и выйти, ничего не запуская
 EOF
 }
 
-NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""
+NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""; METRICS_INTERVAL=""; LOG_LEVEL=""
 # Дефолты повторяют эталонный прогон exp_22 (experiments/exp_22/run_meta.json):
 # f2_ic на книге b1, 100 эпох, 40 кандидатов за эпоху, 25 мутаций в работе, 12 DAG.
 # Дефолт портфеля бэктеста k=3/n_drop=2 живёт в scripts/backtest.py и сюда НЕ переносится:
@@ -88,10 +124,25 @@ DEF_CANDIDATES=40
 DEF_PARALLEL=25
 DEF_FIT="ic"        # псевдоним f2_ic (см. _FITNESS_ALIASES в validate.py)
 DEF_DAGS=12         # 56 ядер дают nproc/4=14; вся серия Э-3 считалась на 12
+# Как часто MetricsTracker перечитывает ВЕСЬ архив ради скаляров телеметрии.
+# Штатные 5 секунд (metrics_tracker.py:76) на большом архиве душат прогон: тикер делает
+# mget по всем виденным программам, а _safe_deserialize (redis_program_storage.py:147)
+# разбирает JSON каждой ЦЕЛИКОМ, и лишь потом Program.from_dict выбрасывает исключённые
+# поля. Замер на exp902: 1235 программ, 1.88 ГБ в redis — около 1.8 ГБ разбора каждые
+# 5 секунд в том самом единственном процессе, который и упирается в ядро. На числа
+# прогона не влияет: тикер пишет только скаляры и строку best= в логе эпохи.
+DEF_METRICS_INTERVAL=120
+# Уровень лога эволюции. На DEBUG прогон писал 165 тысяч строк за 37 минут (26 МБ), и пишет
+# их тот же процесс, который упирается в ядро. На INFO остаётся всё, по чему прогон читают:
+# строки эпох, FRONTIER IMPROVED/NEW CELL, отказы акцептора. Уходит трассировка стадий DAG.
+DEF_LOG_LEVEL="INFO"
 SEEDS="alpha_448"   # WF/WF_LOOKBACK/WF_TEST убраны вместе с ключом --walkforward
 FITBOOK="b1"        # книга фитнеса: b1 (Э-3) или b2 (Э-4, только f1 и f5)
 CONTOUR="daily"     # daily или intraday_hour (часовая панель, тайминг по опенам)
-OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""
+# Вырез окон (В-1). Пустая строка = прежнее поведение, ни один прогон до 2026-09 её не
+# задавал, поэтому exp11/exp12/exp_22 остаются сопоставимыми.
+FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=0; FITNESS_END_ARG=""
+OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --name)         NAME="${2:-}"; shift 2 ;;
@@ -100,10 +151,18 @@ while [ $# -gt 0 ]; do
     --candidates)   CANDIDATES="${2:-}"; shift 2 ;;
     --parallel)     PARALLEL="${2:-}"; shift 2 ;;
     --dags)         DAGS="${2:-}"; shift 2 ;;
+    --metrics-interval) METRICS_INTERVAL="${2:-}"; shift 2 ;;
+    --log-level)    LOG_LEVEL="${2:-}"; shift 2 ;;
     --fitness)      FIT="${2:-}"; shift 2 ;;
     --seeds)        SEEDS="${2:-}"; shift 2 ;;
     --fitness-book) FITBOOK="${2:-}"; shift 2 ;;
     --contour)      CONTOUR="${2:-}"; shift 2 ;;
+    --fit-exclude)  FIT_EXCLUDE="${2:-}"; shift 2 ;;
+    --fit-exclude-embargo) FIT_EXCLUDE_EMBARGO="${2:-}"; shift 2 ;;
+    # служебный: внешний вызов уже разобрал манифест, внутреннему нужен только путь
+    # для паспорта прогона
+    --fit-exclude-manifest) FIT_EXCLUDE_SRC="${2:-}"; shift 2 ;;
+    --fitness-end)  FITNESS_END_ARG="${2:-}"; shift 2 ;;
     # Служебный ключ: внешний вызов уже выбрал и ЗАБРОНИРОВАЛ порт, внутренний обязан взять
     # тот же самый. Без него порт выбирался дважды, и два прогона, запущенные подряд, могли
     # выбрать один и тот же (см. блок бронирования ниже).
@@ -118,6 +177,7 @@ while [ $# -gt 0 ]; do
       die "ключ $1 отключён: геометрия walk-forward зафиксирована на 100/30/30 (README, раздел Окна walk-forward); гейт по тест-окнам удалён из кода совсем 2026-08-13" ;;
     --open-holdout) OPEN_HOLDOUT=1; shift ;;
     --resume)       RESUME=1; shift ;;
+    --no-postrun)   NO_POSTRUN=1; shift ;;
     --dry-run)      DRY=1; shift ;;
     -h|--help)      usage; exit 0 ;;
     *) echo "неизвестный ключ: $1" >&2; usage >&2; exit 2 ;;
@@ -125,6 +185,7 @@ while [ $# -gt 0 ]; do
 done
 
 is_pos_int(){ case "${1:-}" in ''|*[!0-9]*) return 1 ;; *) [ "$1" -ge 1 ] ;; esac; }
+is_nonneg_int(){ case "${1:-}" in ''|*[!0-9]*) return 1 ;; *) [ "$1" -ge 0 ] ;; esac; }
 is_exp_name(){ # exp20 или 20
   local n="${1:-}"; n="${n#exp}"
   case "$n" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac
@@ -253,6 +314,8 @@ NAME="exp$EXP_ID"
 [ -n "$CANDIDATES" ] || CANDIDATES="$DEF_CANDIDATES"
 [ -n "$PARALLEL" ]   || PARALLEL="$DEF_PARALLEL"
 [ -n "$DAGS" ]       || DAGS="$DEF_DAGS"
+[ -n "$METRICS_INTERVAL" ] || METRICS_INTERVAL="$DEF_METRICS_INTERVAL"
+[ -n "$LOG_LEVEL" ]  || LOG_LEVEL="$DEF_LOG_LEVEL"
 for pair in "epochs:$EPOCHS" "candidates:$CANDIDATES" "parallel:$PARALLEL" "dags:$DAGS"; do
   key="${pair%%:*}"; val="${pair#*:}"
   is_pos_int "$val" || die "--$key '$val': нужно целое >= 1"
@@ -309,6 +372,47 @@ case "$CONTOUR" in
   *) die "--contour '$CONTOUR': допустимы daily и intraday_hour" ;;
 esac
 
+# --- вырез окон из окна обучения (задача В-1) ----------------------------------------
+# --fit-exclude принимает и готовую строку, и путь к манифесту розыгрыша: манифест
+# единственный воспроизводимый источник окон, а строка нужна для ручных прогонов и смоука.
+# Строка проверяется тем же parse_exclude_windows, что применяется в build_context, чтобы
+# опечатка падала ЗДЕСЬ, до запуска суток эволюции, а не молча считалась без выреза.
+if [ -n "$FIT_EXCLUDE" ]; then
+  if [ -f "$FIT_EXCLUDE" ]; then
+    FIT_EXCLUDE_SRC="$FIT_EXCLUDE"
+    FIT_EXCLUDE=$(PYTHONPATH=src "$PYBIN" -c '
+import json, sys
+m = json.load(open(sys.argv[1]))
+spec = (m.get("alpha_fit_exclude") or "").strip()
+if not spec:
+    raise SystemExit(f"{sys.argv[1]}: нет непустого поля alpha_fit_exclude")
+print(spec)
+' "$FIT_EXCLUDE_SRC") || die "--fit-exclude '$FIT_EXCLUDE_SRC': не смог прочитать манифест"
+  fi
+  PYTHONPATH=src "$PYBIN" -c '
+import sys
+from foundation.splits import parse_exclude_windows
+w = parse_exclude_windows(sys.argv[1])
+if not w:
+    raise SystemExit("--fit-exclude задан, но не содержит ни одного окна")
+print(f"вырез: {len(w)} окон, {w[0][0].date()}..{w[-1][1].date()}")
+' "$FIT_EXCLUDE" || die "--fit-exclude '$FIT_EXCLUDE': не разбирается"
+  is_nonneg_int "$FIT_EXCLUDE_EMBARGO" || die "--fit-exclude-embargo '$FIT_EXCLUDE_EMBARGO': нужно целое >= 0"
+  log "вырез окон включён: ALPHA_FIT_EXCLUDE задан, эмбарго $FIT_EXCLUDE_EMBARGO баров"
+elif [ "$FIT_EXCLUDE_EMBARGO" != 0 ]; then
+  die "--fit-exclude-embargo без --fit-exclude бессмыслен"
+fi
+
+# --fitness-end: правый край окна обучения. none снимает отсечку целиком.
+if [ -n "$FITNESS_END_ARG" ]; then
+  case "$FITNESS_END_ARG" in
+    none|NONE) ALPHA_FITNESS_END="" ;;
+    *) ALPHA_FITNESS_END="$FITNESS_END_ARG" ;;
+  esac
+  export ALPHA_FITNESS_END
+  log "ВНИМАНИЕ: ALPHA_FITNESS_END='$ALPHA_FITNESS_END' — отклонение от П-7, оно пишется в паспорт"
+fi
+
 # Настраиваемая геометрия walk-forward отключена 2026-07-28. Замеры на архиве exp_20
 # (13 факторов, полный период с 2014 года, scratchpad/audit_wf_geometry.py):
 #   1. смена геометрии со 100/30/30 на 250/60/60 почти не меняет порядок кандидатов
@@ -345,6 +449,22 @@ FINAL_ARGS=(--name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CA
 # [ "$WF" = 1 ] && FINAL_ARGS+=(--walkforward --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
 [ "$OPEN_HOLDOUT" = 1 ] && FINAL_ARGS+=(--open-holdout)
 [ "$RESUME" = 1 ] && FINAL_ARGS+=(--resume)
+# Без этой строки внешний вызов принял бы --no-postrun, а внутри tmux постобработка всё
+# равно запустилась бы: ровно та же ошибка, что уже случилась с --fit-exclude.
+[ "$NO_POSTRUN" = 1 ] && FINAL_ARGS+=(--no-postrun)
+# Вырез окон обязан доехать до вложенного вызова. Без этих строк внешний вызов принимал
+# --fit-exclude, печатал «вырез окон включён», а внутри tmux запускалась эволюция БЕЗ
+# выреза: она видела бы все бары, прогон не падал бы, и подмена всплыла бы только на
+# стадии 2 несоответствием паспорта. Уже разобранная строка передаётся вперёд, а не путь
+# к манифесту: манифест мог бы измениться между внешним и внутренним вызовом.
+if [ -n "$FIT_EXCLUDE" ]; then
+  FINAL_ARGS+=(--fit-exclude "$FIT_EXCLUDE"
+               --fit-exclude-embargo "$FIT_EXCLUDE_EMBARGO")
+  # Путь к манифесту передаётся отдельно: сам вырез уже разобран, а паспорту нужен
+  # источник и его отпечаток.
+  [ -n "$FIT_EXCLUDE_SRC" ] && FINAL_ARGS+=(--fit-exclude-manifest "$FIT_EXCLUDE_SRC")
+fi
+[ -n "$FITNESS_END_ARG" ] && FINAL_ARGS+=(--fitness-end "$FITNESS_END_ARG")
 
 if [ "$ASKED" = 1 ] && [ "$DRY" != 1 ]; then
   echo
@@ -362,7 +482,7 @@ EXP_DIR="experiments/exp_$EXP_ID"
 
 preflight(){
   [ -f .env ] || die ".env нет (OPENAI_API_KEY для OpenRouter)"
-  [ -x "$RS" ] || die "redis-server нет: $RS"
+  [ -x "$RS" ] || die "redis-server нет: ни $B/../evolve_strategies/gigaevo_env/bin/redis-server, ни ALPHA_REDIS_SERVER, ни в PATH"
   [ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
   # Константы П-16 обязаны совпадать с зарегистрированными в протоколе. Расхождение уже
   # случалось: калибровка переписала docs/protocol/p16_calibration.json, а константа в
@@ -398,11 +518,15 @@ PY
 # --- сухой прогон ------------------------------------------------------------------
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
+  echo "[dry-run] fit_exclude=${FIT_EXCLUDE:-<нет>} embargo=$FIT_EXCLUDE_EMBARGO manifest=${FIT_EXCLUDE_SRC:-<нет>} fitness_end=${FITNESS_END_ARG:-<дефолт П-7>}"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена" 
   [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
   [ -f .env ] || echo "[dry-run] ВНИМАНИЕ: .env нет (OPENAI_API_KEY)"
-  [ -x "$RS" ] || echo "[dry-run] ВНИМАНИЕ: redis-server нет: $RS"
+  echo "[dry-run] redis-server: ${RS}$([ -x "$RS" ] || echo '  <-- НЕ НАЙДЕН')"
+  # Ровно эта строка перезапускается внутри tmux. Печатается потому, что ключ, забытый в
+  # FINAL_ARGS, не роняет прогон, а тихо меняет его смысл (так уже случилось с --fit-exclude).
+  printf '[dry-run] вложенный вызов: scripts/run_alpha.sh'; printf ' %q' "${FINAL_ARGS[@]}"; printf '\n'
 fi
 
 # --- контракт ----------------------------------------------------------------------
@@ -483,13 +607,34 @@ else
   # Проверки идут ДО брони: иначе отказ preflight (занятый номер эксперимента, разошедшиеся
   # с протоколом константы) оставил бы конфиг, вечно держащий порт занятым для соседей.
   preflight
-  LOCK="$B/.redis_port.lock"
-  exec 9>"$LOCK" || die "не смог открыть $LOCK"
-  flock 9 || die "не смог взять блокировку $LOCK"
+  # Блокировка на mkdir, а не на flock: flock это util-linux, на macOS его нет, и лончер
+  # падал здесь ещё до первой мутации. mkdir атомарен на любой POSIX-файловой системе и
+  # не требует держать открытый дескриптор. Замок снимается ловушкой на выходе, а
+  # брошенный старше LOCK_STALE секунд считается протухшим: иначе убитый прогон запирал
+  # бы порт навсегда.
+  LOCK="$B/.redis_port.lock.d"
+  LOCK_STALE=120
+  lock_acquired=0
+  for _ in $(seq 1 60); do
+    if mkdir "$LOCK" 2>/dev/null; then
+      lock_acquired=1
+      break
+    fi
+    # Возраст замка в секундах, переносимо: BSD stat и GNU stat принимают разные ключи.
+    age=$("$PYBIN" -c 'import os,sys,time;print(int(time.time()-os.stat(sys.argv[1]).st_mtime))' \
+          "$LOCK" 2>/dev/null || echo 0)
+    if [ "$age" -gt "$LOCK_STALE" ]; then
+      log "замок $LOCK брошен $age с назад, снимаю"
+      rmdir "$LOCK" 2>/dev/null || true
+    fi
+    sleep 1
+  done
+  [ "$lock_acquired" = 1 ] || die "не смог взять блокировку $LOCK за 60 с (соседний прогон бронирует порт?)"
+  trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
   PORT=$(pick_port) || die "не смог выбрать порт redis"
   write_redis_conf "$PORT"
-  flock -u 9
-  exec 9>&-
+  rmdir "$LOCK" 2>/dev/null || true
+  trap - EXIT
   log "redis :$PORT забронирован ($RUNTIME/redis.conf)"
 fi
 # Внутренний вызов внутри tmux получает готовый порт и заново его не выбирает.
@@ -518,6 +663,20 @@ RUN_ENV=(
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   PYTHONPATH=src
 )
+# Вырез окон (В-1). Переменная передаётся ТОЛЬКО когда она задана: пустая строка в
+# окружении и её отсутствие для build_context равнозначны, но в строке запуска, которую
+# читает человек, разница видна, и молчаливого "вырез вроде был" не возникает.
+if [ -n "$FIT_EXCLUDE" ]; then
+  RUN_ENV+=(
+    "ALPHA_FIT_EXCLUDE=$FIT_EXCLUDE"
+    "ALPHA_FIT_EXCLUDE_EMBARGO=$FIT_EXCLUDE_EMBARGO"
+  )
+fi
+# Правый край окна обучения передаётся, только если его задали ключом: иначе действует
+# значение по умолчанию из src/alpha_factors/context.py (П-7).
+if [ -n "$FITNESS_END_ARG" ]; then
+  RUN_ENV+=("ALPHA_FITNESS_END=$ALPHA_FITNESS_END")
+fi
 # Контур intraday_hour: переменные уже экспортированы выше, но эволюция получает их и
 # явно, чтобы строка запуска в dry-run/логе была самодостаточной.
 if [ "$CONTOUR" = intraday_hour ]; then
@@ -531,7 +690,21 @@ if [ "$CONTOUR" = intraday_hour ]; then
     "GIGAEVO_MAX_OUTPUT_SIZE=$GIGAEVO_MAX_OUTPUT_SIZE"
   )
 fi
+# Профилировщик поверх прогона. Пусто по умолчанию, на числа прогона не влияет.
+# Нужен именно как РОДИТЕЛЬ процесса: на сервере kernel.yama.ptrace_scope=1 и sudo нет,
+# поэтому прицепиться к уже запущенной эволюции (py-spy dump --pid) нельзя, а запустить
+# её из-под py-spy можно.
+#
+#   ALPHA_PROFILER="/path/.venv/bin/py-spy record -f speedscope -o prof.json -s --" \
+#     scripts/run_alpha.sh --name exp903 ...
+#
+# Строка режется по пробелам, поэтому пути с пробелами сюда не годятся.
+PROFILER_ARGV=()
+if [ -n "${ALPHA_PROFILER:-}" ]; then
+  read -r -a PROFILER_ARGV <<< "$ALPHA_PROFILER"
+fi
 RUN_ARGV=(
+  ${PROFILER_ARGV[@]+"${PROFILER_ARGV[@]}"}
   "$PYBIN" src/gigaevo_core/run.py
   problem.name=alpha_factors "problem.dir=$CONTRACT" experiment=alpha_factors
   algorithm=factor_3d_roles_wide llm=openrouter
@@ -540,6 +713,8 @@ RUN_ARGV=(
   "experiment_name=alpha_factors_$NAME"
   "max_concurrent_dags=$DAGS" "engine_config.max_in_flight=$PARALLEL"
   "max_mutations_per_generation=$CANDIDATES"
+  "+metrics_tracker.interval=$METRICS_INTERVAL"
+  "logging.level=$LOG_LEVEL"
 )
 # Набор порогов допуска здесь НЕ передаётся намеренно (П-8): он зафиксирован по умолчанию
 # в scripts/postrun_alpha.sh (ensemble) и обязан быть одним и тем же во всех сравниваемых
@@ -553,13 +728,23 @@ POSTRUN_ARGV=(
 # Гейт устойчивости по тест-окнам удалён из кода совсем 2026-08-13 (до того был снят с
 # автозапуска вместе с ключом --walkforward, причины в блоке выше).
 [ "$OPEN_HOLDOUT" = 1 ] && POSTRUN_ARGV+=(--open-holdout)
+# Вырез уходит и в постобработку: стадия 2 обязана собрать окно допуска из тех же дыр,
+# которых не видела эволюция. Без этой пары ключей она посчитала бы гейты на прежнем
+# окне 2023-2024, то есть на барах, которые эволюция как раз видела.
+if [ -n "$FIT_EXCLUDE" ]; then
+  POSTRUN_ARGV+=(--fit-exclude "$FIT_EXCLUDE" --fit-exclude-embargo "$FIT_EXCLUDE_EMBARGO")
+fi
 
 if [ "$DRY" = 1 ]; then
   printf '[dry-run] contract:'; printf ' %q' "${BUILD_CMD[@]}"; printf '\n'
   echo "[dry-run] redis: порт $PORT, runtime $RUNTIME, dbfilename $NAME.rdb"
   printf '[dry-run] evolution:'; printf ' %q' env "${RUN_ENV[@]}" "${RUN_ARGV[@]}"
   printf ' >> %q 2>&1 &\n' "$RUN_LOG"
-  printf '[dry-run] postrun:'; printf ' %q' "${POSTRUN_ARGV[@]}"; printf '\n'
+  if [ "$NO_POSTRUN" = 1 ]; then
+    echo "[dry-run] postrun: пропущена (--no-postrun)"
+  else
+    printf '[dry-run] postrun:'; printf ' %q' "${POSTRUN_ARGV[@]}"; printf '\n'
+  fi
   exit 0
 fi
 
@@ -573,7 +758,19 @@ if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
     TMUX_BIN="$HOME/miniforge3/bin/tmux"
   fi
   LAUNCH_LOG="experiments/logs/${NAME}_launch.log"
-  INNER="cd $(printf '%q' "$B") && ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
+  # Сессия tmux наследует окружение tmux-СЕРВЕРА, а не этой оболочки: на общей учётке
+  # сервер живёт неделями и подсовывает чужие ALPHA_PROFILER / прокси, а свежий export
+  # из терминала внутрь не доходит (09.09.2026, exp_907/908: py-spy на каждом воркере,
+  # ALPHA_B2_TOPK не дошёл, паспорт записал 10/1). Поэтому всё, что прогон обязан
+  # получить именно из ЭТОЙ оболочки, передаётся внутрь по значению, включая пустой
+  # ALPHA_PROFILER: пусто снаружи означает «без профайлера», что бы ни лежало в сервере.
+  INNER_ENV="ALPHA_PROFILER=$(printf '%q' "${ALPHA_PROFILER:-}")"
+  INNER_ENV="$INNER_ENV ALPHA_B2_TOPK=$(printf '%q' "${ALPHA_B2_TOPK:-10}")"
+  INNER_ENV="$INNER_ENV ALPHA_B2_NDROP=$(printf '%q' "${ALPHA_B2_NDROP:-1}")"
+  for v in ALL_PROXY ALPHA_REDIS_SERVER TMPDIR; do
+    if [ -n "${!v:-}" ]; then INNER_ENV="$INNER_ENV $v=$(printf '%q' "${!v}")"; fi
+  done
+  INNER="cd $(printf '%q' "$B") && env $INNER_ENV ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
   INNER="$INNER $(printf '%q ' "${FINAL_ARGS[@]}")2>&1 | tee $(printf '%q' "$LAUNCH_LOG")"
   if [ -z "$TMUX_BIN" ]; then
     die "tmux не найден ни в PATH, ни в $HOME/miniforge3/bin/tmux. Поставьте tmux и запустите: tmux new-session -d -s alpha_$NAME '$INNER'"
@@ -589,6 +786,13 @@ fi
 # --- тело прогона (внутри сессии) --------------------------------------------------
 preflight
 log "===== $NAME: fitness=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
+log "окружение прогона: ALPHA_B2_TOPK=${ALPHA_B2_TOPK:-10} ALPHA_B2_NDROP=${ALPHA_B2_NDROP:-1} профайлер=${ALPHA_PROFILER:+да}${ALPHA_PROFILER:-нет} ALL_PROXY=${ALL_PROXY:-нет}"
+for v in HTTPS_PROXY HTTP_PROXY; do
+  if [ -n "${!v:-}" ]; then
+    # httpx для https:// берёт HTTPS_PROXY раньше ALL_PROXY: туннель будет обойдён
+    log "ВНИМАНИЕ: $v задан (хост ${!v##*@}); для https он перекрывает ALL_PROXY"
+  fi
+done
 
 # Продолжение прогона пересобирает контракт, поэтому сверяем его с тем, под которым
 # считался архив.
@@ -616,6 +820,25 @@ PY
   log "продолжение: контракт совпадает с прошлым (fitness=$FIT на книге $FITBOOK, seeds=$SEEDS)"
 fi
 
+# Вырез в контракт не входит (он живёт в окружении), поэтому --resume с другим вырезом
+# прошёл бы предыдущую сверку и дописал бы в архив кандидатов, оценённых на ДРУГИХ барах.
+# Сверяем с паспортом отдельно.
+if [ "$RESUME" = 1 ] && [ -f "$EXP_DIR/run_meta.json" ]; then
+  "$PYBIN" - "$EXP_DIR/run_meta.json" "$FIT_EXCLUDE" "$FIT_EXCLUDE_EMBARGO" <<'PY' || die "--resume меняет вырез окон"
+import json, sys
+meta = json.load(open(sys.argv[1]))
+was = meta.get("fit_exclude") or {}
+was_spec, want_spec = (was.get("spec") or ""), sys.argv[2]
+was_emb, want_emb = str(was.get("embargo_bars", 0)), sys.argv[3]
+bad = [(k, a, b) for k, a, b in (("spec", was_spec, want_spec),
+                                 ("embargo_bars", was_emb, want_emb)) if a != b]
+for key, a, b in bad:
+    print(f"FATAL: --resume меняет fit_exclude.{key}: архив считался при {a!r}, "
+          f"запрошено {b!r}", file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+fi
+
 log "контракт: $CONTRACT"
 "${BUILD_CMD[@]}" || die "сборка контракта не удалась"
 
@@ -633,6 +856,31 @@ import foundation.universe as u
 
 root = pathlib.Path(".").resolve()
 stamp = run_stamp(root, "$PANEL_DIR")
+
+# Вырез окон (В-1): строка, эмбарго, разобранные окна и отпечаток манифеста-источника.
+spec = "$FIT_EXCLUDE".strip()
+manifest_path = "$FIT_EXCLUDE_SRC".strip()
+if spec:
+    import hashlib
+    from foundation.splits import parse_exclude_windows
+    windows = parse_exclude_windows(spec)
+    cutout = {
+        "spec": spec,
+        "embargo_bars": int("$FIT_EXCLUDE_EMBARGO"),
+        "n_windows": len(windows),
+        "windows": [[str(lo.date()), str(hi.date())] for lo, hi in windows],
+        "manifest": manifest_path or None,
+        "manifest_sha256": (hashlib.sha256(pathlib.Path(manifest_path).read_bytes()).hexdigest()
+                            if manifest_path and pathlib.Path(manifest_path).exists() else None),
+    }
+else:
+    cutout = None
+
+# Правый край окна обучения: то, что реально увидит build_context. Пишется всегда, потому
+# что отклонение от П-7 обязано быть видно в паспорте, а не только в строке запуска.
+import alpha_factors.context as ctx
+fitness_end = os.environ.get("ALPHA_FITNESS_END", ctx.FITNESS_END)
+
 meta = {
     "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "fitness_book": "$FITBOOK",
     "contour": "$CONTOUR", "panel_dir": "$PANEL_DIR",
@@ -645,6 +893,10 @@ meta = {
     "resume": bool($RESUME), "open_holdout": bool($OPEN_HOLDOUT),
     "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     "run_log": "$RUN_LOG",
+    # Вырез окон (В-1). Без этого блока прогон с вырезом задним числом неотличим от
+    # прогона без выреза: сами окна нигде больше не сохраняются, а отпечаток панели
+    # снимается с файлов parquet, то есть ДО выреза.
+    "fit_exclude": cutout, "fitness_end": fitness_end,
     # Привязка прогона к состоянию данных и кода. Панель лежит вне git, поэтому без
     # отпечатка её файлов номер эксперимента задним числом не связать с тем срезом, на
     # котором считался архив.
@@ -791,8 +1043,13 @@ size = f"{rdb.stat().st_size / 2**20:.0f} МБ" if rdb else "файл не на�
 print(f"  ключей {r.dbsize()}, файл {rdb} ({size})")
 PY
 
-log "постобработка: ${POSTRUN_ARGV[*]}"
-"${POSTRUN_ARGV[@]}"; POST_RC=$?
+if [ "$NO_POSTRUN" = 1 ]; then
+  log "постобработка пропущена (--no-postrun): архив в redis :$PORT и в $EXP_DIR/all_elites"
+  POST_RC=0
+else
+  log "постобработка: ${POSTRUN_ARGV[*]}"
+  "${POSTRUN_ARGV[@]}"; POST_RC=$?
+fi
 
 log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, redis :$PORT, контракт $CONTRACT"
 log "остановить redis и освободить память: scripts/stop_alpha.sh --name $NAME --shutdown"

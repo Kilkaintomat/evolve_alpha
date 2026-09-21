@@ -302,6 +302,34 @@ def flatten_all(cube: np.ndarray, lo: int, hi: int) -> tuple[np.ndarray, np.ndar
     return cube[lo:hi][t_idx, s_idx], mask
 
 
+def flatten_valid_rows(cube: np.ndarray, y: np.ndarray, valid: np.ndarray,
+                       rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """То же, что flatten_valid, но по произвольному НАБОРУ баров, а не по отрезку.
+
+    Нужно там, где ось обучения разорвана: вырез окон (задача В-1) убирает бары из
+    середины train, и отрезок [lo, hi) перестаёт описывать «что видела модель».
+    ``rows`` обязан идти по возрастанию — на этом держится группировка по дням, которую
+    требуют CatBoost и LightGBM (см. contiguous_group_ids).
+    """
+    rows = np.asarray(rows, dtype=np.int64)
+    if rows.size == 0:
+        return (np.empty((0, cube.shape[2]), dtype=np.float32),
+                np.empty(0, dtype=float), np.empty(0, dtype=int))
+    if np.any(np.diff(rows) <= 0):
+        raise RankerTrainingError("rows must be strictly increasing bar positions")
+    mask = valid[rows]
+    t_pos, s_idx = np.nonzero(mask)
+    return cube[rows][t_pos, s_idx], y[rows][mask], t_pos
+
+
+def flatten_all_rows(cube: np.ndarray, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Все клетки (бар, имя) по набору баров: (X, булева маска блока)."""
+    rows = np.asarray(rows, dtype=np.int64)
+    mask = np.ones((rows.size, cube.shape[1]), dtype=bool)
+    t_pos, s_idx = np.nonzero(mask)
+    return cube[rows][t_pos, s_idx], mask
+
+
 def contiguous_group_ids(t_idx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Validate that rows are grouped by day and return (group_id, group sizes).
 

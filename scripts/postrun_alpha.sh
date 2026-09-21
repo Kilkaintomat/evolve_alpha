@@ -54,6 +54,14 @@ scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
                       когда набор порогов допускает пусто. Сравнительные прогоны
                       идут БЕЗ него: отчёт получает mode="soft-fallback" и такой
                       вариант из сравнения исключается
+  --fit-exclude S     вырез окон прогона (задача В-1), та же строка, что была у
+                      эволюции. Стадия 2 собирает из этих окон окно допуска, а ряд
+                      FIT для stab9y считает без них. Без ключа окно допуска
+                      остаётся прежним (2023-2024), и для прогона с вырезом это
+                      МОЛЧАЛИВАЯ ошибка: гейты судили бы по барам, которые
+                      эволюция видела
+  --fit-exclude-embargo N
+                      баров эмбарго с каждой стороны дыры (по умолчанию 0)
   --wf-lookback N     ALPHA_WF_LOOKBACK для стадий (>30); без ключа берётся
                       унаследованное значение, иначе дефолт 100
   --wf-test N         ALPHA_WF_TEST и ALPHA_WF_STEP: длина тест-окна walk-forward;
@@ -65,6 +73,7 @@ EOF
 
 EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0; FITBOOK="b1"
 WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0; CONTOUR="daily"
+FIT_EXCLUDE=""; FIT_EXCLUDE_EMBARGO=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
@@ -76,6 +85,8 @@ while [ $# -gt 0 ]; do
     --run-log)       RUN_LOG="${2:-}"; shift 2 ;;
     --gates)         GATES="${2:-}"; shift 2 ;;
     --allow-fallback) ALLOW_FALLBACK=1; shift ;;
+    --fit-exclude)   FIT_EXCLUDE="${2:-}"; shift 2 ;;
+    --fit-exclude-embargo) FIT_EXCLUDE_EMBARGO="${2:-}"; shift 2 ;;
     --wf-lookback)   WF_LOOKBACK="${2:-}"; shift 2 ;;
     --wf-test)       WF_TEST="${2:-}"; shift 2 ;;
     --open-holdout)  OPEN_HOLDOUT=1; shift ;;
@@ -147,6 +158,13 @@ COMMON_ENV=(
   "PYTHONPATH=src:$CONTRACT"
   "ALPHA_HELPER_DIR=$CONTRACT"
 )
+# Вырез окон прогона (В-1). Переменная добавляется, ТОЛЬКО если ключ задан: без неё
+# стадия 2 считает прежнее окно допуска 2023-2024, и отчёты старых прогонов
+# воспроизводятся байт в байт.
+if [ -n "$FIT_EXCLUDE" ]; then
+  COMMON_ENV+=("ALPHA_FIT_EXCLUDE=$FIT_EXCLUDE"
+               "ALPHA_FIT_EXCLUDE_EMBARGO=$FIT_EXCLUDE_EMBARGO")
+fi
 
 run(){ # запустить стадию (или напечатать её под --dry-run); лог -> $LOG
   if [ "$DRY" = 1 ]; then
@@ -217,7 +235,12 @@ postrun_one(){
   [ "$ALLOW_FALLBACK" = 1 ] && STAGE2_EXTRA+=(--allow-fallback --fallback-top 15)
   STAGE2_NOTE=""
   [ "$ALLOW_FALLBACK" = 1 ] && STAGE2_NOTE="$STAGE2_NOTE; ВНИМАНИЕ: включено запасное правило, прогон не сравним с остальными вариантами"
-  logt "exp_$EXP: run_stage2 — гейты на невиданном окне допуска 2023-2024 (leak HARD; набор порогов $GATES, зафиксирован до прогонов; допуск по |t_NW| с поправкой на множественность по числу программ)$STAGE2_NOTE"
+  if [ -n "$FIT_EXCLUDE" ]; then
+    STAGE2_WINDOW="окне допуска из вырезанных окон (В-1.5/В-1.6)"
+  else
+    STAGE2_WINDOW="невиданном окне допуска 2023-2024"
+  fi
+  logt "exp_$EXP: run_stage2 — гейты на $STAGE2_WINDOW (leak HARD; набор порогов $GATES, зафиксирован до прогонов; допуск по |t_NW| с поправкой на множественность по числу программ)$STAGE2_NOTE"
   run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" ALPHA_STAGE2_BOOK=topk \
       "$PY" scripts/run_stage2.py --exp "$EXP" --gates "$GATES" --book long_only \
       "${STAGE2_EXTRA[@]}" \
