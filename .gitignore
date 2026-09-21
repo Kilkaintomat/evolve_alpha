@@ -252,3 +252,10 @@ clasters_research/artifacts/
 clasters_research/independent_stage2_audit/
 experiments/exp909_910_repro_kul/
 site/factor_cards.json
+
+# --- личное и агентское: в git не идёт ---
+site/
+docs/superpowers/
+docs/protocol/prompt_*.md
+clasters_research/AGENT_PLAN.md
+docs/server_runbook.md
