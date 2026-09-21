@@ -33,6 +33,8 @@ from pathlib import Path
 
 import numpy as np
 
+from factor_lab import arms as _lab_arms
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # --- входы (§5) --------------------------------------------------------------------
@@ -73,68 +75,39 @@ RECENCY_HALFLIFE = 252
 THREADS = 1
 FEATURE_NORM = "zscore"
 
-# Замороженные конфигурации десяти армов. Ключ `params` уходит в `Combiner(params=...)`
-# КАК ЕСТЬ, поэтому здесь нет полей, которые Combiner проставляет сам и на которые
-# упадёт с дублирующимся аргументом: `fit_intercept=False` у линейных и `max_iter=2000`
-# у ElasticNet зашиты в combiner.py и продублированы ниже только в `frozen_note`.
+# Конфигурации десяти армов. Гиперпараметры больше не живут здесь: они приходят из
+# `factor_lab.arms` — единственного реестра, эталон которого задан контурами
+# research/features_k и research/walkforward. Поправка А-2 к протоколу (2026-08-31)
+# сняла заморозку ровно ради этого; локальными остаются только поля, которых у
+# реестра нет: роль арма в exp33 (`kind`) и способ считать вклад фичи (`influence`).
+_ARM_META: dict[str, dict] = {
+    "equal_rank": {"kind": "no_fit", "influence": "sign_over_k",
+                   "note": "внутрибарный pct-rank, центрирование, модули 1/K, знак sign(ICIR) на FIT"},
+    "ic_blend": {"kind": "combiner", "influence": "icir",
+                 "note": "статические веса ICIR на FIT, не ic_blend_rolling"},
+    "ridge": {"kind": "combiner", "influence": "coef",
+              "note": "fit_intercept=False (combiner.py), StandardScaler"},
+    "elasticnet": {"kind": "combiner", "influence": "coef",
+                   "note": "max_iter=2000 и fit_intercept=False (combiner.py), StandardScaler"},
+    "lightgbm": {"kind": "combiner", "influence": "gain",
+                 "note": "regression; deterministic/force_row_wise/num_threads=1 из seed"},
+    "lambdarank": {"kind": "combiner", "influence": "gain",
+                   "note": "relevance 5 градаций; sample weights не принимает"},
+    "xgboost": {"kind": "combiner", "influence": "gain", "note": "regression"},
+    "logreg": {"kind": "combiner", "influence": "coef",
+               "note": "знак таргета; L2, lbfgs, fit_intercept=False (combiner.py), StandardScaler"},
+    "yetirank": {"kind": "combiner", "influence": "pvc",
+                 "note": "YetiRank; thread_count=1 (combiner.py); sample weights не принимает"},
+    "catboost": {"kind": "combiner", "influence": "pvc",
+                 "note": "RMSE; тот же budget/depth/regularization, что у yetirank"},
+}
+
 ARMS: dict[str, dict] = {
-    "equal_rank": {
-        "kind": "no_fit", "params": {}, "influence": "sign_over_k",
-        "frozen_note": "внутрибарный pct-rank, центрирование, модули 1/K, знак sign(ICIR) на FIT",
-    },
-    "ic_blend": {
-        "kind": "combiner", "params": {}, "influence": "icir",
-        "frozen_note": "статические веса ICIR на FIT, не ic_blend_rolling",
-    },
-    "ridge": {
-        "kind": "combiner", "params": {"alpha": 1.0, "random_state": 0}, "influence": "coef",
-        "frozen_note": "fit_intercept=False (combiner.py), StandardScaler",
-    },
-    "elasticnet": {
-        "kind": "combiner",
-        "params": {"alpha": 1e-3, "l1_ratio": 0.5, "random_state": 0}, "influence": "coef",
-        "frozen_note": "max_iter=2000 и fit_intercept=False (combiner.py), StandardScaler",
-    },
-    "lightgbm": {
-        "kind": "combiner",
-        "params": {"num_leaves": 7, "learning_rate": 0.05, "n_estimators": 100,
-                   "reg_alpha": 1.0, "reg_lambda": 5.0, "min_child_samples": 30,
-                   "subsample": 0.8, "colsample_bytree": 0.8},
-        "influence": "gain",
-        "frozen_note": "regression; deterministic/force_row_wise/num_threads=1 из seed",
-    },
-    "lambdarank": {
-        "kind": "combiner",
-        "params": {"num_leaves": 15, "learning_rate": 0.05, "n_estimators": 100,
-                   "reg_alpha": 1.0, "reg_lambda": 5.0, "min_child_samples": 30},
-        "influence": "gain",
-        "frozen_note": "relevance 5 градаций; sample weights не принимает",
-    },
-    "xgboost": {
-        "kind": "combiner",
-        "params": {"max_depth": 3, "learning_rate": 0.05, "n_estimators": 200,
-                   "reg_alpha": 1.0, "reg_lambda": 5.0, "min_child_weight": 30,
-                   "subsample": 0.8, "colsample_bytree": 0.8,
-                   "n_jobs": 1, "random_state": 0},
-        "influence": "gain", "frozen_note": "regression",
-    },
-    "logreg": {
-        "kind": "combiner", "params": {"C": 1.0, "max_iter": 1000}, "influence": "coef",
-        "frozen_note": "знак таргета; L2, lbfgs, fit_intercept=False (combiner.py), StandardScaler",
-    },
-    "yetirank": {
-        "kind": "combiner",
-        "params": {"n_estimators": 100, "learning_rate": 0.05, "depth": 4,
-                   "l2_leaf_reg": 5.0, "min_child_samples": 30},
-        "influence": "pvc",
-        "frozen_note": "YetiRank; thread_count=1 (combiner.py); sample weights не принимает",
-    },
-    "catboost": {
-        "kind": "combiner",
-        "params": {"n_estimators": 100, "learning_rate": 0.05, "depth": 4,
-                   "l2_leaf_reg": 5.0, "min_child_samples": 30},
-        "influence": "pvc", "frozen_note": "RMSE; тот же budget/depth/regularization, что у yetirank",
-    },
+    name: {"kind": meta["kind"],
+           "params": _lab_arms.params_for_combiner(name),
+           "influence": meta["influence"],
+           "frozen_note": meta["note"]}
+    for name, meta in _ARM_META.items()
 }
 ARM_NAMES = tuple(ARMS)
 LEARNED_ARMS = tuple(a for a in ARM_NAMES if a != "equal_rank")
