@@ -123,3 +123,6 @@ git show ea95a6da1^:docs/fitness_and_selection_audit.pdf > /tmp/audit.pdf
 | `exp30_extended_rankers.md` | Предрегистрация расширенной гонки скользящих рук |
 | `exp31_episodes_plan.md`, `exp31_score_smoothing.md` (+ addendum) | Предрегистрации exp31 |
 | `exp32_wf_geometry.md` | Предрегистрация геометрии walk-forward (черновик) |
+| `exp907_cv_cutout_evolution.md` | Предрегистрация exp_907/exp_908: эволюция на вырезанных окнах, пул `draws_cv2022`, стадия 2 на дырах |
+| `selection_contours_2026_09_16.md` | Постановка и числа прогонов 16.09: два контура деления данных, десять наборов признаков |
+| `clustering_and_selection_inventory.md` | Инвентарь пяти кластеризаций, селекторов и методов сборки композита — входная справка для нового чата |
