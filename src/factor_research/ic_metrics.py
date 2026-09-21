@@ -16,12 +16,21 @@ MIN_NAMES = 5  # a bar needs at least this many valid pairs to contribute an IC
 
 def _xs_corr(a: pd.DataFrame, b: pd.DataFrame, *, method: str = "pearson",
              min_names: int = MIN_NAMES) -> pd.Series:
-    """Per-bar cross-sectional correlation between two aligned wide frames."""
+    """Per-bar cross-sectional correlation between two aligned wide frames.
+
+    Порядок «маска, потом ранги» существенен для method="spearman". Ранг — величина
+    относительно состава бара, поэтому присвоить ранги по всем именам и лишь затем
+    выбросить пары без второй половины значит сравнить два неполных набора рангов
+    Пирсоном, а не посчитать Spearman на общих наблюдениях. Пример: цель без одного
+    СРЕДНЕГО имени при полностью совпадающем порядке остальных давала 0.97736 вместо 1.
+    """
     a, b = a.align(b, join="inner")
+    mask = a.notna() & b.notna()
+    a = a.where(mask)
+    b = b.where(mask)
     if method == "spearman":
         a = a.rank(axis=1)
         b = b.rank(axis=1)
-    mask = a.notna() & b.notna()
     am = a.where(mask)
     bm = b.where(mask)
     n = mask.sum(axis=1)
@@ -195,10 +204,24 @@ def topk_spread(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *,
             "bars": float(len(top_d))}
 
 
-def factor_autocorr(factor: pd.DataFrame) -> float:
-    """Mean lag-1 cross-sectional rank autocorrelation of the factor (turnover proxy)."""
+def factor_autocorr(factor: pd.DataFrame, prev: pd.DataFrame | None = None) -> float:
+    """Mean lag-1 cross-sectional rank autocorrelation of the factor (turnover proxy).
+
+    `prev` — значения ПРЕДЫДУЩЕГО бара, уже выровненные на индекс `factor`. Аргумент нужен,
+    когда индекс собран из кусков (окно допуска выреза): `factor.shift(1)` идёт по этому
+    склеенному индексу, и первый бар каждой дыры получает «вчера» из последнего бара
+    предыдущей дыры, то есть предыдущего года. Вызывающая сторона строит prev по полной
+    торговой оси и сама решает, что делать со стыком: оставить настоящий предыдущий бар
+    (он лежит вне дыры) или занулить строку и потерять пару. Подставлять конец прошлой
+    дыры нельзя ни при каком выборе.
+
+    По умолчанию (prev=None) поведение прежнее: лаг по индексу самого фрейма. Это верно на
+    непрерывной оси и остаётся значением оси поведения MAP-Elites.
+    """
+    lagged = factor.shift(1) if prev is None else prev
     ranks = factor.rank(axis=1)
-    c = _xs_corr(ranks, ranks.shift(1), method="pearson").dropna()
+    prev_ranks = lagged.rank(axis=1)
+    c = _xs_corr(ranks, prev_ranks, method="pearson").dropna()
     return float(c.mean()) if len(c) else 0.0
 
 

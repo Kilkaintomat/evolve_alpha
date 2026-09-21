@@ -78,3 +78,27 @@ def trim_window_tail(dates, *, protocol: EvalProtocol = EVAL_PROTOCOL):
     if n <= 0 or len(dates) <= n:
         return dates
     return dates[:-n]
+
+
+def forward_target(target_wide, dates=None, *, horizon_bars: int | None = None,
+                   protocol: EvalProtocol = EVAL_PROTOCOL):
+    """Цель IC бара t: доходность бара t + ic_skip_bars + horizon_bars, сдвиг по ПОЛНОЙ оси.
+
+    Единственное место, где делается этот сдвиг. Порядок операций здесь и есть содержание
+    функции: сначала shift по всей торговой оси `target_wide`, только потом отбор `dates`.
+    Обратный порядок (сначала урезать окно допуска до баров дыр, затем сдвинуть) склеивает
+    дыры и приписывает последним барам дыры доходность первых баров СЛЕДУЮЩЕЙ дыры, то
+    есть следующего года: на девяти дырах exp_905 так портились 18 из 424 баров.
+
+    Хвостовая обрезка П-7 (trim_window_tail внутри exclude_window_dates) убирает бары, чья
+    цель вообще выходит за правую границу дыры, и остаётся нужной: эти две функции решают
+    разные половины одной задачи и не заменяют друг друга.
+
+    Args:
+        target_wide: широкий (bars x secid) фрейм цели на ПОЛНОЙ торговой оси.
+        dates: если задано — индекс, на который переиндексируется результат (бары дыр).
+        horizon_bars: горизонт в барах; по умолчанию protocol.horizon_bars.
+    """
+    h = protocol.horizon_bars if horizon_bars is None else int(horizon_bars)
+    fwd = target_wide.shift(-(protocol.ic_skip_bars + h))
+    return fwd if dates is None else fwd.reindex(dates)

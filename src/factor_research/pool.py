@@ -23,6 +23,12 @@ _EULER_GAMMA = 0.5772156649015329   # Euler-Mascheroni constant
 
 log = logging.getLogger(__name__)
 
+# Реестр проверок (10.09.2026): роли gate/diagnostic, эффективные пороги и ограничители
+# применимости объявлены в одном месте; конъюнкция gate_regime_admit и отчёт stage 2
+# читают только его.
+from factor_research.gate_registry import (HOLE_SIGN_ALPHA, candidate_gate_fields,  # noqa: E402
+                                           check_applicable, sign_threshold)
+
 
 # ---------------------------------------------------------------------------
 # Admission
@@ -171,6 +177,327 @@ def ic_pval_nw(ic_series: "array-like", lags: int | None = None,
     return float(1.0 - norm.cdf(t))
 
 
+# ---------------------------------------------------------------------------
+# Батарея стадии 2 на вырезанных окнах (exp_907/908, protocol/exp907_cv_cutout_evolution.md
+# §4.2). Единица независимости на вырезе — дыра: ~48 баров одного года, между дырами
+# годы. Всё ниже либо пулит по дырам, либо ресэмплит дыры целиком, и ничего не
+# предполагает о непрерывности ряда внутри OOS-выборки.
+
+
+def window_blocks(index, windows) -> list[np.ndarray]:
+    """Позиции строк `index` внутри каждого окна, в порядке окон; пустые окна опущены.
+
+    Границы включительно, как в foundation.splits.exclude_window_dates; хвостовая обрезка
+    П-7 уже сидит в самом индексе окна допуска, здесь она не повторяется.
+    """
+    idx = pd.DatetimeIndex(index)
+    pos = np.arange(len(idx))
+    out: list[np.ndarray] = []
+    for lo, hi in windows:
+        m = (idx >= pd.Timestamp(lo)) & (idx <= pd.Timestamp(hi))
+        if m.any():
+            out.append(pos[m])
+    return out
+
+
+def _bartlett_lrv(d: np.ndarray, lags: int) -> float:
+    """Долгосрочная дисперсия Бартлетта уже отцентрированного ряда d."""
+    g0 = float((d * d).mean())
+    lrv = g0
+    for l in range(1, lags + 1):
+        g = float((d[l:] * d[:-l]).mean())
+        lrv += 2.0 * (1.0 - l / (lags + 1.0)) * g
+    return lrv
+
+
+def ic_tstat_nw_blocks(ic_series: pd.Series, blocks: list[np.ndarray]) -> float:
+    """t-статистика среднего IC с HAC-дисперсией, посчитанной ВНУТРИ блоков.
+
+    Среднее берётся по всем барам всех блоков. Дисперсия среднего: блоки независимы,
+    поэтому Var(sum) = sum_b n_b * lrv_b, где lrv_b — Бартлетт внутри блока b с полосой
+    nw_lags_for(блок) (не длиннее блока). Ряд центрируется общим средним: это проверка
+    H0 «среднее IC = 0», и межблочный разброс среднего — часть свидетельства, а не шум.
+    На одном блоке совпадает с ic_tstat_nw.
+    """
+    x = np.asarray(ic_series, dtype=float)
+    rows = [np.asarray(b, dtype=int) for b in blocks if len(b) > 0]
+    if not rows:
+        return 0.0
+    allpos = np.concatenate(rows)
+    vals = x[allpos]
+    vals_ok = np.isfinite(vals)
+    if vals_ok.sum() < 10:
+        return 0.0
+    mean = float(vals[vals_ok].mean())
+    n_total = 0
+    var_sum = 0.0
+    for b in rows:
+        xb = x[b]
+        xb = xb[np.isfinite(xb)]
+        nb = len(xb)
+        if nb == 0:
+            continue
+        n_total += nb
+        if nb < 2:
+            continue
+        lags = min(nw_lags_for(xb), nb - 2)
+        var_sum += nb * _bartlett_lrv(xb - mean, max(0, lags))
+    if var_sum < 1e-16 or n_total == 0:
+        return 0.0
+    return float(mean * n_total / math.sqrt(var_sum))
+
+
+def hole_sign_stats(ic_series: pd.Series, blocks: list[np.ndarray], *,
+                    alpha: float = HOLE_SIGN_ALPHA) -> dict:
+    """Знак среднего IC в каждой дыре против якоря; порог из биномиального хвоста.
+
+    Якорь — знак среднего IC по всем дырам вместе (направление, на котором кандидат
+    допускается; та же конвенция, что у cross_span_ic_stability). Замена скользящему окну
+    63 бара на вырезе: окно не помещается в дыру из ~48 баров и ложится через шов между
+    годами, а дыра — естественный блок. Под нулём знак каждой дыры — монетка, поэтому
+    порог задаётся не долей, а объявленным уровнем: s = min s с P(Bin(K, 1/2) >= s) <= alpha
+    (gate_registry.sign_threshold). При K=9 и alpha=0.30 это 6 (P=0.254) —
+    предрегистрированное «6 из 9»; при K=5 — 4, при K=20 — 12. Мощность несёт
+    t-статистика, этот гейт отсекает «знак живёт в одном году». Меньше двух дыр или
+    недостижимый порог — тест не применим, гейт закрыт.
+    """
+    x = np.asarray(ic_series, dtype=float)
+    idx = ic_series.index if isinstance(ic_series, pd.Series) else None
+    rows = [np.asarray(b, dtype=int) for b in blocks if len(b) > 0]
+    k = len(rows)
+    s_thr, p_thr = sign_threshold(k, alpha)
+    applicable, reason = check_applicable(
+        "hole_sign", n_blocks=k, min_block_bars=min((len(b) for b in rows), default=0),
+        alpha=alpha)
+    out = {"hole_n": k, "hole_anchor": 0.0, "hole_sign_count": 0, "hole_sign_frac": 0.0,
+           "hole_sign_k": k, "hole_sign_s": s_thr, "hole_sign_alpha": float(alpha),
+           "hole_sign_p": p_thr, "hole_sign_applicable": bool(applicable),
+           "hole_sign_reason": reason, "hole_sign_pass": False, "hole_rows": []}
+    if not rows:
+        return out
+    allv = x[np.concatenate(rows)]
+    allv = allv[np.isfinite(allv)]
+    if len(allv) == 0:
+        return out
+    anchor = 1.0 if float(allv.mean()) >= 0.0 else -1.0
+    hole_rows = []
+    ok = 0
+    for b in rows:
+        xb = x[b]
+        fin = np.isfinite(xb)
+        mb = float(xb[fin].mean()) if fin.any() else float("nan")
+        sign_ok = bool(np.isfinite(mb) and np.sign(mb) == anchor)
+        ok += int(sign_ok)
+        hole_rows.append({
+            "start": str(pd.Timestamp(idx[b[0]]).date()) if idx is not None else None,
+            "end": str(pd.Timestamp(idx[b[-1]]).date()) if idx is not None else None,
+            "bars": int(fin.sum()),
+            "ic_mean": mb,
+            "ic_tstat_nw": float(ic_tstat_nw(xb[fin])) if fin.sum() >= 10 else float("nan"),
+            "sign_ok": sign_ok,
+        })
+    out.update(hole_anchor=anchor, hole_sign_count=int(ok), hole_sign_frac=float(ok / k),
+               hole_sign_pass=bool(applicable and s_thr is not None and ok >= s_thr),
+               hole_rows=hole_rows)
+    return out
+
+
+def _blocks_of(geometry, index) -> list[np.ndarray]:
+    """Позиции блоков из BlockGeometry или из списка окон (обратная совместимость)."""
+    if hasattr(geometry, "blocks"):
+        return geometry.blocks(index)
+    return window_blocks(index, geometry)
+
+
+def apply_cutout_battery(rep: dict, ic_series: pd.Series, geometry, *,
+                         tstat_gate: float, hole_sign_alpha: float = HOLE_SIGN_ALPHA) -> dict:
+    """Переписать карту factor_gate_report под вырез. Меняет rep на месте и возвращает его.
+
+    `geometry` — foundation.block_geometry.BlockGeometry (или список окон). Что меняется:
+      * ic_tstat_nw / ic_pval_nw / ic_sign / ic_tstat_pass / hlz_pass — по HAC внутри дыр;
+        плоские значения остаются рядом как *_flat. Если хотя бы один блок короче
+        gate_registry.MIN_BLOCK_BARS_HAC, тест не применим: t = nan, оба гейта закрыты,
+        причина в ic_tstat_reason;
+      * добавляются hole_* (знак по дырам, порог s(K, alpha) из биномиального хвоста);
+      * admissible = ic_tstat_pass AND hole_sign_pass. Скользящее окно 63
+        (stability_pass) остаётся полем отчёта, но в допуск больше не входит.
+    Что НЕ меняется: DSR, autocorr, ADF, хвосты (П-20), cross_span_ic_stability — они
+    считаются вызывающей стороной и здесь не пересчитываются.
+    """
+    from scipy.stats import norm
+    blocks = _blocks_of(geometry, ic_series.index)
+    bars = [int(len(b)) for b in blocks]
+    min_bars = min(bars) if bars else 0
+    rep["ic_tstat_nw_flat"] = float(rep.get("ic_tstat_nw", float("nan")))
+    rep["ic_pval_nw_flat"] = float(rep.get("ic_pval_nw", float("nan")))
+    rep["block_n"] = int(len(blocks))
+    rep["block_bars_min"] = int(min_bars)
+    applicable, reason = check_applicable("ic_tstat_nw", n_blocks=len(blocks),
+                                          min_block_bars=min_bars)
+    rep["ic_tstat_applicable"] = bool(applicable)
+    rep["ic_tstat_reason"] = reason
+    if applicable:
+        t = ic_tstat_nw_blocks(ic_series, blocks)
+        p_two = float(2.0 * (1.0 - norm.cdf(abs(t))))
+        rep["ic_tstat_nw"] = float(t)
+        rep["ic_pval_nw"] = p_two
+        rep["ic_pval_nw_one_sided"] = float(1.0 - norm.cdf(t))
+        rep["ic_sign"] = 1.0 if t >= 0 else -1.0
+        rep["ic_tstat_pass"] = bool(abs(t) >= tstat_gate)
+        rep["hlz_pass"] = bool(abs(t) >= HLZ_TSTAT)
+    else:
+        rep["ic_tstat_nw"] = float("nan")
+        rep["ic_pval_nw"] = float("nan")
+        rep["ic_pval_nw_one_sided"] = float("nan")
+        rep["ic_tstat_pass"] = False
+        rep["hlz_pass"] = False
+    rep["nw_mode"] = "within_holes"
+    rep.update(hole_sign_stats(ic_series, blocks, alpha=hole_sign_alpha))
+    rep["stability_roll_diagnostic_only"] = True
+    rep["admissible"] = bool(rep["ic_tstat_pass"] and rep["hole_sign_pass"])
+    return rep
+
+
+# --- отчётные поля выреза (§4.3 постановки): не гейты, считаются рядом с допуском ------
+
+CRISIS_WINDOWS = [
+    # Объявлены до счёта; пометка нужна, чтобы кризисную альфу называть кризисной, а не
+    # отсеивать. Границы — календарные, с запасом на хвост движения.
+    {"name": "ruble_2014", "start": "2014-11-10", "end": "2015-01-31"},
+    {"name": "covid_2020", "start": "2020-02-20", "end": "2020-04-30"},
+    {"name": "war_2022", "start": "2022-02-21", "end": "2022-04-30"},
+]
+
+
+def hole_bootstrap_ci(ic_series: pd.Series, blocks: list[np.ndarray], *,
+                      n_boot: int = 2000, seed: int = 0, alpha: float = 0.05) -> dict:
+    """Интервал среднего IC бутстрапом ПО ДЫРАМ: дыры ресэмплируются целиком с возвратом.
+
+    Единственный интервал, который уважает зависимость внутри дыры и независимость между
+    ними. Ширина — честная мера того, сколько известно при девяти годах.
+    """
+    x = np.asarray(ic_series, dtype=float)
+    rows = [np.asarray(b, dtype=int) for b in blocks if len(b) > 0]
+    out = {"boot_n": int(n_boot), "ic_ci_lo": float("nan"), "ic_ci_hi": float("nan"),
+           "ic_boot_sd": float("nan")}
+    # Ограничитель применимости: при K < 5 число различных ресэмплов C(2K-1, K) не
+    # превышает 35, и ширина интервала задаётся числом блоков, а не данными.
+    applicable, reason = check_applicable(
+        "hole_bootstrap", n_blocks=len(rows),
+        min_block_bars=min((len(b) for b in rows), default=0))
+    out.update(ic_ci_applicable=bool(applicable), ic_ci_reason=reason)
+    if not applicable:
+        return out
+    sums = np.array([float(np.nansum(x[b])) for b in rows])
+    cnts = np.array([int(np.isfinite(x[b]).sum()) for b in rows], dtype=float)
+    if cnts.sum() == 0:
+        return out
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(rows), size=(int(n_boot), len(rows)))
+    tot = cnts[idx].sum(axis=1)
+    means = sums[idx].sum(axis=1) / np.where(tot > 0, tot, np.nan)
+    means = means[np.isfinite(means)]
+    if len(means) == 0:
+        return out
+    out.update(ic_ci_lo=float(np.quantile(means, alpha / 2)),
+               ic_ci_hi=float(np.quantile(means, 1 - alpha / 2)),
+               ic_boot_sd=float(means.std(ddof=1)) if len(means) > 1 else float("nan"))
+    return out
+
+
+def leave_one_hole_out(ic_series: pd.Series, blocks: list[np.ndarray]) -> dict:
+    """t по HAC внутри дыр без каждой дыры по очереди: живёт ли свидетельство в одном году."""
+    rows = [np.asarray(b, dtype=int) for b in blocks if len(b) > 0]
+    applicable, reason = check_applicable(
+        "leave_one_hole_out", n_blocks=len(rows),
+        min_block_bars=min((len(b) for b in rows), default=0))
+    if not applicable:
+        return {"loo_tstat": [], "loo_min_tstat": float("nan"), "loo_min_hole": None,
+                "loo_applicable": False, "loo_reason": reason}
+    ts = [float(ic_tstat_nw_blocks(ic_series, rows[:i] + rows[i + 1:]))
+          for i in range(len(rows))]
+    i_min = int(np.argmin(np.abs(ts))) if ts else None
+    return {"loo_tstat": ts, "loo_min_tstat": ts[i_min], "loo_min_hole": i_min,
+            "loo_applicable": True, "loo_reason": ""}
+
+
+def edge_trim_ic(ic_series: pd.Series, blocks: list[np.ndarray], *,
+                 trims=(0, 2, 5)) -> dict:
+    """Средний IC без первых и последних k баров каждой дыры: живёт ли число на швах."""
+    x = np.asarray(ic_series, dtype=float)
+    out = {}
+    for k in trims:
+        keep = [b[k:len(b) - k] for b in blocks if len(b) > 2 * k]
+        if not keep:
+            out[f"ic_mean_trim{k}"] = float("nan")
+            continue
+        v = x[np.concatenate(keep)]
+        v = v[np.isfinite(v)]
+        out[f"ic_mean_trim{k}"] = float(v.mean()) if len(v) else float("nan")
+    return out
+
+
+def tag_crisis_holes(hole_rows: list[dict], crisis=None) -> list[dict]:
+    """Пометить дыры, пересекающиеся с объявленными кризисными окнами (поле crisis)."""
+    crisis = CRISIS_WINDOWS if crisis is None else crisis
+    for r in hole_rows:
+        r["crisis"] = None
+        if not r.get("start") or not r.get("end"):
+            continue
+        lo, hi = pd.Timestamp(r["start"]), pd.Timestamp(r["end"])
+        for c in crisis:
+            if lo <= pd.Timestamp(c["end"]) and hi >= pd.Timestamp(c["start"]):
+                r["crisis"] = c["name"]
+                break
+    return hole_rows
+
+
+def effective_factors(series_matrix: np.ndarray) -> float:
+    """Эффективное число независимых факторов библиотеки (participation ratio
+    собственных чисел корреляции рядов IC). Библиотека из копий одного механизма = 1.
+    Меньше двух столбцов — nan: считать нечего."""
+    mat = np.asarray(series_matrix, dtype=float)
+    if mat.ndim != 2 or mat.shape[1] < 2:
+        return float("nan")
+    return float(effective_trials(mat))
+
+
+def book_pnl_drop_top(returns, blocks: list[np.ndarray], *, drop=(1, 3, 5)) -> dict:
+    """PnL книги на барах блоков без N лучших баров (сделка = торговый бар книги).
+
+    Формулы «усечённого Кальмара без лучших сделок» в постановке нет
+    (cv_cutout_windows_design.md, вопрос 31); здесь объявлено простейшее: доходность
+    книги компаундируется по барам блоков, из ряда выбрасываются N самых доходных баров,
+    и рядом печатается доля PnL, которую они несли. Число, живущее на 1-3 барах — не альфа.
+    Не гейт.
+    """
+    r = np.asarray(returns, dtype=float)
+    rows = [np.asarray(b, dtype=int) for b in blocks if len(b) > 0]
+    out: dict = {"book_bars_blocks": 0, "book_pnl_blocks": float("nan")}
+    for n in drop:
+        out[f"book_pnl_drop_top{n}"] = float("nan")
+        out[f"book_top{n}_share"] = float("nan")
+    if not rows or len(r) == 0:
+        return out
+    v = r[np.concatenate(rows)]
+    v = v[np.isfinite(v)]
+    if len(v) == 0:
+        return out
+    total = float(np.prod(1.0 + v) - 1.0)
+    out["book_bars_blocks"] = int(len(v))
+    out["book_pnl_blocks"] = total
+    order = np.argsort(v)[::-1]
+    for n in drop:
+        if n >= len(v):
+            continue
+        rest = np.delete(v, order[:n])
+        pnl = float(np.prod(1.0 + rest) - 1.0)
+        out[f"book_pnl_drop_top{n}"] = pnl
+        out[f"book_top{n}_share"] = (float((total - pnl) / abs(total))
+                                     if abs(total) > 1e-12 else float("nan"))
+    return out
+
+
 def bh_fdr(pvals: dict[str, float], q: float = 0.10, m: int | None = None) -> set[str]:
     """Benjamini-Hochberg step-up: ids admitted at FDR level q.
 
@@ -178,12 +505,26 @@ def bh_fdr(pvals: dict[str, float], q: float = 0.10, m: int | None = None) -> se
     выживших элит (П-11б): до критериев допуска доживают те, кого эволюция уже отобрала,
     поэтому m по выжившим систематически занижен. Вызывающая сторона передаёт m равным
     числу программ прогона; без него берётся размер поданной батареи (прежнее поведение).
+
+    Нефинитные p отбрасываются ДО сортировки и остаются в знаменателе семейства как
+    непройденные. Оставлять их в списке нельзя: сравнения с nan все ложны, поэтому
+    sorted() оставляет список локально монотонным, но глобально несортированным (после
+    nan начинается второй отсортированный сегмент с самыми маленькими p), и процедура
+    идёт по перемешанному порядку. На отчётах выреза это давало 152 прошедших вместо 1
+    (exp_908, один nan) и 267 вместо 0 (exp_905, пять nan); среди «прошедших» BH при
+    q=0.15 встречались p=0.979.
     """
-    items = sorted(pvals.items(), key=lambda kv: kv[1])
+    n_family = len(pvals)
+    if n_family == 0:
+        return set()
+    items = sorted(((fid, float(pv)) for fid, pv in pvals.items() if np.isfinite(pv)),
+                   key=lambda kv: kv[1])
     n = len(items)
     if n == 0:
         return set()
-    m_eff = max(int(m) if m else n, n)
+    # знаменатель по ВСЕМУ поданному семейству: выброшенное nan не должно тихо смягчать
+    # поправку, уменьшая множественность
+    m_eff = max(int(m) if m else n_family, n_family)
     keep_up_to = -1
     for i, (_, pv) in enumerate(items):
         if pv <= q * (i + 1) / m_eff:
@@ -529,6 +870,7 @@ def pbo_cscv(
     *,
     n_blocks: int = 16,
     metric: str = "sharpe",
+    blocks: "list[np.ndarray] | None" = None,
 ) -> float:
     """Probability of Backtest Overfitting via CSCV.
 
@@ -543,6 +885,13 @@ def pbo_cscv(
             разброс, конвенция доходностей книги; "mean" это просто среднее по блоку,
             конвенция ряда IC: отбор идёт по среднему IC со своей ошибкой, а не по
             отношению.
+        blocks: готовые блоки строк (позиции), например дыры выреза
+            (window_blocks). Тогда n_blocks и минимальный размер блока не применяются:
+            границы блоков и есть границы дыр, через швы ничего не режется. Нечётное число
+            блоков сводится к чётному слиянием двух последних (CSCV делит блоки пополам).
+            Блоки обязаны не пересекаться. Ограничитель применимости
+            (pbo_blocks_applicability): после слияния не меньше четырёх блоков и каждый
+            не короче gate_registry.MIN_BLOCK_BARS_PBO баров, иначе nan.
 
     Returns:
         Fraction of IS/OOS splits where the IS-best config ranked below median
@@ -560,18 +909,31 @@ def pbo_cscv(
     if k < 2:
         return float("nan")
 
-    # Enforce minimum block size
-    min_block_rows = 20
-    max_blocks = max(2, t // min_block_rows)
-    s = min(n_blocks, max_blocks)
-    if s % 2 != 0:
-        s = max(2, s - 1)
-    if s != n_blocks:
-        log.info("pbo_cscv: reduced n_blocks from %d to %d (T=%d, min_block=%d)",
-                 n_blocks, s, t, min_block_rows)
+    if blocks is not None:
+        block_indices = [np.asarray(b, dtype=int) for b in blocks if len(b) > 0]
+        flat = np.concatenate(block_indices) if block_indices else np.array([], dtype=int)
+        if len(flat) != len(np.unique(flat)) or (len(flat) and flat.max() >= t):
+            raise ValueError("pbo_cscv: блоки пересекаются или выходят за число строк")
+        app = pbo_blocks_applicability(block_indices)
+        if not app["applicable"]:
+            log.info("pbo_cscv: %s", app["reason"])
+            return float("nan")
+        if app["merged_last_two"]:
+            block_indices = block_indices[:-2] + [np.concatenate(block_indices[-2:])]
+        s = len(block_indices)
+    else:
+        # Enforce minimum block size
+        min_block_rows = 20
+        max_blocks = max(2, t // min_block_rows)
+        s = min(n_blocks, max_blocks)
+        if s % 2 != 0:
+            s = max(2, s - 1)
+        if s != n_blocks:
+            log.info("pbo_cscv: reduced n_blocks from %d to %d (T=%d, min_block=%d)",
+                     n_blocks, s, t, min_block_rows)
 
-    # Split T rows into S even contiguous blocks
-    block_indices = np.array_split(np.arange(t), s)
+        # Split T rows into S even contiguous blocks
+        block_indices = np.array_split(np.arange(t), s)
 
     # Enumerate all C(S, S/2) IS splits
     half = s // 2
@@ -603,6 +965,57 @@ def pbo_cscv(
     return float(np.mean(np.array(lambda_vals) < 0.0))
 
 
+def ic_matrix_for_blocks(ic_paths: dict, dates, blocks: "list[np.ndarray] | None",
+                         *, coverage_min: float = 0.90) -> tuple[pd.DataFrame, dict]:
+    """Матрица рядов IC для блочных пуловых тестов: отсев КОЛОНОК, без пересечения строк.
+
+    Прежний сбор (`pd.DataFrame(ic_paths).dropna(how="any")`) пересекал покрытие всех
+    481-687 колонок разом. Достаточно нескольких колонок с дырявым покрытием, чтобы от
+    окна допуска осталась пятая часть баров: на exp_905 422 строки превращались в 122, а
+    блоки — в 32/27/32/23/8, то есть ниже полосы HAC, после чего CSCV возвращал nan.
+
+    Здесь строки не пересекаются вовсе: блочные средние считаются nan-устойчиво
+    (_col_means), поэтому геометрия блоков сохраняется полностью. Отбираются колонки, и
+    критерий поблочный — доля конечных баров в КАЖДОМ блоке не ниже coverage_min. Среднее
+    покрытие по окну этого не гарантирует: колонка с пропусками, собранными в одном годе,
+    проходит по среднему и обнуляет именно этот блок.
+
+    Возвращает (матрица, справка о том, что отсеяно) — справка идёт в отчёт, чтобы отбор
+    колонок был виден числом, а не подразумевался.
+    """
+    df = pd.DataFrame({fid: s for fid, s in ic_paths.items()})
+    if df.shape[1] == 0:
+        return df, {"coverage_min": float(coverage_min), "cols_in": 0, "cols": 0,
+                    "cols_dropped": 0, "bars": 0, "rule": "per_block"}
+    df = df.reindex(pd.DatetimeIndex(dates))
+    ok = df.notna()
+    if blocks:
+        cov = pd.concat([ok.iloc[b].mean() for b in blocks], axis=1).min(axis=1)
+        rule = "per_block"
+    else:
+        cov = ok.mean()
+        rule = "whole_window"
+    keep = cov >= float(coverage_min)
+    mat = df.loc[:, keep]
+    return mat, {"coverage_min": float(coverage_min), "cols_in": int(df.shape[1]),
+                 "cols": int(mat.shape[1]), "cols_dropped": int(df.shape[1] - mat.shape[1]),
+                 "bars": int(len(mat)), "rule": rule}
+
+
+def pbo_blocks_applicability(blocks) -> dict:
+    """Годится ли CSCV при данных блоках: чётность после слияния, K >= 4, блок >= 10 баров."""
+    rows = [np.asarray(b, dtype=int) for b in blocks if len(b) > 0]
+    k = len(rows)
+    merged = k % 2 == 1 and k > 1
+    k_eff = k - 1 if merged else k
+    min_bars = min((len(b) for b in rows), default=0)
+    applicable, reason = check_applicable("pbo_cscv", n_blocks=k_eff,
+                                          min_block_bars=min_bars)
+    return {"applicable": bool(applicable), "reason": reason, "n_blocks": k,
+            "n_blocks_effective": k_eff, "merged_last_two": bool(merged),
+            "min_block_bars": int(min_bars)}
+
+
 def _col_sharpes(mat: np.ndarray) -> np.ndarray:
     """Per-column Sharpe ratios (per-bar, not annualised)."""
     means = np.nanmean(mat, axis=0)
@@ -629,13 +1042,14 @@ def passes_pbo(returns_matrix: "pd.DataFrame | np.ndarray", gate: float = 0.5) -
 # Rank autocorrelation
 # ---------------------------------------------------------------------------
 
-def rank_autocorr(F_wide: pd.DataFrame) -> float:
+def rank_autocorr(F_wide: pd.DataFrame, prev: pd.DataFrame | None = None) -> float:
     """Mean lag-1 cross-sectional rank autocorrelation (factor turnover proxy).
 
-    Thin wrapper over ic_metrics.factor_autocorr.
+    Thin wrapper over ic_metrics.factor_autocorr; `prev` carries the previous-bar values
+    when F_wide's index is glued out of blocks (see that function).
     """
     from factor_research.ic_metrics import factor_autocorr
-    return factor_autocorr(F_wide)
+    return factor_autocorr(F_wide, prev=prev)
 
 
 def passes_autocorr(F_wide: pd.DataFrame, gate: float = 0.8) -> bool:
@@ -753,13 +1167,12 @@ def cross_span_ic_stability(ics_fit: pd.Series, ics_val: pd.Series, *,
 
 def factor_gate_report(
     F_wide: pd.DataFrame,
-    resid_wide: pd.DataFrame,
+    fwd_wide: pd.DataFrame,
     *,
     ls_returns: "array-like",
     n_trials: int,
     style_signals: dict[str, "array-like"] | None = None,
-    horizon_bars: int = 1,
-    skip_bars: int | None = None,
+    prev_wide: pd.DataFrame | None = None,
     tstat_gate: float = HLZ_TSTAT,
     adf_alpha: float = 0.05,
     adf_pass_frac: float = 0.5,
@@ -795,10 +1208,12 @@ def factor_gate_report(
     consistency of the predictive relation across years and rolling windows.
 
     Notes on the statistics (fixes of 2026-07-01):
-      * The IC series is computed against the FORWARD residual return
-        (resid shifted by horizon_bars). Pass the same-bar residual frame;
-        the shift happens here. The old code correlated factor and return of
-        the same bar, which mechanically inflates reversal-style t-stats.
+      * The IC series is computed against the FORWARD residual return. Since 2026-09-11
+        the caller passes the ALREADY SHIFTED frame (foundation.eval_protocol.
+        forward_target) and this function does not shift anything: the shift has to run
+        on the full trading axis, while what arrives here is usually restricted to the
+        block window. Shifting a glued index scored the last bars of a block against the
+        first bars of the NEXT block, a year later in the cutout contour.
       * The significance t-stat is Newey-West (Bartlett kernel), robust to
         the autocorrelation of daily ICs; default gate is the
         Harvey-Liu-Zhu multiple-testing level 3.0 (report Table 4).
@@ -809,10 +1224,15 @@ def factor_gate_report(
 
     Args:
         F_wide: wide (begin x secid) factor values.
-        resid_wide: wide (begin x secid) market-residual returns, same bar as F.
+        fwd_wide: wide (begin x secid) FORWARD market-residual returns, already shifted by
+            the caller on the full trading axis (foundation.eval_protocol.forward_target)
+            and aligned to F_wide's index.
         ls_returns: per-bar long-short net return series of the factor's book.
         n_trials: number of candidates evaluated in the run (for DSR).
         style_signals: optional {style: flattened signal} for overlap flags.
+        prev_wide: previous-bar factor values for the lag-1 rank autocorrelation, aligned
+            to F_wide's index. Needed when that index is glued out of blocks; see
+            ic_metrics.factor_autocorr.
         sr_var_trials: cross-trial variance of per-bar Sharpes (for DSR).
 
     Returns:
@@ -820,10 +1240,7 @@ def factor_gate_report(
     """
     from factor_research.ic_metrics import ic_series as _ic_series
 
-    if skip_bars is None:
-        from foundation.eval_protocol import EVAL_PROTOCOL
-        skip_bars = EVAL_PROTOCOL.ic_skip_bars
-    fwd = resid_wide.shift(-(int(skip_bars) + int(horizon_bars)))
+    fwd = fwd_wide
     ics = _ic_series(F_wide, fwd, method="spearman")
     ret_arr = np.asarray(ls_returns, dtype=float)
 
@@ -839,7 +1256,7 @@ def factor_gate_report(
                         roll_pos_frac=stability_roll_frac,
                         use_year_sign=stability_use_year)
     dsr = deflated_sharpe(ret_arr, n_trials=n_trials, sr_var_trials=sr_var_trials)
-    ac = rank_autocorr(F_wide)
+    ac = rank_autocorr(F_wide, prev=prev_wide)
 
     # П-6: допуск по модулю t. Знак кандидата записывается отдельным полем и уходит в
     # таблицу метрик: книга и комбайнер разворачивают отрицательный фактор, поэтому
@@ -908,45 +1325,31 @@ def factor_gate_report(
     return report
 
 
-def gate_regime_admit(rep: dict, *, gates: str) -> bool:
+def gate_regime_admit(rep: dict, *, gates: str, cutout: bool = False) -> bool:
     """Final admission bool for one candidate under a stage-2 gate regime.
 
-    Combines factor_gate_report's preset-independent base battery (t-stat and
-    within-V1 IC stability -- already folded into rep["admissible"]) with the
-    unconditional hard gates:
+    С 10.09.2026 конъюнкция не поддерживается здесь вручную: множество полей берётся из
+    factor_research.gate_registry.candidate_gate_fields(preset, cutout), того же реестра,
+    из которого отчёт печатает роли и пороги. Поэтому отчёт не может назвать отбирающий
+    гейт диагностикой: у него нет второго списка. Состав тот же, что и раньше:
 
-      * leak_ok: unconditional across every regime.
-      * stability_full_pass (cross_span_ic_stability, "stab9y" -- deviation
-        #10 level 2): HARD под любым набором порогов с 2026-07-28. Правка П-6
-        (допуск по модулю t) обязана идти в паре с этой: сам по себе модуль
-        пропускает кандидатов, которые меняют знак между окнами, а привязывает
-        требуемый знак к направлению на окне допуска именно
-        cross_span_ic_stability.
+      * всегда: leak_ok, ic_tstat_pass (двусторонний |t_NW|, П-6), stability_full_pass
+        (cross_span_ic_stability, "stab9y" — HARD под любым набором порогов с
+        2026-07-28: допуск по модулю t обязан идти в паре с привязкой знака к
+        направлению на окне допуска);
+      * без выреза: stability_pass (скользящее 63 внутри окна допуска, П-11а);
+      * с вырезом (cutout=True): вместо него hole_sign_pass из apply_cutout_battery —
+        на дырах по ~48 баров окно 63 ложится через швы; если батарея выреза не
+        применялась, поля нет — закрываемся, а не судим по окну 63;
+      * strong (2026-08-13): плюс hlz_pass (|t_NW| >= 3.0), autocorr_pass и
+        sign_agreement_pass (П-20) — в остальных пресетах они диагностика.
 
-    Гейты по блочной устойчивости (block_consistency), Calmar окна обучения
-    (fit_consistency) и ICIR-растяжке удалены из кода совсем (2026-08-13)
-    вместе с пресетом wf_relaxed и ключом --block-consistency.
+    Гейты по блочной устойчивости, Calmar окна обучения и ICIR-растяжке удалены из
+    кода совсем (2026-08-13). FDR (пул, BH) и PBO пула (paper_strict) применяются
+    вызывающей стороной после этой функции; их роли объявлены в том же реестре.
 
-    Пресет strong (2026-08-13) добавляет к конъюнкции три условия, которые в
-    остальных пресетах остаются диагностикой:
-      * hlz_pass — |t_NW| >= 3.0 (планка Харви-Лю-Чжу);
-      * autocorr_pass — ранговая автокорреляция лаг-1 не ниже порога пресета;
-      * sign_agreement_pass — знак полного IC совпадает со знаком торгуемых
-        хвостов (П-20): книга держит именно хвост распределения.
-
-    `rep` is the dict factor_gate_report returns, updated in place by the
-    caller with cross_span_ic_stability's output exactly as run_stage2.py's
-    per-candidate loop already does. This function performs only the final
-    AND, so run_stage2.py and any test share one admission decision instead of
-    two independently maintained copies of the conjunction. Missing fields
-    fail closed (default False), same discipline as the individual gates.
+    `rep` is the dict factor_gate_report returns, updated in place by the caller with
+    cross_span_ic_stability's output exactly as run_stage2.py's per-candidate loop does.
+    Missing fields fail closed (default False), same discipline as the individual gates.
     """
-    admissible = (bool(rep.get("admissible", False))
-                  and bool(rep.get("leak_ok", False))
-                  and bool(rep.get("stability_full_pass", False)))  # П-6, безусловно
-    if gates == "strong":
-        admissible = (admissible
-                      and bool(rep.get("hlz_pass", False))
-                      and bool(rep.get("autocorr_pass", False))
-                      and bool(rep.get("sign_agreement_pass", False)))
-    return admissible
+    return all(bool(rep.get(f, False)) for f in candidate_gate_fields(gates, cutout))

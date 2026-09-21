@@ -33,6 +33,14 @@ class TestP7Windows:
         # гонка комбайнера убрана, значит делить окно допуска не на что (П-21)
         assert S.GATE_START == S.VAL_START and S.GATE_END == S.VAL_END
 
+    def test_cancelled_v1_v2_aliases_stay_deleted(self):
+        # П-21/R-2: псевдонимы V1_END/V2_START удалены вместе с последним потребителем.
+        # Возвращать их нельзя: имена читаются как границы половин окна допуска, а
+        # значили границы окна целиком, поэтому `from foundation.splits import V1_END`
+        # молча давал бы не тот срез. Пусть падает на ImportError, а не на числах.
+        assert not hasattr(S, "V1_END")
+        assert not hasattr(S, "V2_START")
+
 
 class TestBoundarySkip:
     def test_skip_is_two_bars(self):
@@ -332,8 +340,7 @@ class TestP6TwoSidedAdmission:
         # доходность следующего бара противоположна фактору: сильная отрицательная связь
         # (с шумом, иначе ряд IC вырождается в константу и его дисперсия равна нулю)
         fwd = -F * 0.01 + rng.normal(0, 0.01, F.shape)
-        skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
-        rep = factor_gate_report(F, fwd.shift(skip),
+        rep = factor_gate_report(F, fwd,
             ls_returns=rng.normal(0, 0.01, len(dates)), n_trials=10, tstat_gate=2.0)
         assert rep["ic_tstat_nw"] < -2.0
         assert rep["ic_sign"] == -1.0
@@ -430,7 +437,11 @@ class TestP12PboOnTheSelectionQuantity:
     def test_stage2_feeds_the_ic_matrix(self):
         from pathlib import Path
         src = (Path(__file__).resolve().parents[1] / "scripts" / "run_stage2.py").read_text()
-        assert 'pool.pbo_cscv(ic_mat.values, n_blocks=16, metric="mean")' in src
+        # П-12: в CSCV подаётся матрица рядов IC со средним по блоку. С 09.09.2026 вызов
+        # несёт ещё blocks=… (на вырезе блоки = дыры, exp907_cv_cutout_evolution.md §4.2),
+        # поэтому проверяется префикс вызова, а не вся строка.
+        assert 'pool.pbo_cscv(ic_mat.values, n_blocks=16, metric="mean",' in src
+        assert "blocks=pbo_blocks" in src
         assert '"pool_pbo_returns": pool_pbo_returns' in src
 
 
@@ -461,8 +472,7 @@ class TestP20TradedTail:
         # книга и торгует: полный RankIC этого не видит
         ranks = F.rank(axis=1)
         fwd = (F * 0.01).where(ranks <= n_names - 10, F * -0.005)
-        skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
-        rep = factor_gate_report(F, fwd.shift(skip), ls_returns=rng.normal(0, 0.01, n_bars),
+        rep = factor_gate_report(F, fwd, ls_returns=rng.normal(0, 0.01, n_bars),
                                  n_trials=5, tstat_gate=0.0)
         assert rep["ic_tstat_nw"] > 2.0 and rep["ic_sign"] == 1.0
         assert rep["top_minus_universe"] < 0        # книга на этом факторе теряет
