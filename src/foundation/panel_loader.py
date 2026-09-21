@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from foundation.splits import Partition
+from foundation.splits import CAMPAIGN_TEST_ENV, Partition, campaign_test_from_env
 
 _PANEL_DIR = Path(os.environ.get("ALPHA_PANEL_DIR", "data/panel"))
 
@@ -35,6 +35,9 @@ _EXPOSED_COLUMNS: tuple[str, ...] = (
 )
 _REALIZED_COLUMNS: tuple[str, ...] = ("fwd_ret", "fwd_resid", "target", "future_ret")
 
+# Уведомление о вырезанном тестовом окне кампании печатается один раз на процесс.
+_CAMPAIGN_NOTICE_SHOWN = False
+
 
 def _resolve_partition(requested: Partition) -> Partition:
     """Allow test only when ALPHA_PARTITION=test (champion eval). Mirrors data_loader."""
@@ -45,6 +48,43 @@ def _resolve_partition(requested: Partition) -> Partition:
             f"(ALPHA_PARTITION={allowed!r}); evaluate the champion in a separate run."
         )
     return requested
+
+
+def _apply_campaign_lock(df: pd.DataFrame, partition: str, *,
+                         campaign_test: bool) -> pd.DataFrame:
+    """Замок на тестовое окно кампании (ALPHA_CAMPAIGN_TEST, foundation.splits).
+
+    Окно 2023-2024 в кампании розыгрышей — тест, а не окно допуска; ALPHA_PARTITION при
+    этом закрывает только 2025+. Здесь: без campaign_test бары окна физически вырезаются
+    из любого возвращаемого среза (случайно прочитать нельзя: в памяти их нет), а
+    партиция, целиком лежащая в окне, не отдаётся вовсе; campaign_test=True требует
+    ALPHA_CAMPAIGN_TEST_OK (holdout_lock.sanction_campaign_test_open) и отдаёт всё —
+    разовое чтение теста кампании (exp907_cv_cutout_evolution.md §4.3, п.12).
+    Без объявленного окна — тождественное преобразование.
+    """
+    global _CAMPAIGN_NOTICE_SHOWN
+    window = campaign_test_from_env()
+    if window is None:
+        return df
+    lo, hi = window
+    if campaign_test:
+        from foundation.holdout_lock import sanction_campaign_test_open
+        sanction_campaign_test_open(f"load_panel({partition!r})")
+        return df
+    begins = df.index.get_level_values("begin")
+    inside = (begins >= lo) & (begins <= hi)
+    if len(df) and bool(inside.all()):
+        raise PermissionError(
+            f"partition {partition!r} lies entirely inside the campaign test window "
+            f"{lo.date()}..{hi.date()} ({CAMPAIGN_TEST_ENV}); pass campaign_test=True "
+            f"with ALPHA_CAMPAIGN_TEST_OK=1 for the sanctioned one-time read.")
+    if inside.any():
+        if not _CAMPAIGN_NOTICE_SHOWN:
+            print(f"[campaign_test] тестовое окно кампании {lo.date()}..{hi.date()} "
+                  f"вырезано из партиции {partition!r}: {int(inside.sum())} строк не отдано")
+            _CAMPAIGN_NOTICE_SHOWN = True
+        df = df[~inside]
+    return df
 
 
 def _read_clean(path: Path, *, columns: tuple[str, ...] = _EXPOSED_COLUMNS) -> pd.DataFrame:
@@ -66,12 +106,22 @@ def resample_daily(panel: pd.DataFrame) -> pd.DataFrame:
     return panel.sort_index()
 
 
-def load_panel(partition: Partition = "train_val", *, include_warmup: bool = False) -> pd.DataFrame:
+def load_panel(partition: Partition = "train_val", *, include_warmup: bool = False,
+               campaign_test: bool = False) -> pd.DataFrame:
     """Return the universe panel for *partition* as a (begin, secid) frame.
 
     Warmup prepends the last _WARMUP_DATES trading days of the prior partition (all names on
     those days) so rolling operators start hot, without ever exposing future bars.
+
+    campaign_test=True is the sanctioned one-time read of the declared campaign test
+    window (ALPHA_CAMPAIGN_TEST); see _apply_campaign_lock. Without a declared window
+    the flag changes nothing.
     """
+    return _apply_campaign_lock(_load_panel_raw(partition, include_warmup=include_warmup),
+                                partition, campaign_test=campaign_test)
+
+
+def _load_panel_raw(partition: Partition, *, include_warmup: bool) -> pd.DataFrame:
     partition = _resolve_partition(partition)
 
     if partition == "train_val":
@@ -103,4 +153,10 @@ def load_benchmark(partition: Partition = "train_val") -> pd.Series:
         partition, (partition,))
     frames = [_read_clean(_PANEL_DIR / f"{p}.parquet", columns=("mcftrr",)) for p in parts]
     mcftrr = pd.concat(frames)["mcftrr"]
-    return mcftrr.groupby(level="begin").first().sort_index()
+    out = mcftrr.groupby(level="begin").first().sort_index()
+    window = campaign_test_from_env()
+    if window is not None:
+        # тот же замок, что у load_panel: тест кампании не отдаётся и бенчмарком
+        lo, hi = window
+        out = out[(out.index < lo) | (out.index > hi)]
+    return out

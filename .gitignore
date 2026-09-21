@@ -196,3 +196,59 @@ data/**/.DS_Store
 experiments/exp33_feature_pruning/wides/
 experiments/exp33_feature_pruning/*/scores/
 experiments/exp33_feature_pruning/*/models/
+
+# 2026-08-31: research/* — тяжёлые выгрузки прогонов вне git, лёгкие записи внутри.
+# В git идут отчёты, планы, предрегистрации, конфиги и манифесты с sha256 —
+# именно они делают числа проверяемыми. Сами parquet/npy/csv-выгрузки (2.5 ГБ на
+# три контура) пересобираются раннером и в истории не нужны.
+research/**/artifacts/
+research/**/exports/
+research/**/vendor/
+research/**/wides/
+research/**/__pycache__/
+research/**/.DS_Store
+# RESULTS: сама папка не исключается целиком, иначе git не увидит отчёты внутри —
+# отсекаются форматы выгрузок, .md и .json-манифесты остаются.
+research/**/RESULTS/**/*.parquet
+research/**/RESULTS/**/*.npy
+research/**/RESULTS/**/*.csv
+research/**/RESULTS/**/*.log
+research/**/RESULTS/**/*.ipynb
+research/**/*.parquet
+research/**/*.npy
+research/**/*.tar.gz
+
+# кэш вайдов exp33 (709 МБ) пересобирается из библиотеки и панели
+experiments/exp33_feature_pruning/wides/
+site/index.html
+
+# --- 2026-09-21: артефакты и рабочие каталоги, в git не идут ---
+research/
+work/
+work_sel/
+tmp/
+graphify-out/
+experiments_recovered/
+deliverables/
+plots_GPT/
+report_pv_src/
+site/site.zip
+site/curves.html
+site/index.html
+past_week_changes.md
+*.m4a
+experiments/exp_*/
+experiments/pool_448/
+experiments/cutout/
+experiments/fullfit_compare/
+experiments/cvfit_compare/
+experiments/contourB_exp_*/
+experiments/exp34_diversity_selection/
+experiments/exp35_holdout_k/
+experiments/stage2_thresholds/
+experiments/setup_figs/
+experiments/slides/
+clasters_research/artifacts/
+clasters_research/independent_stage2_audit/
+experiments/exp909_910_repro_kul/
+site/factor_cards.json

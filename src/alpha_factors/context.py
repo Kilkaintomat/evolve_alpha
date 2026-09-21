@@ -23,6 +23,14 @@ FITNESS_PARTITION = os.environ.get("ALPHA_FITNESS_PARTITION", "train_val")
 FITNESS_END = os.environ.get("ALPHA_FITNESS_END", "2022-12-31").strip()
 
 
+# Окна, вырезаемые из окна обучения (В-1): "2014-04:2014-06,2015-07:2015-09", границы
+# включительно, пустая строка = ничего не вырезать (прежнее поведение).
+def exclude_windows() -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    """Разобрать ALPHA_FIT_EXCLUDE. Читается при каждом вызове, не на импорте."""
+    from foundation.splits import exclude_windows_from_env
+    return exclude_windows_from_env()
+
+
 def build_context() -> pd.DataFrame:
     """Return the fitness-partition (begin, secid) panel for the candidate and validator."""
     from foundation.panel_loader import load_panel
@@ -39,6 +47,25 @@ def build_context() -> pd.DataFrame:
         if pd.notna(max_begin) and max_begin > cut:
             raise AssertionError(
                 f"fit panel leaks past the fit window: max begin {max_begin} > {cut}")
+
+    # Вырез окон из окна обучения (В-1). Окна, перечисленные в ALPHA_FIT_EXCLUDE,
+    # физически удаляются из панели ДО того, как она уйдёт в entrypoint и validate,
+    # поэтому эволюция их не видит ни на одном шаге. Из этих же окон затем собирается
+    # новое окно допуска (foundation.splits.keep_exclude_windows). Переменная читается на
+    # каждом вызове, а не на импорте: FITNESS_END выше читается на импорте и потому не
+    # реагирует на env, выставленный после старта процесса.
+    windows = exclude_windows()
+    if windows:
+        from foundation.splits import (drop_exclude_windows, exclude_embargo_from_env,
+                                       in_windows)
+        panel = drop_exclude_windows(panel, windows,
+                                     embargo_bars=exclude_embargo_from_env())
+        # Та же логика, что и с границей окна обучения: не доверять, а падать громко.
+        begins = pd.DatetimeIndex(panel.index.get_level_values("begin"))
+        if len(begins) and in_windows(begins, windows).any():
+            leaked = begins[in_windows(begins, windows)].min()
+            raise AssertionError(
+                f"fit panel still contains an excluded bar: {leaked}")
     return panel
 
 

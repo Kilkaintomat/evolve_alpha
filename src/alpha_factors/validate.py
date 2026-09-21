@@ -371,6 +371,12 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             if fitness_end:  # keep the manual-harness path on the fitness span too
                 context = context[context.index.get_level_values("begin")
                                   <= pd.Timestamp(fitness_end)]
+            # тот же вырез, что и в build_context: ручной прогон обязан видеть ровно
+            # то же окно обучения, иначе числа с эволюционными несопоставимы
+            from foundation.splits import (drop_exclude_windows, exclude_embargo_from_env,
+                                           exclude_windows_from_env)
+            context = drop_exclude_windows(context, exclude_windows_from_env(),
+                                           embargo_bars=exclude_embargo_from_env())
 
         panel = context
         ret_wide = panel["ret"].unstack("secid")
