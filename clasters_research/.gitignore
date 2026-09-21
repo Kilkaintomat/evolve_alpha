@@ -1,0 +1,7 @@
+# Служебное и вычисляемое внутри clasters_research/ в git не публикуется (§2.4, §8).
+.runtime/
+artifacts/
+figures/
+__pycache__/
+*.pyc
+.pytest_cache/

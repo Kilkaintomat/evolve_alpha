@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "clasters_research/schemas/ari_data_manifest.schema.json",
+  "title": "S6 ARI-data geometry manifest",
+  "type": "object",
+  "$defs": {
+    "check": {
+      "type": "object", "required": ["name", "status", "observed", "expected"],
+      "properties": {"status": {"enum": ["PASS", "BLOCKED"]}}
+    }
+  },
+  "required": ["schema_version", "research_id", "stage", "produced_by", "created_utc",
+               "config", "cache_key", "geometry_cache", "inputs", "bootstrap", "arrays",
+               "checks", "status", "cache_reused", "environment"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "research_id": {"type": "string", "minLength": 1},
+    "stage": {"const": "complete"},
+    "produced_by": {"const": "clasters_research/run.py prepare-ari-data"},
+    "created_utc": {"type": "string", "format": "date-time"},
+    "cache_key": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+    "status": {"enum": ["PASS", "BLOCKED"]},
+    "cache_reused": {"type": "boolean"},
+    "config": {
+      "type": "object", "required": ["path", "sha256"],
+      "properties": {
+        "path": {"const": "clasters_research/config.json"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "geometry_cache": {
+      "type": "object", "required": ["key", "path", "sha256"],
+      "properties": {
+        "key": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+        "path": {"type": "string", "pattern": "^clasters_research/artifacts/cache/geometry__"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "required": ["n_factors", "strong_fids_sha256", "fit_dates_sha256", "n_dates", "n_secids"],
+      "properties": {
+        "n_factors": {"const": 263},
+        "strong_fids_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "fit_dates_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "n_dates": {"const": 2247},
+        "n_secids": {"type": "integer", "minimum": 1}
+      }
+    },
+    "bootstrap": {
+      "type": "object", "required": ["block_bars", "n_repeat", "seed", "implementation"],
+      "properties": {
+        "block_bars": {"const": 20},
+        "n_repeat": {"const": 20},
+        "seed": {"const": 34000},
+        "implementation": {"const": "src/factor_research/exp_stats.py::block_index_matrix"}
+      }
+    },
+    "arrays": {
+      "type": "object",
+      "required": ["path", "sha256", "corr_boot_shape", "date_index_shape",
+                   "corr_boot_dtype", "date_index_dtype"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^clasters_research/artifacts/cache/ari_data_geometry__"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "corr_boot_shape": {"const": [20, 263, 263]},
+        "date_index_shape": {"const": [20, 2247]},
+        "corr_boot_dtype": {"const": "float64"},
+        "date_index_dtype": {"const": "int64"}
+      }
+    },
+    "checks": {
+      "type": "array", "minItems": 5, "maxItems": 5,
+      "prefixItems": [
+        {"allOf": [{"$ref": "#/$defs/check"},
+                   {"properties": {"name": {"const": "ari_data_cache_shape"}}}]},
+        {"allOf": [{"$ref": "#/$defs/check"},
+                   {"properties": {"name": {"const": "ari_data_cache_finite"}}}]},
+        {"allOf": [{"$ref": "#/$defs/check"},
+                   {"properties": {"name": {"const": "ari_data_cache_symmetry"}}}]},
+        {"allOf": [{"$ref": "#/$defs/check"},
+                   {"properties": {"name": {"const": "ari_data_cache_diag"}}}]},
+        {"allOf": [{"$ref": "#/$defs/check"},
+                   {"properties": {"name": {"const": "ari_data_cache_date_index"}}}]}
+      ],
+      "items": false
+    },
+    "environment": {"type": "object", "minProperties": 1}
+  }
+}

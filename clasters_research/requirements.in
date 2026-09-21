@@ -1,0 +1,48 @@
+# Прямые зависимости исследования кластеризации факторов.
+#
+# Назначение: перечислить пакеты, которые код действительно импортирует, и объяснить
+#             зачем каждый нужен. Транзитивные пакеты и точные версии — в
+#             clasters_research/requirements.lock.txt.
+# Входы:      импорты clasters_research/src/clasters/**, clasters_research/run.py,
+#             clasters_research/tests/**, а также читаемых модулей репозитория
+#             (foundation.*, factor_portfolio.*, factor_research.ic_metrics).
+# Выходы:     ничего не устанавливает; ставит только пользователь (AGENT_PLAN §2.11-2.12).
+# План:       clasters_research/AGENT_PLAN.md, §2 (ограничения), §6 (команды).
+#
+# Ставить в изолированный venv clasters_research/.runtime/venv, а не в корневой .venv.
+# Команды: clasters_research/SETUP_ENV.md.
+
+# --- численное ядро -----------------------------------------------------------------
+# numpy: corr 347x347, eigh для E, все метрики; float64 обязателен (§2 «Ограничение потоков»).
+numpy
+# pandas: вайды факторов, ряды RankIC, книга B2; foundation.* и factor_portfolio.* без неё не импортируются.
+pandas
+# scipy: иерархическая агломерация (average), расстояния, Spearman.
+scipy
+# scikit-learn: kmeans, spectral, gmm, silhouette/CH/DB, ARI, HDBSCAN (§3.4, §3.5).
+scikit-learn
+# threadpoolctl: чтение фактических threadpool-настроек в manifest (§2.6, §5.9).
+threadpoolctl
+
+# --- ввод-вывод ---------------------------------------------------------------------
+# pyarrow: чтение parquet-вайдов exp33 и запись скоров (§2.8).
+pyarrow
+
+# --- графики ------------------------------------------------------------------------
+# matplotlib: шесть графиков §8.4; служебный каталог уведён в .runtime/mpl.
+matplotlib
+
+# --- контракт и тесты ---------------------------------------------------------------
+# jsonschema: проверка config.json и run_manifest.json по схемам в clasters_research/schemas.
+jsonschema
+# pytest: тесты контракта clasters_research/tests.
+pytest
+
+# --- чего здесь намеренно нет -------------------------------------------------------
+# scikit-learn-extra, hdbscan: открытые вопросы Q2 и Q3, см. requirements-optional.txt.
+# loguru, redis, hydra, lightgbm, optuna, statsmodels: в цепочке импортов этого
+#   исследования не встречаются. foundation.panel_loader / splits / eval_protocol /
+#   universe / market_series / annualization, factor_portfolio.beta_neutral /
+#   combiner / ls_frictions и factor_research.ic_metrics тянут только numpy и pandas.
+#   Если импорт неожиданно потребует пакет — это факт для протокола, а не повод
+#   доставить его молча.

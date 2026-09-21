@@ -1,0 +1,875 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "clasters_research/schemas/config.schema.json",
+  "title": "config.json исследования кластеризации факторов",
+  "description": "Схема замороженного дизайна (AGENT_PLAN.md §3-§6). Проверяет структуру и типы; смысловые инварианты (90 клеток, локальность путей, наличие provenance) проверяет clasters.config.semantic_errors.",
+  "type": "object",
+  "required": ["cpcv", "schema_version", "research_id", "plan", "axes", "windows", "similarity", "embedding",
+               "methods", "discovery", "representatives", "composite", "metrics", "book", "bootstrap",
+               "tolerances", "checks", "reference_controls", "inputs", "outputs", "environment",
+               "tables", "formats", "cli", "execution_scope", "provenance", "open_questions"],
+  "properties": {
+    "cpcv": {
+      "type": "object",
+      "required": [
+        "version",
+        "combiner",
+        "n_groups",
+        "n_test_groups",
+        "grouping",
+        "start",
+        "end",
+        "label_horizon_bars",
+        "embargo_bars",
+        "seed",
+        "target_mode",
+        "scope_required",
+        "full_requires_confirmation",
+        "calendar_note",
+        "stateless_transforms",
+        "fit_policy",
+        "library_selection_warning",
+        "execution_authorization"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "combiner": {
+          "const": [
+            "equal_rank",
+            "ic_blend"
+          ]
+        },
+        "grouping": {
+          "const": "equal_dates_book_floor_last_remainder"
+        },
+        "start": {
+          "const": "2014-01-01"
+        },
+        "end": {
+          "const": "2024-12-31"
+        },
+        "label_horizon_bars": {
+          "const": 2
+        },
+        "target_mode": {
+          "const": "market"
+        },
+        "scope_required": {
+          "const": true
+        },
+        "full_requires_confirmation": {
+          "const": true
+        },
+        "stateless_transforms": {
+          "const": [
+            "per-date percentile ranks",
+            "per-date median-MAD zscore"
+          ]
+        },
+        "fit_policy": {
+          "const": "all signs, ICIR, geometry, canonical partitions and representatives are train-only per split"
+        },
+        "library_selection_warning": {
+          "const": "strong 263 preselected using 2023-2024; conditional library assessment"
+        },
+        "execution_authorization": {
+          "const": "user CPCV request 2026-09-06 overrides §2.11 for tests and CPCV equal_rank/ic_blend only"
+        },
+        "n_groups": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "n_test_groups": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "embargo_bars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "calendar_note": {
+          "type": "string"
+        }
+      }
+    },
+    "schema_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "research_id": {"type": "string", "minLength": 1},
+    "title": {"type": "string"},
+    "frozen_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "frozen_by_session": {"type": "string"},
+    "plan": {"const": "clasters_research/AGENT_PLAN.md"},
+    "note": {"type": "string"},
+
+    "axes": {
+      "type": "object",
+      "required": ["algorithm", "representative", "k", "expected_main_cells", "expected_partitions",
+                   "exact_k_required", "clustering_universe", "k_identity", "k_base"],
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {"type": "array", "minItems": 1, "uniqueItems": true,
+                      "items": {"enum": ["average", "kmeans", "kmedoids", "spectral", "gmm"]}},
+        "representative": {"type": "array", "minItems": 1, "uniqueItems": true,
+                           "items": {"enum": ["medoid", "best_fit", "cluster_mean"]}},
+        "k": {"type": "array", "minItems": 1, "uniqueItems": true,
+              "items": {"type": "integer", "minimum": 2, "maximum": 262}},
+        "expected_main_cells": {"type": "integer", "minimum": 1},
+        "expected_partitions": {"type": "integer", "minimum": 1},
+        "exact_k_required": {"const": true},
+        "clustering_universe": {"const": "strong"},
+        "k_identity": {"const": 263},
+        "k_base": {"const": 347}
+      }
+    },
+
+    "execution_scope": {
+      "type": "object",
+      "required": ["kind", "mode", "cell_states", "rankic_complete_semantics",
+                   "enabled_main_algorithms", "deferred_main_algorithms",
+                   "discovery_enabled", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "time_limited_main_track"},
+        "mode": {"const": "rankic_first"},
+        "cell_states": {"type": "array", "contains": {"const": "rankic_complete"}},
+        "rankic_complete_semantics": {"type": "string", "minLength": 1},
+        "enabled_main_algorithms": {"const": ["average", "spectral", "kmeans", "gmm"]},
+        "deferred_main_algorithms": {"const": ["kmedoids"]},
+        "discovery_enabled": {"const": false},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+
+    "controls": {"type": "object"},
+
+    "windows": {
+      "type": "object",
+      "required": ["fit", "val", "forbidden", "no_overlap_rule"],
+      "properties": {
+        "fit": {
+          "type": "object",
+          "required": ["start", "end", "expected_bars", "tail_trim_bars", "dates_sha256"],
+          "properties": {
+            "start": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+            "end": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+            "expected_bars": {"type": "integer", "minimum": 1},
+            "tail_trim_bars": {"type": "integer", "minimum": 0},
+            "dates_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        "val": {
+          "type": "object",
+          "required": ["start", "end", "expected_book_bars", "expected_rankic_bars"],
+          "properties": {
+            "start": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+            "end": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+            "expected_book_bars": {"type": "integer", "minimum": 1},
+            "expected_rankic_bars": {"type": "integer", "minimum": 1}
+          }
+        },
+        "forbidden": {
+          "type": "object",
+          "required": ["test_holdout_from", "enforced_by"],
+          "properties": {
+            "test_holdout_from": {"const": "2025-01-01"},
+            "enforced_by": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+          }
+        }
+      }
+    },
+
+    "similarity": {
+      "type": "object",
+      "required": ["space", "preprocess", "flatten", "corr", "distance", "kernel"],
+      "properties": {
+        "space": {"const": "factor_values_fit"},
+        "preprocess": {
+          "type": "object",
+          "required": ["winsorize", "normalize", "reference_impl"],
+          "properties": {
+            "winsorize": {"type": "object", "required": ["kind", "n_mad"],
+                          "properties": {"kind": {"type": "string"},
+                                         "n_mad": {"type": "number", "exclusiveMinimum": 0}}},
+            "normalize": {"type": "object", "required": ["kind"]}
+          }
+        },
+        "flatten": {"type": "object", "required": ["order", "axes"],
+                    "properties": {"order": {"const": "C"},
+                                   "axes": {"const": ["begin", "secid"]}}},
+        "corr": {"type": "object", "required": ["estimator", "dtype"],
+                 "properties": {"dtype": {"const": "float64"}}},
+        "distance": {"type": "object", "required": ["name", "formula"],
+                     "properties": {"name": {"const": "d_abs"},
+                                    "formula": {"const": "1 - abs(corr)"}}},
+        "kernel": {"type": "object", "required": ["name", "formula"],
+                   "properties": {"name": {"const": "k_abs"},
+                                  "formula": {"const": "corr ** 2"}}}
+      }
+    },
+
+    "embedding": {
+      "type": "object",
+      "required": ["name", "from", "method", "impl", "keep_rule", "eps_float64",
+                   "eigen_rel_tol_rule", "eigen_rel_tol_at_frozen_n",
+                   "row_norm_expected", "negative_mass_bound_rule",
+                   "negative_mass_bound_at_frozen_n", "record_in_manifest"],
+      "properties": {
+        "name": {"const": "E"},
+        "from": {"const": "k_abs"},
+        "eps_float64": {"const": 2.220446049250313e-16},
+        "eigen_rel_tol_rule": {"const": "n_points * eps_float64"},
+        "eigen_rel_tol_at_frozen_n": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e-10},
+        "negative_mass_bound_rule": {"const": "n_points**2 * eps_float64"},
+        "negative_mass_bound_at_frozen_n": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e-08},
+        "row_norm_expected": {"type": "number"},
+        "record_in_manifest": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+      }
+    },
+
+    "methods": {
+      "type": "object",
+      "required": ["average", "kmeans", "kmedoids", "spectral", "gmm", "shared"],
+      "properties": {
+        "shared": {
+          "type": "object",
+          "required": ["dtype", "label_canonicalization", "tie_break_global", "exact_k_violation_policy",
+                       "exact_k_by_construction", "exact_k_runtime_gate", "canonical_selection",
+                       "canonical_selection_none", "input_contracts", "partition_interface"],
+          "properties": {
+            "dtype": {"const": "float64"},
+            "exact_k_violation_policy": {"const": "stop_blocked"},
+            "exact_k_by_construction": {"type": "array", "uniqueItems": true,
+                                        "items": {"enum": ["average", "kmedoids", "kmeans", "spectral", "gmm"]}},
+            "exact_k_runtime_gate": {"type": "array", "uniqueItems": true,
+                                     "items": {"enum": ["average", "kmedoids", "kmeans", "spectral", "gmm"]}},
+            "canonical_selection": {"type": "string", "minLength": 1},
+            "canonical_selection_none": {
+              "type": "object",
+              "required": ["applies_to", "rule", "objective_is_not_read", "violation", "why"],
+              "properties": {
+                "applies_to": {"type": "array", "minItems": 1, "uniqueItems": true,
+                               "items": {"enum": ["average", "spectral"]}},
+                "rule": {"type": "string", "minLength": 1},
+                "violation": {"type": "string", "minLength": 1}
+              }
+            },
+            "input_contracts": {
+              "type": "object",
+              "required": ["d_abs", "E", "k_abs"],
+              "properties": {
+                "E": {
+                  "type": "object",
+                  "required": ["applies_to", "dtype", "shape", "finite", "sorting", "allowed", "why"],
+                  "properties": {
+                    "applies_to": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                   "items": {"enum": ["kmeans", "gmm"]}},
+                    "dtype": {"const": "float64"}
+                  }
+                },
+                "k_abs": {
+                  "type": "object",
+                  "required": ["applies_to", "dtype", "shape", "finite", "min", "max", "max_atol",
+                               "symmetry_atol", "diagonal", "diagonal_atol", "sorting", "repair",
+                               "psd", "implemented_in", "why"],
+                  "properties": {
+                    "applies_to": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                   "items": {"enum": ["spectral", "affinity_propagation"]}},
+                    "dtype": {"const": "float64"},
+                    "min": {"const": 0.0},
+                    "max": {"const": 1.0},
+                    "max_atol": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e-10},
+                    "symmetry_atol": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e-10},
+                    "diagonal": {"const": 1.0},
+                    "diagonal_atol": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e-10},
+                    "repair": {"type": "string", "minLength": 1},
+                    "psd": {"type": "string", "minLength": 1}
+                  }
+                }
+              }
+            },
+            "partition_interface": {
+              "type": "object",
+              "required": ["fit_once", "fit_partition", "partition_run_fields",
+                           "partition_result_fields", "runs_retention", "artifacts"],
+              "properties": {
+                "partition_run_fields": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                         "items": {"type": "string"}},
+                "partition_result_fields": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                            "items": {"type": "string"}},
+                "artifacts": {"type": "object",
+                              "required": ["partition_runs", "partition_labels", "cluster_membership"]}
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": true,
+      "patternProperties": {
+        "^(average|kmeans|kmedoids|spectral|gmm)$": {
+          "type": "object",
+          "required": ["family", "impl", "params", "deterministic", "seeds", "canonical_rule",
+                       "objective_direction", "native_objective"],
+          "properties": {
+            "family": {"enum": ["hierarchical", "centroid", "prototype", "graph", "probabilistic"]},
+            "impl": {"type": "string", "minLength": 1},
+            "params": {"type": "object"},
+            "deterministic": {"type": "boolean"},
+            "seeds": {"type": "array", "uniqueItems": true,
+                      "items": {"type": "integer", "minimum": 0}},
+            "canonical_rule": {"type": "string", "minLength": 1},
+            "objective_direction": {"enum": ["min", "max", "none"]},
+            "native_objective": {"type": "string", "minLength": 1},
+            "exact_k_guarantee": {"type": "string", "minLength": 1}
+          },
+          "allOf": [
+            {
+              "if": {"properties": {"family": {"const": "prototype"}}, "required": ["family"]},
+              "then": {
+                "properties": {
+                  "params": {
+                    "type": "object",
+                    "required": ["init", "rng", "first_medoid", "next_medoid_weight",
+                                 "zero_weight_fallback", "swap", "improvement_atol", "max_iter"],
+                    "properties": {
+                      "rng": {"type": "string", "minLength": 1},
+                      "swap": {"const": "exhaustive_pam"},
+                      "improvement_atol": {"type": "number", "exclusiveMinimum": 0},
+                      "max_iter": {"type": "integer", "minimum": 1}
+                    }
+                  },
+                  "build_phase": {"const": false}
+                },
+                "required": ["params", "build_phase", "input_order", "assignment_tie_break",
+                             "swap_tie_break", "stop_rule", "max_iter_policy", "canonical_rule_full"]
+              }
+            },
+            {
+              "if": {"properties": {"family": {"const": "probabilistic"}}, "required": ["family"]},
+              "then": {
+                "properties": {
+                  "empty_component_policy": {"const": "stop_blocked"},
+                  "hard_labels": {"const": "argmax_posterior"},
+                  "posterior": {
+                    "type": "object",
+                    "required": ["stored_for", "artifact", "component_ids", "entropy_units",
+                                 "entropy_formula", "membership_prob"],
+                    "properties": {"entropy_units": {"const": "nats"}}
+                  },
+                  "diagnostics": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                  "items": {"type": "string"}}
+                },
+                "required": ["hard_labels", "diagnostics", "posterior",
+                             "empty_component_policy", "empty_component_scope",
+                             "native_objective_definition"]
+              }
+            },
+            {
+              "if": {"properties": {"family": {"const": "graph"}}, "required": ["family"]},
+              "then": {
+                "properties": {
+                  "params": {
+                    "type": "object",
+                    "required": ["affinity", "assign_labels", "eigen_solver", "random_state"],
+                    "properties": {
+                      "affinity": {"const": "precomputed"},
+                      "assign_labels": {"const": "cluster_qr"},
+                      "eigen_solver": {"const": "arpack"},
+                      "random_state": {"const": 0}
+                    }
+                  },
+                  "deterministic": {"const": true},
+                  "objective_direction": {"const": "none"},
+                  "seeds": {"type": "array", "minItems": 1, "maxItems": 1,
+                            "items": {"const": 0}},
+                  "diagnostics": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                  "items": {"type": "string"}}
+                },
+                "required": ["single_run_rule", "convergence", "diagnostics",
+                             "exact_k_guarantee", "limitation"]
+              }
+            },
+            {
+              "if": {"properties": {"family": {"const": "hierarchical"}}, "required": ["family"]},
+              "then": {
+                "properties": {
+                  "params": {
+                    "type": "object",
+                    "required": ["metric", "linkage", "compute_distances", "compute_full_tree"],
+                    "properties": {
+                      "compute_distances": {"const": true},
+                      "compute_full_tree": {"const": true}
+                    }
+                  }
+                },
+                "required": ["native_objective_definition"]
+              }
+            }
+          ]
+        }
+      }
+    },
+
+    "discovery": {
+      "type": "object",
+      "required": ["in_factorial_grid", "output", "representatives", "expected_param_cells",
+                   "expected_metric_rows", "shared", "hdbscan", "affinity_propagation"],
+      "properties": {
+        "in_factorial_grid": {"const": false},
+        "expected_param_cells": {"type": "integer", "minimum": 1},
+        "expected_metric_rows": {"type": "integer", "minimum": 1},
+        "shared": {
+          "type": "object",
+          "required": ["result", "why_not_partition_result", "fields", "arrays",
+                       "label_canonicalization", "k_found", "n_clustered", "coverage",
+                       "noise_mask", "exact_k_applies", "status_values", "status_rules",
+                       "na_reason_priority", "result_not_hidden"],
+          "properties": {
+            "result": {"const": "clasters.discovery.DiscoveryResult"},
+            "fields": {"type": "array", "minItems": 1, "uniqueItems": true,
+                       "items": {"type": "string", "pattern": "^[a-z0-9_]+$"}},
+            "exact_k_applies": {"const": false},
+            "status_values": {"const": ["PASS", "WARN"]},
+            "status_rules": {"type": "object",
+                             "required": ["not_converged", "n_clustered_lt_2", "single_cluster"]},
+            "na_reason_priority": {"const": ["not_converged", "n_clustered_lt_2", "single_cluster"]}
+          }
+        },
+        "hdbscan": {
+          "type": "object",
+          "required": ["impl", "input", "params", "grid", "expected_param_cells", "noise_policy",
+                       "noise_label", "probabilities", "convergence_kind", "persistence_na_reason",
+                       "persistence_forbidden"],
+          "properties": {
+            "impl": {"const": "sklearn.cluster.HDBSCAN"},
+            "input": {"const": "d_abs"},
+            "params": {"type": "object",
+                       "required": ["metric", "cluster_selection_method", "allow_single_cluster", "copy"],
+                       "properties": {
+                         "metric": {"const": "precomputed"},
+                         "cluster_selection_method": {"const": "eom"},
+                         "allow_single_cluster": {"const": false},
+                         "copy": {"const": true}}},
+            "noise_label": {"const": -1},
+            "convergence_kind": {"const": "not_applicable"},
+            "persistence_na_reason": {"const": "dependency_missing"},
+            "grid": {"type": "object", "required": ["min_cluster_size", "min_samples"],
+                     "properties": {
+                       "min_cluster_size": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                            "items": {"type": "integer", "minimum": 2}},
+                       "min_samples": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                       "items": {"type": "integer", "minimum": 1}}}}
+          }
+        },
+        "affinity_propagation": {
+          "type": "object",
+          "required": ["impl", "input", "params", "grid", "expected_param_cells", "preference_rule",
+                       "preference_formula", "preference_sample", "convergence_rule",
+                       "not_converged_policy", "no_exemplars", "valid_result", "exemplars_rule",
+                       "membership_probabilities", "membership_probabilities_why", "warnings"],
+          "properties": {
+            "impl": {"const": "sklearn.cluster.AffinityPropagation"},
+            "input": {"const": "k_abs"},
+            "params": {"type": "object",
+                       "required": ["affinity", "max_iter", "convergence_iter", "random_state", "copy"],
+                       "properties": {
+                         "affinity": {"const": "precomputed"},
+                         "max_iter": {"type": "integer", "minimum": 1},
+                         "convergence_iter": {"type": "integer", "minimum": 1},
+                         "random_state": {"const": 0},
+                         "copy": {"const": true}}},
+            "preference_formula": {"const": "np.quantile(k_abs[~np.eye(n, dtype=bool)], q, method='linear')"},
+            "convergence_rule": {"const": "converged = (n_iter_ < max_iter and len(cluster_centers_indices_) > 0)"},
+            "membership_probabilities": {"type": "null"},
+            "grid": {"type": "object", "required": ["preference_quantile", "damping"],
+                     "properties": {
+                       "preference_quantile": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                               "items": {"type": "number", "exclusiveMinimum": 0,
+                                                         "exclusiveMaximum": 1}},
+                       "damping": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                   "items": {"type": "number", "minimum": 0.5,
+                                             "exclusiveMaximum": 1}}}}
+          }
+        }
+      }
+    },
+
+    "representatives": {
+      "type": "object",
+      "required": ["medoid", "best_fit", "cluster_mean"],
+      "patternProperties": {
+        "^(medoid|best_fit|cluster_mean)$": {
+          "type": "object",
+          "required": ["rule", "reads_val"],
+          "properties": {"reads_val": {"const": false}}
+        }
+      }
+    },
+
+    "composite": {
+      "type": "object",
+      "required": ["feature", "sign", "cluster_weight", "within_cluster_weight",
+                   "missing_policy", "reference_impl"],
+      "properties": {
+        "cluster_weight": {"const": "equal_1_over_k"},
+        "sign": {"type": "object", "required": ["source", "column", "rule", "reads_val"],
+                 "properties": {"reads_val": {"const": false}}}
+      }
+    },
+
+    "metrics": {
+      "type": "object",
+      "required": ["level1", "level2", "level3", "na_reasons"],
+      "properties": {
+        "level1": {"type": "object",
+                   "required": ["partition_scope", "representative_scope", "effective_rank", "silhouette", "calinski_harabasz",
+                                "davies_bouldin", "wss_common", "cluster_sizes",
+                                "output_feature_corr", "ari_seed", "ari_data",
+                                "internal_indices_applicability"],
+                   "properties": {
+                     "partition_scope": {"type": "object",
+                                         "required": ["key", "owner", "fields", "join"],
+                                         "properties": {"owner": {"const": "S6"}}},
+                     "representative_scope": {"type": "object",
+                                              "required": ["key", "owner", "fields", "space", "why"],
+                                              "properties": {
+                                                "owner": {"const": "S7"},
+                                                "space": {"const": "centered_cross_sectional_pct_rank"}}},
+                     "internal_indices_applicability": {
+                       "type": "object",
+                       "required": ["applies_to", "rule", "why", "identity_control", "forbidden"],
+                       "properties": {
+                         "applies_to": {"type": "array", "minItems": 1, "uniqueItems": true,
+                                        "items": {"enum": ["silhouette", "calinski_harabasz",
+                                                           "davies_bouldin"]}},
+                         "rule": {"const": "1 < K < n_points"}}}}},
+        "level2": {"type": "object",
+                   "required": ["primary", "definition", "min_names_per_bar", "window",
+                                "fields", "winner_rule", "winner_override_allowed",
+                                "composite_duplicate", "metric_tie", "statistical_tie",
+                                "tie_policy"],
+                   "properties": {
+                     "primary": {"const": "mean_rankic"},
+                     "min_names_per_bar": {"const": 6},
+                     "winner_rule": {"const": "argmax(mean_rankic)"},
+                     "winner_override_allowed": {"const": false},
+                     "composite_duplicate": {"type": "object",
+                                             "required": ["field", "rule", "tol", "compare_on",
+                                                          "meaning", "action", "why"],
+                                             "properties": {
+                                               "field": {"const": "numeric_duplicate_of"},
+                                               "compare_on": {"type": "string", "minLength": 1},
+                                               "tol": {"type": "number",
+                                                       "exclusiveMinimum": 0,
+                                                       "maximum": 1e-10}}},
+                     "metric_tie": {"type": "object",
+                                    "required": ["field", "rule", "tol", "meaning", "action"],
+                                    "properties": {"tol": {"type": "number",
+                                                           "exclusiveMinimum": 0,
+                                                           "maximum": 1e-10}}},
+                     "statistical_tie": {"type": "object",
+                                         "required": ["rule", "pairing", "decision",
+                                                      "report_fields", "reference_impl",
+                                                      "not_a_selection_criterion"],
+                                         "properties": {
+                                           "not_a_selection_criterion": {"const": true}}}}},
+        "level3": {"type": "object", "required": ["book", "role", "fields", "truncation"],
+                   "properties": {
+                     "book": {"const": "B2"},
+                     "truncation": {"type": "object",
+                                    "required": ["n_values", "trade_unit", "rank_by",
+                                                 "counterfactual", "replacement",
+                                                 "n0_equals_base_calmar", "store"],
+                                    "properties": {
+                                      "n_values": {"const": [1, 2, 3]},
+                                      "replacement": {"const": false},
+                                      "n0_equals_base_calmar": {"const": true}}}}},
+        "na_reasons": {"type": "array", "minItems": 1, "uniqueItems": true,
+                       "items": {"type": "string"}}
+      }
+    },
+
+    "book": {
+      "type": "object",
+      "required": ["name", "top_k", "n_drop", "fee_per_side", "beta_window_bars",
+                   "exec_lag_bars", "horizon_bars", "boundary_skip_bars", "sim_window",
+                   "reference_impl", "reference_call"],
+      "properties": {
+        "name": {"const": "B2"},
+        "top_k": {"const": 3},
+        "n_drop": {"const": 2},
+        "fee_per_side": {"type": "number", "exclusiveMinimum": 0},
+        "beta_window_bars": {"const": 250},
+        "exec_lag_bars": {"const": 2},
+        "horizon_bars": {"const": 1},
+        "boundary_skip_bars": {"const": 2},
+        "sim_window": {"type": "array", "minItems": 2, "maxItems": 2,
+                       "items": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}}
+      }
+    },
+
+    "bootstrap": {
+      "type": "object",
+      "required": ["rankic_ci", "rankic_diff", "ari_data", "ari_seed"],
+      "properties": {
+        "rankic_diff": {"type": "object",
+                        "required": ["kind", "series", "block_bars", "n_boot", "seed", "ci",
+                                     "reuses_block_index_matrix_of", "used_by"],
+                        "properties": {
+                          "kind": {"const": "paired_moving_block_difference"},
+                          "block_bars": {"const": 20},
+                          "reuses_block_index_matrix_of": {"const": "rankic_ci"}}},
+        "rankic_ci": {"type": "object",
+                      "required": ["kind", "block_bars", "n_boot", "seed", "ci", "annualize"],
+                      "properties": {
+                        "block_bars": {"const": 20},
+                        "n_boot": {"type": "integer", "minimum": 100},
+                        "seed": {"type": "integer", "minimum": 0},
+                        "annualize": {"const": false},
+                        "ci": {"type": "array", "minItems": 2, "maxItems": 2,
+                               "items": {"type": "number", "exclusiveMinimum": 0,
+                                         "exclusiveMaximum": 1}}}},
+        "ari_data": {"type": "object",
+                     "required": ["kind", "block_bars", "n_repeat", "seed", "reference_impl",
+                                  "draw", "rng", "gluing_rule", "resample_axis",
+                                  "commutes_with_normalization", "recompute",
+                                  "multistart_per_replica", "blocked_replica_policy",
+                                  "blocked_reference_policy", "cache"],
+                     "properties": {"block_bars": {"const": 20},
+                                    "n_repeat": {"type": "integer", "minimum": 2},
+                                    "seed": {"type": "integer", "minimum": 0},
+                                    "reference_impl": {"const": "src/factor_research/exp_stats.py::block_index_matrix"},
+                                    "cache": {"type": "object",
+                                              "required": ["command", "arrays", "manifest",
+                                                           "key_inputs", "stored_arrays",
+                                                           "manifest_fields", "checks",
+                                                           "implemented_in", "user_only"],
+                                              "properties": {
+                                                "user_only": {"const": true},
+                                                "checks": {"const": ["ari_data_cache_shape",
+                                                                      "ari_data_cache_finite",
+                                                                      "ari_data_cache_symmetry",
+                                                                      "ari_data_cache_diag",
+                                                                      "ari_data_cache_date_index"]},
+                                                "key_inputs": {"type": "array", "minItems": 3,
+                                                               "uniqueItems": true,
+                                                               "items": {"type": "string"}}}}}},
+        "ari_seed": {"type": "object", "required": ["seeds"],
+                     "properties": {"seeds": {"type": "array", "minItems": 2, "uniqueItems": true,
+                                              "items": {"type": "integer", "minimum": 0}}}}
+      }
+    },
+
+    "tolerances": {
+      "type": "object",
+      "required": ["corr_symmetry_atol", "corr_diag_atol", "struct_control_rel_tol",
+                   "exp33_score_grid_max_abs_delta", "exp33_rank_order_parity_min",
+                   "rankic_daily_max_abs_delta", "mean_rankic_max_abs_delta",
+                   "book_net_daily_max_abs_delta", "book_scalar_rel_tol",
+                   "winner_tie_abs_tol", "composite_score_grid_max_abs_delta",
+                   "cross_platform", "policy"],
+      "properties": {
+        "exp33_score_grid_max_abs_delta": {"const": 1e-12},
+        "composite_score_grid_max_abs_delta": {"type": "number", "exclusiveMinimum": 0,
+                                               "maximum": 1e-10},
+        "exp33_rank_order_parity_min": {"const": 1.0},
+        "cross_platform": {"type": "object",
+                           "required": ["labels_ari_min", "structural_abs_tol",
+                                        "mean_rankic_abs_tol", "book_scalar_rel_tol"]}
+      },
+      "additionalProperties": true
+    },
+
+    "checks": {
+      "type": "object",
+      "required": ["status_values", "policy", "band_rule", "environment", "wide_checksums",
+                   "fit_window", "fit_val_no_overlap", "corr_finite",
+                   "corr_symmetry", "corr_diag",
+                   "ari_data_cache_shape", "ari_data_cache_finite",
+                   "ari_data_cache_symmetry", "ari_data_cache_diag",
+                   "ari_data_cache_date_index", "ari_data_completeness",
+                   "embedding_negative_mass", "embedding_row_norm", "struct_control_exp33",
+                   "embedding_distance_identity", "equal_rank_parity", "strong_subset", "exact_k",
+                   "kmeans_convergence", "gmm_convergence",
+                   "gmm_degeneracy", "external_null_missing", "cross_platform"],
+      "properties": {
+        "status_values": {"const": ["PASS", "WARN", "BLOCKED"]},
+        "policy": {"type": "string", "minLength": 1},
+        "band_rule": {"type": "string", "minLength": 1},
+        "equal_rank_parity": {"type": "object",
+                              "required": ["owner", "owner_why", "blocking_for", "non_blocking_for"],
+                              "properties": {
+                                "owner": {"const": "S7"},
+                                "blocking_for": {"const": "base_K347_equal_rank"},
+                                "non_blocking_for": {"const": "strong_K263_equal_rank"}}},
+        "gmm_convergence": {"type": "object",
+                            "required": ["pass", "warn", "blocked", "forbidden"],
+                            "properties": {"blocked": {"type": "null"}}},
+        "kmeans_convergence": {"type": "object",
+                               "required": ["pass", "warn", "blocked", "forbidden"],
+                               "properties": {"blocked": {"type": "null"}}},
+        "ari_data_completeness": {"type": "object",
+                                   "required": ["pass", "warn", "blocked", "forbidden"],
+                                   "properties": {"blocked": {"type": "null"}}},
+        "gmm_degeneracy": {"type": "object",
+                           "required": ["pass", "warn", "blocked", "forbidden"],
+                           "properties": {"blocked": {"type": "null"}}}
+      },
+      "patternProperties": {
+        "^(environment|wide_checksums|fit_window|fit_val_no_overlap|corr_finite|corr_symmetry|corr_diag|ari_data_cache_shape|ari_data_cache_finite|ari_data_cache_symmetry|ari_data_cache_diag|ari_data_cache_date_index|ari_data_completeness|embedding_negative_mass|embedding_row_norm|embedding_distance_identity|struct_control_exp33|equal_rank_parity|strong_subset|exact_k|external_null_missing|cross_platform)$": {
+          "type": "object",
+          "required": ["statistic", "pass", "warn", "blocked"],
+          "properties": {
+            "statistic": {"type": "string", "minLength": 1},
+            "pass": {"type": "object"},
+            "warn": {"type": ["object", "null"]},
+            "blocked": {"type": ["object", "null"]}
+          }
+        }
+      }
+    },
+
+    "reference_controls": {
+      "type": "object",
+      "required": ["full_k347_structure", "equal_rank_full_k347", "equal_rank_strong_k263",
+                   "fit_reliability"],
+      "properties": {
+        "full_k347_structure": {"type": "object",
+                                "required": ["source", "set_id", "mean_abs_corr", "p90_abs_corr",
+                                             "max_abs_corr", "effective_rank", "gate"],
+                                "properties": {"gate": {"const": "blocking"}}},
+        "equal_rank_full_k347": {"type": "object",
+                                 "required": ["scores", "rankic_daily", "column", "mean_rankic",
+                                              "n_bars_book", "n_bars_rankic", "gate"],
+                                 "properties": {"gate": {"const": "blocking"}}},
+        "equal_rank_strong_k263": {"type": "object",
+                                   "required": ["role", "universe", "set_id", "published_reference",
+                                                "computed_by", "gate"],
+                                   "properties": {"universe": {"const": "strong"},
+                                                  "set_id": {"const": "strong_K263"},
+                                                  "published_reference": {"type": "null"},
+                                                  "gate": {"const": "non_blocking"}}},
+        "fit_reliability": {"type": "object",
+                            "required": ["source", "fit_bars", "fit_dates_sha256", "val_rankic_bars"]}
+      }
+    },
+
+    "inputs": {
+      "type": "object",
+      "required": ["access", "expected_n_factors", "expected_n_strong", "clustering_universe",
+                   "strong_universe_dir", "strong_universe_report", "wides_dir",
+                   "wides_checksums", "factor_stats", "library_dir", "library_run_meta",
+                   "panel_dir", "panel_partition", "recompute_factors"],
+      "properties": {
+        "access": {"const": "read_only"},
+        "expected_n_factors": {"const": 347},
+        "expected_n_strong": {"const": 263},
+        "clustering_universe": {"const": "strong"},
+        "panel_partition": {"const": "train_val"},
+        "recompute_factors": {"const": false}
+      }
+    },
+
+    "outputs": {
+      "type": "object",
+      "required": ["root", "runtime", "cache", "runs", "discovery", "aggregate", "figures",
+                   "report", "run_files", "aggregate_files", "path_guard"],
+      "properties": {"root": {"const": "clasters_research"}}
+    },
+
+    "environment": {
+      "type": "object",
+      "required": ["interpreter", "pythonpath", "threads", "python_vars", "runtime_dirs",
+                   "alpha_vars", "alpha_bootstrap", "record_in_manifest"],
+      "properties": {
+        "threads": {
+          "type": "object",
+          "required": ["OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                       "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"],
+          "additionalProperties": false,
+          "patternProperties": {"^[A-Z_]+$": {"const": "1"}}
+        },
+        "alpha_vars": {"type": "object", "required": ["ALPHA_PANEL_DIR", "ALPHA_PARTITION"],
+                       "properties": {"ALPHA_PARTITION": {"const": "train_val"}}},
+        "record_in_manifest": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+      }
+    },
+
+    "tables": {
+      "type": "object",
+      "required": ["partition_metrics", "method_metrics", "controls_metrics", "discovery_metrics", "ari_repeats",
+                   "partition_runs", "partition_labels", "gmm_posteriors",
+                   "cluster_membership", "rankic_daily", "book_daily", "trades"],
+      "additionalProperties": {
+        "type": "object",
+        "required": ["path", "row", "columns"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "row": {"type": "string", "minLength": 1},
+          "columns": {"type": "array", "minItems": 1, "uniqueItems": true,
+                      "items": {"type": "string", "pattern": "^[a-z0-9_]+$"}}
+        }
+      }
+    },
+
+    "formats": {
+      "type": "object",
+      "required": ["csv", "parquet", "json", "write_mode", "display_decimals",
+                   "config_id_pattern", "partition_id_pattern", "discovery_id_patterns",
+                   "run_id_pattern"],
+      "properties": {
+        "config_id_pattern": {"const": "{algorithm}__{representative}__K{k}"},
+        "partition_id_pattern": {"const": "{algorithm}__K{k}"},
+        "csv": {"type": "object", "required": ["encoding", "float_format", "index"]},
+        "parquet": {"type": "object", "required": ["engine", "compression"]},
+        "display_decimals": {"type": "object", "required": ["mean_rankic"]}
+      }
+    },
+
+    "cli": {
+      "type": "object",
+      "required": ["entrypoint", "commands", "no_implicit_all", "all_requires",
+                   "force_policy", "resume_policy", "exit_codes"],
+      "properties": {
+        "entrypoint": {"const": "clasters_research/run.py"},
+        "no_implicit_all": {"const": true},
+        "commands": {"type": "object", "required": ["list", "preflight", "prepare-ari-data", "status", "run", "discover", "report"]}
+      }
+    },
+
+    "provenance": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["source", "why"],
+        "properties": {
+          "source": {"enum": ["protocol", "agent_default"]},
+          "question": {"type": "string", "pattern": "^Q[0-9]+$"},
+          "why": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+
+    "open_questions": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "required": ["id", "topic", "default", "blocking_before", "impact"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^Q[0-9]+$"},
+          "topic": {"type": "string", "minLength": 1},
+          "default": {"type": "string", "minLength": 1},
+          "blocking_before": {"type": "string", "minLength": 1},
+          "impact": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

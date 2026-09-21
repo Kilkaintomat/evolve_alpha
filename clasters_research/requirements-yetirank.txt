@@ -1,0 +1,6 @@
+# Reproducible environment for the optional CPCV YetiRank arm.
+# The base lock remains untouched; CatBoost is intentionally opt-in.
+-r requirements.lock.txt
+catboost==1.2.10
+graphviz==0.21
+plotly==6.9.0

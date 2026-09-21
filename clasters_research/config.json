@@ -1,0 +1,1365 @@
+{
+  "schema_version": "1.5.0",
+  "research_id": "clasters_2026_09",
+  "title": "Сравнение методов кластеризации факторов (вход: strong 263)",
+  "frozen_at": "2026-09-04",
+  "frozen_by_session": "S7",
+  "frozen_note": "S7 поверх заморозки S5.5 зафиксировала rankic-first API для готового канонического разбиения: три представителя, FIT-only структурные метрики, 508 дневных RankIC и общий bootstrap. B2/S8 остаётся предзарегистрированным downstream-этапом со статусом deferred; основной контур — только average/spectral/kmeans/gmm.",
+  "plan": "clasters_research/AGENT_PLAN.md",
+  "note": "Единственный machine-readable источник параметров прогонов. Текст плана здесь не дублируется.",
+
+  "cpcv": {
+    "version": 1,
+    "combiner": [
+      "equal_rank",
+      "ic_blend"
+    ],
+    "n_groups": 8,
+    "n_test_groups": 2,
+    "grouping": "equal_dates_book_floor_last_remainder",
+    "start": "2014-01-01",
+    "end": "2024-12-31",
+    "label_horizon_bars": 2,
+    "embargo_bars": 2,
+    "seed": 34001,
+    "target_mode": "market",
+    "scope_required": true,
+    "full_requires_confirmation": true,
+    "calendar_note": "N=8,k=2 gives quarter test fraction, not three calendar months per year; calendar constraint pending user clarification",
+    "stateless_transforms": [
+      "per-date percentile ranks",
+      "per-date median-MAD zscore"
+    ],
+    "fit_policy": "all signs, ICIR, geometry, canonical partitions and representatives are train-only per split",
+    "library_selection_warning": "strong 263 preselected using 2023-2024; conditional library assessment",
+    "execution_authorization": "user CPCV request 2026-09-06 overrides §2.11 for tests and CPCV equal_rank/ic_blend only"
+  },
+
+  "axes": {
+    "algorithm": ["average", "kmeans", "kmedoids", "spectral", "gmm"],
+    "representative": ["medoid", "best_fit", "cluster_mean"],
+    "k": [173, 100, 50, 30, 15, 5],
+    "expected_main_cells": 90,
+    "expected_partitions": 30,
+    "exact_k_required": true,
+    "clustering_universe": "strong",
+    "k_identity": 263,
+    "k_base": 347
+  },
+
+  "execution_scope": {
+    "kind": "time_limited_main_track",
+    "mode": "rankic_first",
+    "cell_states": ["pending", "rankic_complete", "complete", "blocked"],
+    "rankic_complete_semantics": "S7 RankIC и FIT-структура готовы, но downstream B2/S8 ещё не выполнен; это не финальный complete",
+    "enabled_main_algorithms": ["average", "spectral", "kmeans", "gmm"],
+    "deferred_main_algorithms": ["kmedoids"],
+    "discovery_enabled": false,
+    "reason": "пользователь ограничил текущие реальные запуски подготовкой ARI-кэша и методами average, spectral, kmeans, gmm; exhaustive kmedoids и HDBSCAN/AP discovery не запускаются"
+  },
+
+  "controls": {
+    "design": "B",
+    "design_note": "решение пользователя 2026-09-03 (Q7): кластеризуется только strong=263; base=347 остаётся внешним benchmark и на вход кластеризации не подаётся",
+
+    "base_k347": {
+      "n": 347,
+      "role": "внешний benchmark",
+      "is_clustering_input": false,
+      "in_factorial_grid": false,
+      "composite": "equal_rank по всем 347 факторам",
+      "source": "experiments/exp_22/selected (347 досье), вайды exp33",
+      "note": "участвует только как линия сравнения и как структурный контроль воспроизводимости exp33 (§5.6); ни corr, ни E для кластеризации из него не строятся"
+    },
+
+    "strong_k263_identity": {
+      "n": 263,
+      "k": 263,
+      "role": "identity-контроль strong",
+      "is_clustering_input": true,
+      "in_factorial_grid": false,
+      "computed_once": true,
+      "n_runs": 1,
+      "invariant": "при K = 263 на 263 точках каждый кластер — один фактор, поэтому medoid, best_fit и cluster_mean совпадают, а композит равен equal_rank по strong",
+      "forbidden": "не создавать 5 x 3 = 15 фиктивных дубликатов K=263 по алгоритмам и представителям: это один общий контроль, а не 15 клеток",
+      "set_id": "strong_K263"
+    },
+
+    "external_null": {
+      "source": "experiments/exp33_feature_pruning/z2_primary/metrics.csv",
+      "source_fix": "до 2026-09-03 здесь ошибочно стоял z3_grid/metrics.csv; в z3_grid лежит сетка rule=icir, случайных наборов там нет вообще",
+      "rule_column": "rule",
+      "rule_value": "random",
+      "k_column": "K",
+      "seed_column": "seed",
+      "rule_prefix": "random_K",
+      "set_id_pattern": "random_K{k}_s{seed:03d}",
+      "seeds_per_k": 30,
+      "seeds_at_k30": 499,
+      "role": "внешний нуль там и только там, где K совпадает",
+      "is_selection_criterion": false,
+      "exp33_k_levels": [260, 173, 100, 50, 30, 15, 5],
+      "k_with_external_null": [173, 100, 50, 30, 15, 5],
+      "k_without_external_null": [263],
+      "missing_value": "NA",
+      "missing_reason": "random_K263_not_computed",
+      "recompute_forbidden": true,
+      "note": "random_K263 не пересчитывается: в ячейку идёт NA с явной причиной. Уровень 260 из exp33 не подставляется вместо 263 ни при каких условиях.",
+      "caveat": "случайные наборы exp33 берутся из base=347, а кластеризация идёт по strong=263. Нуль остаётся нулём того же протокола и того же K, но не нулём внутри strong; это ограничение интерпретации записывается в отчёт."
+    },
+
+    "benchmarks": {
+      "role": "две линии сравнения, зафиксированные до расчёта (решение Q8)",
+      "fixed_before_computation": true,
+      "items": [
+        {"id": "base_K347_equal_rank", "universe": "base", "n": 347, "reference": "reference_controls.equal_rank_full_k347"},
+        {"id": "strong_K263_equal_rank", "universe": "strong", "n": 263, "reference": "reference_controls.equal_rank_strong_k263"}
+      ],
+      "display_rule": "показывать оба ряда всегда и рядом; ни один не скрывается",
+      "selection_forbidden": "запрещено выбирать между ними по PNL, по Sharpe или по любому показателю книги — как до, так и после просмотра результатов",
+      "numeric_pnl_benchmark": "закрыт 2026-09-04 (Q8): эталон base — пересчитанное net_pnl 0.8127966302220127 из reference_controls.equal_rank_full_k347"
+    },
+
+    "set_ladder": {
+      "role": "логика наборов, заданная пользователем (решения Q1 и Q7)",
+      "chain": "base=347 (внешний benchmark) -> strong=263 (вход кластеризации) -> K = 173, 100, 50, 30, 15, 5 (результаты кластеризации)",
+      "base": {"n": 347, "source": "experiments/exp_22/selected"},
+      "strong": {"n": 263, "source": "experiments/exp_22/stage2_report_strong.json:admitted, experiments/exp_22/selected_strong"},
+      "nesting_required_for": ["base_347 ⊃ strong_263"],
+      "nesting_not_required_for": ["результаты разных кластеризаторов", "соседние уровни K"],
+      "nesting_gate": "blocking: strong обязан быть подмножеством base и содержать ровно 263 уникальных fid",
+      "truncation_benchmark": {
+        "status": "отдельный benchmark, в основную решётку не входит",
+        "rule": "вложенное усечение strong по фиксированному порядку, посчитанному только на FIT",
+        "order": "не выбран",
+        "in_factorial_grid": false
+      }
+    }
+  },
+
+  "windows": {
+    "fit": {
+      "start": "2014-01-01",
+      "end": "2022-12-31",
+      "expected_bars": 2247,
+      "tail_trim_bars": 2,
+      "dates_sha256": "fae5200ab387eb4e5e9708fc4f90e044757d12b032cec6594e6c94f53dc56383",
+      "dates_sha256_rule": "sha256(json.dumps([str(d.date()) for d in fit_dates]))"
+    },
+    "val": {
+      "start": "2023-01-01",
+      "end": "2024-12-31",
+      "expected_book_bars": 510,
+      "expected_rankic_bars": 508
+    },
+    "forbidden": {
+      "test_holdout_from": "2025-01-01",
+      "enforced_by": [
+        "ALPHA_PARTITION=train_val (foundation.panel_loader._resolve_partition)",
+        "вайды exp33 физически срезаны по 2024-12-31 (scripts/exp33_run.py::_copy_wides)"
+      ]
+    },
+    "no_overlap_rule": "max(fit_dates) < min(val_book_dates)"
+  },
+
+  "similarity": {
+    "space": "factor_values_fit",
+    "universe": "strong",
+    "n_points": 263,
+    "universe_note": "дизайн B: геометрия кластеризации строится только по strong. base=347 сюда не входит",
+    "preprocess": {
+      "winsorize": {"kind": "cross_sectional_median_mad", "n_mad": 3.0},
+      "normalize": {"kind": "cross_sectional_zscore", "zero_std_bar": "nan_then_zero", "missing": "fillna_zero_after_zscore"},
+      "reference_impl": "src/factor_portfolio/combiner.py::_xs_zscore"
+    },
+    "flatten": {
+      "order": "C",
+      "axes": ["begin", "secid"],
+      "note": "numpy.ravel по срезу wide.loc[fit_dates]; secid — быстрая ось",
+      "reference_impl": "scripts/exp33_run.py::run_z0 (блок «структура наборов»)"
+    },
+    "corr": {"estimator": "numpy.corrcoef", "dtype": "float64", "shape": [263, 263], "universe": "strong"},
+    "distance": {
+      "name": "d_abs",
+      "formula": "1 - abs(corr)",
+      "shape": [263, 263],
+      "used_by": ["average", "kmedoids", "silhouette", "medoid", "hdbscan"],
+      "is_metric": false,
+      "semantic_name": "sign-invariant dissimilarity",
+      "why_not_metric": "неравенство треугольника нарушается: при corr(a,b) = corr(b,c) = 0.7 и corr(a,c) = 0 выходит d(a,b) + d(b,c) = 0.6 < d(a,c) = 1.0, и все три значения совместимы для единичных векторов",
+      "vs_embedding_geometry": "в E расстояние равно sqrt(2 - 2*corr^2) и метрикой является. Порядок соседей у двух геометрий одинаков, потому что 2(1 - corr^2) = 2(1 - |corr|)(1 + |corr|) монотонно по |corr|; суммы расстояний при этом не совпадают",
+      "interpretation_limit": "kmedoids минимизирует сумму 1 - |corr| на d_abs, kmeans — квадратичную евклидову objective в E. Их различие нельзя сводить к «медоид против центроида»: различаются и целевая функция, и пространство. Это ограничение печатается в отчёте"
+    },
+    "kernel": {"name": "k_abs", "formula": "corr ** 2", "shape": [263, 263], "used_by": ["embedding", "spectral", "affinity_propagation"]},
+    "control_corr_base": {
+      "shape": [347, 347],
+      "universe": "base",
+      "role": "только структурный контроль §5.6 и внешний benchmark",
+      "is_clustering_input": false,
+      "note": "матрица по base считается один раз, чтобы воспроизвести опубликованные величины exp33 full_K347 и доказать идентичность предобработки. В кластеризацию, silhouette, E и метрики она не подаётся."
+    }
+  },
+
+  "embedding": {
+    "name": "E",
+    "from": "k_abs",
+    "universe": "strong",
+    "n_points": 263,
+    "method": "symmetric_eigendecomposition",
+    "impl": "numpy.linalg.eigh",
+    "scaling": "eigenvector * sqrt(eigenvalue)",
+    "eps_float64": 2.220446049250313e-16,
+    "eps_impl": "numpy.finfo(numpy.float64).eps",
+
+    "keep_rule": "lambda_i > eigen_rel_tol * max(lambda)",
+    "eigen_rel_tol_rule": "n_points * eps_float64",
+    "eigen_rel_tol_impl": "n * numpy.finfo(numpy.float64).eps",
+    "eigen_rel_tol_at_frozen_n": 5.839773109528323e-14,
+    "eigen_rel_tol_semantics": "порог отделяет собственные значения, неотличимые от нуля в арифметике float64, а не «неважные» компоненты. Это та же конвенция, что у numpy.linalg.matrix_rank (tol = S.max() * max(M, N) * eps) и у LAPACK: ошибка eigh для симметричной матрицы ограничена c * n * eps * ||A||_2.",
+    "eigen_rel_tol_consequence": "правило слабее прежнего фиксированного 1e-10 примерно в 1700 раз, поэтому размерность E будет больше: удерживаются все компоненты выше уровня округления. На расстояния они не влияют, координата компоненты масштабируется как sqrt(lambda).",
+    "eigen_rel_tol_recompute": "значение пересчитывается в рантайме по правилу и записывается в manifest; eigen_rel_tol_at_frozen_n — справочная материализация для n_points = 263 и сверяется с относительным допуском 1e-12",
+
+    "row_norm_expected": 1.0,
+    "row_norm_note": "diag(k_abs) == 1, поэтому каждая точка E лежит на единичной сфере; квадрат евклидова расстояния равен 2 - 2*corr**2",
+
+    "negative_mass_semantics": "k_abs = corr ** 2 — адамарово произведение corr на себя, поэтому по теореме Шура о произведении оно положительно полуопределено. В точной арифметике отрицательных собственных значений нет вовсе, и любая отрицательная масса — чистое округление. Прежние 0.001 задавали порог на два-три порядка выше любой мыслимой ошибки арифметики и не поймали бы ни одной реальной поломки предобработки.",
+    "negative_mass_bound_rule": "n_points**2 * eps_float64",
+    "negative_mass_bound_derivation": "|lambda_hat - lambda| <= c * n * eps * ||A||_2 на собственное значение; худший случай — все n значений смещены вниз, тогда sum|lambda^-| <= n^2 * eps * lambda_max. Нормировка: sum|lambda| ~ trace(k_abs) = n, а lambda_max <= n, поэтому доля <= n^2 * eps.",
+    "negative_mass_bound_at_frozen_n": 1.5358603278059e-11,
+
+    "record_in_manifest": ["dim", "spectrum", "kept_fraction", "eigen_rel_tol_effective", "negative_mass_fraction", "row_norm_min", "row_norm_max"],
+    "used_by": ["kmeans", "gmm", "calinski_harabasz", "davies_bouldin", "wss_common", "pca_figure"]
+  },
+
+  "methods": {
+    "average": {
+      "family": "hierarchical",
+      "input": "d_abs",
+      "impl": "sklearn.cluster.AgglomerativeClustering",
+      "params": {"metric": "precomputed", "linkage": "average", "compute_distances": true, "compute_full_tree": true},
+      "deterministic": true,
+      "seeds": [],
+      "canonical_rule": "deterministic",
+      "objective_direction": "none",
+      "native_objective": "last_included_merge_height",
+      "native_objective_definition": "distances_[n_samples - k - 1]: высота последнего выполненного слияния при срезе на k кластеров. Для average linkage distances_ не убывает, инверсий нет",
+      "native_objective_naming": "прежнее имя merge_height_at_cut двусмысленно: непонятно, последнее выполненное слияние или первое невыполненное. Новое имя однозначно",
+      "compute_distances_why": "sklearn 1.9 по умолчанию compute_distances=False и атрибут distances_ не создаётся вовсе (cluster/_agglomerative.py: return_distance = distance_threshold is not None or compute_distances). Без флага native_objective недостижим. Флаг только регистрирующий: на labels не влияет",
+      "compute_full_tree_why": "эвристика sklearn compute_full_tree='auto' даёт False при n_clusters >= max(100, 0.02*n), то есть при K = 173 и K = 100 на 263 точках. В этой ветке неструктурированный linkage_tree возвращает parents=None и предупреждает, что частичное дерево поддержано только для structured clustering, после чего fit идёт в hc_get_heads(None). Явный True закрепляет полный обход дерева и срез _hc_cut для всех K и на labels не влияет",
+      "exact_k_guarantee": "by_construction: срез дерева на k кластеров даёт ровно k непустых кластеров"
+    },
+    "kmeans": {
+      "family": "centroid",
+      "input": "E",
+      "impl": "sklearn.cluster.KMeans",
+      "params": {"init": "k-means++", "n_init": 1, "max_iter": 300, "tol": 1e-06, "algorithm": "lloyd"},
+      "deterministic": false,
+      "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+      "canonical_rule": "min_inertia",
+      "objective_direction": "min",
+      "tie_break": ["seed"],
+      "native_objective": "inertia"
+    },
+    "kmedoids": {
+      "family": "prototype",
+      "input": "d_abs",
+      "impl": "clasters_research/src/clasters/kmedoids.py (локальная реализация без новой зависимости, пишется в S3)",
+      "params": {
+        "init": "k-medoids++",
+        "rng": "numpy.random.Generator(PCG64(seed))",
+        "first_medoid": "uniform_over_fid_sorted_candidates",
+        "next_medoid_weight": "nearest_d_abs_squared",
+        "zero_weight_fallback": "smallest_unselected_fid",
+        "swap": "exhaustive_pam",
+        "improvement_atol": 1e-12,
+        "max_iter": 300
+      },
+      "build_phase": false,
+      "build_phase_why": "классический PAM BUILD детерминирован, и тогда 20 сидов и ARI_seed теряют смысл: все прогоны совпали бы. Мультистарт обеспечивается только инициализацией k-medoids++, фаза BUILD не выполняется",
+      "input_order": "матрица d_abs и список fid всегда отсортированы по fid; индекс точки однозначно отображается в fid",
+      "assignment_tie_break": "медоид всегда принадлежит собственному кластеру; для остальных факторов при равных расстояниях выигрывает меньший medoid_fid",
+      "assignment_tie_break_why": "при нулевом расстоянии между разными факторами правило «медоид принадлежит себе» необходимо, иначе кластер медоида может остаться пустым и exact-K нарушится",
+      "swap_tie_break": "при равном улучшении выигрывает лексикографически меньшая пара (outgoing_medoid_fid, incoming_fid)",
+      "stop_rule": "итерации прекращаются, когда лучшее улучшение objective больше -improvement_atol, то есть улучшения меньше 1e-12 не принимаются",
+      "max_iter_policy": "достижение max_iter записывается как converged=false в диагностике прогона, а не как молчаливый успех",
+      "deterministic": false,
+      "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+      "canonical_rule": "min_total_distance_to_medoids",
+      "objective_direction": "min",
+      "tie_break": ["seed", "medoid_fids"],
+      "canonical_rule_full": "минимальный objective; при равенстве — меньший seed; при равенстве — лексикографически меньший список medoid fid",
+      "native_objective": "sum_d_abs_to_medoid",
+      "exact_k_guarantee": "by_construction: каждый медоид принадлежит своему кластеру, поэтому пустых кластеров нет"
+    },
+    "spectral": {
+      "family": "graph",
+      "input": "k_abs",
+      "impl": "sklearn.cluster.SpectralClustering",
+      "params": {"affinity": "precomputed", "assign_labels": "cluster_qr", "eigen_solver": "arpack", "random_state": 0},
+      "deterministic": true,
+      "seeds": [0],
+      "canonical_rule": "single_fixed_random_state",
+      "objective_direction": "none",
+      "native_objective": "none",
+      "single_run_rule": "fit_once принимает только seed 0 (он же random_state параметров), fit_partition выполняет ровно один прогон. Второй seed, дополнительный n_init и fallback-солвер запрещены",
+      "convergence": "not_applicable: у sklearn.cluster.SpectralClustering нет iterative convergence API. Успешно вернувший labels вызов записывается как converged=true, n_iter=0, а факт отсутствия API — в diagnostics.convergence_kind",
+      "diagnostics": ["params", "n_samples", "n_clusters_found", "cluster_sizes", "exact_k_ok", "convergence_kind"],
+      "exact_k_guarantee": "runtime_gate: число непустых кластеров проверяется после прогона. Не ровно K непустых кластеров — BLOCKED пары (spectral, K) с na_reason = empty_cluster; заполнять пустые кластеры и перераспределять точки запрещено",
+      "limitation": "при K, близком к числу объектов, метод методологически слабее; клетки не скрывать, ограничение печатать в отчёте"
+    },
+    "gmm": {
+      "family": "probabilistic",
+      "input": "E",
+      "impl": "sklearn.mixture.GaussianMixture",
+      "params": {"covariance_type": "diag", "reg_covar": 1e-06, "init_params": "kmeans", "n_init": 1, "max_iter": 1000, "tol": 1e-06},
+      "deterministic": false,
+      "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+      "canonical_rule": "max_lower_bound",
+      "objective_direction": "max",
+      "objective_direction_why": "общий выбор канонического прогона минимизирует objective (clasters.partitions.canonical_run_index), а объявленная величина GMM максимизируется. Направление вынесено в явное поле, а не спрятано в инверсию знака: поле objective обязано численно совпадать с той величиной, которая названа в native_objective",
+      "tie_break": ["seed"],
+      "native_objective": "lower_bound_per_sample",
+      "native_objective_definition": "GaussianMixture.lower_bound_ — усреднённая на объект нижняя граница log-likelihood на последней итерации EM. Именно это число пишется в PartitionRun.objective и в столбец objective файла partition_runs.csv",
+      "hard_labels": "argmax_posterior",
+      "posterior": {
+        "stored_for": "только канонический прогон",
+        "artifact": "tables.gmm_posteriors",
+        "component_ids": "приводятся к канонической нумерации кластеров (по минимальному fid) до записи, той же самой, что у hard labels",
+        "entropy_units": "nats",
+        "entropy_formula": "-sum(p * log(p)) по компонентам, слагаемое 0*log(0) = 0 по соглашению",
+        "membership_prob": "в cluster_membership.membership_prob позднее переносится вероятность назначенного кластера канонического прогона",
+        "why_not_all_seeds": "hard labels всех 20 сидов сохраняются как у остальных методов; полный posterior — диагностика, и хранить его 20 раз незачем"
+      },
+      "diagnostics": ["lower_bound_per_sample", "log_likelihood_total", "bic", "aic", "mean_posterior_entropy", "min_cov_eigenvalue", "min_cov_excess", "cov_regularizer_dominates", "converged", "n_iter", "n_empty_hard_components"],
+      "diagnostics_note": "log_likelihood_total = score(E) * n_factors, bic и aic берутся у GaussianMixture. Это method-specific диагностика, а не критерий победы",
+      "empty_component_policy": "stop_blocked",
+      "empty_component_scope": "решение пользователя 2026-09-04: пустая hard-компонента хотя бы у одного из 20 обязательных прогонов блокирует всю пару (gmm, K), а не только этот сид. Диагностика проблемного сида сохраняется; заполнять компоненту или перераспределять точки постфактум запрещено",
+      "empty_component_why": "исследование сравнивает разбиения ровно с K непустыми кластерами. Если argmax posterior не назначил компоненте ни одной точки, hard-разбиение содержит меньше K кластеров и нарушает обязательный exact_k, поэтому это BLOCKED, а не WARN"
+    },
+    "shared": {
+      "dtype": "float64",
+      "label_canonicalization": "перенумерация кластеров по минимальному fid внутри кластера",
+      "tie_break_global": "min_fid",
+      "exact_k_violation_policy": "stop_blocked",
+      "exact_k_by_construction": ["average", "kmedoids"],
+      "exact_k_runtime_gate": ["kmeans", "spectral", "gmm"],
+      "exact_k_gate_note": "проверка остаётся обязательной для всех методов: у average и kmedoids она выполняется по построению, у остальных это настоящий runtime-гейт. KMeans на вырожденных данных тоже способен вернуть меньше K различных меток",
+      "canonical_selection": "канонический прогон выбирается по objective с учётом objective_direction метода: min по умолчанию, max у gmm. Дальше действует methods.<method>.tie_break. Знак objective не инвертируется, поэтому поле всегда хранит ровно ту величину, которая названа в native_objective",
+      "canonical_selection_none": {
+        "applies_to": ["average", "spectral"],
+        "rule": "objective_direction = none законен только для ансамбля ровно из одного прогона; канонический индекс равен 0",
+        "objective_is_not_read": "при none поле objective в выборе не участвует вовсе: ни как min, ни как max. У spectral оно пусто (native_objective = none), у average в нём остаётся зарегистрированная высота last_included_merge_height",
+        "violation": "два и более прогона при none — ошибка контракта (clasters.partitions.PartitionError), а не молчаливый переход к min",
+        "why": "прежде детерминированные методы проходили через ветку len(runs) == 1 общего селектора с направлением min по умолчанию. Направление было объявлено как none, а фактически применялось min: при появлении второго прогона выбор произошёл бы неявно",
+        "deviation_from_q14_note": "решение Q14 формулировало условие как «ровно один прогон с objective = null». Требовать null нельзя: у average objective — это его зарегистрированный native_objective last_included_merge_height (§3.4 п.4), и обнуление поля изменило бы уже замороженный формат partition_runs.csv. Поэтому проверяется единственность прогона, а неучастие objective в выборе обеспечивается тем, что селектор его не читает"
+      },
+      "input_contracts": {
+        "d_abs": "квадратная симметричная неотрицательная матрица расстояний с нулевой диагональю; сортируются обе оси. Реализовано в clasters.partitions.check_matrix и общее для average и kmedoids",
+        "E": {
+          "applies_to": ["kmeans", "gmm"],
+          "dtype": "float64",
+          "shape": "двумерный массив, E.shape[0] == len(fids), не меньше одного столбца",
+          "finite": "NaN и inf запрещены",
+          "sorting": "сортируется только ось строк (объекты). Ось столбцов — координаты, порядка fid у неё нет",
+          "allowed": "отрицательные координаты и прямоугольная форма законны и проверку не нарушают",
+          "why": "check_matrix написан под матрицу расстояний: требует квадратности, неотрицательности, симметрии и нулевой диагонали и переставляет обе оси. Координаты E ни одному из этих условий не обязаны удовлетворять, поэтому им нужен отдельный валидатор, а не общий"
+        },
+        "k_abs": {
+          "applies_to": ["spectral", "affinity_propagation"],
+          "dtype": "float64",
+          "shape": "двумерная квадратная матрица, shape == (len(fids), len(fids))",
+          "finite": "NaN и inf запрещены",
+          "min": 0.0,
+          "max": 1.0,
+          "max_atol": 1e-12,
+          "symmetry_atol": 1e-12,
+          "diagonal": 1.0,
+          "diagonal_atol": 1e-12,
+          "sorting": "сортируются обе оси: у k_abs, как и у d_abs, обе оси индексируют факторы",
+          "repair": "запрещён: валидатор не симметризует матрицу, не обрезает значения по границам и не переписывает диагональ. Любое нарушение — ошибка контракта",
+          "psd": "повторно не проверяется: положительную полуопределённость k_abs гейтит S2 через checks.embedding_negative_mass",
+          "implemented_in": "clasters.partitions.check_similarity_matrix и clasters.partitions.check_similarity_inputs",
+          "why": "k_abs = corr ** 2 — матрица сходства с единичной диагональю и значениями в [0, 1]. check_matrix требует нулевой диагонали и написан под расстояния, check_coordinates не требует ни квадратности, ни симметрии; ни один из них к k_abs не применим"
+        }
+      },
+      "partition_interface": {
+        "fit_once": "fit_once(x, k, *, fids, seed) -> PartitionRun",
+        "fit_partition": "fit_partition(x, k, *, fids, seeds) -> PartitionResult",
+        "partition_run_fields": ["seed", "labels", "objective", "medoids", "converged", "n_iter", "diagnostics"],
+        "partition_result_fields": ["labels_canonical", "canonical_run_index", "runs"],
+        "why_split": "ансамбль и один прогон — разные сущности: ARI_seed считается по всем 20 разбиениям, поэтому результат обязан их хранить, а не только канонический",
+        "runs_retention": "S3 сам ARI не считает, но обязан сохранить labels всех сидов; S6 берёт их готовыми и разбиения не пересчитывает",
+        "artifacts": {
+          "partition_runs": "одна строка на seed",
+          "partition_labels": "(algorithm, k, seed, fid, cluster_id)",
+          "cluster_membership": "канонический и уже обогащённый результат S7, а не сырые прогоны"
+        },
+        "deterministic_methods": "у average seeds пуст и выполняется ровно один прогон с seed=null; у spectral один фиксированный random_state=0. В partition_runs у обоих одна строка, а ari_seed_kind = deterministic"
+      }
+    }
+  },
+
+  "discovery": {
+    "in_factorial_grid": false,
+    "output": "clasters_research/artifacts/discovery/discovery_metrics.csv",
+    "representatives": ["medoid", "best_fit", "cluster_mean"],
+    "expected_param_cells": 39,
+    "expected_metric_rows": 117,
+    "shared": {
+      "result": "clasters.discovery.DiscoveryResult",
+      "why_not_partition_result": "PartitionResult предполагает exact-K и labels 0..K-1, тогда как HDBSCAN обязан сохранять noise -1, а оба discovery-метода возвращают переменное K. Вкладывать discovery в него запрещено",
+      "fields": ["algorithm", "params", "fids", "labels", "k_found", "n_clustered", "coverage",
+                 "noise_mask", "noise_frac", "membership_probabilities", "exemplars", "converged",
+                 "n_iter", "persistence_mean", "persistence_na_reason", "diagnostics", "status",
+                 "na_reason"],
+      "arrays": "все массивы возвращаются в исходном порядке fids и делаются read-only; входные словари params и diagnostics копируются, чтобы вызывающая сторона не изменила результат задним числом",
+      "label_canonicalization": "канонизируются только labels >= 0 по минимальному fid внутри кластера; метка -1 сохраняется как есть и кластером не становится",
+      "k_found": "число уникальных labels >= 0",
+      "n_clustered": "число объектов с labels >= 0",
+      "coverage": "n_clustered / n_points",
+      "noise_mask": "маска labels == -1 в исходном порядке fids. У HDBSCAN это density-noise; у AP метка -1 возникает только при отсутствии exemplars и означает unlabeled_no_exemplars, а не noise HDBSCAN. Различие записывается в diagnostics.unlabeled_kind",
+      "exact_k_applies": false,
+      "exact_k_why": "K у discovery переменное и задаётся данными, поэтому гейт exact_k к ним не применяется (checks.exact_k.not_applicable_to)",
+      "status_values": ["PASS", "WARN"],
+      "status_rules": {
+        "not_converged": "converged == false (актуально для AP)",
+        "n_clustered_lt_2": "k_found == 0 или n_clustered < 2",
+        "single_cluster": "k_found == 1"
+      },
+      "na_reason_priority": ["not_converged", "n_clustered_lt_2", "single_cluster"],
+      "na_reason_priority_why": "na_reason единственный, поэтому порядок обязан быть заранее заданным: несходившийся AP с одним кластером помечается not_converged, а не single_cluster",
+      "result_not_hidden": "результат WARN сохраняется целиком и не пересчитывается с другими параметрами: подбор min_cluster_size, damping или preference под непустой ответ запрещён"
+    },
+    "hdbscan": {
+      "impl": "sklearn.cluster.HDBSCAN",
+      "input": "d_abs",
+      "params": {"metric": "precomputed", "cluster_selection_method": "eom", "allow_single_cluster": false, "copy": true},
+      "grid": {"min_cluster_size": [2, 3, 5, 10, 15, 20], "min_samples": [1, 3, 5, 10]},
+      "expected_param_cells": 24,
+      "record": ["k_found", "n_clustered", "noise_frac", "membership_probabilities", "persistence"],
+      "copy_why": "copy=true запрещает sklearn менять переданную precomputed-матрицу на месте и снимает зависимость от смены его default в sklearn 1.10; в 1.9.0 default равен 'warn'",
+      "input_note": "d_abs = 1 - abs(corr) не является метрикой (similarity.distance.is_metric), и это уже зафиксированное ограничение интерпретации. Подменять его расстоянием в E запрещено",
+      "noise_label": -1,
+      "probabilities": "sklearn.cluster.HDBSCAN.probabilities_ сохраняются без постобработки; проверяется только контракт float64, конечность и диапазон [0, 1]",
+      "convergence_kind": "not_applicable",
+      "convergence_why": "у sklearn.cluster.HDBSCAN нет iterative convergence API. Успешно вернувший labels вызов записывается как converged=true, n_iter=0; это факт завершения неитеративного API, а не выдуманная итерация",
+      "noise_policy": "исключать из композита, долю печатать рядом с RankIC/B2; singleton из noise не делать",
+      "persistence_note": "решение пользователя 2026-09-04 (Q3): остаётся sklearn.cluster.HDBSCAN, отдельный пакет hdbscan не ставится. cluster_persistence_ через него недоступен, поэтому persistence_mean = NA с причиной dependency_missing; на выбор победителя persistence не влияет",
+      "persistence_na_reason": "dependency_missing",
+      "persistence_forbidden": "не вытаскивать нестабильные private-атрибуты sklearn и не эмулировать persistence: persistence_mean остаётся null"
+    },
+    "affinity_propagation": {
+      "impl": "sklearn.cluster.AffinityPropagation",
+      "input": "k_abs",
+      "params": {"affinity": "precomputed", "max_iter": 1000, "convergence_iter": 25, "random_state": 0, "copy": true},
+      "grid": {"preference_quantile": [0.05, 0.25, 0.5, 0.75, 0.95], "damping": [0.7, 0.85, 0.95]},
+      "preference_rule": "квантиль внедиагональных similarities k_abs",
+      "preference_formula": "np.quantile(k_abs[~np.eye(n, dtype=bool)], q, method='linear')",
+      "preference_sample": "полная внедиагональная выборка из n*(n-1) значений, включающая обе симметричные копии каждой пары. Верхний треугольник не используется: при линейной интерполяции дублирование может сдвинуть конечную квантиль",
+      "expected_param_cells": 15,
+      "record": ["k_found", "converged", "n_iter", "exemplars"],
+      "convergence_rule": "converged = (n_iter_ < max_iter and len(cluster_centers_indices_) > 0)",
+      "not_converged_policy": "WARN / not_converged; найденные labels и exemplars сохраняются целиком. Менять damping, preference или max_iter ради сходимости запрещено",
+      "no_exemplars": "k_found = 0, labels остаются -1, n_clustered = 0, coverage = 0. Эти объекты не являются noise HDBSCAN: diagnostics.unlabeled_kind = no_exemplars",
+      "valid_result": "у сошедшегося AP с exemplars n_clustered = n, coverage = 1, noise_frac = 0",
+      "exemplars_rule": "exemplars сохраняются как fid и сопоставлены уже каноническим номерам кластеров: exemplars[c] — представитель канонического кластера c. Простая сортировка списка exemplars без отображения labels запрещена",
+      "membership_probabilities": null,
+      "membership_probabilities_why": "AffinityPropagation вероятностей принадлежности не даёт; поле остаётся null, искусственные значения не создаются",
+      "persistence_na_reason": "internal_indices_not_applicable",
+      "persistence_na_reason_why": "persistence — величина иерархии HDBSCAN, у exemplar-метода её не существует вовсе. Поэтому причина здесь не dependency_missing (пакет ни при чём), а неприменимость показателя к методу",
+      "warnings": "ConvergenceWarning и любые другие предупреждения fit сохраняются в diagnostics.warnings как список объектов {category, message}"
+    }
+  },
+
+  "representatives": {
+    "medoid": {
+      "rule": "фактор с минимальным средним d_abs до остальных членов своего кластера",
+      "tie_break": "min_fid",
+      "reads_val": false
+    },
+    "best_fit": {
+      "rule": "фактор с максимальным abs_icir на FIT",
+      "source": "experiments/exp33_feature_pruning/z0_preflight/factor_stats.csv",
+      "column": "abs_icir",
+      "tie_break": "min_fid",
+      "reads_val": false
+    },
+    "cluster_mean": {
+      "rule": "среднее ориентированных центрированных pct-rank внутри кластера",
+      "reads_val": false,
+      "comparability_caveat": "cluster_mean использует все 263 strong-фактора; его K синтетических выходных фич структурно несопоставимы с внешним random-K как с обычным набором K реальных факторов"
+    }
+  },
+
+  "composite": {
+    "feature": "centered_cross_sectional_pct_rank",
+    "feature_formula": "r = wide.rank(axis=1, pct=True); f = r.sub(r.mean(axis=1), axis=0)",
+    "sign": {
+      "source": "experiments/exp33_feature_pruning/z0_preflight/factor_stats.csv",
+      "column": "sign_fit",
+      "rule": "sign(ICIR на FIT), запасное правило mean_ic, иначе +1",
+      "reference_impl": "scripts/exp33_run.py::_fit_signs",
+      "reads_val": false
+    },
+    "cluster_weight": "equal_1_over_k",
+    "within_cluster_weight": {"medoid": "single_factor", "best_fit": "single_factor", "cluster_mean": "equal_1_over_cluster_size"},
+    "missing_policy": "add(fill_value=0.0), затем fillna(0.0)",
+    "reference_impl": "scripts/exp33_run.py::equal_rank_composite",
+    "size_bias_rule": "большой кластер не получает больший вес",
+    "score_grid": {"rows": 508, "columns": 76, "dtype": "float64", "finite": true, "axis_order": "canonical"},
+    "structure_window": "FIT_only"
+  },
+
+  "metrics": {
+    "level1": {
+      "partition_scope": {"key": ["algorithm", "k"], "owner": "S6", "fields": ["silhouette", "calinski_harabasz", "davies_bouldin", "wss_common", "wss_per_factor", "one_minus_wss_over_tss", "cluster_sizes", "ari_seed", "ari_data"], "join": "результат считается один раз для разбиения и присоединяется к строкам его представителей"},
+      "representative_scope": {"key": ["algorithm", "representative", "k"], "owner": "S7", "fields": ["effective_rank", "mean_abs_offdiag_corr", "p90_abs_offdiag_corr"], "space": "centered_cross_sectional_pct_rank", "why": "это диагностика K выбранных или синтетических выходных фич; cluster_mean впервые строится в S7"},
+      "effective_rank": {"formula": "(sum(lambda))**2 / sum(lambda**2)", "input": "corr K выходных фич в representative_scope.space", "direction": "none", "function_owner": "S6", "compute_owner": "S7"},
+      "silhouette": {"impl": "sklearn.metrics.silhouette_score", "space": "d_abs", "metric": "precomputed", "subset": "all_263", "direction": "higher",
+                     "singleton_convention": "вклад singleton равен ровно 0: знаменатель label_freqs - 1 обнуляется, получается nan, и sklearn применяет nan_to_num",
+                     "comparability": "сравнивать прежде всего между алгоритмами при одном K и всегда показывать рядом singleton_share: с ростом K доля singleton растёт и механически тянет индекс к нулю"},
+      "calinski_harabasz": {"impl": "sklearn.metrics.calinski_harabasz_score", "space": "E", "direction": "higher"},
+      "davies_bouldin": {"impl": "sklearn.metrics.davies_bouldin_score", "space": "E", "direction": "lower"},
+      "internal_indices_applicability": {
+        "applies_to": ["silhouette", "calinski_harabasz", "davies_bouldin"],
+        "rule": "1 < K < n_points",
+        "why": "sklearn.metrics.cluster.check_number_of_labels требует 1 < n_labels < n_samples и иначе поднимает ValueError",
+        "grid_is_inside_rule": "все шесть уровней K = 173..5 лежат внутри правила, поэтому индексы считаются на всей решётке",
+        "identity_control": "strong_K263 через S6 не прогоняется вовсе: при K = n все кластеры singleton и внутренние индексы не определены. В отчёте пишется «internal indices not applicable: all singletons», в controls_metrics этих колонок нет по построению",
+        "forbidden": "не подставлять 0, 1 или значение соседнего K вместо неопределённого индекса"
+      },
+      "wss_common": {"formula": "sum_i ||E_i - mean(E_cluster(i))||**2", "space": "E", "direction": "lower", "extras": ["wss_per_factor", "one_minus_wss_over_tss"], "comparability": "сравнивать между алгоритмами при одном K"},
+      "cluster_sizes": {"fields": ["size_min", "size_median", "size_p90", "size_max", "sizes_json", "n_singleton", "singleton_share"]},
+      "output_feature_corr": {"fields": ["mean_abs_offdiag_corr", "p90_abs_offdiag_corr"], "sample": "полная внедиагональная выборка n*(n-1), обе симметричные копии каждой пары", "quantile_method": "numpy.quantile linear", "function_owner": "S6", "compute_owner": "S7"},
+      "ari_seed": {"scope": ["kmeans", "kmedoids", "gmm"], "pairs": "все попарные ARI по 20 сидам", "ari_seed_kind_values": ["empirical", "deterministic"], "deterministic_value": 1.0, "deterministic_flag": "deterministic", "deterministic_rows": "0 строк в ari_repeats; агрегаты mean/p10/min равны 1.0 по контракту"},
+      "ari_data": {"scope": "execution_scope.enabled_main_algorithms; kmedoids только после Q17, discovery только после Q16", "recompute": "только corr, E и разбиение, факторы не пересчитываются", "compare_with": "полное FIT-разбиение",
+                   "draw_and_cache": "см. bootstrap.ari_data: розыгрыш общий для всех методов и K, реплики берутся из кэша prepare-ari-data",
+                   "multistart_per_replica": "для недетерминированных методов каждая реплика проходит те же 20 сидов и тот же canonical_rule",
+                   "seed_columns": "seed_a = canonical seed bootstrap-реплики, seed_b = canonical seed полного FIT; у deterministic методов оба null",
+                   "valid_repeat_fields": ["ari_data_n_valid", "ari_data_n_total"]},
+      "ari_table_fields": ["mean", "p10", "min"],
+      "ari_full_distribution": "artifacts/runs/<run_id>/<algorithm>/ari_repeats.csv"
+    },
+    "level2": {
+      "primary": "mean_rankic",
+      "definition": "дневной кросс-секционный Spearman композита против форвардного таргета, затем среднее по дням VAL",
+      "min_names_per_bar": 6,
+      "reference_impl": "src/factor_research/exp_stats.py::daily_rankic",
+      "target_impl": "foundation.market_series.ic_target(ret, panel, beta_window_bars=250).shift(-2)",
+      "window": "val_rankic_dates",
+      "fields": ["mean_rankic", "rankic_ir", "pos_rankic_days", "n_bars_rankic", "rankic_ci_lo", "rankic_ci_hi"],
+      "winner_rule": "argmax(mean_rankic)",
+      "winner_override_allowed": false,
+      "composite_duplicate": {
+        "field": "numeric_duplicate_of",
+        "rule": "max_abs(score_A - score_B) <= tolerances.composite_score_grid_max_abs_delta по выровненной сетке (begin, secid) окна VAL; побитовое совпадение фиксируется равенством composite_score_sha256",
+        "tol": 1e-12,
+        "compare_on": "матрица скоров композита, а не итоговая метрика",
+        "meaning": "две клетки дали один и тот же композит: совпали разбиения или совпали представители",
+        "action": "показывать как одну строку с пометкой numeric_duplicate_of; сортировка по config_id только для детерминированного вывода",
+        "supersedes": "прежнее правило сравнивало mean_rankic и называло совпадение дубликатом",
+        "why": "равенство среднего RankIC не доказывает равенства композитов: разные ряды дневного RankIC могут дать одинаковое среднее. Дубликат — утверждение про сам композит, поэтому проверяется по скорам"
+      },
+      "metric_tie": {
+        "field": "is_metric_tie_with_winner",
+        "rule": "|mean_rankic_A - mean_rankic_B| <= tolerances.winner_tie_abs_tol",
+        "tol": 1e-12,
+        "meaning": "совпало только значение метрики; это не дубликат композита и не статистическая ничья",
+        "action": "пометить строку и оставить её отдельной; схлопывать строки по metric_tie запрещено"
+      },
+      "statistical_tie": {
+        "rule": "paired moving-block bootstrap разности дневных RankIC: d_t = rankic_A(t) - rankic_B(t) на общем окне VAL",
+        "pairing": "те же блочные индексы, что у bootstrap.rankic_ci (одна матрица block_index_matrix на все сравниваемые клетки) — именно это делает бутстрап парным",
+        "decision": "ничья, если 95% перцентильный CI среднего d_t накрывает ноль",
+        "report_fields": ["rankic_diff_mean", "rankic_diff_ci_lo", "rankic_diff_ci_hi", "rankic_diff_p_two_sided"],
+        "reference_impl": "src/factor_research/exp_stats.py::block_index_matrix + block_bootstrap_mean + block_bootstrap_null_p, применённые к ряду разности",
+        "compare_against": "победитель по argmax(mean_rankic); в множество ничьей попадают все клетки, чей CI разности с победителем накрывает ноль",
+        "action": "отчёт называет победителя и рядом — множество статистической ничьей. Разрывать ничью по PNL, Sharpe, Calmar или любому показателю книги запрещено.",
+        "not_a_selection_criterion": true
+      },
+      "tie_policy": "три разные вещи и три разных механизма: composite_duplicate (совпал сам композит, проверка по матрице скоров), metric_tie (совпало только значение mean_rankic) и statistical_tie (paired block-bootstrap разности дневных RankIC). Смешивать их запрещено"
+    },
+    "level3": {
+      "book": "B2",
+      "role": "интерпретация, не критерий выбора",
+      "fields": ["net_pnl", "sharpe", "calmar", "max_drawdown", "turnover_ann", "realized_beta", "calmar_trunc_n1", "calmar_trunc_n2", "calmar_trunc_n3", "n_bars_book"],
+      "truncation": {
+        "n_values": [1, 2, 3],
+        "trade_unit": "завершённый эпизод позиции по одной бумаге",
+        "rank_by": "чистый вклад после издержек",
+        "counterfactual": "в позицию не вошли: доход и издержки равны нулю",
+        "replacement": false,
+        "other_positions": "не меняются",
+        "n0_equals_base_calmar": true,
+        "store": ["trade_id", "secid", "side", "entry_date", "exit_date", "net_contribution"]
+      }
+    },
+    "na_reasons": ["single_cluster", "n_clustered_lt_2", "empty_cluster", "blocked_reference", "no_valid_ari_repeats", "deterministic", "dependency_missing", "insufficient_bars", "not_converged", "internal_indices_not_applicable", "random_K263_not_computed"]
+  },
+
+  "book": {
+    "name": "B2",
+    "stage": "S8",
+    "status": "deferred",
+    "downstream_of": "S7_rankic_complete",
+    "top_k": 3,
+    "n_drop": 2,
+    "fee_per_side": 0.0003,
+    "fee_bps": 3.0,
+    "cap_per_name": 0.2,
+    "beta_window_bars": 250,
+    "min_beta_bars": 125,
+    "max_passes": 10,
+    "tol": 1e-06,
+    "exec_lag_bars": 2,
+    "horizon_bars": 1,
+    "boundary_skip_bars": 2,
+    "sim_window": ["2023-01-01", "2024-12-31"],
+    "net_convention": "net: выручка от шорта не возвращается",
+    "reference_impl": "src/factor_portfolio/beta_neutral.py::simulate_beta_neutral",
+    "reference_call": "simulate_beta_neutral(comp, panel, sim_start='2023-01-01', sim_stop='2024-12-31', top_k=3, n_drop=2, fee=0.0003)",
+    "calmar_impl": "src/foundation/scoring.py::calmar_from_path",
+    "attribution_gap": "BetaNeutralResult не отдаёт сделки; локальный адаптер S8 собирает эпизоды из weights. Закрыто решением пользователя 2026-09-04 (Q4)",
+    "trade_definition": {
+      "episode": "сделка — максимальный непрерывный эпизод позиции одного знака по одной бумаге",
+      "resize": "изменение размера позиции эпизод не закрывает",
+      "reversal": "разворот знака закрывает старый эпизод и открывает новый",
+      "window_edge": "эпизод, не закрытый к концу окна, закрывается только для атрибуции; фиктивная комиссия при этом не начисляется",
+      "contribution": "вклад сделки — PnL позиции минус её доля фактической комиссии",
+      "adapter": "локальный read-only адаптер поверх BetaNeutralResult.weights; src/factor_portfolio/beta_neutral.py не изменяется",
+      "gates": {
+        "sum_contributions_vs_daily_net": "сумма вкладов по бумагам обязана воспроизводить дневной net с max abs delta <= tolerances.book_net_daily_max_abs_delta (1e-12)",
+        "n0_parity": "при N = 0 все скалярные показатели обязаны воспроизводить B2 с relative <= tolerances.book_scalar_rel_tol (1e-9)"
+      }
+    },
+    "external_code_policy": "боевой симулятор не менять"
+  },
+
+  "bootstrap": {
+    "rankic_ci": {
+      "kind": "paired_moving_block",
+      "block_bars": 20,
+      "n_boot": 10000,
+      "seed": 34001,
+      "ci": [0.025, 0.975],
+      "annualize": false,
+      "shared_block_indices_across_configs": true,
+      "reference_impl": "src/factor_research/exp_stats.py::block_index_matrix + block_bootstrap_mean"
+    },
+    "rankic_diff": {
+      "kind": "paired_moving_block_difference",
+      "series": "d_t = rankic_A(t) - rankic_B(t) на общем окне VAL",
+      "block_bars": 20,
+      "n_boot": 10000,
+      "seed": 34001,
+      "seed_note": "сида своего нет намеренно: используется та же матрица блочных индексов, что у rankic_ci, иначе бутстрап перестаёт быть парным",
+      "reuses_block_index_matrix_of": "rankic_ci",
+      "ci": [0.025, 0.975],
+      "p_value": "двусторонний при нулевом среднем, block_bootstrap_null_p",
+      "used_by": "metrics.level2.statistical_tie"
+    },
+    "ari_data": {
+      "kind": "moving_block_dates_fit",
+      "block_bars": 20,
+      "n_repeat": 20,
+      "seed": 34000,
+      "reference_impl": "src/factor_research/exp_stats.py::block_index_matrix",
+      "draw": "block_index_matrix(n=2247, block=20, n_boot=20, seed=34000)",
+      "rng": "numpy.random.default_rng(seed) внутри block_index_matrix",
+      "gluing_rule": "ceil(n/block) блоков подряд со случайными стартами, затем обрезка склейки до n дат",
+      "resample_axis": "ресемплируются даты FIT целиком: все secid одной даты остаются вместе",
+      "commutes_with_normalization": "нормализация кросс-секционная и побарная, поэтому ресемпл дат после нормализации даёт тот же результат, что ресемпл до неё. Именно это делает общий кэш законным",
+      "recompute": "только corr, E и разбиение; факторы и нормализация не пересчитываются",
+      "embedding_per_replica": "E реплики строится тем же eigh и тем же правилом порога embedding.keep_rule",
+      "multistart_per_replica": "недетерминированные методы проходят на каждой реплике тот же протокол 20 сидов и тот же canonical_rule, что и на полном FIT",
+      "multistart_why": "иначе ARI_data мерил бы смесь чувствительности к данным и произвольно выбранной инициализации",
+      "compare_with": "каноническое разбиение полного FIT",
+      "blocked_replica_policy": {"row": "строка ari_repeats сохраняется с ari=null и na_reason=empty_cluster", "aggregation": "mean/p10/min считаются только по строкам с непустым ari", "counts": "ari_data_n_valid и ari_data_n_total обязательны", "zero_valid": "агрегаты null, na_reason=no_valid_ari_repeats"},
+      "blocked_reference_policy": {"rule": "если полное FIT-разбиение BLOCKED, все ARI_data строки имеют ari=null", "na_reason": "blocked_reference", "aggregation": "все агрегаты null, ari_data_n_valid=0"},
+      "cache": {
+        "command": "clasters_research/run.py prepare-ari-data",
+        "arrays": "clasters_research/artifacts/cache/ari_data_geometry__<key>.npz",
+        "manifest": "clasters_research/artifacts/cache/ari_data_geometry__<key>.json",
+        "key_inputs": ["cache_key геометрии S2", "windows.fit.dates_sha256", "вся секция bootstrap.ari_data"],
+        "stored_arrays": ["corr_boot (20, 263, 263)", "date_index (20, 2247)"],
+        "manifest_fields": ["sha256", "shapes", "rng", "block_index_matrix args", "checks"],
+        "checks": ["ari_data_cache_shape", "ari_data_cache_finite", "ari_data_cache_symmetry", "ari_data_cache_diag", "ari_data_cache_date_index"],
+        "why": "розыгрыш детерминирован одним сидом и одинаков для всех методов и K; текущие четыре метода переиспользуют одни и те же 20 корреляций, а отложенный kmedoids сможет использовать тот же совместимый кэш позднее",
+        "implemented_in": "clasters.s6_ari_cache",
+        "user_only": true
+      }
+    },
+    "ari_seed": {"seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]}
+  },
+
+  "tolerances": {
+    "corr_symmetry_atol": 1e-12,
+    "corr_diag_atol": 1e-12,
+    "struct_control_rel_tol": 1e-06,
+    "exp33_score_grid_max_abs_delta": 1e-12,
+    "exp33_rank_order_parity_min": 1.0,
+    "rankic_daily_max_abs_delta": 1e-10,
+    "mean_rankic_max_abs_delta": 1e-10,
+    "book_net_daily_max_abs_delta": 1e-12,
+    "book_scalar_rel_tol": 1e-09,
+    "winner_tie_abs_tol": 1e-12,
+    "composite_score_grid_max_abs_delta": 1e-12,
+    "winner_tie_abs_tol_scope": "только совпадение значения метрики: |mean_rankic_A - mean_rankic_B| <= 1e-12 помечается как metric_tie. Это НЕ доказательство одинакового композита (для него есть composite_score_grid_max_abs_delta по матрице скоров), НЕ критерий статистической ничьей и не признак «одинаково хороших» методов.",
+    "composite_score_grid_max_abs_delta_scope": "признак дубликата композита: max|score_A - score_B| по выровненной сетке (begin, secid) VAL. Только это правило имеет право выставлять numeric_duplicate_of.",
+    "statistical_tie_rule": "см. metrics.level2.statistical_tie: paired block-bootstrap разности дневных RankIC",
+    "cross_platform": {
+      "labels_ari_min": 0.99,
+      "structural_abs_tol": 1e-06,
+      "mean_rankic_abs_tol": 1e-08,
+      "book_scalar_rel_tol": 1e-06
+    },
+    "policy": "расхождение фиксируется и передаётся пользователю; допуск, сид и метод под результат не подбираются"
+  },
+
+  "checks": {
+    "status_values": ["PASS", "WARN", "BLOCKED"],
+    "policy": "WARN не даёт права поменять параметр, допуск, сид, округление или состав таблицы постфактум: он записывается в manifest и в отчёт как факт. BLOCKED останавливает расчёт и передаёт решение пользователю. Границы заданы до расчёта и под результат не подбираются.",
+    "band_rule": "pass < warn < blocked; warn = null означает, что промежуточной полосы у проверки нет и всё, что вне PASS, сразу BLOCKED",
+
+    "environment": {
+      "statistic": "isolated venv, thread limits и точные ALPHA_PANEL_DIR/ALPHA_PARTITION до тяжёлых импортов",
+      "pass": {"rule": "sys.prefix, все thread vars и обе ALPHA vars совпадают с environment"},
+      "warn": null,
+      "warn_why": "неверное окружение меняет числа или источник данных и потому сразу блокирует",
+      "blocked": {"rule": "любое несовпадение"},
+      "owner": "S2"
+    },
+
+    "wide_checksums": {
+      "statistic": "все 347 archived wide SHA-256 совпали с wides.sha256",
+      "pass": {"value": true},
+      "warn": {"rule": "проверка hash явно пропущена", "why": "разрешено только для диагностического preflight, не для U0"},
+      "blocked": {"rule": "проверка выполнена и найдено несовпадение"},
+      "owner": "S2"
+    },
+
+    "fit_window": {
+      "statistic": "число FIT-баров и dates_sha256",
+      "pass": {"rule": "n_bars=2247 и hash совпал с windows.fit.dates_sha256"},
+      "warn": null,
+      "warn_why": "другая ось дат меняет все результаты",
+      "blocked": {"rule": "любое несовпадение"},
+      "owner": "S2"
+    },
+
+    "fit_val_no_overlap": {
+      "statistic": "max(fit_dates) < min(val_book_dates)",
+      "pass": {"value": true},
+      "warn": null,
+      "warn_why": "пересечение окон является утечкой",
+      "blocked": {"rule": "условие ложно"},
+      "owner": "S2"
+    },
+
+    "corr_finite": {
+      "statistic": "все элементы strong corr конечны",
+      "pass": {"value": true},
+      "warn": null,
+      "warn_why": "NaN/inf делает геометрию невалидной",
+      "blocked": {"rule": "есть NaN или inf"},
+      "owner": "S2"
+    },
+
+    "corr_symmetry": {
+      "statistic": "max|corr - corr.T|",
+      "pass": {"rule": "n_points * eps_float64", "value_at_frozen_n": 5.839773109528323e-14,
+               "why": "corrcoef строит симметричную матрицу; остаток — накопление float64 порядка n*eps"},
+      "warn": {"value": 1e-12, "why": "выше границы округления, но всё ещё в пределах уже принятого допуска corr_symmetry_atol"},
+      "blocked": {"rule": "> warn", "why": "несимметричная corr означает ошибку сборки, а не арифметику"}
+    },
+
+    "corr_diag": {
+      "statistic": "max|diag(corr) - 1|",
+      "pass": {"rule": "n_points * eps_float64", "value_at_frozen_n": 5.839773109528323e-14, "why": "то же основание, что у corr_symmetry"},
+      "warn": {"value": 1e-12, "why": "принятый допуск corr_diag_atol"},
+      "blocked": {"rule": "> warn", "why": "единичная диагональ обязана выполняться по построению"}
+    },
+
+    "ari_data_cache_shape": {
+      "statistic": "shape corr_boot == (20, 263, 263)",
+      "pass": {"value": true},
+      "warn": null,
+      "warn_why": "неверная форма меняет число реплик или пространство факторов и сразу блокирует",
+      "blocked": {"rule": "shape отличается от замороженного"},
+      "owner": "S6"
+    },
+
+    "ari_data_cache_finite": {
+      "statistic": "все элементы всех bootstrap corr конечны",
+      "pass": {"value": true},
+      "warn": null,
+      "warn_why": "NaN/inf делает bootstrap-геометрию невалидной",
+      "blocked": {"rule": "есть NaN или inf"},
+      "owner": "S6"
+    },
+
+    "ari_data_cache_symmetry": {
+      "statistic": "max по репликам |corr - corr.T|",
+      "pass": {"value": 1e-12, "source": "tolerances.corr_symmetry_atol"},
+      "warn": null,
+      "warn_why": "принятый допуск уже является верхней границей валидной corr",
+      "blocked": {"rule": "> pass"},
+      "owner": "S6"
+    },
+
+    "ari_data_cache_diag": {
+      "statistic": "max по репликам |diag(corr) - 1|",
+      "pass": {"value": 1e-12, "source": "tolerances.corr_diag_atol"},
+      "warn": null,
+      "warn_why": "принятый допуск уже является верхней границей валидной corr",
+      "blocked": {"rule": "> pass"},
+      "owner": "S6"
+    },
+
+    "ari_data_cache_date_index": {
+      "statistic": "shape date_index == (20, 2247), каждый индекс лежит в FIT",
+      "pass": {"value": true},
+      "warn": null,
+      "warn_why": "неверный индекс означает другой bootstrap-розыгрыш и сразу блокирует",
+      "blocked": {"rule": "неверная форма или индекс вне FIT"},
+      "owner": "S6"
+    },
+
+    "ari_data_completeness": {
+      "statistic": "ari_data_n_valid из ari_data_n_total=20 bootstrap-разбиений",
+      "pass": {"rule": "ari_data_n_valid == ari_data_n_total == 20"},
+      "warn": {"rule": "ari_data_n_valid < ari_data_n_total", "why": "агрегаты по доступным репликам сохраняются, но неполнота обязана быть видна"},
+      "blocked": null,
+      "blocked_why": "bootstrap-неустойчивость — результат о методе; даже ноль валидных повторов даёт WARN и null-агрегаты, а не ретюнинг",
+      "forbidden": "менять K, seed, число повторов или параметры метода постфактум ради устранения WARN",
+      "owner": "S6"
+    },
+
+    "embedding_negative_mass": {
+      "statistic": "sum|lambda^-| / sum|lambda|",
+      "expected_exact": 0.0,
+      "expected_exact_why": "k_abs = corr ** 2 положительно полуопределено по теореме Шура, поэтому отрицательных собственных значений в точной арифметике нет",
+      "pass": {"rule": "n_points**2 * eps_float64", "value_at_frozen_n": 1.5358603278059e-11,
+               "why": "худший случай накопления ошибки eigh: n значений, каждое смещено не более чем на n*eps*lambda_max, при sum|lambda| ~ trace = n и lambda_max <= n"},
+      "warn": {"value": 1e-10, "why": "равно tolerances.mean_rankic_max_abs_delta — самому слабому уровню, на котором в этом контракте два числа ещё считаются одинаковыми. Полоса намеренно узкая: объяснить такую массу округлением уже нельзя, но отброшенная масса ещё не может сдвинуть отчётные величины больше принятого допуска"},
+      "blocked": {"rule": "> warn", "why": "отрицательная масса выше 1e-10 не объясняется арифметикой float64: причина в предобработке (NaN, несимметрия, неверный flatten), и это надо чинить, а не отбрасывать"},
+      "supersedes": "negative_mass_warn_frac = 1e-3, выбранный агентом без вывода"
+    },
+
+    "embedding_row_norm": {
+      "statistic": "max|norm(E_i) - 1|",
+      "expected_exact": 0.0,
+      "expected_exact_why": "diag(k_abs) = 1, поэтому квадрат нормы каждой строки E равен единице",
+      "pass": {"rule": "n_points**2 * eps_float64", "value_at_frozen_n": 1.5358603278059e-11,
+               "why": "та же оценка, что у отрицательной массы: отклонение нормы набирается из ошибки eigh и отброшенной массы"},
+      "warn": {"value": 1e-08, "why": "прежний row_norm_atol сохранён как верхняя граница WARN: он отделял ошибку сборки от накопления float64 и этой роли не теряет"},
+      "blocked": {"rule": "> warn", "why": "точки E обязаны лежать на единичной сфере; большее отклонение означает неверную сборку E"}
+    },
+
+    "embedding_distance_identity": {
+      "statistic": "max| ||E_i-E_j||^2 - (2-2*corr^2) |",
+      "pass": {"inherits_bands_from": "embedding_row_norm.pass"},
+      "warn": {"inherits_bands_from": "embedding_row_norm.warn"},
+      "blocked": {"inherits_bands_from": "embedding_row_norm.blocked"},
+      "owner": "S2"
+    },
+
+    "struct_control_exp33": {
+      "statistic": "относительное расхождение mean_abs_corr, p90_abs_corr, max_abs_corr, effective_rank с опубликованным full_K347",
+      "pass": {"value": 1e-06, "source": "tolerances.struct_control_rel_tol", "question": "Q5"},
+      "warn": null,
+      "warn_why": "§5.6 делает контроль блокирующим: промежуточной полосы у него нет по решению протокола",
+      "blocked": {"rule": "> pass", "why": "предобработка не воспроизводит exp33"}
+    },
+
+    "equal_rank_parity": {
+      "statistic": "max|delta| по сетке скоров и доля совпавшего порядка рангов",
+      "pass": {"score_grid_max_abs_delta": 1e-12, "rank_order_parity_min": 1.0,
+               "rankic_daily_max_abs_delta": 1e-10, "mean_rankic_max_abs_delta": 1e-10,
+               "source": "tolerances"},
+      "warn": null,
+      "warn_why": "паритет либо есть, либо нет; §5.7 блокирующий",
+      "blocked": {"rule": "любое нарушение pass"},
+      "owner": "S7",
+      "owner_why": "решение пользователя 2026-09-04 (Q14): гейт впервые исполним только в S7, где строятся композит и дневной RankIC. В S5 сравнивать нечего, поэтому на разработку графового и discovery-контура он не влияет",
+      "blocking_for": "base_K347_equal_rank",
+      "blocking_controls": ["base_K347_equal_rank", "exp33_icir_K30"],
+      "non_blocking_for": "strong_K263_equal_rank",
+      "non_blocking_why": "у strong внешнего эталона нет (reference_controls.equal_rank_strong_k263.published_reference = null), поэтому вторая линия остаётся benchmark, а не гейтом"
+    },
+
+    "strong_subset": {
+      "statistic": "булево: strong ⊂ base, ровно 263 уникальных fid, у каждого есть вайд, оба источника состава совпадают",
+      "pass": {"value": true},
+      "warn": null,
+      "warn_why": "состав наборов — предусловие дизайна B, промежуточного состояния у него нет",
+      "blocked": {"rule": "любое нарушение", "why": "единственная вложенность, которую требует дизайн B"}
+    },
+
+    "exact_k": {
+      "statistic": "фактическое число кластеров основного алгоритма",
+      "pass": {"rule": "n_clusters == k"},
+      "warn": null,
+      "warn_why": "methods.shared.exact_k_violation_policy = stop_blocked",
+      "blocked": {"rule": "n_clusters != k"},
+      "blocked_scope": "нарушение хотя бы у одного из обязательных прогонов блокирует всю пару (algorithm, K), а не только сид, на котором оно случилось; диагностика проблемного сида сохраняется",
+      "gmm_empty_component": "компонента GMM без единой точки при жёстком назначении argmax — частный случай этого нарушения и обрабатывается здесь, а не в gmm_degeneracy (решение пользователя 2026-09-04)",
+      "not_applicable_to": ["hdbscan", "affinity_propagation"]
+    },
+
+    "gmm_convergence": {
+      "statistic": "converged_ и n_iter_ у sklearn.mixture.GaussianMixture",
+      "pass": {"rule": "converged_ == True and n_iter_ < max_iter"},
+      "warn": {"rule": "converged_ == False or n_iter_ == max_iter",
+               "why": "решение пользователя 2026-09-03: несходимость показывается как WARN и записывается в диагностику"},
+      "blocked": null,
+      "blocked_why": "несходимость GMM не останавливает исследование: она сама по себе результат про метод",
+      "forbidden": "менять max_iter, tol, reg_covar или init_params постфактум ради устранения WARN"
+    },
+
+    "kmeans_convergence": {
+      "statistic": "n_iter_ у sklearn.cluster.KMeans",
+      "pass": {"rule": "n_iter_ < max_iter"},
+      "warn": {"rule": "n_iter_ == max_iter", "why": "достижение лимита итераций сохраняется как факт о методе"},
+      "blocked": null,
+      "blocked_why": "несходимость KMeans не останавливает исследование",
+      "forbidden": "менять max_iter или tol постфактум ради устранения WARN"
+    },
+
+    "gmm_degeneracy": {
+      "statistic": "min_cov_excess = min(covariances_) - reg_covar, то есть минимальная нерегуляризованная диагональная дисперсия ковариации",
+      "pass": {"rule": "min_cov_excess > reg_covar"},
+      "warn": {"rule": "min_cov_excess <= reg_covar",
+               "why": "регуляризатор не меньше оценённой собственной дисперсии и materially определяет компоненту"},
+      "blocked": null,
+      "blocked_why": "малый нерегуляризованный остаток — свойство метода при данном K, а не сбой расчёта, и числа непустых кластеров он не меняет",
+      "scope_note": "решение пользователя 2026-09-04: проверка сужена до вырождения ковариации. Пустая hard-компонента сюда больше не входит — она блокирует пару (gmm, K) через exact_k",
+      "forbidden": "поднимать reg_covar постфактум: он зафиксирован до расчёта как 1e-6"
+    },
+
+    "external_null_missing": {
+      "statistic": "наличие random_K того же K в exp33",
+      "pass": {"rule": "нуль есть и K совпал точно, либо отсутствие предзарегистрировано (K = 263)"},
+      "warn": {"rule": "нуля нет по причине, которая не была предзарегистрирована"},
+      "blocked": {"rule": "подставлен нуль с другого K", "why": "уровень 260 вместо 263 запрещён решением Q7"}
+    },
+
+    "cross_platform": {
+      "statistic": "сверка macOS и Linux по меткам и числам (§5.10)",
+      "pass": {"labels_ari_min": 0.99, "structural_abs_tol": 1e-06, "mean_rankic_abs_tol": 1e-08,
+               "book_scalar_rel_tol": 1e-06, "source": "tolerances.cross_platform", "question": "Q6"},
+      "warn": null,
+      "warn_why": "промежуточной полосы у проверки нет: Q6 закрыт 2026-09-04, пользователь принял границы как есть, и любое их нарушение сразу BLOCKED",
+      "blocked": {"rule": "любое нарушение pass"}
+    }
+  },
+
+  "reference_controls": {
+    "full_k347_structure": {
+      "role": "воспроизводимость предобработки на base; кластеризацию не питает",
+      "universe": "base",
+      "source": "experiments/exp33_feature_pruning/z0_preflight/set_structure.csv",
+      "set_id": "full_K347",
+      "mean_abs_corr": 0.25318242221350806,
+      "p90_abs_corr": 0.5257011669393589,
+      "max_abs_corr": 0.9915920740952466,
+      "effective_rank": 9.7600910604879,
+      "gate": "blocking",
+      "tolerance_key": "struct_control_rel_tol"
+    },
+    "equal_rank_full_k347": {
+      "scores": "experiments/exp33_feature_pruning/z1_control/scores/equal_rank__full_K347.parquet",
+      "rankic_daily": "experiments/exp33_feature_pruning/z1_control/rankic_daily.csv",
+      "metrics": "experiments/exp33_feature_pruning/z1_control/metrics.csv",
+      "column": "equal_rank__full_K347",
+      "mean_rankic": 0.0675460005657577,
+      "rankic_ir": 0.38315374140474795,
+      "net_pnl": 0.8127966302220127,
+      "sharpe": 2.3415966649401376,
+      "calmar": 4.893754328662286,
+      "max_drawdown": 0.0698233283524563,
+      "n_bars_book": 510,
+      "n_bars_rankic": 508,
+      "gate": "blocking",
+      "role": "benchmark 1 из двух (решение Q8): base_K347 equal_rank",
+      "universe": "base",
+      "note": "решение пользователя 2026-09-04 (Q8): эталон PNL — это регенерируемое из текущих входов число 0.8127966302220127. Опубликованное архивное net_pnl 0.8712139903778735 остаётся только исторической аннотацией: амендмент А-1 exp33 уже установил, что архивный композит из репозитория не восстанавливается"
+    },
+    "equal_rank_strong_k263": {
+      "role": "benchmark 2 из двух (решение Q8): strong_K263 equal_rank",
+      "universe": "strong",
+      "set_id": "strong_K263",
+      "published_reference": null,
+      "source": "не опубликован: exp33 считал equal_rank только на full_K347 и на своих random/importance-наборах",
+      "computed_by": "identity-контроль strong_K263 этого исследования (controls.strong_k263_identity)",
+      "gate": "non_blocking",
+      "gate_reason": "сверять не с чем, поэтому число не гейтится; расхождение с base_K347 — предмет разбора, а не автоматического стопа",
+      "numeric_pnl_benchmark": "у strong опубликованного числа нет и не будет: его создаёт identity-контроль этого исследования. Решение Q8 от 2026-09-04 касается только эталона base"
+    },
+    "exp33_icir_k30": {
+      "control_id": "exp33_icir_K30",
+      "atom_id": "equal_rank__icir_K30",
+      "set_id": "icir_K30",
+      "universe": "base_subset",
+      "n_factors": 30,
+      "feature_sets": "experiments/exp33_feature_pruning/feature_sets_primary.json",
+      "scores": "experiments/exp33_feature_pruning/z2_primary/scores/equal_rank__icir_K30.parquet",
+      "rankic_daily": "experiments/exp33_feature_pruning/z2_primary/rankic_daily.csv",
+      "metrics": "experiments/exp33_feature_pruning/z3_grid/metrics.csv",
+      "mean_rankic": 0.0651211583002223,
+      "n_bars_rankic": 508,
+      "gate": "blocking",
+      "role": "второй опубликованный parity-якорь конкретного атома exp33"
+    },
+    "fit_reliability": {
+      "source": "experiments/exp33_feature_pruning/z0_preflight/reliability.json",
+      "fit_bars": 2247,
+      "fit_dates_sha256": "fae5200ab387eb4e5e9708fc4f90e044757d12b032cec6594e6c94f53dc56383",
+      "val_rankic_bars": 508,
+      "val_bars_below_6_names": 0
+    }
+  },
+
+  "inputs": {
+    "access": "read_only",
+    "expected_n_factors": 347,
+    "expected_n_factors_note": "347 — размер base: столько вайдов и столько строк в factor_stats.csv. На вход кластеризации идёт подмножество strong",
+    "clustering_universe": "strong",
+    "expected_n_strong": 263,
+    "strong_universe_dir": "experiments/exp_22/selected_strong",
+    "strong_universe_report": "experiments/exp_22/stage2_report_strong.json",
+    "strong_universe_rule": "fid берутся из admitted в stage2_report_strong.json; каталог selected_strong служит перекрёстной сверкой (обе величины равны 263)",
+    "strong_subset_gate": "blocking: strong ⊂ base, ровно 263 уникальных fid, у каждого есть вайд в wides_dir",
+    "wides_dir": "experiments/exp33_feature_pruning/wides",
+    "wides_checksums": "experiments/exp33_feature_pruning/wides.sha256",
+    "factor_stats": "experiments/exp33_feature_pruning/z0_preflight/factor_stats.csv",
+    "reliability": "experiments/exp33_feature_pruning/z0_preflight/reliability.json",
+    "set_structure": "experiments/exp33_feature_pruning/z0_preflight/set_structure.csv",
+    "exp33_arms": "experiments/exp33_feature_pruning/arms.json",
+    "exp33_feature_sets": "experiments/exp33_feature_pruning/feature_sets_primary.json",
+    "exp33_random_null": "experiments/exp33_feature_pruning/z2_primary/metrics.csv",
+    "exp33_icir_grid": "experiments/exp33_feature_pruning/z3_grid/metrics.csv",
+    "exp33_icir_grid_note": "сетка rule=icir по семи K exp33; случайных наборов здесь нет. Записан явно, чтобы путь к внешнему нулю больше не перепутали",
+    "exp33_control_dir": "experiments/exp33_feature_pruning/z1_control",
+    "library_dir": "experiments/exp_22/selected",
+    "library_run_meta": "experiments/exp_22/run_meta.json",
+    "archive_signs": "experiments/exp_22/backtest/signs_fit.json",
+    "panel_dir": "data/panel_holdout_202603_202607",
+    "panel_partition": "train_val",
+    "library_fingerprint_rule": "sha256 по отсортированным парам fid:sha256(factor.py)",
+    "recompute_factors": false
+  },
+
+  "outputs": {
+    "root": "clasters_research",
+    "runtime": ".runtime",
+    "cache": "artifacts/cache",
+    "runs": "artifacts/runs/<run_id>/<algorithm>",
+    "discovery": "artifacts/discovery",
+    "aggregate": "artifacts/aggregate",
+    "figures": "figures",
+    "report": "report.md",
+    "geometry_cache_pattern": "artifacts/cache/geometry__<cache_key>.npz",
+    "geometry_manifest_pattern": "artifacts/cache/geometry__<cache_key>.json",
+    "geometry_checks_pattern": "artifacts/cache/checks__<cache_key>.json",
+    "run_files": ["run_manifest.json", "checks_report.json", "partition_runs.csv", "partition_labels.parquet", "gmm_posteriors.parquet", "cluster_membership.parquet", "partition_metrics.csv", "rankic_metrics.csv", "method_metrics.csv", "ari_repeats.csv", "rankic_daily.parquet", "book_daily.parquet", "trades.parquet", "run.log", "lock"],
+    "aggregate_files": ["method_metrics.csv", "controls_metrics.csv", "checks_report.json", "winner_manifest.json"],
+    "checks_report": "по одной записи на каждую применимую к стадии проверку; имя обязано быть ключом config.checks, запись содержит статистику, наблюдённое значение, эффективную границу и статус PASS/WARN/BLOCKED",
+    "path_guard": "любой путь записи обязан лежать внутри clasters_research/ (Path.resolve)"
+  },
+
+  "environment": {
+    "interpreter": "clasters_research/.runtime/venv/bin/python",
+    "venv": {
+      "path": "clasters_research/.runtime/venv",
+      "python_version": "3.12.5",
+      "requirements": "clasters_research/requirements.lock.txt",
+      "direct_requirements": "clasters_research/requirements.in",
+      "optional_requirements": "clasters_research/requirements-optional.txt",
+      "setup_doc": "clasters_research/SETUP_ENV.md",
+      "created_by": "пользователь (§2.11: агент окружение не устанавливает)",
+      "isolated_from": ".venv в корне репозитория используется только как источник пинов",
+      "gitignored": true
+    },
+    "pythonpath": ["src", "clasters_research/src"],
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "python_vars": {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1"},
+    "runtime_dirs": {
+      "MPLCONFIGDIR": "clasters_research/.runtime/mpl",
+      "JOBLIB_TEMP_FOLDER": "clasters_research/.runtime/joblib",
+      "XDG_CACHE_HOME": "clasters_research/.runtime/xdg"
+    },
+    "alpha_vars": {"ALPHA_PANEL_DIR": "data/panel_holdout_202603_202607", "ALPHA_PARTITION": "train_val"},
+    "alpha_bootstrap": {
+      "source": "experiments/exp_22/run_meta.json",
+      "rule": "экспортировать все ключи constants с префиксом ALPHA_ до тяжёлых импортов",
+      "reference_impl": "scripts/exp33_run.py::bootstrap",
+      "reason": "foundation.universe, foundation.splits и factor_portfolio.beta_neutral читают ALPHA_* на импорте"
+    },
+    "record_in_manifest": ["python_version", "platform", "machine", "blas", "threadpool_info", "library_versions", "thread_env", "runtime_dirs", "seeds", "config_sha256", "git_commit", "git_dirty"]
+  },
+
+  "tables": {
+    "partition_metrics": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/partition_metrics.csv",
+      "row": "одно разбиение (algorithm, K)",
+      "columns": ["run_id", "algorithm", "k", "partition_id", "n_factors", "n_clusters", "exact_k_ok", "size_min", "size_median", "size_p90", "size_max", "n_singleton", "singleton_share", "sizes_json", "silhouette", "calinski_harabasz", "davies_bouldin", "wss_common", "wss_per_factor", "one_minus_wss_over_tss", "native_objective_name", "native_objective", "seed_canonical", "n_seeds", "converged", "ari_seed_kind", "ari_seed_mean", "ari_seed_p10", "ari_seed_min", "ari_data_mean", "ari_data_p10", "ari_data_min", "ari_data_n_valid", "ari_data_n_total", "n_clustered", "noise_frac", "status", "na_reason"]
+    },
+    "method_metrics": {
+      "path": "clasters_research/artifacts/aggregate/method_metrics.csv",
+      "row": "одна клетка config_id",
+      "expected_rows": 90,
+      "columns": ["run_id", "config_id", "algorithm", "representative", "k", "n_clusters", "exact_k_ok", "effective_rank", "mean_abs_offdiag_corr", "p90_abs_offdiag_corr", "silhouette", "calinski_harabasz", "davies_bouldin", "wss_common", "one_minus_wss_over_tss", "n_singleton", "singleton_share", "ari_seed_mean", "ari_data_mean", "mean_rankic", "rankic_ir", "pos_rankic_days", "rankic_ci_lo", "rankic_ci_hi", "n_bars_rankic", "net_pnl", "sharpe", "calmar", "max_drawdown", "turnover_ann", "realized_beta", "calmar_trunc_n1", "calmar_trunc_n2", "calmar_trunc_n3", "n_bars_book", "external_null_mean_rankic", "external_null_na_reason", "composite_score_sha256", "numeric_duplicate_of", "is_metric_tie_with_winner", "rankic_diff_vs_winner_mean", "rankic_diff_vs_winner_ci_lo", "rankic_diff_vs_winner_ci_hi", "rankic_diff_vs_winner_p_two_sided", "is_statistical_tie_with_winner", "membership_path", "rankic_daily_path", "book_daily_path", "trades_path", "check_status", "status", "na_reason"]
+    },
+    "rankic_metrics": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/rankic_metrics.csv",
+      "row": "одна S7 rankic-first клетка; полей B2 здесь намеренно нет",
+      "columns": ["run_id", "config_id", "algorithm", "representative", "k", "effective_rank", "mean_abs_offdiag_corr", "p90_abs_offdiag_corr", "mean_rankic", "rankic_ir", "pos_rankic_days", "rankic_ci_lo", "rankic_ci_hi", "n_bars_rankic", "composite_score_sha256", "membership_path", "rankic_daily_path", "state", "status", "na_reason"]
+    },
+    "controls_metrics": {
+      "path": "clasters_research/artifacts/aggregate/controls_metrics.csv",
+      "row": "один контроль или benchmark вне основной решётки",
+      "expected_rows": 2,
+      "expected_row_ids": ["base_K347_equal_rank", "strong_K263_equal_rank"],
+      "note": "identity-контроль strong_K263 живёт здесь, а не в method_metrics: в основную решётку он не входит и не размножается по алгоритмам и представителям",
+      "columns": ["run_id", "row_id", "role", "universe", "n_factors", "k", "set_id", "mean_rankic", "rankic_ir", "rankic_ci_lo", "rankic_ci_hi", "n_bars_rankic", "net_pnl", "sharpe", "calmar", "max_drawdown", "turnover_ann", "realized_beta", "calmar_trunc_n1", "calmar_trunc_n2", "calmar_trunc_n3", "n_bars_book", "external_null_mean_rankic", "external_null_na_reason", "rankic_daily_path", "book_daily_path", "trades_path", "gate", "status", "na_reason"]
+    },
+    "discovery_metrics": {
+      "path": "clasters_research/artifacts/discovery/discovery_metrics.csv",
+      "row": "одна клетка discovery_id x representative",
+      "expected_rows": 117,
+      "columns": ["run_id", "discovery_id", "algorithm", "params_json", "representative", "k_found", "n_clustered", "coverage", "noise_frac", "converged", "n_iter", "persistence_mean", "silhouette", "calinski_harabasz", "davies_bouldin", "wss_common", "effective_rank", "mean_abs_offdiag_corr", "p90_abs_offdiag_corr", "n_singleton", "ari_data_mean", "mean_rankic", "rankic_ci_lo", "rankic_ci_hi", "n_bars_rankic", "net_pnl", "sharpe", "calmar", "calmar_trunc_n1", "calmar_trunc_n2", "calmar_trunc_n3", "status", "na_reason"]
+    },
+    "partition_runs": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/partition_runs.csv",
+      "row": "один прогон одного сида одного разбиения",
+      "note": "S3 обязан сохранить все прогоны, а не только канонический: ARI_seed считается по ним в S6 без повторной кластеризации",
+      "columns": ["run_id", "algorithm", "k", "partition_id", "seed", "is_canonical", "objective", "n_clusters", "exact_k_ok", "converged", "n_iter", "medoid_fids", "labels_sha256", "diagnostics_json", "status", "na_reason"]
+    },
+    "partition_labels": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/partition_labels.parquet",
+      "row": "фактор в одном прогоне одного сида",
+      "columns": ["run_id", "algorithm", "k", "seed", "fid", "cluster_id"]
+    },
+    "gmm_posteriors": {
+      "path": "clasters_research/artifacts/runs/<run_id>/gmm/gmm_posteriors.parquet",
+      "row": "фактор x компонента канонического прогона",
+      "only_for": "gmm, только канонический прогон",
+      "note": "long-form: hard labels всех сидов лежат в partition_labels, а полный posterior пишется один раз и с уже канонической нумерацией компонент",
+      "columns": ["run_id", "k", "seed", "fid", "cluster_id", "probability"]
+    },
+    "ari_repeats": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/ari_repeats.csv",
+      "row": "один повтор ARI основной fixed-K решётки; discovery запрещён до закрытия Q16",
+      "ari_family_values": ["seed", "data"],
+      "repeat_index": "0-based внутри каждого ari_family и partition_id",
+      "nullable": ["seed_a", "seed_b", "block_bars", "ari", "na_reason"],
+      "columns": ["run_id", "algorithm", "k", "partition_id", "ari_family", "repeat_index", "seed_a", "seed_b", "block_bars", "ari", "n_compared", "n_clustered_a", "n_clustered_b", "na_reason"]
+    },
+    "cluster_membership": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/cluster_membership.parquet",
+      "row": "фактор в разбиении",
+      "columns": ["run_id", "algorithm", "k", "cluster_id", "cluster_size", "fid", "sign_fit", "abs_icir", "mean_d_abs_within", "is_medoid", "is_best_fit", "is_noise", "membership_prob"]
+    },
+    "rankic_daily": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/rankic_daily.parquet",
+      "row": "клетка x день VAL",
+      "columns": ["config_id", "begin", "rankic", "n_names"]
+    },
+    "book_daily": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/book_daily.parquet",
+      "row": "клетка x день VAL",
+      "columns": ["config_id", "begin", "net", "net_rebate", "equity", "turnover", "drawdown"]
+    },
+    "trades": {
+      "path": "clasters_research/artifacts/runs/<run_id>/<algorithm>/trades.parquet",
+      "row": "завершённый эпизод позиции",
+      "columns": ["config_id", "trade_id", "secid", "side", "entry_date", "exit_date", "bars_held", "avg_weight", "gross_contribution", "cost", "net_contribution", "contribution_rank", "excluded_at_n"]
+    }
+  },
+
+  "formats": {
+    "csv": {"encoding": "utf-8", "newline": "\n", "index": false, "float_format": "%.17g", "na_rep": ""},
+    "parquet": {"engine": "pyarrow", "compression": "snappy", "index": false},
+    "json": {"indent": 1, "ensure_ascii": false, "sort_keys": false},
+    "write_mode": "atomic: tmp + os.replace",
+    "display_decimals": {"mean_rankic": 4, "structural": 3, "book": 3, "share": 3},
+    "config_id_pattern": "{algorithm}__{representative}__K{k}",
+    "partition_id_pattern": "{algorithm}__K{k}",
+    "discovery_id_patterns": {
+      "hdbscan": "hdbscan__mcs{min_cluster_size}_ms{min_samples}",
+      "affinity_propagation": "affinity_propagation__pq{preference_quantile_pct:03d}_d{damping_pct:03d}"
+    },
+    "run_id_pattern": "{utc:%Y%m%dT%H%M%SZ}__cfg{config_sha8}",
+    "run_id_timezone": "UTC"
+  },
+
+  "cli": {
+    "entrypoint": "clasters_research/run.py",
+    "commands": {
+      "cpcv-plan": {"computes": true, "reads_parquet": false, "implemented_in": "CPCV", "requires": ["--scope smoke|full", "--combiners"]},
+      "cpcv-run": {"computes": true, "reads_parquet": true, "implemented_in": "CPCV", "requires": ["--scope smoke|full", "--combiners"]},
+      "cpcv-resume": {"computes": true, "reads_parquet": true, "implemented_in": "CPCV", "requires": ["--run-id"]},
+      "cpcv-status": {"computes": false, "reads_parquet": true, "implemented_in": "CPCV", "requires": ["--run-id"]},
+      "cpcv-report": {"computes": true, "reads_parquet": true, "implemented_in": "CPCV", "requires": ["--run-id"]},
+      "list": {"computes": false, "reads_parquet": false, "implemented_in": "S1"},
+      "preflight": {"computes": true, "reads_parquet": true, "writes_only": "clasters_research/artifacts/cache", "implemented_in": "S2", "user_only": true},
+      "prepare-ari-data": {"computes": true, "reads_parquet": true, "writes_only": "clasters_research/artifacts/cache", "implemented_in": "S6", "user_only": true, "requires": ["успешный preflight"], "produces": "ari_data_geometry__<key>.npz и одноимённый manifest"},
+      "parity-rankic": {"computes": true, "reads_parquet": true, "writes": false, "implemented_in": "S7", "controls": ["base_K347_equal_rank", "exp33_icir_K30", "strong_K263_equal_rank"]},
+      "status": {"computes": false, "reads_parquet": false, "implemented_in": "S9"},
+      "run": {"computes": true, "requires": ["--algorithm"], "implemented_in": "S9"},
+      "discover": {"computes": true, "requires": ["--algorithm"], "implemented_in": "S9"},
+      "report": {"computes": true, "requires": ["--algorithm | --available"], "implemented_in": "S11"}
+    },
+    "no_implicit_all": true,
+    "all_requires": ["--all", "--confirm-all", "dry-run печатается первым"],
+    "force_policy": "--force не перетирает готовый результат, а создаёт новый run_id",
+    "resume_policy": "повтор команды доигрывает только незавершённые атомы после проверки fingerprint",
+    "exit_codes": {"0": "ok", "2": "команда ещё не реализована в этой сессии", "3": "config/схема невалидны", "4": "path guard", "5": "вычислительный гейт BLOCKED"}
+  },
+
+  "provenance": {
+    "embedding.eigen_rel_tol_rule": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "supersedes": "eigen_rel_tol = 1e-10 (фиксированное число, выбранное агентом)", "why": "решение пользователя: порог задаётся правилом от n_factors и eps(float64). Взята конвенция LAPACK/numpy.linalg.matrix_rank — tol = lambda_max * n * eps; смысл порога стал численным (неотличимо от нуля), а не содержательным"},
+    "checks.embedding_negative_mass.pass.rule": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "supersedes": "negative_mass_warn_frac = 1e-3", "why": "решение пользователя: 1e-3 чрезмерно мягкий. k_abs PSD по теореме Шура, поэтому отрицательная масса — только округление; граница PASS выведена как n^2 * eps"},
+    "checks.embedding_negative_mass.warn.value": {"source": "protocol", "question": "Q11", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: потолок WARN 1e-10 утверждён как есть. Он влияет только на классификацию диагностики в отчёте, не на числа и не на отбор"},
+    "checks.embedding_row_norm.pass.rule": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "та же оценка ошибки eigh, что у отрицательной массы"},
+    "checks.embedding_row_norm.warn.value": {"source": "protocol", "question": "Q11", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: потолок WARN 1e-8 утверждён как есть; на рассчитанные числа не влияет"},
+    "checks.corr_symmetry.warn.value": {"source": "protocol", "question": "Q11", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: потолок WARN 1e-12 утверждён как есть; на рассчитанные числа не влияет"},
+    "checks.corr_diag.warn.value": {"source": "protocol", "question": "Q11", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: потолок WARN 1e-12 утверждён как есть; на рассчитанные числа не влияет"},
+    "methods.kmeans.params.tol": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "принято пользователем: sklearn default 1e-4 ослаблен до 1e-6 ради устойчивого выбора канонического сида"},
+    "methods.gmm.params.max_iter": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "принято пользователем вместе с остальными параметрами GMM; постфактум не меняется"},
+    "methods.gmm.params.tol": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "то же основание, что у kmeans.tol; принято пользователем"},
+    "methods.gmm.params.reg_covar": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "решение пользователя: 1e-6 остаётся заранее фиксированным основным вариантом. Несходимость и вырождение показываются как WARN (checks.gmm_convergence, checks.gmm_degeneracy), параметр постфактум не поднимается"},
+    "methods.gmm.params.init_params": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "принято пользователем: kmeans-инициализация детерминирована при фиксированном сиде"},
+    "methods.spectral.params.eigen_solver": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "принято пользователем: явный arpack убирает неявный выбор солвера sklearn"},
+    "methods.spectral.params.random_state": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "принято пользователем: arpack инициализирует v0 из random_state"},
+    "methods.kmedoids.impl": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: локальная реализация без новой зависимости. scikit-learn-extra не обновлялся с 2022 года и собран под C-API numpy 1.x, поэтому под numpy 2.5.1 / sklearn 1.9.0 он не рассматривается"},
+    "methods.kmedoids.params.init": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: мультистарт обеспечивает только k-medoids++; фаза BUILD не выполняется, иначе метод детерминирован и 20 сидов с ARI_seed теряют смысл"},
+    "methods.kmedoids.params.rng": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: генератор зафиксирован явно (PCG64 через numpy.random.Generator), потому что RandomState(MT19937) и default_rng дают разные стартовые медоиды при одном и том же seed"},
+    "methods.kmedoids.params.next_medoid_weight": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: «k-medoids++» не единый стандарт, поэтому веса зафиксированы как квадрат расстояния до ближайшего уже выбранного медоида"},
+    "methods.kmedoids.params.swap": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: полный перебор SWAP-кандидатов. Ускоренные схемы допускаются только при доказанной тестом идентичности результата"},
+    "methods.kmedoids.params.improvement_atol": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: улучшения меньше 1e-12 не принимаются, иначе итерации могут крутиться на шуме float64"},
+    "methods.kmedoids.assignment_tie_break": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: при нулевых расстояниях между разными факторами приоритет медоида к собственному кластеру необходим для гарантии exact-K"},
+    "methods.average.params.compute_distances": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "без флага sklearn не создаёт distances_, и объявленный native_objective недостижим. Параметр регистрирующий, labels не меняет"},
+    "methods.average.params.compute_full_tree": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "эвристика 'auto' при K = 173 и K = 100 уводит в ветку частичного дерева, не поддержанную для неструктурированного linkage. Явный True закрепляет полный обход и срез, labels не меняет"},
+    "methods.average.native_objective": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "supersedes": "merge_height_at_cut", "why": "прежнее имя не различало последнее выполненное и первое невыполненное слияние; новое имя задано формулой distances_[n_samples - k - 1]"},
+    "methods.shared.partition_interface": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: один прогон и ансамбль разделены, результат хранит все 20 разбиений. Иначе ARI_seed пришлось бы пересчитывать кластеризацию заново в S6"},
+    "similarity.distance.is_metric": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: d_abs остаётся под прежним именем, но в конфиге явно помечен как dissimilarity, а не метрика, чтобы отчёт не читал разницу kmedoids и kmeans как «медоид против центроида»"},
+    "metrics.level2.composite_duplicate.rule": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "supersedes": "numeric_tie по |mean_rankic_A - mean_rankic_B|", "why": "решение пользователя: равенство среднего RankIC не доказывает равенства композитов, поэтому дубликат определяется по матрице скоров, а совпадение метрики называется metric_tie"},
+    "tolerances.composite_score_grid_max_abs_delta": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "тот же допуск 1e-12, что у паритета exp33 на сетке скоров: сравниваются такие же выровненные матрицы"},
+    "bootstrap.ari_data.cache": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: розыгрыш общий, поэтому 20 реплик считаются один раз командой prepare-ari-data. Ключ кэша включает cache_key геометрии, hash дат FIT и всю секцию bootstrap.ari_data"},
+    "bootstrap.ari_data.multistart_per_replica": {"source": "protocol", "question": "Q2", "decided_at": "2026-09-04", "why": "решение пользователя: без повторения протокола 20 сидов на каждой реплике ARI_data мерил бы смесь чувствительности к данным и случайной инициализации"},
+    "execution_scope": {"source": "protocol", "question": "Q15", "decided_at": "2026-09-04", "why": "пользователь ограничил доступное время четырьмя main-методами и общим ARI-data кэшем; kmedoids и discovery не должны запускаться молча"},
+    "metrics.level1.representative_scope": {"source": "protocol", "question": "Q15", "decided_at": "2026-09-04", "why": "effective_rank и корреляции описывают выбранные или синтетические выходные фичи; единое pct-rank представление впервые доступно в S7"},
+    "bootstrap.ari_data.blocked_replica_policy": {"source": "protocol", "question": "Q15", "decided_at": "2026-09-04", "why": "заблокированное разбиение не имеет канонических labels; null-строка сохраняет знаменатель и не подменяет отсутствующий ARI числом"},
+    "checks.gmm_degeneracy": {"source": "protocol", "question": "Q15", "decided_at": "2026-09-04", "why": "sklearn хранит covariance уже после добавления reg_covar; проверка нерегуляризованного excess обнаруживает малую собственную дисперсию, а не только точное округление к полу"},
+    "outputs.checks_report": {"source": "protocol", "question": "Q15", "decided_at": "2026-09-04", "why": "каждое имя, выдаваемое стадией, теперь имеет одноимённую запись config.checks и собственную заранее заданную полосу"},
+    "environment.alpha_vars": {"source": "protocol", "question": "Q15", "decided_at": "2026-09-04", "why": "ALPHA_PANEL_DIR и ALPHA_PARTITION выбирают данные и обязаны проверяться до тяжёлого I/O так же строго, как venv и thread limits"},
+    "bootstrap.rankic_ci.seed": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "сиды приняты пользователем; 34001 не пересекается с exp33 (33000/33001)"},
+    "bootstrap.rankic_ci.n_boot": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "n_boot = 10000 принят пользователем; совпадает с VAL_BOOT_N exp33"},
+    "bootstrap.ari_data.seed": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "сиды приняты пользователем"},
+    "bootstrap.rankic_diff.reuses_block_index_matrix_of": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "решение пользователя: статистическая ничья определяется paired bootstrap разности RankIC. Парность обеспечивается общей матрицей блочных индексов, поэтому отдельного сида у разности нет"},
+    "metrics.level2.statistical_tie.rule": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "решение пользователя: winner_tie_abs_tol отвечает только за численное равенство, а статистическая ничья считается бутстрапом разности"},
+    "tolerances.struct_control_rel_tol": {"source": "protocol", "question": "Q5", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: относительный допуск 1e-6 принят. Он достаточно строг для блокирующего контроля §5.6 и устойчив к смене сборки BLAS; независимый пересчёт S2 дал расхождение 0"},
+    "tolerances.rankic_daily_max_abs_delta": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: 1e-10 принят как есть"},
+    "tolerances.mean_rankic_max_abs_delta": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: 1e-10 принят как есть, то же основание"},
+    "tolerances.book_net_daily_max_abs_delta": {"source": "protocol", "question": "Q4", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: 1e-12 принят. Адаптер N=0 обязан повторять боевой дневной ряд практически побитово, этим же допуском гейтится сумма вкладов сделок"},
+    "tolerances.book_scalar_rel_tol": {"source": "protocol", "question": "Q4", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: 1e-9 принят. Скалярные показатели книги накапливают ошибку по 510 барам"},
+    "tolerances.winner_tie_abs_tol": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "решение пользователя: 1e-12 остаётся, но только как критерий численного равенства mean RankIC (совпавшие композиты). Статистическая ничья к нему отношения не имеет"},
+    "tolerances.cross_platform": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: межплатформенные границы приняты как есть — ARI 0.99, structural 1e-6, mean RankIC 1e-8, book scalar 1e-6"},
+    "formats.csv.float_format": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-03", "why": "принят пользователем: %.17g round-trip для float64, иначе паритет 1e-12 не проверить по CSV"},
+    "formats.run_id_pattern": {"source": "protocol", "question": "Q6", "decided_at": "2026-09-04", "why": "решение пользователя 2026-09-04: шаблон UTC + config_sha8 принят; поле косметическое и на числа не влияет"},
+    "axes.k": {"source": "protocol", "question": "Q7", "why": "решения Q1 и Q7 пользователя, до первого расчёта: кластеризуется strong=263, уровень 263 вынесен в identity-контроль, реально сравниваются шесть уровней 173..5; §3.1 обновлён", "decided_at": "2026-09-03", "supersedes": "[260, 173, 100, 50, 30, 15, 5] (K_LEVELS exp33)"},
+    "axes.clustering_universe": {"source": "protocol", "question": "Q7", "why": "дизайн B: вход кластеризации — только strong, base остаётся внешним benchmark"},
+    "controls.design": {"source": "protocol", "question": "Q7", "why": "пользователь выбрал дизайн B из вариантов, перечисленных в Q7"},
+    "controls.set_ladder.nesting_required_for": {"source": "protocol", "question": "Q7", "why": "вложенность требуется только для base 347 ⊃ strong 263; результаты кластеризаторов и соседние K вложенными быть не обязаны"},
+    "controls.benchmarks.items": {"source": "protocol", "question": "Q8", "decided_at": "2026-09-03", "why": "два benchmark зафиксированы пользователем до расчёта. Числовое значение PNL-эталона закрыто отдельно 2026-09-04"},
+    "reference_controls.equal_rank_full_k347.net_pnl": {"source": "protocol", "question": "Q8", "decided_at": "2026-09-04", "supersedes": "архивное 0.8712139903778735", "why": "решение пользователя: эталоном считается регенерируемое из текущих входов число 0.8127966302220127. Архивное число не восстанавливается из репозитория (амендмент А-1 exp33) и остаётся исторической аннотацией"},
+    "methods.kmedoids.params.first_medoid": {"source": "protocol", "question": "Q12", "decided_at": "2026-09-04", "why": "решение пользователя: первый медоид разыгрывается как int(rng.integers(n)) по кандидатам, отсортированным по fid. Розыгрыш равномерный, простейший и полностью фиксирует расход состояния PCG64; rng.choice(n) при тех же сидах дал бы другие стартовые медоиды"},
+    "discovery.hdbscan.impl": {"source": "protocol", "question": "Q3", "decided_at": "2026-09-04", "why": "решение пользователя: sklearn.cluster.HDBSCAN достаточно, отдельный пакет hdbscan не ставится. persistence в выборе победителя не участвует, поэтому persistence_mean = NA с причиной dependency_missing"},
+    "methods.gmm.objective_direction": {"source": "protocol", "decided_at": "2026-09-04", "why": "исправление противоречия контракта: общий селектор минимизирует objective, а объявленная величина GMM максимизируется. Направление объявлено явным полем, чтобы поле objective совпадало с названной в native_objective величиной, а не с её инверсией"},
+    "methods.gmm.native_objective": {"source": "protocol", "decided_at": "2026-09-04", "supersedes": "log_likelihood", "why": "прежнее имя не отличало усреднённую на объект нижнюю границу (lower_bound_) от полного log-likelihood. В objective пишется lower_bound_per_sample, полный log_likelihood_total уходит в диагностику вместе с BIC и AIC"},
+    "methods.gmm.empty_component_scope": {"source": "protocol", "decided_at": "2026-09-04", "why": "решение пользователя: пустая hard-компонента нарушает exact_k, поэтому блокирует пару (gmm, K) целиком, а не только проблемный сид. Это снимает противоречие между methods.gmm.empty_component_policy и прежней редакцией checks.gmm_degeneracy"},
+    "methods.shared.input_contracts": {"source": "protocol", "decided_at": "2026-09-04", "why": "исправление противоречия контракта: check_matrix написан под матрицу расстояний, а kmeans и gmm получают координаты E. Для E задан отдельный контракт (сортируется только ось строк, прямоугольная форма и отрицательные значения законны). Контракт k_abs закрыт в S4.5 отдельным валидатором матрицы сходства"},
+    "methods.gmm.posterior": {"source": "protocol", "decided_at": "2026-09-04", "why": "в прежних структурах результата posterior хранить было негде. Полный posterior пишется только для канонического прогона в отдельный long-form артефакт, компоненты предварительно приводятся к канонической нумерации, entropy считается в натуральных единицах"},
+    "methods.shared.input_contracts.k_abs": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя перед S5: у матрицы сходства единичная диагональ и значения в [0, 1], поэтому ни check_matrix (нулевая диагональ, расстояния), ни check_coordinates (без квадратности и симметрии) ей не подходят. Границы 0, 1 + 1e-12, симметрия и диагональ 1e-12 повторяют уже принятые допуски corr; ремонт входа запрещён, PSD не дублируется — его гейтит S2"},
+    "methods.shared.canonical_selection_none": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: детерминированные методы обязаны идти по явной ветке none, а не через умолчание min. Ансамбль из двух прогонов при none — ошибка контракта, иначе выбор произошёл бы неявно"},
+    "methods.spectral.convergence": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: у SpectralClustering нет iterative convergence API, поэтому converged=true и n_iter=0 — это регистрация факта успешного завершения, а отсутствие API записывается в diagnostics явно"},
+    "methods.spectral.exact_k_guarantee": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: spectral входит в основную решётку, поэтому exact-K обязателен и проверяется в runtime. Не ровно K непустых кластеров — BLOCKED пары с сохранением прогона и диагностики, без заполнения пустых кластеров"},
+    "checks.equal_rank_parity.owner": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: паритет впервые исполним в S7, где появляются композит и дневной RankIC. Блокирующим он остаётся только для base_K347; strong_K263 — неблокирующий benchmark без внешнего эталона"},
+    "discovery.shared": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: discovery не вкладывается в PartitionResult (exact-K и labels 0..K-1), канонизируются только метки >= 0, а единственный na_reason выбирается по заранее заданному приоритету not_converged -> n_clustered_lt_2 -> single_cluster"},
+    "discovery.hdbscan.params.copy": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: copy=true запрещает sklearn менять precomputed d_abs на месте и снимает зависимость от смены default в следующей версии; в sklearn 1.9.0 default равен 'warn'"},
+    "discovery.affinity_propagation.preference_formula": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: квантиль считается по полной внедиагональной выборке с обеими симметричными копиями и method='linear'. Верхний треугольник дал бы другую квантиль при линейной интерполяции"},
+    "discovery.affinity_propagation.params.copy": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: та же причина, что у HDBSCAN — precomputed k_abs не должен меняться на месте"},
+    "discovery.affinity_propagation.convergence_rule": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "решение пользователя: sklearn не выставляет отдельного признака сходимости AP. При исчерпании цикла n_iter_ равен max_iter, а при отсутствии exemplars результат вырожден, поэтому оба условия входят в правило"},
+    "discovery.affinity_propagation.persistence_na_reason": {"source": "protocol", "question": "Q14", "decided_at": "2026-09-04", "why": "поле persistence_mean общее для всей таблицы discovery, поэтому причина NA нужна и у AP. У HDBSCAN это dependency_missing (величина есть, реализации нет), у AP — internal_indices_not_applicable: persistence принадлежит иерархии и у exemplar-метода не определена. Обе причины взяты из замороженного словаря metrics.na_reasons"}
+  },
+
+  "decisions": [
+    {"id": "Q1", "topic": "K=260 против 263", "decision": "263", "decided_at": "2026-09-03", "decided_by": "пользователь",
+     "rationale": "263 — размер strong-универса exp_22; лестница наборов base=347 -> strong=263 -> усечённые strong, вложенность обязательна",
+     "consequences": "верхний уровень перестал совпадать с K_LEVELS exp33 (260), поэтому внешнего нуля random_K263 нет; открыт Q7"},
+    {"id": "Q7", "topic": "область действия вложенности и роль base/strong", "decision": "дизайн B", "decided_at": "2026-09-03", "decided_by": "пользователь",
+     "rationale": "кластеризуется только strong=263; base=347 — внешний benchmark и не подаётся на вход кластеризации; corr/D_abs/K_abs/E имеют размер 263x263; K=263 — один общий identity-контроль strong_K263, а не пять алгоритмов; сравнение алгоритмов идёт на K = 173, 100, 50, 30, 15, 5; вложенность требуется только для base ⊃ strong",
+     "consequences": "решётка 5x3x6 = 90 клеток и 30 разбиений вместо 105 и 35; 15 фиктивных дубликатов K=263 создавать запрещено; вложенное усечение strong по FIT-only порядку становится отдельным benchmark вне решётки; random_K263 не пересчитывается и пишется как NA с причиной random_K263_not_computed"},
+    {"id": "Q8-partial", "topic": "benchmark на графике equity", "decision": "частичное: два benchmark зафиксированы, числовой PNL-эталон открыт", "decided_at": "2026-09-03", "decided_by": "пользователь",
+     "rationale": "показывать одновременно base_K347 equal_rank и strong_K263 equal_rank; выбирать между ними по PNL запрещено",
+     "consequences": "остаётся открытым, какое числовое значение PNL считается эталоном — решается после разбора расхождения"},
+    {"id": "Q1-final", "topic": "K = 263", "decision": "утверждено", "decided_at": "2026-09-03", "decided_by": "пользователь",
+     "rationale": "тесты контракта прошли, уровень подтверждён окончательно",
+     "consequences": "263 остаётся размером strong и уровнем identity-контроля; изменение потребовало бы новой предрегистрации"},
+    {"id": "Q6-partial", "topic": "численные значения агента", "decision": "частичная приёмка", "decided_at": "2026-09-03", "decided_by": "пользователь",
+     "rationale": "приняты сиды, bootstrap n_boot = 10000, formats.csv.float_format, параметры KMeans и Spectral, весь блок параметров GMM включая reg_covar = 1e-6",
+     "consequences": "GMM: несходимость и вырождение показываются как WARN и никогда не приводят к правке параметров постфактум. Порог eigenvalue заменён правилом от n и eps. Порог отрицательной массы выведен заново. winner_tie_abs_tol сужен до численного равенства, статистическая ничья считается paired bootstrap разности RankIC. Открытыми в Q6 остались допуски паритета RankIC, межплатформенный допуск и шаблон run_id; появился Q11 про потолки WARN-полос"},
+    {"id": "Q2", "topic": "реализация K-Medoids и контракт разбиений", "decision": "локальная реализация без новой зависимости: k-medoids++ инициализация плюс полный перебор SWAP, без фазы BUILD", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "классический BUILD детерминирован, и при нём 20 сидов и ARI_seed бессмысленны; scikit-learn-extra под numpy 2.5.1 / sklearn 1.9.0 не рассматривается. Явно зафиксированы генератор PCG64, веса k-medoids++, тай-брейки назначения и SWAP, порог улучшения 1e-12 и политика max_iter",
+     "consequences": "Q2 закрыт и удалён из open_questions; provenance ключей kmedoids переведён с agent_default на protocol. Вместе с этим заморожен интерфейс fit_once/fit_partition с хранением всех прогонов, исправлен native_objective у average, дубликат композита отделён от совпадения метрики, ARI_data получил общий кэш и правило мультистарта, а d_abs помечен как dissimilarity"},
+    {"id": "Q10", "topic": "пины изолированного окружения", "decision": "принят requirements.lock.txt, снятый с корневого .venv", "decided_at": "2026-09-03", "decided_by": "пользователь (фактическая установка и запуск preflight)",
+     "rationale": "пользователь создал clasters_research/.runtime/venv на Python 3.12.5 и установил все 30 точных пинов lock-файла",
+     "consequences": "численный стек зафиксирован: numpy 2.5.1, pandas 2.2.2, scipy 1.18.0, scikit-learn 1.9.0, pyarrow 25.0.0; S2 structural parity с exp33 дал max relative delta 0"},
+    {"id": "Q3", "topic": "persistence у HDBSCAN", "decision": "sklearn.cluster.HDBSCAN, пакет hdbscan не ставится", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "persistence не участвует в выборе победителя, поэтому ради него не стоит вводить новую зависимость в замороженное окружение",
+     "consequences": "persistence_mean пишется как NA с причиной dependency_missing; остальные discovery-диагностики HDBSCAN сохраняются полностью"},
+    {"id": "Q4", "topic": "атрибуция сделок книги B2", "decision": "локальный read-only адаптер без изменения боевого симулятора", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "сделка — максимальный непрерывный эпизод позиции одного знака по одной бумаге: изменение размера позицию не закрывает, разворот закрывает старую и открывает новую, эпизод на границе окна закрывается только для атрибуции и фиктивной комиссии не платит. Вклад — PnL позиции минус её доля фактической комиссии",
+     "consequences": "гейты обязательны: сумма вкладов по бумагам воспроизводит дневной net с max abs delta <= 1e-12, а N = 0 воспроизводит все показатели B2 с relative <= 1e-9; src/factor_portfolio/beta_neutral.py не изменяется"},
+    {"id": "Q5", "topic": "допуск структурного контроля exp33", "decision": "относительный 1e-6", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "достаточно строг для блокирующего гейта §5.6 и при этом устойчив к смене сборки BLAS; независимый пересчёт S2 дал расхождение 0",
+     "consequences": "превышение — BLOCKED без автоматической подгонки допуска"},
+    {"id": "Q6", "topic": "остаток численных значений агента", "decision": "принято без изменений", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "приняты допуски паритета RankIC 1e-10, межплатформенные границы (ARI 0.99, structural 1e-6, mean RankIC 1e-8, book scalar 1e-6) и шаблон run_id = UTC + config_sha8",
+     "consequences": "Q6 закрыт полностью; agent_default в provenance больше не осталось"},
+    {"id": "Q8", "topic": "числовой PNL-эталон base_K347 equal_rank", "decision": "0.8127966302220127", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "это регенерируемое из текущих входов число; архивное 0.8712139903778735 не восстанавливается из репозитория, что уже установлено амендментом А-1 exp33",
+     "consequences": "архивное число остаётся только исторической аннотацией в reference_controls; две линии benchmark по-прежнему показываются вместе, выбор между ними по PNL запрещён"},
+    {"id": "Q9", "topic": "вложенный benchmark strong", "decision": "в этом исследовании не считается", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "он не отвечает на основной вопрос и добавляет ещё одну ось отбора",
+     "consequences": "если позже понадобится sensitivity-анализ, порядок усечения (abs_icir только на FIT) фиксируется заранее, до просмотра результатов"},
+    {"id": "Q11", "topic": "потолки WARN-полос", "decision": "corr 1e-12, row norm 1e-8, negative mass 1e-10", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "границы влияют только на то, что попадёт в отчёт как WARN, и не влияют ни на числа, ни на отбор",
+     "consequences": "наблюдение после расчёта не даёт права их менять"},
+    {"id": "Q12", "topic": "розыгрыш первого медоида K-Medoids", "decision": "int(rng.integers(n))", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "равномерный, простейший и полностью фиксирующий расход состояния PCG64 вариант; rng.choice(n) при тех же 20 сидах дал бы другие стартовые медоиды",
+     "consequences": "зафиксировано в src/clasters/kmedoids.py::initial_medoids и в provenance; после первого пользовательского прогона U3 менять розыгрыш нельзя"},
+    {"id": "Q13", "topic": "три противоречия контракта перед S4", "decision": "objective_direction, BLOCKED на пустой hard-компоненте GMM, отдельный контракт входа E", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "каждое противоречие заставило бы код S4 выбрать поведение неявно: селектор минимизирует objective при объявленном max_lower_bound, config.json одновременно требовал stop_blocked и объявлял пустую компоненту WARN, а единственный валидатор входа принимал только матрицу расстояний",
+     "consequences": "добавлено поле objective_direction у всех пяти методов; checks.gmm_degeneracy сужен до вырождения ковариации, пустая компонента ушла в блокирующий exact_k и блокирует пару (gmm, K); methods.shared.input_contracts задаёт контракт E и фиксирует незакрытый контракт k_abs как задачу S5; posterior канонического прогона получил собственный артефакт tables.gmm_posteriors"},
+    {"id": "Q14", "topic": "пакет решений перед S5: контракт k_abs, владелец equal_rank_parity и edge cases трёх методов", "decision": "отдельный валидатор матрицы сходства, S7 как владелец паритета, замороженные edge cases Spectral/HDBSCAN/AP", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "k_abs — третий тип входа, и без собственного валидатора код S5 выбрал бы поведение неявно: check_matrix запретил бы единичную диагональ, а check_coordinates не проверил бы ни квадратность, ни симметрию. Остальные пункты пакета убирают неявный выбор там же: направление none применялось как скрытый min, паритет equal_rank не имел владельца, а поведение трёх методов на вырожденном выходе не было зафиксировано до расчёта",
+     "consequences": "methods.shared.input_contracts.k_abs стал объектом с границами 0, 1 + 1e-12, симметрией и диагональю 1e-12, сортировкой обеих осей и запретом ремонта; добавлен methods.shared.canonical_selection_none; spectral получил runtime exact-K, правило одного прогона и convergence = not_applicable; discovery.shared задал DiscoveryResult, канонизацию только меток >= 0 и приоритет na_reason not_converged -> n_clustered_lt_2 -> single_cluster; HDBSCAN и AP получили copy = true, AP — точную формулу preference и запрет выдуманных membership probabilities; checks.equal_rank_parity закреплён за S7 (блокирующий только для base_K347). Требование Q14 «objective = null у единственного прогона» реализовано как единственность прогона: у average objective — его зарегистрированный native_objective, и обнуление изменило бы формат partition_runs.csv (см. methods.shared.canonical_selection_none.deviation_from_q14_note)"},
+    {"id": "Q15", "topic": "ограниченный основной контур и контракт S6 перед расчётами", "decision": "запускать prepare-ari-data и average/spectral/kmeans/gmm; структурные output-feature метрики считать в S7 pct-rank; ARI сохраняет null для BLOCKED; GMM проверяет min_cov_excess", "decided_at": "2026-09-04", "decided_by": "пользователь",
+     "rationale": "пользователь ограничил вычислительный бюджет и попросил исправлять только ошибки выбранного контура; контракт обязан исключить молчаливые решения до длинных запусков",
+     "consequences": "execution_scope выключает discovery и откладывает kmedoids; prepare-ari-data реализован общим кэшем; таблицы ARI получили явные family/seed/count/NA поля; S2 checks и ALPHA-гейт приведены к одному machine-readable контракту"}
+  ],
+
+  "open_questions": [
+    {"id": "Q16", "topic": "discovery ARI: noise policy, discovery_id и расположение артефактов", "default": "пересечение clustered subset с n_compared; artifacts/runs/<run_id>/<algorithm>/", "blocking_before": "любой запуск HDBSCAN/AP discovery", "impact": "без решения ARI разных discovery-клеток неидентифицируем и неоднозначен"},
+    {"id": "Q17", "topic": "K-Medoids: точный вызов PCG64 для медоидов 2..K и convergence-check", "default": "rng.choice(n, p=weights/sum(weights)); отдельный kmedoids_convergence WARN", "blocking_before": "любой реальный запуск kmedoids", "impact": "вызов меняет init_medoid_fids, ARI_seed и канонический seed; convergence WARN иначе отсутствует в checks_report"}
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "clasters_research/schemas/geometry_manifest.schema.json",
+  "title": "S2 geometry manifest",
+  "type": "object",
+  "required": ["schema_version", "research_id", "stage", "produced_by", "created_utc", "config",
+               "cache_key", "inputs", "windows", "geometry", "arrays", "checks",
+               "environment", "status", "cache_reused"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "research_id": {"type": "string", "minLength": 1},
+    "stage": {"const": "complete"},
+    "produced_by": {"const": "clasters_research/run.py preflight"},
+    "created_utc": {"type": "string", "format": "date-time"},
+    "cache_key": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+    "status": {"enum": ["PASS", "WARN", "BLOCKED"]},
+    "cache_reused": {"type": "boolean"},
+    "config": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"const": "clasters_research/config.json"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "required": ["wides_dir", "wides_manifest_sha256", "wide_files_verified",
+                   "n_base_factors", "n_strong_factors", "base_fids_sha256",
+                   "strong_fids_sha256", "library_fingerprint"],
+      "properties": {
+        "wide_files_verified": {"type": "boolean"},
+        "n_base_factors": {"const": 347},
+        "n_strong_factors": {"const": 263},
+        "wides_manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "base_fids_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "strong_fids_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "library_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "windows": {
+      "type": "object",
+      "required": ["fit", "val", "no_overlap", "n_secids", "flatten_order"],
+      "properties": {
+        "no_overlap": {"const": true},
+        "n_secids": {"type": "integer", "minimum": 1},
+        "flatten_order": {"const": "C(begin, secid)"},
+        "fit": {
+          "type": "object",
+          "required": ["start", "end", "n_bars", "dates_sha256"],
+          "properties": {
+            "n_bars": {"const": 2247},
+            "dates_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        "val": {
+          "type": "object",
+          "required": ["start", "end", "n_book_bars", "n_rankic_bars"],
+          "properties": {
+            "n_book_bars": {"const": 510},
+            "n_rankic_bars": {"const": 508}
+          }
+        }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["corr_finite", "corr_symmetry_max_abs_delta",
+                   "corr_diag_max_abs_delta", "embedding_dim",
+                   "embedding_eigen_rel_tol", "embedding_eigen_abs_tol",
+                   "spectrum_length", "spectrum_max", "spectrum_min",
+                   "spectrum_positive_count",
+                   "embedding_kept_fraction", "embedding_negative_mass_fraction",
+                   "embedding_row_norm_min", "embedding_row_norm_max",
+                   "embedding_row_norm_max_abs_delta", "base_structure",
+                   "base_structure_relative_deltas", "base_structure_max_relative_delta"]
+    },
+    "arrays": {
+      "type": "object",
+      "required": ["path", "dtype", "corr_base_shape", "corr_shape", "d_abs_shape",
+                   "k_abs_shape", "embedding_shape", "spectrum_length", "sha256"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^clasters_research/artifacts/cache/"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "dtype": {"const": "float64"},
+        "corr_base_shape": {"const": [347, 347]},
+        "corr_shape": {"const": [263, 263]},
+        "d_abs_shape": {"const": [263, 263]},
+        "k_abs_shape": {"const": [263, 263]},
+        "embedding_shape": {
+          "type": "array", "prefixItems": [{"const": 263}, {"type": "integer", "minimum": 1}],
+          "minItems": 2, "maxItems": 2
+        },
+        "spectrum_length": {"const": 263}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["python_version", "python_executable", "platform", "machine",
+                   "system", "thread_env", "runtime_dirs", "library_versions",
+                   "threadpool_info", "numpy_build_dependencies", "blas", "git"]
+    },
+    "checks": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["name", "status", "observed", "expected", "detail"],
+        "properties": {"status": {"enum": ["PASS", "WARN", "BLOCKED"]}}
+      }
+    }
+  }
+}

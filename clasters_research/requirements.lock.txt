@@ -1,0 +1,50 @@
+# Точные версии для clasters_research/.runtime/venv.
+#
+# Назначение: одинаковые версии у пользователя и в манифесте прогона (§5.9 требует
+#             записать версии Python, NumPy, SciPy, scikit-learn и BLAS).
+# Входы:      requirements.in плюс транзитивное замыкание по Requires-Dist.
+# Выходы:     ничего не устанавливает; установку выполняет пользователь.
+# План:       clasters_research/AGENT_PLAN.md, §2.12, §6; команды в SETUP_ENV.md.
+#
+# Версии сняты 2026-09-03 с корневого .venv репозитория (python 3.12.5) как текущий
+# воспроизводимый default проекта. В артефактах exp33 версии NumPy/SciPy/sklearn и BLAS
+# не сохранены, поэтому совпадение окружения с историческим расчётом обещать нельзя:
+# его проверяет структурный parity-гейт S2. Корневой .venv служит только источником
+# пинов; расчёты идут в изолированном venv.
+#
+# Платформа: macOS, CPython 3.12.5. Маркеры win32 (colorama) и python_version < 3.11
+# (exceptiongroup, tomli) не применяются и в список не включены.
+#
+# Обновлять только вместе с записью в журнале решений AGENT_PLAN §11: смена версии
+# numpy/scipy/scikit-learn меняет числа и требует повторного структурного контроля §5.6.
+
+attrs==26.1.0
+contourpy==1.3.3
+cycler==0.12.1
+fonttools==4.63.0
+iniconfig==2.3.0
+joblib==1.5.3
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+kiwisolver==1.5.0
+matplotlib==3.11.1
+narwhals==2.24.0
+numpy==2.5.1
+packaging==26.2
+pandas==2.2.2
+pillow==12.3.0
+pluggy==1.6.0
+pyarrow==25.0.0
+pygments==2.20.0
+pyparsing==3.3.2
+pytest==9.1.1
+python-dateutil==2.9.0.post0
+pytz==2026.2
+referencing==0.37.0
+rpds-py==2026.6.3
+scikit-learn==1.9.0
+scipy==1.18.0
+six==1.17.0
+threadpoolctl==3.6.0
+typing-extensions==4.16.0
+tzdata==2026.3
