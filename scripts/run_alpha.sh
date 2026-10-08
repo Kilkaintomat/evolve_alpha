@@ -73,6 +73,10 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
                     f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
   --dags N          max_concurrent_dags (по умолчанию 12, как в exp_22)
+  --turnover-penalty X
+                    штраф за оборот в фитнесе (ALPHA_TURNOVER_PENALTY). Без ключа действует
+                    значение протокола П-16; с ключом это объявленное отступление, оно
+                    пишется в run_meta.json (turnover_penalty_declared)
   --metrics-interval N
                     период MetricsTracker в секундах (по умолчанию 120). Штатные 5
                     заставляют перечитывать весь архив каждые 5 секунд и упирают
@@ -142,6 +146,7 @@ CONTOUR="daily"     # daily или intraday_hour (часовая панель, �
 # Вырез окон (В-1). Пустая строка = прежнее поведение, ни один прогон до 2026-09 её не
 # задавал, поэтому exp11/exp12/exp_22 остаются сопоставимыми.
 FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=0; FITNESS_END_ARG=""
+TURNOVER_PENALTY_ARG=""
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -163,6 +168,7 @@ while [ $# -gt 0 ]; do
     # для паспорта прогона
     --fit-exclude-manifest) FIT_EXCLUDE_SRC="${2:-}"; shift 2 ;;
     --fitness-end)  FITNESS_END_ARG="${2:-}"; shift 2 ;;
+    --turnover-penalty) TURNOVER_PENALTY_ARG="${2:-}"; shift 2 ;;
     # Служебный ключ: внешний вызов уже выбрал и ЗАБРОНИРОВАЛ порт, внутренний обязан взять
     # тот же самый. Без него порт выбирался дважды, и два прогона, запущенные подряд, могли
     # выбрать один и тот же (см. блок бронирования ниже).
@@ -372,6 +378,12 @@ case "$CONTOUR" in
   *) die "--contour '$CONTOUR': допустимы daily и intraday_hour" ;;
 esac
 
+# Штраф за оборот ключом: объявленное отступление от П-16. Экспорт нужен проверке П-16,
+# сборке контракта (число в тексте промпта) и паспорту прогона.
+if [ -n "$TURNOVER_PENALTY_ARG" ]; then
+  export ALPHA_TURNOVER_PENALTY="$TURNOVER_PENALTY_ARG" ALPHA_TURNOVER_PENALTY_DECLARED=1
+fi
+
 # --- вырез окон из окна обучения (задача В-1) ----------------------------------------
 # --fit-exclude принимает и готовую строку, и путь к манифесту розыгрыша: манифест
 # единственный воспроизводимый источник окон, а строка нужна для ручных прогонов и смоука.
@@ -465,6 +477,7 @@ if [ -n "$FIT_EXCLUDE" ]; then
   [ -n "$FIT_EXCLUDE_SRC" ] && FINAL_ARGS+=(--fit-exclude-manifest "$FIT_EXCLUDE_SRC")
 fi
 [ -n "$FITNESS_END_ARG" ] && FINAL_ARGS+=(--fitness-end "$FITNESS_END_ARG")
+[ -n "$TURNOVER_PENALTY_ARG" ] && FINAL_ARGS+=(--turnover-penalty "$TURNOVER_PENALTY_ARG")
 
 if [ "$ASKED" = 1 ] && [ "$DRY" != 1 ]; then
   echo
@@ -490,7 +503,7 @@ preflight(){
   # протокол описывал бы другой. Проверка стоит до первой мутации, а не в тестах, потому
   # что калибровка идёт своим темпом и файл меняется между прогоном тестов и запуском.
   PYTHONPATH=src "$PYBIN" - <<'PY' || die "константы П-16 разошлись с протоколом"
-import json, sys
+import json, os, sys
 from pathlib import Path
 import alpha_factors.validate as v
 p = Path("docs/protocol/p16_calibration.json")
@@ -503,6 +516,9 @@ for k, got in pairs:
     if k not in reg:
         bad.append((k, "нет в протоколе", got)); continue
     if abs(float(reg[k]) - float(got)) > 1e-12:
+        if k == "ALPHA_TURNOVER_PENALTY" and os.environ.get("ALPHA_TURNOVER_PENALTY_DECLARED"):
+            print(f"П-16: штраф за оборот {got!r} вместо {reg[k]!r} — объявленное отступление")
+            continue
         bad.append((k, reg[k], got))
 for k, want, got in bad:
     print(f"FATAL: {k}: протокол {want!r}, прогон {got!r}", file=sys.stderr)
@@ -676,6 +692,10 @@ fi
 # значение по умолчанию из src/alpha_factors/context.py (П-7).
 if [ -n "$FITNESS_END_ARG" ]; then
   RUN_ENV+=("ALPHA_FITNESS_END=$ALPHA_FITNESS_END")
+fi
+# Штраф за оборот ключом доезжает до эволюции только так: tmux не наследует оболочку.
+if [ -n "$TURNOVER_PENALTY_ARG" ]; then
+  RUN_ENV+=("ALPHA_TURNOVER_PENALTY=$TURNOVER_PENALTY_ARG")
 fi
 # Контур intraday_hour: переменные уже экспортированы выше, но эволюция получает их и
 # явно, чтобы строка запуска в dry-run/логе была самодостаточной.
@@ -923,6 +943,7 @@ meta = {
                   "ALPHA_B2_TOPK": int(os.environ.get("ALPHA_B2_TOPK", "10")),
                   "ALPHA_B2_NDROP": int(os.environ.get("ALPHA_B2_NDROP", "1")),
                   "eval_protocol": v.EVAL_PROTOCOL.fingerprint()},
+    "turnover_penalty_declared": bool(os.environ.get("ALPHA_TURNOVER_PENALTY_DECLARED")),
 }
 p = pathlib.Path(sys.argv[1])
 if p.exists():           # продолжение прогона дописывает историю, а не затирает её

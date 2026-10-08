@@ -102,7 +102,10 @@ def _rubles(x: float) -> str:
 # Один и тот же абзац у всех пяти вариантов: между ними различается ровно одна величина,
 # та, что стоит в `fitness`, и текст обязан это отражать (ограничение 7 отчёта).
 def _book_text(src: Path = DEFAULT_SRC) -> str:
-    turnover_penalty = _module_const(src / "validate.py", "TURNOVER_PENALTY")
+    # Штраф из окружения (run_alpha.sh --turnover-penalty), иначе значение по умолчанию
+    # validate.py: промпт обязан называть то число, которым прогон реально считает.
+    turnover_penalty = float(os.environ.get("ALPHA_TURNOVER_PENALTY")
+                             or _module_const(src / "validate.py", "TURNOVER_PENALTY"))
     # TK_FEE записан как float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0, поэтому
     # из строки читается значение В БАЗИСНЫХ ПУНКТАХ, оно и стоит в тексте.
     fee_bps = _module_const(src / "validate.py", "TK_FEE")
@@ -450,11 +453,16 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     if not y_src.is_file():
         raise SystemExit(f"metrics.yaml not found in {src}")
     y = y_src.read_text()
-    desc = METRICS_FIT[fitness]
+    # Карточка метрик называет тот штраф за оборот, которым прогон считает: в METRICS_FIT
+    # стояло 0.005, в metrics.yaml 0.0025, а ключ --turnover-penalty задаёт третье.
+    pen = float(os.environ.get("ALPHA_TURNOVER_PENALTY")
+                or _module_const(src / "validate.py", "TURNOVER_PENALTY"))
+    desc = METRICS_FIT[fitness].replace("0.005 x", f"{pen:g} x")
     y, n_sub = re.subn(r'(?m)^(  fitness:\n    description: ).*$',
                        lambda mo: mo.group(1) + desc, y, count=1)
     if n_sub != 1:
         raise SystemExit("metrics.yaml: fitness description anchor missing")
+    y = y.replace("0.0025 x", f"{pen:g} x")
     (out / "metrics.yaml").write_text(y)
 
     # 10. manifest
