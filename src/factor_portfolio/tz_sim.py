@@ -345,6 +345,8 @@ class TZPortfolioSim:
             self._traded_notional = 0.0
             cash_pre_trade = self.cash
             fee = self._execute(i, p) if self.pending is not None and permitted[i] else 0.0
+            if not permitted[i]:
+                self.pending = None  # expired order; the current bar decides anew below
             trade_cash = self.cash - cash_pre_trade
             # 5) decide for tomorrow. п.8: top-K книги ордерят только при смене состава;
             # непрерывная signal-схема пересматривает ВЕСА на каждом ребалансе (отчёт _2:

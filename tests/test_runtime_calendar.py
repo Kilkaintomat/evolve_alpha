@@ -152,6 +152,20 @@ def test_metric_filter_does_not_shift_forward_targets(monkeypatch):
     assert not (ic_series(f, target).index.dayofweek == 6).any()
 
 
+def test_tz_drops_expired_sunday_order_before_monday(monkeypatch):
+    from factor_portfolio.tz_sim import build_tz_data, TZParams, TZPortfolioSim
+    monkeypatch.setenv("ALPHA_TRADE_SUNDAY", "false")
+    p, f = sunday_panel()
+    p["shares_factor"] = 1.
+    p["close"], p["dividend"] = 100., 0.
+    # Saturday requests A; Sunday's new signal again prefers the already-held F.
+    f.loc["2023-01-08":] = np.arange(6)
+    sim = TZPortfolioSim(build_tz_data(p), capital=100.)
+    daily = sim.run(0, len(f), TZParams(top_k=1, per_name_cap=1., commission=.01), f.to_numpy())
+    assert daily.loc["2023-01-08":"2023-01-09", "traded_notional"].eq(0).all()
+    assert sim.held_set == frozenset({(5, 1)})
+
+
 def test_yaml_calendar_transport_cpu_and_help():
     from run_config import render
     rendered = render({"calendar": {"trade_sunday": False, "sunday_metrics": True},
