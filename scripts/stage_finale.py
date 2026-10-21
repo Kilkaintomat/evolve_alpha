@@ -95,13 +95,14 @@ def admitted_ids(exp_dir: Path) -> list[str]:
 
 
 def stats(r: pd.Series, tau: pd.Series, ru: pd.Series) -> dict:
+    from foundation.annualization import ANNUAL_BARS
     eq = np.concatenate([[0.0], r.cumsum().to_numpy()])
-    inc, mdd = 100 * r.mean() * 252, 100 * float((np.maximum.accumulate(eq) - eq).max())
+    inc, mdd = 100 * r.mean() * ANNUAL_BARS, 100 * float((np.maximum.accumulate(eq) - eq).max())
     sd = r.std(ddof=1)
-    return {"доход в год, %": inc, "сверх RUONIA, п.п.": 100 * (r.mean() - ru.mean()) * 252,
-            "Sharpe": r.mean() / sd * np.sqrt(252) if sd > 0 else np.nan,
+    return {"доход в год, %": inc, "сверх RUONIA, п.п.": 100 * (r.mean() - ru.mean()) * ANNUAL_BARS,
+            "Sharpe": r.mean() / sd * np.sqrt(ANNUAL_BARS) if sd > 0 else np.nan,
             "MDD, %": -mdd, "Calmar": inc / mdd if mdd > 0 else np.nan,
-            "оборот, раз в год": tau.sum() / (len(r) / 252) if len(r) else np.nan}
+            "оборот, раз в год": tau.sum() / (len(r) / ANNUAL_BARS) if len(r) else np.nan}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -140,9 +141,9 @@ def main(argv: list[str] | None = None) -> int:
     def wide(col):
         return panel[col].unstack("secid").reindex(index=dates, columns=secids)
 
-    close, vwap = wide("close"), wide("vwap")
-    adj = (vwap / close).where((vwap > 0) & (close > 0))
-    fwd = ((1 + ret.shift(-2)) * adj.shift(-2) / adj.shift(-1) - 1).where(listed)   # VWAP[t+1] → VWAP[t+2]
+    vwap = wide("vwap")
+    fwd = ((vwap.shift(-2) + 0.87 * wide("dividend").shift(-2).fillna(0.0))
+           / vwap.shift(-1) - 1).where(listed)  # VWAP[t+1] -> VWAP[t+2], same for daily/hourly
 
     raw, failed = {}, []
     for fid in ids:
@@ -152,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as e:  # noqa: BLE001 - альфа, упавшая на панели, просто не участвует
             failed.append((fid, f"{type(e).__name__}: {e}"[:120]))
     FIDS = list(raw)
+    if failed and SEL["mode"] == "all_admitted":
+        return skipped(f"Равновзвес требует все допущенные сигналы; ошибки расчёта: {failed[:3]}")
     if not FIDS:
         print(f"finale: ни одна из {len(ids)} допущенных альф не посчиталась на панели: {failed[:3]}")
         return 1
@@ -166,7 +169,8 @@ def main(argv: list[str] | None = None) -> int:
         return ic.where(m.sum(axis=1) >= MIN_IC_N)
 
     # знак альфы: средний IC на трейне (до TRAIN_END), так фиксирует канон, не VAL
-    train_rows = dates <= pd.Timestamp(TRAIN_END)
+    target_end = pd.DatetimeIndex(pd.Series(dates).shift(-2))
+    train_rows = (dates.normalize() <= TRAIN_END) & (target_end.normalize() <= TRAIN_END)
     signs = {}
     for f in FIDS:
         mu = daily_ic(centered_rank(raw[f]))[train_rows].mean()
@@ -174,66 +178,72 @@ def main(argv: list[str] | None = None) -> int:
     C = np.full((NF, T, NS), np.nan, dtype=np.float32)
     for f in FIDS:
         C[FIX[f]] = (signs[f] * centered_rank(raw[f])).to_numpy(dtype=np.float32)
+    # Tail Pearson uses ORIGINAL signal values, not centered ranks used for blending.
+    corr_values = (np.stack([signs[f] * raw[f].to_numpy() for f in FIDS])
+                   if SEL["mode"] == "monthly_top" and SEL["correlation"] == "tails" else C)
     del raw
     IC = np.full((T, NF), np.nan)
     for f in FIDS:
         IC[:, FIX[f]] = daily_ic(pd.DataFrame(C[FIX[f]], index=dates, columns=secids)).to_numpy()
 
-    # --- корреляции альф по месяцам ---------------------------------------------------
-    month = dates.to_period("M")
-    months = month.unique()
-    MI = {mm: k for k, mm in enumerate(months)}
-    CS = np.zeros((len(months), NF, NF))
-    CN = np.zeros((len(months), NF, NF))
-    for t in range(T):
-        X = C[:, t, :].astype(float)
-        M = np.isfinite(X)
-        A = np.where(M, X, 0.0)
-        n = M.astype(float) @ M.T.astype(float)
-        P = (A ** 2) @ M.T.astype(float)
-        with np.errstate(invalid="ignore", divide="ignore"):
-            r = (A @ A.T) / np.sqrt(P * P.T)
-        ok = (n >= MIN_CORR_N) & np.isfinite(r)
-        k = MI[month[t]]
-        CS[k] += np.where(ok, r, 0.0)
-        CN[k] += ok
-
-    # --- ежемесячный отбор альф по ICIR ---------------------------------------------------------
-    TRAIN_M, CONF_M, BLOCK_M = SEL["train_months"], SEL["confirm_months"], SEL["block_months"]
-    MIN_BLOCKS, CORR_MAX, N_ALPHAS = SEL["min_positive_blocks"], SEL["corr_max"], SEL["n_alphas"]
-    end_of_ret = pd.DatetimeIndex(pd.Series(dates).shift(-2))
-
-    def ic_mask(lo, hi):
-        return np.asarray((dates >= lo) & (dates < hi) & (end_of_ret < hi))
-
-    refits = [d for d in pd.date_range(dates[0].to_period("M").to_timestamp(), dates[-1], freq="MS")
-              if d - pd.DateOffset(months=TRAIN_M + CONF_M) >= dates[0]]
-    if not refits:
-        return skipped("Недостаточно истории для окна обучения и подтверждения")
+    N_ALPHAS = SEL["n_alphas"]
     selections, monthly = [], {}
-    for d in refits:
-        t0, t1 = d - pd.DateOffset(months=TRAIN_M + CONF_M), d - pd.DateOffset(months=CONF_M)
-        mtr, mcf = ic_mask(t0, t1), ic_mask(t1, d)
-        blocks = [ic_mask(t0 + pd.DateOffset(months=BLOCK_M * b), t0 + pd.DateOffset(months=BLOCK_M * (b + 1)))
-                  for b in range(TRAIN_M // BLOCK_M)]
-        mk = [MI[p] for p in pd.period_range(t0, t1 - pd.Timedelta(days=1), freq="M") if p in MI]
-        corr = np.abs(CS[mk].sum(axis=0) / np.maximum(CN[mk].sum(axis=0), 1))
-        with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)   # пустые окна дают nanmean пустого среза
-            ictr, iccf = IC[mtr], IC[mcf]
-            mean_tr, mean_cf = np.nanmean(ictr, axis=0), np.nanmean(iccf, axis=0)
-            pos_blocks = np.sum([np.nanmean(IC[b], axis=0) > 0 for b in blocks], axis=0)
-            icir = mean_tr / np.nanstd(ictr, axis=0, ddof=1)
-        passed = (mean_tr > 0) & (mean_cf > 0) & (pos_blocks >= MIN_BLOCKS) & np.isfinite(icir)
-        chosen: list[int] = []
-        for j in np.argsort(-np.where(passed, icir, -np.inf)):
-            if not passed[j]:
-                break
-            if all(corr[j, h] <= CORR_MAX for h in chosen):
-                chosen.append(int(j))
-        monthly[d] = [FIDS[g] for g in chosen]
-        selections.append({"refit": d.date(), "прошли фильтр": int(passed.sum()), "выбрано": min(len(chosen), N_ALPHAS),
-                           "список": " ".join(FIDS[g] for g in chosen[:N_ALPHAS])})
+    if SEL["mode"] == "monthly_top":
+        from factor_research.signal_correlation import signal_correlations
+        # --- корреляции альф по месяцам ---------------------------------------------------
+        month = dates.to_period("M")
+        months = month.unique()
+        MI = {mm: k for k, mm in enumerate(months)}
+        CS = np.zeros((len(months), NF, NF))
+        CN = np.zeros((len(months), NF, NF))
+        for t in range(T):
+            r = signal_correlations(corr_values[:, t, :], mode=SEL["correlation"], k=SEL["tail_k"], min_names=MIN_CORR_N)
+            ok = np.isfinite(r)
+            k = MI[month[t]]
+            CS[k] += np.where(ok, r, 0.0)
+            CN[k] += ok
+
+        # --- ежемесячный отбор альф по ICIR ---------------------------------------------------------
+        TRAIN_M, CONF_M, BLOCK_M = SEL["train_months"], SEL["confirm_months"], SEL["block_months"]
+        MIN_BLOCKS, CORR_MAX, N_ALPHAS = SEL["min_positive_blocks"], SEL["corr_max"], SEL["n_alphas"]
+        end_of_ret = pd.DatetimeIndex(pd.Series(dates).shift(-2))
+
+        def ic_mask(lo, hi):
+            return np.asarray((dates >= lo) & (dates < hi) & (end_of_ret < hi))
+
+        refits = [d for d in pd.date_range(dates[0].to_period("M").to_timestamp(), dates[-1], freq="MS")
+                  if d - pd.DateOffset(months=TRAIN_M + CONF_M) >= dates[0]]
+        if not refits:
+            return skipped("Недостаточно истории для окна обучения и подтверждения")
+        selections, monthly = [], {}
+        for d in refits:
+            t0, t1 = d - pd.DateOffset(months=TRAIN_M + CONF_M), d - pd.DateOffset(months=CONF_M)
+            mtr, mcf = ic_mask(t0, t1), ic_mask(t1, d)
+            blocks = [ic_mask(t0 + pd.DateOffset(months=BLOCK_M * b), t0 + pd.DateOffset(months=BLOCK_M * (b + 1)))
+                      for b in range(TRAIN_M // BLOCK_M)]
+            mk = [MI[p] for p in pd.period_range(t0, t1 - pd.Timedelta(days=1), freq="M") if p in MI]
+            counts = CN[mk].sum(axis=0)
+            corr = np.abs(np.divide(CS[mk].sum(axis=0), counts, out=np.ones((NF, NF)), where=counts > 0))
+            with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)   # пустые окна дают nanmean пустого среза
+                ictr, iccf = IC[mtr], IC[mcf]
+                mean_tr, mean_cf = np.nanmean(ictr, axis=0), np.nanmean(iccf, axis=0)
+                pos_blocks = np.sum([np.nanmean(IC[b], axis=0) > 0 for b in blocks], axis=0)
+                icir = mean_tr / np.nanstd(ictr, axis=0, ddof=1)
+            passed = (mean_tr > 0) & (mean_cf > 0) & (pos_blocks >= MIN_BLOCKS) & np.isfinite(icir)
+            chosen: list[int] = []
+            for j in np.argsort(-np.where(passed, icir, -np.inf)):
+                if not passed[j]:
+                    break
+                if all(corr[j, h] <= CORR_MAX for h in chosen):
+                    chosen.append(int(j))
+            monthly[d] = [FIDS[g] for g in chosen]
+            selections.append({"refit": d.date(), "прошли фильтр": int(passed.sum()), "выбрано": min(len(chosen), N_ALPHAS),
+                               "список": " ".join(FIDS[g] for g in chosen[:N_ALPHAS])})
+
+    else:
+        refits = [max(dates[0], pd.Timestamp(ST["sim_start"]))]
+        selections = [{"refit": refits[0], "выбрано": NF, "список": " ".join(FIDS), "mode": "all_admitted"}]
 
     # --- скор, книга, симуляция -------------------------------------------------------
     from factor_portfolio.vwap_execution import simulate_vwap
@@ -255,31 +265,41 @@ def main(argv: list[str] | None = None) -> int:
             S[rows] = np.where(voted, np.nansum(X, axis=0) / len(lst), np.nan)
         return S
 
-    sig = {f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS),
-           f"все {NF} допущенных, без отбора": score({refits[0]: FIDS}, None)}
+    all_label = f"все {NF} допущенных, равные веса сигналов"
+    sig = {all_label: score({refits[0]: FIDS}, None)}
+    if SEL["mode"] == "monthly_top":
+        sig = {f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS), **sig}
+    from foundation.costs import report_costs, COST_LABELS
+    modes = report_costs()
     curves, rows, stress_rows, journals = {}, [], [], {}
-    for number, (name, S) in enumerate(sig.items(), 1):
+    for number, (portfolio, S) in enumerate(sig.items(), 1):
         signal = pd.DataFrame(S, index=dates, columns=secids)
-        ledger = simulate_vwap(signal, panel, listed, ST)
-        x = ledger["daily"]
-        if x.empty or not (x["tau"] > 0).any():
-            print(f"finale: {name}: нет исполненных сделок; пустая кривая исключена")
-            continue
-        curves[name] = x
-        journal_dir = out / f"portfolio_{number}"
-        journal_dir.mkdir(exist_ok=True)
-        for kind, frame in ledger.items():
-            frame.to_parquet(journal_dir / f"{kind}.parquet")
-        journals[name] = journal_dir.name
-        stress = simulate_vwap(signal, panel, listed, ST, record=False, fee_multiplier=2.0)["daily"]
-        for label, path in (("base", x), ("commission_x2", stress)):
-            stress_rows.append({"portfolio": name, "scenario": label,
-                                "net_pnl_rub": float(path["r"].sum() * ST["capital_rub"]),
-                                **{key + "_rub": float(path[key].sum()) for key in
-                                   ("price_pnl", "execution_pnl", "dividend_cash", "commission", "spread", "borrow")}})
-        for wn, (lo, hi) in WINDOWS.items():
-            xx = x.loc[lo:hi]
-            rows.append({"сигнал": name, "окно": wn, **stats(xx["r"], xx["tau"], rate.loc[lo:hi])})
+        for mode in modes:
+            name = f"{portfolio} · {COST_LABELS[mode]}"
+            ledger = simulate_vwap(signal, panel, listed, ST, cost_mode=mode)
+            x = ledger["daily"]
+            if x.empty or not (x["tau"] > 0).any():
+                print(f"finale: {name}: нет исполненных сделок; пустая кривая исключена")
+                continue
+            curves[name] = x
+            journal_dir = out / f"portfolio_{number}_{mode}"
+            journal_dir.mkdir(exist_ok=True)
+            for kind, frame in ledger.items():
+                frame.to_parquet(journal_dir / f"{kind}.parquet")
+            journals[name] = journal_dir.name
+            scenarios = [(mode, x)]
+            if mode == "net":
+                scenarios.append(("commission_x2", simulate_vwap(signal, panel, listed, ST,
+                                  record=False, fee_multiplier=2.0, cost_mode="net")["daily"]))
+            for label, path in scenarios:
+                stress_rows.append({"portfolio": portfolio, "scenario": label,
+                                    "net_pnl_rub": float(path["r"].sum() * ST["capital_rub"]),
+                                    **{key + "_rub": float(path[key].sum()) for key in
+                                       ("price_pnl", "execution_pnl", "dividend_cash", "commission", "spread", "borrow")}})
+            for wn, (lo, hi) in WINDOWS.items():
+                xx = x.loc[lo:hi]
+                rows.append({"сигнал": name, "cost_mode": mode, "окно": wn,
+                             **stats(xx["r"], xx["tau"], rate.loc[lo:hi])})
     if not curves:
         return skipped("Нет исполненных сделок ни в одной стратегии")
     res = pd.DataFrame(rows)
@@ -305,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
         print(res.set_index(["сигнал", "окно"]).round(2).to_string())
     if failed:
         print(f"finale: {len(failed)} альф не посчитались на панели и пропущены: {failed[:3]}")
-    (out / "status.json").write_text(json.dumps({"status": "ok", "curves": list(curves)}, ensure_ascii=False, indent=2) + "\n")
+    (out / "status.json").write_text(json.dumps({"status": "ok", "selection_mode": SEL["mode"], "report_costs": list(modes), "curves": list(curves)}, ensure_ascii=False, indent=2) + "\n")
     print(f"finale: {out}")
     return 0
 
@@ -315,17 +335,23 @@ def _plot(curves: dict, rate: pd.Series, res: pd.DataFrame, path: Path, exp: int
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from foundation.costs import report_costs
 
-    fig = plt.figure(figsize=(12.5, 9.2))
-    gs = fig.add_gridspec(3, 1, height_ratios=[2.6, 1.0, 1.25], hspace=0.08)
+    fig = plt.figure(figsize=(14, 11.5))
+    gs = fig.add_gridspec(3, 1, height_ratios=[2.6, 1.0, 1.5], hspace=0.28)
     a1, a2 = fig.add_subplot(gs[0]), fig.add_subplot(gs[1])
     colors = ["#d35e3c", "#3a70b8"]
+    portfolios = list(dict.fromkeys(name.rsplit(" · ", 1)[0] for name in curves))
+    codes = {name: f"П{i + 1}" for i, name in enumerate(portfolios)}
     idx = None
-    for (name, x), c in zip(curves.items(), colors):
+    for i, (name, x) in enumerate(curves.items()):
+        c = colors[(i // len(report_costs())) % len(colors)]
+        style = "--" if name.endswith("без издержек") else "-"
         eq = 1 + x["r"].cumsum()
         idx = eq.index
-        a1.plot(eq.index, eq, color=c, lw=1.4, label=name)
-        a2.plot(eq.index, 100 * (eq - np.maximum(eq.cummax(), 1.0)), color=c, lw=1.0)
+        code = codes[name.rsplit(" · ", 1)[0]]
+        a1.plot(eq.index, eq, color=c, ls=style, lw=1.4, label=f"{code}: {name}")
+        a2.plot(eq.index, 100 * (eq - np.maximum(eq.cummax(), 1.0)), color=c, ls=style, lw=1.0)
     ru = 1 + rate.loc[idx].cumsum()
     a1.plot(ru.index, ru, color="black", ls="--", lw=1.4, label="RUONIA")
     for ax in (a1, a2):
@@ -339,21 +365,27 @@ def _plot(curves: dict, rate: pd.Series, res: pd.DataFrame, path: Path, exp: int
     a1.set_title(f"exp_{exp}: равновзвешенный лонг-шорт портфель на {nf} альфах стадии 2. Лонг {ST['book']['k_per_side']} / шорт {ST['book']['k_per_side']}, "
                  f"{float(ST['capital_rub']) / 1e6:g} млн, {cost['fee'] * 1e4:g} б.п., сделка ≤ "
                  f"{cost['participation'] * 100:g} % оборота, без реинвестирования\n"
-                 f"Спред {cost.get('spread_bps', 0):g} б.п./сторона; заём {100 * cost.get('borrow_rate_annual', 0):g}% годовых; дивиденды учтены",
+                 f"Net: спред {cost.get('spread_bps', 0):g} б.п./сторона, заём {100 * cost.get('borrow_rate_annual', 0):g}% годовых; gross: без торговых издержек; дивиденды учтены",
                  loc="left", fontsize=10.5)
     a1.set_ylabel("Капитал / начальный")
     a2.set_ylabel("Просадка, % начального капитала")
-    a2.set_xlabel("Дата торговой сессии (Europe/Moscow)")
+    a2.set_xlabel("Время бара (Europe/Moscow)")
     a1.legend(loc="upper left", frameon=False, fontsize=9)
     ta = fig.add_subplot(gs[2])
     ta.axis("off")
     cols = ["доход в год, %", "сверх RUONIA, п.п.", "Sharpe", "MDD, %", "Calmar", "оборот, раз в год"]
     show = res[res["окно"].isin([FIT_LABEL, VAL_LABEL])]
-    cell = [[r["сигнал"], r["окно"]] + [f"{r[c]:.2f}" for c in cols] for _, r in show.iterrows()]
-    tb = ta.table(cellText=cell, colLabels=["сигнал", "окно"] + cols, loc="center", cellLoc="center")
+    cell = [[f"{codes[r['сигнал'].rsplit(' · ', 1)[0]]} · {r['cost_mode']}", r["окно"]]
+            + [f"{r[c]:.2f}" for c in cols] for _, r in show.iterrows()]
+    labels = ["портфель", "окно", "доход\n%/год", "сверх RUONIA\nп.п./год", "Sharpe", "MDD, %", "Calmar", "оборот\nраз/год"]
+    tb = ta.table(cellText=cell, colLabels=labels, loc="center", cellLoc="center",
+                  colWidths=[.13, .17] + [.7 / 6] * 6)
     tb.auto_set_font_size(False)
     tb.set_fontsize(8.5)
-    tb.scale(1, 1.35)
+    tb.scale(1, 1.45)
+    for (row, col), cell in tb.get_celld().items():
+        if row == 0:
+            cell.set_height(cell.get_height() * 1.5)
     fig.savefig(path, dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 

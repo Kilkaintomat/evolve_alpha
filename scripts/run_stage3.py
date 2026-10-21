@@ -321,7 +321,7 @@ def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
 #     Calmar книги ТЗ описывает не ту книгу, на которой шла эволюция (см. resolve_criterion).
 _CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "wf_fitness", "tk_martin": "wf_fitness",
                  "f1_net_pnl": "calmar", "f2_ic": "rank_ic", "f3_icir": "rank_icir",
-                 "f4_ricir": "rank_icir", "f5_martin": "calmar"}
+                 "f4_ricir": "rank_icir", "f5_martin": "calmar", "custom": "rank_ic"}
 _CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic", "wf_fitness", "stability",
                  "b2_net_pnl", "b2_sharpe")
 # Критерии, которые читаются из карты книги B2 в отчёте стадии 2, а не считаются здесь

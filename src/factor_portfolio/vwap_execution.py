@@ -9,7 +9,8 @@ import numpy as np
 import pandas as pd
 
 
-def simulate_vwap(scores, panel, universe, strategy, *, record=True, fee_multiplier=1.0):
+def simulate_vwap(scores, panel, universe, strategy, *, record=True, fee_multiplier=1.0,
+                  cost_mode="net"):
     if panel.attrs.get("price_view") == "total_return_adjusted":
         raise ValueError("VWAP cash/share accounting requires ALPHA_PRICE_UNITS=raw; dividends are credited separately")
     close = panel.close.unstack("secid").sort_index()
@@ -25,9 +26,10 @@ def simulate_vwap(scores, panel, universe, strategy, *, record=True, fee_multipl
     tradeable = np.isfinite(prices) & (prices > 0) & np.isfinite(value) & (value > 0) & observed
     cost, book = strategy["costs"], strategy["book"]
     capital = float(strategy["capital_rub"])
-    fee = float(cost["fee"]) * fee_multiplier
-    spread = float(cost.get("spread_bps", 0.0)) / 10000
-    borrow = float(cost.get("borrow_rate_annual", 0.0))
+    from foundation.costs import effective_fee
+    fee = effective_fee(cost["fee"], cost_mode) * fee_multiplier
+    spread = effective_fee(cost.get("spread_bps", 0.0), cost_mode) / 10000
+    borrow = effective_fee(cost.get("borrow_rate_annual", 0.0), cost_mode)
     part = float(cost["participation"])
     k, budget = int(book["k_per_side"]), int(book["k_per_side"]) * float(book["side_weight"]) * capital
     adv = pd.DataFrame(value, index=dates, columns=names).rolling(

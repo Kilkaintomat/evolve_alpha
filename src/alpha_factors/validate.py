@@ -102,10 +102,12 @@ TK_NDROP = int(os.environ.get("ALPHA_TK_NDROP", "1"))
 TK_FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0
 # Fail loud at import if the fitness key is unknown: a silent fallback would optimize a
 # different objective than the one the run is labelled with.
-if FITNESS_METRIC not in _VALID_FITNESS:
+if FITNESS_METRIC not in _VALID_FITNESS and FITNESS_METRIC != "custom":
     raise ValueError(
         f"ALPHA_FITNESS_METRIC={FITNESS_METRIC!r} is not a recognized fitness metric; "
         f"valid: {sorted(_VALID_FITNESS)} (плюс псевдонимы {sorted(_FITNESS_ALIASES)})")
+from foundation.objective import load_objective, evaluate_objective
+CUSTOM_OBJECTIVE = load_objective()[0] if FITNESS_METRIC == "custom" else None
 # Recency half-life (trading days) for the "ricir" fitness: a bar HL days old weighs 0.5.
 FITNESS_HALFLIFE = float(os.environ.get("ALPHA_FITNESS_HALFLIFE", "252"))
 # Pre-backtest clone gate (2026-07-09, exp_11; QuantaAlpha-style reject-and-rewrite):
@@ -319,7 +321,7 @@ def _block_upis(net: pd.Series) -> np.ndarray:
         if path[-1] <= 0:
             upis.append(-10.0)
             continue
-        ann = path[-1] ** (252.0 / MARTIN_BLOCK) - 1.0
+        ann = path[-1] ** (ANNUAL_BARS / MARTIN_BLOCK) - 1.0
         peak = np.maximum.accumulate(np.r_[1.0, path])[1:]
         ulcer = float(np.sqrt(np.mean(((path - peak) / peak) ** 2)))
         upis.append(float(np.clip(ann / ulcer, -10.0, 10.0)) if ulcer > 1e-6 else 0.0)
@@ -347,10 +349,10 @@ def _recency_icir(ics: pd.Series, halflife: float) -> float:
     w = 0.5 ** (age / max(halflife, 1.0))
     mu = float(np.average(v, weights=w))
     sd = float(np.sqrt(np.average((v - mu) ** 2, weights=w)))
-    return float(mu / sd * np.sqrt(252.0)) if sd > 1e-12 else SENTINEL
+    return float(mu / sd * np.sqrt(ANNUAL_BARS)) if sd > 1e-12 else SENTINEL
 
 
-def _sortino(net: np.ndarray, annual_days: int = 252) -> float:
+def _sortino(net: np.ndarray, annual_days: int = ANNUAL_BARS) -> float:
     r = net[np.isfinite(net)]
     if r.size < 2:
         return SENTINEL
@@ -498,6 +500,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         # фактор, выигравший на B1, мог выиграть бетой, и без B2 это неразличимо.
         # Стоимость: около 0.5 с на кандидата против 0.3 с у B1.
         b2_martin = SENTINEL
+        b2 = None
         try:
             b2 = simulate_beta_neutral(factor, panel, sim_start=SIM_START)
             # Martin дневного ряда B2 в консервативной конвенции. Вычитать рыночную часть
@@ -603,11 +606,15 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         fitness_core = {
             "f1_net_pnl": book_net_pnl,
             "f2_ic": float(rep["rank_ic"]) * 100.0,
-            "f3_icir": float(rep["rank_icir"]) * np.sqrt(252.0),
+            "f3_icir": float(rep["rank_icir"]) * np.sqrt(ANNUAL_BARS),
             "f4_ricir": float(rank_icir_recency),
             "f5_martin": book_martin,
-        }[FITNESS_METRIC]
-        out["fitness"] = float(fitness_core - turnover_reg)
+        }.get(FITNESS_METRIC)
+        if CUSTOM_OBJECTIVE is not None:
+            fitness_core = evaluate_objective(
+                CUSTOM_OBJECTIVE, metrics={**out, "turnover_reg": float(turnover_reg)},
+                factor=factor, panel=panel, returns={"b1": net, "b2": b2.net if b2 is not None else None})
+        out["fitness"] = float(fitness_core if CUSTOM_OBJECTIVE is not None else fitness_core - turnover_reg)
         # Из какой книги взято число: 1 это B1, 2 это B2. Пишется в карту, чтобы архив сам
         # себя описывал и прогоны Э-4 нельзя было спутать с прогонами Э-3.
         out["fitness_book"] = 2.0 if FITNESS_BOOK == "b2" else 1.0

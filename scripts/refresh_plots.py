@@ -27,6 +27,8 @@ def run_env(directory: Path) -> dict:
     contract = ROOT / "src/alpha_factors_run" / f"exp{meta['exp_id']}"
     if contract.is_dir():
         env["ALPHA_HELPER_DIR"] = str(contract)
+        if meta["fitness"] == "custom":
+            env["ALPHA_OBJECTIVE_FILE"] = str(contract / "custom_objective.py")
     return env
 
 
@@ -45,7 +47,7 @@ def main():
     inputs += sorted((directory / "initial_seeds").glob("*.py"))
     inputs += sorted((ROOT / "scripts").glob("plot_*.py")) + [ROOT / "scripts/stage_finale.py"]
     inputs += [Path(env["ALPHA_PANEL_DIR"]) / f"{part}.parquet" for part in ("train", "val")]
-    for package in ("foundation", "factor_portfolio", "alpha_factors"):
+    for package in ("foundation", "factor_portfolio", "factor_research", "alpha_factors"):
         inputs += sorted((ROOT / "src" / package).glob("*.py"))
     inputs += [ROOT / "scripts/tk_postproc.py", Path(__file__)]
     for path in inputs:
@@ -70,13 +72,17 @@ def main():
                    out / "initial_pool_comparison.csv", out / "curve_checks.json"],
         "finale": [directory / "finale/status.json"],
     }
+    if env.get("ALPHA_REPORT_COSTS", "both") == "both":
+        expected["growth"] += [out / f"fig_growth_compare_{span}_gross.png" for span in ("full", "val")]
     records, artifacts = [], []
     for name, command in commands:
         for path in expected[name]:
             path.unlink(missing_ok=True)
         if name == "growth":
-            for suffix in ("full", "val"):
-                (out / f"fig_growth_compare_{suffix}.pdf").unlink(missing_ok=True)
+            for path in out.glob("fig_growth_compare_*.pdf"):
+                path.unlink()
+            for path in out.glob("fig_growth_compare_*.png"):
+                path.unlink()
         log = out / f"{name}_refresh.log"
         with log.open("w") as f:
             run = subprocess.run([sys.executable, *command], cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)

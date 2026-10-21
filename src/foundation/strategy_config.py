@@ -11,13 +11,17 @@ def load_strategy(path):
     if not isinstance(config, dict) or not isinstance(config.get('strategy'), dict):
         raise ValueError(f'{path}: expected strategy mapping')
     st = config['strategy']
+    if isinstance(st.get('selection'), dict):
+        for key, default in {'mode': 'monthly_top', 'correlation': 'full', 'tail_k': 10}.items():
+            st['selection'].setdefault(key, default)
     if isinstance(st.get('costs'), dict):
         st['costs'].setdefault('spread_bps', 0.0)
         st['costs'].setdefault('borrow_rate_annual', 0.0)
     schemas = {
         '': {'capital_rub', 'sim_start', 'selection', 'book', 'costs'},
         'selection': {'train_months', 'confirm_months', 'block_months', 'min_positive_blocks',
-                      'rank_by', 'corr_max', 'min_corr_names', 'min_ic_names', 'n_alphas', 'refit'},
+                      'rank_by', 'corr_max', 'min_corr_names', 'min_ic_names', 'n_alphas', 'refit',
+                      'mode', 'correlation', 'tail_k'},
         'book': {'k_per_side', 'side_weight', 'untradable'},
         'costs': {'fee', 'participation', 'adv_window', 'short_div_tax_gap', 'spread_bps', 'borrow_rate_annual'},
     }
@@ -27,7 +31,7 @@ def load_strategy(path):
             raise ValueError(f'{path}: strategy.{section}: expected keys {sorted(keys)}')
     date.fromisoformat(st['sim_start'])
     for section, keys in {'selection': ('train_months', 'confirm_months', 'block_months', 'min_positive_blocks',
-                                        'min_corr_names', 'min_ic_names', 'n_alphas'),
+                                        'min_corr_names', 'min_ic_names', 'n_alphas', 'tail_k'),
                           'book': ('k_per_side',), 'costs': ('adv_window',)}.items():
         for key in keys:
             if type(st[section][key]) is not int or st[section][key] < 1:
@@ -43,6 +47,12 @@ def load_strategy(path):
         if isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value) or not lo <= value <= hi:
             raise ValueError(f'{path}: {key} must be finite number in [{lo}, {hi}]')
     sel, book = st['selection'], st['book']
+    if sel['mode'] not in {'monthly_top', 'all_admitted'} or sel['correlation'] not in {'full', 'tails'}:
+        raise ValueError(f'{path}: selection.mode: monthly_top/all_admitted; correlation: full/tails')
+    if sel['min_corr_names'] < 2:
+        raise ValueError(f'{path}: min_corr_names must be >= 2')
+    if sel['mode'] == 'monthly_top' and sel['correlation'] == 'tails' and sel['min_corr_names'] > 2 * sel['tail_k']:
+        raise ValueError(f'{path}: tail correlation requires min_corr_names <= 2 * tail_k')
     if sel['rank_by'] != 'icir' or sel['refit'] != 'monthly_first_day' or book['untradable'] != 'freeze':
         raise ValueError(f'{path}: supported modes: icir, monthly_first_day, freeze')
     if sel['train_months'] % sel['block_months'] or sel['min_positive_blocks'] > sel['train_months'] // sel['block_months']:

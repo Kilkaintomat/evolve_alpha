@@ -1,0 +1,61 @@
+# NHF completed 30min windows + 30min publication delay; no fill of missing data.
+evolution:
+  model: google/gemini-3.1-flash-lite
+  epochs: 1
+  candidates: 4
+  parallel: 1
+  dags: 1
+  objective: f2_ic
+  evaluation_book: b1
+  seeds: hourly_nhf
+  turnover_penalty: ''
+  init_from: ''
+  init_top: 50
+  init_by: objective
+  dag_timeout: 7200
+  archive_grid:
+  - 8
+  - 10
+  - 6
+data:
+  contour: intraday_hour
+  panel_dir: data/panel_hourly_nhf
+  fit_exclude: experiments/cutout/draws_cv2022/draw_002_glued.json
+  fit_exclude_embargo: 2
+  evaluation_end: ''
+  sim_start: '2014-01-01'
+  train_end: '2022-12-31'
+  val_start: '2023-01-01'
+  val_end: '2024-12-31'
+  test_start: '2025-01-01'
+  test_end: '2026-12-31'
+  extra_columns: nhf_
+llm:
+  base_url: https://openrouter.ai/api/v1
+  factory: ''
+  api_key_env: OPENAI_API_KEY
+  temperature: 0.85
+  max_tokens: 12000
+  request_timeout: 120
+evaluation_book:
+  tk_topk: 10
+  tk_ndrop: 1
+  fee_bps: 3
+universe:
+  min_adv_rub: 1000000
+  adv_window: 60
+  min_history_bars: 250
+  min_traded_frac: 0.9
+  max_names: 50
+  participation: 0.05
+  max_weight: 0.2
+  book_capital_rub: 1000000
+postrun:
+  gates: ensemble
+  no_postrun: false
+  strategy_config: configs/variants/finale.yaml
+redis:
+  keep_after_run: false
+costs:
+  evaluation: net
+  reporting: both

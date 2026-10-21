@@ -30,6 +30,8 @@ def report(directory: Path) -> Path:
     finale_status = directory / "finale/status.json"
     if finale_status.exists():
         status = json.loads(finale_status.read_text())
+        if status.get("status") == "ok":
+            lines += [f"Сборка портфеля: `{status.get('selection_mode', 'monthly_top')}`; режимы издержек: `{status.get('report_costs', ['net'])}`.", ""]
         if status.get("status") != "ok":
             lines += ["Итоговый портфель: " + status.get("reason", status["status"]) + ".", ""]
     archive_meta = directory / "exp_meta.json"
@@ -43,13 +45,16 @@ def report(directory: Path) -> Path:
             reader = csv.reader(f)
             rows = list(reader)
         if rows:
-            lines += ["## Равновзвешенный лонг-шорт портфель с ежемесячным отбором", "",
+            lines += ["## Равновзвешенный лонг-шорт портфель", "",
                       "| " + " | ".join(rows[0]) + " |", "| " + " | ".join("---" for _ in rows[0]) + " |"]
             lines += ["| " + " | ".join(r) + " |" for r in rows[1:]]
-            lines += ["", "PnL — с дивидендами и за вычетом заданных издержек, без реинвестирования.",
+            lines += ["", "PnL — с дивидендами, без реинвестирования. cost_mode=net: с издержками; gross: без комиссии, спреда и займа; налоговая конвенция дивидендов сохранена.",
                       "Комиссия, спред и ставка займа заданы в finale/strategy.yaml; разложение — cost_attribution.csv. "
                       "Рыночное воздействие не моделируется.", ""]
     lines += ["## Файлы", ""]
+    for path in sorted((directory / "plots").glob("fig_growth_compare_*.png")):
+        relative = path.relative_to(directory)
+        lines.append(f"- B1: [{path.name}]({relative}).")
     for label, path in (("Конфигурация эволюции", "run_config.yaml"), ("Паспорт", "run_meta.json"),
                         ("Конфигурация итогового портфеля", "finale_config.yaml"),
                         ("Архив лучших альф", "SUMMARY.md"), ("Досье отобранных альф", "selected/INDEX.md"),

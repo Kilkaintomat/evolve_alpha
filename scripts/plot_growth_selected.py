@@ -54,9 +54,9 @@ FIT_LABEL = {"tk_pnl_ulcer": "net_pnl−12.4·Ulcer", "ricir": "RankICIR-recency
              "rank_ic": "RankIC"}
 
 
-def eq_of(F, panel, span):
+def eq_of(F, panel, span, cost_mode=None):
     from foundation.curve_checks import check_curve
-    sim = sim_wide(F, panel, span)
+    sim = sim_wide(F, panel, span, cost_mode=cost_mode)
     check_curve(sim["net"], sim["equity"])
     return sim["equity"]
 
@@ -98,7 +98,9 @@ def load_exp(exp: int, rank_panel, draw_panel):
 
 
 def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf: Path,
-         title_suffix: str, baseline=None, n_seeds: int = 0) -> None:
+         title_suffix: str, baseline=None, n_seeds: int = 0, cost_mode=None) -> None:
+    from foundation.costs import effective_fee
+    fee_bps = effective_fee(float(os.environ.get("ALPHA_TK_FEE_BPS", "3")), cost_mode)
     span = SPANS[span_key]
     tk.setup_house_style()
     fig, (ax, ddax) = plt.subplots(2, 1, figsize=(13.2, 8.6), sharex=True, gridspec_kw={"height_ratios": [3, 1]})
@@ -106,7 +108,7 @@ def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf:
         plt.close(fig)
         raise ValueError("no valid candidate curves; graph cannot be built")
     if baseline is not None:
-        base_eq = eq_of(baseline, panel, span)
+        base_eq = eq_of(baseline, panel, span, cost_mode)
         ddax.plot(base_eq.index, 100 * (base_eq / base_eq.cummax().clip(lower=1.0) - 1), ls="--", color="#136f75", label="стартовый пул")
         ax.plot(base_eq.index, base_eq.values, lw=1.8, ls="--", color="#136f75",
                 label=f"стартовый пул: равные ранги {n_seeds} сидов (x{base_eq.iloc[-1]:.2f})")
@@ -126,7 +128,7 @@ def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf:
     # FAINT: every admitted factor beyond the top-5 (one shared legend entry)
     faint_label = f"прочие отобранные ({max(0, len(items) - 5)})"
     for it in items[5:]:
-        eq = eq_of(it["F"], panel, span)
+        eq = eq_of(it["F"], panel, span, cost_mode)
         # rasterized: 40+ faint curves x ~2500 pts as vectors bloat the PDF (1.4 MB) and
         # choke lightweight viewers; rasterizing the faint layer keeps the PDF small and
         # universally openable while the bright/mix lines stay crisp vectors.
@@ -135,12 +137,12 @@ def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf:
         faint_label = None  # legend only once
     # BRIGHT: top-5 single factors
     for i, it in enumerate(items[:5]):
-        eq = eq_of(it["F"], panel, span)
+        eq = eq_of(it["F"], panel, span, cost_mode)
         ax.plot(eq.index, eq.values, lw=1.35, color=TOP_COLORS[i], alpha=0.95, zorder=3,
                 label=f"фактор {it['sid']} (x{eq.iloc[-1]:.2f})")
     # BOLD: equal-rank mix of ALL admitted
     if mix_F is not None:
-        mix_eq = eq_of(mix_F, panel, span)
+        mix_eq = eq_of(mix_F, panel, span, cost_mode)
         ddax.plot(mix_eq.index, 100 * (mix_eq / mix_eq.cummax().clip(lower=1.0) - 1), color="#7a1f12", label="смесь кандидатов")
         ax.plot(mix_eq.index, mix_eq.values, lw=3.0, color="#7a1f12", zorder=4,
                 label=f"смесь всех {len(items)} отобранных (x{mix_eq.iloc[-1]:.2f})")
@@ -168,7 +170,7 @@ def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf:
     ax.set_title(f"exp_{exp} · {title_suffix}", fontsize=13, fontweight="bold")
     ddax.annotate(f"топ-5 факторов ярко · смесь всех {len(items)} отобранных жирно · прочие бледно"
                 f"   ·   B1 top-{os.environ.get('ALPHA_TK_TOPK', '10')}/drop-{os.environ.get('ALPHA_TK_NDROP', '1')}, "
-                f"комиссия {os.environ.get('ALPHA_TK_FEE_BPS', '3')} б.п. за сторону, реинвестирование",
+                f"комиссия {fee_bps:g} б.п. за сторону, реинвестирование",
                 (0.0, -0.48), xycoords="axes fraction", fontsize=8.5, color="#7a828c",
                 annotation_clip=False)
     ax.legend(loc="upper left", fontsize=7.8, ncol=2, framealpha=0.92, edgecolor="#dfe3e7",
@@ -228,17 +230,20 @@ def main() -> None:
                      f"тест (холдаут) {SPANS['test'][0].year}–{SPANS['test'][1].year}"))
     from foundation.curve_checks import check_curve
     diagnostics, comparisons = {}, []
+    from foundation.costs import report_costs, effective_fee, COST_LABELS
     for span_key, out_pdf, suffix in jobs:
-        for label, factor in (("initial_pool", baseline), ("evolved_mix", mix_F)):
-            if factor is None:
-                continue
-            sim = sim_wide(factor, panel, SPANS[span_key])
-            diagnostics[f"{span_key}/{label}"] = check_curve(sim["net"], sim["equity"])
-            comparisons.append({"window": span_key, "portfolio": label, "net_pnl": sim["net_pnl"],
-                                "sharpe": sim["sharpe"], "mdd": sim["max_drawdown"],
-                                "fee_bps": float(os.environ.get("ALPHA_TK_FEE_BPS", "3")), "book": "b1", "admission": "research_fallback" if source else "admitted"})
-        draw(span_key, a.exp, a.fitness, items, mix_F, panel, out_pdf, suffix, baseline, n_seeds)
-        print(f"{span_key}: {out_pdf}")
+        for i, mode in enumerate(report_costs()):
+            target = out_pdf if i == 0 else out_pdf.with_stem(out_pdf.stem + "_" + mode)
+            for label, factor in (("initial_pool", baseline), ("evolved_mix", mix_F)):
+                if factor is None:
+                    continue
+                sim = sim_wide(factor, panel, SPANS[span_key], cost_mode=mode)
+                diagnostics[f"{span_key}/{mode}/{label}"] = check_curve(sim["net"], sim["equity"])
+                comparisons.append({"window": span_key, "cost_mode": mode, "portfolio": label, "net_pnl": sim["net_pnl"],
+                                    "sharpe": sim["sharpe"], "mdd": sim["max_drawdown"],
+                                    "fee_bps": effective_fee(float(os.environ.get("ALPHA_TK_FEE_BPS", "3")), mode), "book": "b1", "admission": "research_fallback" if source else "admitted"})
+            draw(span_key, a.exp, a.fitness, items, mix_F, panel, target, suffix + " · " + COST_LABELS[mode], baseline, n_seeds, mode)
+            print(f"{span_key}/{mode}: {target}")
     (out / "curve_checks.json").write_text(json.dumps(diagnostics, indent=2, ensure_ascii=False) + "\n")
     pd.DataFrame(comparisons).to_csv(out / "initial_pool_comparison.csv", index=False)
 

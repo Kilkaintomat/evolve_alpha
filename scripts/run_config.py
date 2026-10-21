@@ -27,9 +27,11 @@ MAPPING: dict[str, dict[str, str]] = {
         "fitness_book": "FITBOOK", "seeds": "SEEDS", "turnover_penalty": "TURNOVER_PENALTY",
         "init_from": "INIT_FROM", "init_top": "INIT_TOP", "init_by": "INIT_BY",
         "dag_timeout": "ALPHA_DAG_TIMEOUT", "archive_grid": "ALPHA_ARCHIVE_GRID",
+        "objective_file": "OBJECTIVE_FILE",
     },
     "data": {
         "contour": "CONTOUR",
+        "extra_columns": "EXTRA_COLUMNS",
         "panel_dir": "PANEL_DIR", "fit_exclude": "FIT_EXCLUDE",
         "fit_exclude_embargo": "FIT_EXCLUDE_EMBARGO", "fitness_end": "FITNESS_END",
         "train_end": "ALPHA_TRAIN_END", "val_start": "ALPHA_VAL_START", "val_end": "ALPHA_VAL_END",
@@ -46,6 +48,7 @@ MAPPING: dict[str, dict[str, str]] = {
     },
     "postrun": {"gates": "GATES", "no_postrun": "NO_POSTRUN", "strategy_config": "ALPHA_STRATEGY_CONFIG"},
     "redis": {"keep_after_run": "KEEP_REDIS"},
+    "costs": {"evaluation": "EVALUATION_COSTS", "reporting": "REPORT_COSTS"},
     "llm": {"base_url": "ALPHA_LLM_BASE_URL", "factory": "ALPHA_LLM_FACTORY",
             "api_key_env": "ALPHA_LLM_API_KEY_ENV", "temperature": "ALPHA_LLM_TEMPERATURE",
             "max_tokens": "ALPHA_LLM_MAX_TOKENS", "request_timeout": "ALPHA_LLM_TIMEOUT"},
@@ -70,7 +73,8 @@ NUMBERS = {
 }
 CHOICES = {
     "data.contour": {"daily", "intraday_hour"},
-    "evolution.fitness": {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin"},
+    "evolution.fitness": {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin", "custom"},
+    "costs.evaluation": {"net", "gross"}, "costs.reporting": {"net", "gross", "both"},
     "evolution.fitness_book": {"b1", "b2"}, "evolution.init_by": {"fitness", "stage2"},
     "postrun.gates": {"research_relaxed", "paper_strict", "ensemble", "strong"},
 }
@@ -143,8 +147,8 @@ def validate_relations(config: dict) -> None:
     if b.get("tk_ndrop", 1) > b.get("tk_topk", 10):
         raise SystemExit("run_config: book_fitness.tk_ndrop не может превышать tk_topk")
     e = config.get("evolution") or {}
-    if e.get("fitness_book") == "b2" and e.get("fitness", "f2_ic") not in {"f1_net_pnl", "f5_martin"}:
-        raise SystemExit("run_config: fitness_book=b2 применяется только к f1_net_pnl и f5_martin")
+    if e.get("fitness_book") == "b2" and e.get("fitness", "f2_ic") not in {"f1_net_pnl", "f5_martin", "custom"}:
+        raise SystemExit("run_config: fitness_book=b2 применяется только к f1_net_pnl, f5_martin и custom")
     d = config.get("data") or {}
     bounds = [d.get(k) or default for k, default in (
         ("sim_start", "2014-01-01"), ("train_end", "2022-12-31"),
@@ -205,11 +209,16 @@ def apply_environment(config: dict) -> None:
         os.environ["ALPHA_EVAL_RESAMPLE"] = "1h" if contour == "intraday_hour" else "1d"
         os.environ["ALPHA_EVAL_LAG"] = "decide_t_trade_t1_open" if contour == "intraday_hour" else "decide_t_trade_t1_close"
         os.environ["ALPHA_ANNUAL_BARS"] = "2458" if contour == "intraday_hour" else "252"
+        if contour == "intraday_hour":
+            os.environ.setdefault("ALPHA_B2_TOPK", "3")
+            os.environ.setdefault("ALPHA_B2_NDROP", "2")
     aliases = {"FIT": "ALPHA_FITNESS_METRIC", "FITBOOK": "ALPHA_FITNESS_BOOK",
                "PANEL_DIR": "ALPHA_PANEL_DIR", "FITNESS_END": "ALPHA_FITNESS_END",
                "TURNOVER_PENALTY": "ALPHA_TURNOVER_PENALTY",
                "FIT_EXCLUDE": "ALPHA_FIT_EXCLUDE", "FIT_EXCLUDE_EMBARGO": "ALPHA_FIT_EXCLUDE_EMBARGO",
-               "MODEL": "ALPHA_LLM_MODEL"}
+               "MODEL": "ALPHA_LLM_MODEL", "OBJECTIVE_FILE": "ALPHA_OBJECTIVE_FILE",
+               "EVALUATION_COSTS": "ALPHA_EVALUATION_COSTS", "REPORT_COSTS": "ALPHA_REPORT_COSTS",
+               "EXTRA_COLUMNS": "ALPHA_PANEL_EXTRA_PREFIX"}
     for line in render(config):
         k, _, v = line.partition("=")
         env = k if k.startswith("ALPHA_") else aliases.get(k)

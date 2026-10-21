@@ -26,8 +26,12 @@
 | `evolution.parallel` | int; 25 | ≥1; кандидаты одновременно в работе, влияет на нагрузку API |
 | `evolution.dags` | int; 24 | ≥1; параллельные графы оценки, увеличивает CPU/RAM; для ноутбука начните с 1–2 |
 | `evolution.seeds` | str; `alpha_448` | каталог пула, буквы/цифры/_/-; `examples`, `user` или свой |
-| `evolution.objective` | enum; `f2_ic` | `f1_net_pnl`, `f2_ic`, `f3_icir`, `f4_ricir`, `f5_martin`; меняет цель поиска |
-| `evolution.evaluation_book` | enum; `b1` | `b1`, `b2`; B2 как источник оценки только для f1/f5 |
+| `evolution.objective` | enum; `f2_ic` | `f1_net_pnl`, `f2_ic`, `f3_icir`, `f4_ricir`, `f5_martin`, `custom`; меняет цель поиска |
+| `evolution.evaluation_book` | enum; `b1` | `b1`, `b2`; B2 как источник встроенной оценки для f1/f5; custom получает обе книги |
+| `evolution.objective_file` | path; не задан | Python-файл с DESCRIPTION и evaluate для custom; [интерфейс](objectives.md) |
+| `costs.evaluation` | enum; `net` | `net`, `gross`; комиссия в B1/B2 при оценке |
+| `costs.reporting` | enum; `both` | `net`, `gross`, `both`; итоговые графики с/без издержек |
+| `data.extra_columns` | str; не задан | Префикс дополнительных полей, например `nhf_`; требуется nhf_columns.json |
 | `data.contour` | enum; `daily` | `daily`, `intraday_hour`; время, лаг исполнения и аннуализация |
 | `data.panel_dir` | path; `data/panel_ready_v2` | каталог train/val/test; должен соответствовать контракту |
 | `data.sim_start` | date; `2014-01-01` | начало торгового расчёта; ранние данные дают прогрев |
@@ -111,13 +115,16 @@
 |---|---|---|
 | `capital_rub` | float; 100000000 | ≥1; постоянный расчётный капитал, руб. |
 | `sim_start` | date; `2014-01-01` | начало, дополнительно ограничивается data.sim_start |
+| `selection.mode` | enum; `monthly_top` | `monthly_top`: месячные фильтры и до n_alphas; `all_admitted`: все допущенные стадией 2, без месячных фильтров и ограничения числа |
+| `selection.correlation` | enum; `full` | `full`: корреляция центрированных рангов; `tails`: Pearson исходных значений на объединении верхних/нижних хвостов; только monthly_top |
+| `selection.tail_k` | int; 10 | ≥1; k лучших и k худших бумаг каждого сигнала; отдельно от book.k_per_side |
 | `selection.train_months` | int; 36 | ≥1; обучающее окно месячного отбора |
 | `selection.confirm_months` | int; 6 | ≥1; последующее окно подтверждения перед решением |
 | `selection.block_months` | int; 3 | ≥1, делит train_months; длина блока устойчивости |
 | `selection.min_positive_blocks` | int; 8 | 1…число блоков; сколько блоков с положительным IC нужно |
 | `selection.rank_by` | enum; `icir` | реализован только `icir` |
 | `selection.corr_max` | float; 0.8 | [0,1]; максимум абсолютной корреляции между выбранными альфами |
-| `selection.min_corr_names` | int; 20 | ≥1; минимум совместных бумаг для оценки корреляции |
+| `selection.min_corr_names` | int; 20 | ≥2; минимум общих наблюдений; для tails не больше 2×tail_k |
 | `selection.min_ic_names` | int; 10 | ≥1; минимум бумаг для дневного IC |
 | `selection.n_alphas` | int; 10 | ≥1; максимальное число альф в смеси, не число акций |
 | `selection.refit` | enum; `monthly_first_day` | реализован пересмотр с начала месяца |
@@ -207,8 +214,11 @@ scripts/run_alpha.sh \
 | `--parallel N` | Целое ≥1; 25 | `evolution.parallel` | Максимум мутаций одновременно в работе (`max_in_flight`), включая ожидание оценки. Влияет на запросы LLM и очередь, не задаёт число CPU. |
 | `--dags N` | Целое ≥1; 12, в `run.yaml` — 24 | `evolution.dags` | Максимум одновременно выполняемых графов оценки (`max_concurrent_dags`). Повышение требует больше CPU и RAM; для первого запуска используйте 1–2. |
 | `--seeds POOL` | Имя каталога; `alpha_448` | `evolution.seeds` | Пул из `src/seed_pools/POOL/`: например, `examples` или `user`. При `--init-from` пул собирается из родительского эксперимента. |
-| `--objective METRIC` | `f1_net_pnl`, `f2_ic`, `f3_icir`, `f4_ricir`, `f5_martin`; стандарт `ic` = `f2_ic` | `evolution.objective` | Формула оценки кандидата. CLI также принимает псевдонимы из `_FITNESS_ALIASES` в `src/alpha_factors/validate.py`; в YAML используйте каноническое имя. Формулы разобраны в [trading.md](trading.md). |
-| `--evaluation-book B` | `b1` или `b2`; `b1` | `evolution.evaluation_book` | Торговая модель для оценки: B1 — long-only top-k/drop-n, B2 — бета-нейтральная. B2 допустима только с `f1_net_pnl` или `f5_martin`; для остальных формул запуск отклоняется. |
+| `--objective METRIC` | `f1_net_pnl`, `f2_ic`, `f3_icir`, `f4_ricir`, `f5_martin`, `custom`; стандарт `ic` = `f2_ic` | `evolution.objective` | Формула оценки кандидата. CLI также принимает псевдонимы из `_FITNESS_ALIASES` в `src/alpha_factors/validate.py`; в YAML используйте каноническое имя. Формулы разобраны в [trading.md](trading.md). |
+| `--objective-file FILE.py` | Путь; не задан | `evolution.objective_file` | Обязателен при custom; исходник копируется в контракт, SHA-256 защищает resume. [Пример](objectives.md). |
+| `--evaluation-costs MODE` | `net`, `gross`; `net` | `costs.evaluation` | Комиссия в книгах оценки; IC и регуляризатор оборота независимы от этого режима. |
+| `--report-costs MODE` | `net`, `gross`, `both`; `both` | `costs.reporting` | Какие сценарии строить в итоговых графиках и таблицах. |
+| `--evaluation-book B` | `b1` или `b2`; `b1` | `evolution.evaluation_book` | Торговая модель для оценки: B1 — long-only top-k/drop-n, B2 — бета-нейтральная. B2 допустима с `f1_net_pnl`, `f5_martin`, `custom`; для IC-формул запуск отклоняется. |
 | `--turnover-penalty X` | Число ≥0; 0.0025 | `evolution.turnover_penalty` | Штраф за оборот сигнального портфеля в оценке. Это не комиссия. Явное значение фиксируется в паспорте как изменение базовой настройки. |
 | `--metrics-interval N` | Период в секундах; 120 | нет | Как часто собирать сводные метрики архива. Маленький период увеличивает накладные расходы; частота не меняет формулу оценки. Используйте положительное число секунд. |
 | `--log-level LEVEL` | Уровень журнала; `INFO` | нет | Подробность логов. `DEBUG` пишет стадии каждого графа и быстро увеличивает журнал; также доступны стандартные уровни `TRACE`, `SUCCESS`, `WARNING`, `ERROR`, `CRITICAL`. |
@@ -222,8 +232,8 @@ scripts/run_alpha.sh \
 | Флаг | Значение и умолчание | YAML | Что меняет |
 |---|---|---|---|
 | `--contour C` | `daily` или `intraday_hour`; `daily` | `data.contour` | Частоту, лаг исполнения и годовой масштаб метрик. Для дневных данных исполнение по закрытию следующего дня; для часовых — по открытию следующего часа. Часовой контур также задаёт исходные B2 `top_k=3`, `n_drop=2`, если они не переопределены окружением. |
-| `--panel-dir DIR` | Каталог; daily: `data/panel_ready_v2`, intraday_hour: `data/panel_hourly` | `data.panel_dir` | Источник `train.parquet`, `val.parquet`, `test.parquet`. Явный путь имеет приоритет над стандартом контура; смена `--contour` не заменяет путь из YAML, поэтому для часового запуска укажите часовой каталог. |
-| `--extra-columns PREFIX` | Префикс, например `nhf_`; без флага — обычный набор полей | нет | Делает дополнительные поля с этим префиксом доступными альфам и добавляет их описание в промпт. Соответствующие столбцы должны существовать в панели. |
+| `--panel-dir DIR` | Каталог; daily: `data/panel_ready_v2`, intraday_hour: `data/panel_hourly_ready` | `data.panel_dir` | Источник `train.parquet`, `val.parquet`, `test.parquet`. Явный путь имеет приоритет над стандартом контура; смена `--contour` не заменяет путь из YAML, поэтому для часового запуска укажите часовой каталог. |
+| `--extra-columns PREFIX` | Префикс, например `nhf_`; без флага — обычный набор полей | `data.extra_columns` | Делает дополнительные поля с этим префиксом доступными альфам и добавляет их описание в промпт. Соответствующие столбцы должны существовать в панели. |
 | `--fit-exclude SPEC` | Строка `"2014-04:2014-06,2015-07:2015-09"` или JSON-манифест; без YAML — нет вырезов | `data.fit_exclude` | Скрывает значения в выбранных окнах обучения, сохраняя календарную ось. В JSON читается `alpha_fit_exclude`. В `run.yaml` уже задан манифест; чтобы убрать вырезы, очистите это поле в своей копии YAML. |
 | `--fit-exclude-embargo N` | Целое ≥0 баров; 0, в `run.yaml` — 2 | `data.fit_exclude_embargo` | Дополнительно скрывает N баров с каждой стороны вырезанного окна. Период допуска стадии 2 не расширяет; без вырезов автоматически становится 0. |
 | `--evaluation-end DATE` | `YYYY-MM-DD` или `none`; стандарт — `data.train_end` / `ALPHA_TRAIN_END`, иначе `2022-12-31` | `data.evaluation_end` | Правая граница обучающей оценки включительно. `none` снимает дополнительную отсечку: эволюция видит `train_val` за вычетом вырезов, включая VAL. Закрытый test этот флаг не открывает. |

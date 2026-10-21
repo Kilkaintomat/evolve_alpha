@@ -39,3 +39,8 @@ postrun:
   no_postrun: false
 redis:
   keep_after_run: false
+
+# Оценка и итоговые графики настраиваются независимо.
+costs:
+  evaluation: net                     # net | gross
+  reporting: both                     # net | gross | both

@@ -216,7 +216,8 @@ def membership_weights(longs, shorts, beta_row: np.ndarray,
 def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
                           sim_start=None, sim_stop=None,
                           top_k: int = TOP_K, n_drop: int = N_DROP,
-                          fee: float = FEE, cap_mode: str = "scale") -> BetaNeutralResult:
+                          fee: float = FEE, cap_mode: str = "scale",
+                          cost_mode: str | None = None) -> BetaNeutralResult:
     """Книга B2: хвосты top-k/bottom-k с drop-n, ребаланс только при смене состава.
 
     До 2026-07-29 книга решала веса заново КАЖДЫЙ бар из полного вектора центрированных
@@ -243,6 +244,8 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     Лаг тот же, что у B1: решение принимается по закрытию бара t, сделка проходит по
     закрытию t+1, первая заработанная доходность приходится на t+2.
     """
+    from foundation.costs import effective_fee
+    fee = effective_fee(fee, cost_mode)
     ret = panel["ret"].unstack("secid")
     mkt = market_return(panel).reindex(ret.index).fillna(0.0)
     universe = liquid_mask(panel).reindex(index=ret.index, columns=ret.columns,

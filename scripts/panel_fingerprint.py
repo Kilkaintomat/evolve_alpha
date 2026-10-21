@@ -93,7 +93,19 @@ def evaluation_contract(root):
                "foundation/eval_protocol.py", "foundation/data_schema.py", "foundation/panel_contract.py",
                "foundation/panel_loader.py", "factor_research/ic_metrics.py",
                "factor_portfolio/topk_sim.py", "factor_portfolio/beta_neutral.py")
-    return {"version": 2, "sources": {name: file_sha256(Path(root) / "src" / name) for name in modules}}
+    from foundation.objective import objective_fingerprint
+    from foundation.costs import evaluation_costs
+    from foundation.eval_protocol import EVAL_PROTOCOL
+    from foundation.annualization import ANNUAL_BARS
+    from factor_portfolio import beta_neutral as b2
+    import os
+    modules += ("foundation/objective.py", "foundation/costs.py")
+    return {"version": 3, "custom_objective": objective_fingerprint(),
+            "costs": evaluation_costs(),
+            "protocol": EVAL_PROTOCOL.fingerprint(), "annual_bars": ANNUAL_BARS,
+            "extra_columns": os.getenv("ALPHA_PANEL_EXTRA_PREFIX", ""),
+            "b2": {key: getattr(b2, key) for key in ("TOP_K", "N_DROP", "CAP", "MAX_PASSES", "TOL", "MIN_BETA_BARS")},
+            "sources": {name: file_sha256(Path(root) / "src" / name) for name in modules}}
 
 
 def main() -> None:

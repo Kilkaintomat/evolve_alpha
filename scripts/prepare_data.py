@@ -21,7 +21,13 @@ def prepare(source: Path, out: Path, force: bool = False, *, contour="daily", ap
         raise ValueError("source and output must differ; historical inputs are immutable")
     parts = {part: pd.read_parquet(source / f"{part}.parquet") for part in ("train", "val", "test")}
     hashes = {part: hashlib.sha256((source / f"{part}.parquet").read_bytes()).hexdigest() for part in parts}
-    signature = {"schema_version": 3, "source_sha256": hashes, "contour": contour,
+    legacy_contract = source / "split_units.json"
+    if legacy_contract.exists():
+        record = json.loads(legacy_contract.read_text())
+        if record.get("contour") != contour or record.get("parts") != hashes:
+            raise ValueError("source split_units certificate does not match contour/files")
+    signature = {"schema_version": 4, "source_sha256": hashes, "contour": contour,
+                 "builder_sha256": sha256(Path(__file__)),
                  "derivation_sha256": {name: sha256(ROOT / "src/foundation" / name)
                                        for name in ("data_schema.py", "panel_contract.py")}}
     meta_path = out / "BUILD.json"
@@ -40,6 +46,21 @@ def prepare(source: Path, out: Path, force: bool = False, *, contour="daily", ap
         if "shares_factor" not in source_panel or not np.allclose(source_panel.shares_factor, source_panel.iss_split_factor):
             raise ValueError("hourly source has mixed units; rebuild its open-to-open returns with the hourly data builder first")
     full = harmonize_legacy_iss(source_panel)
+    if legacy_contract.exists() and contour == "intraday_hour":
+        # Exp44 canonical panels round turnover to 14 decimals. On tiny trades
+        # that can exceed a relative identity tolerance; only undo certified rounding.
+        import numpy as np
+        precision = record.get("precision", {})
+        if all(k in precision for k in ("price_decimals", "volume_decimals", "turnover_decimals", "cap_decimals")):
+            left, right = full.cap * full.turnover, full.close * full.volume
+            bound = (full.cap.abs() * .5 * 10 ** -precision["turnover_decimals"]
+                     + full.turnover.abs() * .5 * 10 ** -precision["cap_decimals"]
+                     + full.close.abs() * .5 * 10 ** -precision["volume_decimals"]
+                     + full.volume.abs() * .5 * 10 ** -precision["price_decimals"])
+            valid = left.notna() & right.notna()
+            if ((left - right).abs()[valid] > bound[valid] + 1e-6 * right[valid].abs() + 1e-6).any():
+                raise ValueError("hourly cap/turnover mismatch exceeds certified rounding precision")
+            full.loc[valid & full.cap.gt(0), "turnover"] = (right / full.cap)[valid & full.cap.gt(0)]
     if contour == "daily":
         full = derive_price_features(full)
     else:
@@ -60,6 +81,8 @@ def prepare(source: Path, out: Path, force: bool = False, *, contour="daily", ap
         temp.replace(dest)
     write_certificate(out, contour=contour)
     signature.update(source=str(source), note="consistent price/dividend/volume units; new experiment required for corrected data")
+    if legacy_contract.exists():
+        signature["source_contract"] = json.loads(legacy_contract.read_text())
     meta_path.write_text(json.dumps(signature, indent=2, ensure_ascii=False) + "\n")
     print(f"panel prepared: {out}; train/val/test boundaries preserved")
 

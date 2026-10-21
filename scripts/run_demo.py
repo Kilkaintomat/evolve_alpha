@@ -41,13 +41,21 @@ def main():
     factors = {p.stem: entrypoint(p)(panel) for p in files}
     factors["initial_pool_equal_rank"] = sum(f.rank(axis=1, pct=True).fillna(0.5) for f in factors.values()) / len(files)
     book = config["book_fitness"]
+    build = Path(config["data"]["panel_dir"]) / "BUILD.json"
+    synthetic = build.is_file() and json.loads(build.read_text()).get("synthetic", False)
+    data_label = "Synthetic demo" if synthetic else "Dataset excerpt demo"
+    data_note = "Данные синтетические." if synthetic else "Использован короткий реальный фрагмент данных; это технический пример, не независимая финальная проверка."
     curves, checks, metrics = {}, {}, []
+    from foundation.costs import report_costs
     for name, factor in factors.items():
-        sim = simulate_topk_dropout(factor, panel, k=book["tk_topk"], n_drop=book["tk_ndrop"],
-                                    fee=book["fee_bps"] / 1e4, sim_start=SIM_START)
-        checks[name] = check_curve(sim["net"], sim["equity"])
-        curves[name] = sim["equity"]
-        metrics.append({"name": name, **{k: sim[k] for k in ("net_pnl", "sharpe", "calmar", "max_drawdown", "cagr")}})
+        for mode in report_costs():
+            sim = simulate_topk_dropout(factor, panel, k=book["tk_topk"], n_drop=book["tk_ndrop"],
+                                        fee=book["fee_bps"] / 1e4, sim_start=SIM_START, cost_mode=mode)
+            label = f"{name} [{mode}]"
+            checks[label] = check_curve(sim["net"], sim["equity"])
+            curves[label] = sim["equity"]
+            metrics.append({"name": name, "cost_mode": mode,
+                            **{k: sim[k] for k in ("net_pnl", "sharpe", "calmar", "max_drawdown", "cagr")}})
     a.out.mkdir(parents=True, exist_ok=True)
     frame = pd.DataFrame(curves)
     frame.to_csv(a.out / "equity.csv", index_label="begin")
@@ -59,10 +67,10 @@ def main():
     (a.out / "best_seed.py").write_text(next(p for p in files if p.name == best["seed"]).read_text())
     fig, axes = plt.subplots(2, 1, figsize=(11, 7), sharex=True)
     for name, equity in curves.items():
-        axes[0].plot(equity.index, equity, label=name)
+        axes[0].plot(equity.index, equity, label=name, ls="--" if "[gross]" in name else "-")
         peak = equity.cummax().clip(lower=1.0)
         axes[1].plot(equity.index, 100 * (equity / peak - 1))
-    axes[0].set_title(f"Synthetic demo · B1 top-{book['tk_topk']}/drop-{book['tk_ndrop']} · fee {book['fee_bps']} bp/side · reinvested")
+    axes[0].set_title(f"{data_label} · B1 top-{book['tk_topk']}/drop-{book['tk_ndrop']} · net fee {book['fee_bps']} bp/side; gross fee 0 · reinvested")
     axes[0].set_ylabel("Equity / initial capital")
     axes[1].set_ylabel("Drawdown, % of peak")
     axes[1].set_xlabel("Session date (Europe/Moscow)")
@@ -76,20 +84,20 @@ def main():
     elapsed = time.monotonic() - start
     text = f"""# Демонстрационный запуск
 
-Данные синтетические. Это проверка установки, интерфейса альфы и бэктеста;
+{data_note} Это проверка установки, интерфейса альфы и бэктеста;
 эволюция и статистический допуск здесь не выполнялись, LLM и Redis не использовались.
 
 - Конфиг: [run_config.yaml](run_config.yaml).
 - Проверено сидов: {len(records)}; оценка: {config['evolution']['fitness']}.
 - Обучение: {SIM_START.date()}–{TRAIN_END.date()}; валидация: {VAL_START.date()}–{VAL_END.date()}.
-- Капитал B1: {config['universe']['book_capital_rub']:g} руб.; комиссия: {book['fee_bps']} б.п. за сторону.
+- Капитал B1: {config['universe']['book_capital_rub']:g} руб.; комиссия net: {book['fee_bps']} б.п. за сторону, gross: 0. Режим оценки: {config.get("costs", {}).get("evaluation", "net")}.
 - Лучший исходный сид по оценке на обучающем периоде: [{best['seed']}](best_seed.py).
 - Метрики: [metrics.csv](metrics.csv); график капитала и просадки: [demo.png](demo.png).
 - Контроль накопления и временной шкалы: [curve_checks.json](curve_checks.json).
 - Время выполнения: {elapsed:.1f} с. Тестовая выборка не оценивалась.
 
 Стартовый пул показан равной смесью процентильных рангов без отбора и изменения знаков.
-Доходность на этих искусственных данных не является оценкой инвестиционной стратегии.
+Доходность короткого технического примера не подтверждает качество инвестиционной стратегии.
 """
     (a.out / "REPORT.md").write_text(text)
     print(f"DEMO OK: {len(records)}/{len(records)} seeds; {elapsed:.1f}s; report: {a.out / 'REPORT.md'}")

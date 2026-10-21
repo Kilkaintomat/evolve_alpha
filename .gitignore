@@ -30,3 +30,9 @@ __pycache__/
 *.egg-info/
 
 /data/panel_ready/
+/data/panel_hourly_ready/
+/data/panel_hourly_nhf/
+/data/panel_hourly_source/
+/data/nhf_source/
+
+/experiments/hourly_demo/

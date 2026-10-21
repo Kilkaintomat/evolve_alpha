@@ -69,3 +69,8 @@ postrun:
 
 redis:
   keep_after_run: false                 # true = не гасить redis после постобработки (архив остаётся в памяти)
+
+# Оценка и итоговые графики настраиваются независимо.
+costs:
+  evaluation: net                     # net | gross
+  reporting: both                     # net | gross | both

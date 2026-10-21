@@ -1,29 +1,37 @@
 # evolve_alpha
 
-Движок поиска дневных альфа-факторов на акциях MOEX. Итоговая стратегия —
-**денежно нейтральный портфель с ежемесячным отбором альф.**.
+Поиск дневных и часовых альфа-факторов на акциях MOEX. Итоговая стратегия —
+**равновзвешенный лонг-шорт портфель**: с ежемесячным отбором альф или смесью всех сигналов, допущенных стадией 2.
 Это исследовательский бэктест; подключения к брокеру и отправки заявок здесь нет.
 
 ## Установка и первый запуск
 
 Проверяемая платформа: **Python 3.12**, macOS/Linux, CPU. Нужен `uv` либо `pip` в Python 3.12.
-!Написать что все реквайроментс есть в соотвествующем файле!
- Для эволюции дополнительно нужны `edis-server`, `tmux` и доступ к LLM. Демо обходится без этих сервисов и API-ключа.
+Все зависимости основного CPU-контура закреплены в `requirements.runtime.lock.txt`.
+Для эволюции дополнительно нужны `redis-server`, `tmux` и доступ к LLM. Демо обходится без этих сервисов и API-ключа.
 
 Из корня репозитория:
 
 ```bash
-uv venv .venv --python 3.12
-uv pip install --python .venv/bin/python --no-deps -r requirements.runtime.lock.txt
+make install
 make env
 make demo
 ```
 
 Вариант без `uv`: `python3.12 -m venv .venv`, затем
 `.venv/bin/python -m pip install --no-deps -r requirements.runtime.lock.txt`.
-Флаг `--no-deps` здесь обязателен: полный движок объявляет дополнительные GPU/embedding-пакеты,
-которые не нужны дневному контуру.(!может тут сделать так чтобы базово мы не загружали GPU зависимости а тогда когда они нужны оттельно бы загружали и писали когда в таком случае понядобится флаг !) Все зависимости CPU-контура перечислены в runtime lock.
-`requirements.lock.txt` сохранён как историческое полное окружение.
+`make install` устанавливает CPU-окружение без GPU и локальных embedding-моделей.
+Внутренний `--no-deps` нужен только для установки точного lock-файла: метаданные
+поставляемого движка включают необязательные для этого проекта зависимости.
+`requirements.lock.txt` — историческое полное окружение; для обычного запуска его не ставьте.
+
+Локальный семантический поиск/RAG требует отдельной установки: `make install-embeddings`.
+Её список — `requirements.embeddings.txt`; PyTorch по умолчанию использует CPU,
+основные версии runtime сохраняются ограничениями. Для GPU выберите совместимую с сервером
+сборку по [инструкции PyTorch](https://pytorch.org/get-started/locally/), например
+`make install-embeddings TORCH_BACKEND=cu128` для подходящего CUDA-окружения.
+Этот шаг устанавливает библиотеки; сам RAG включается отдельно в настройках движка.
+Обычная эволюция через внешний LLM в них не нуждается.
 
 Ожидаемые сообщения: `environment OK`, три строки `OK seed_…`, затем
 `DEMO OK: 3/3 seeds`. Откройте **`experiments/demo/REPORT.md`** и `demo.png`.
@@ -77,6 +85,15 @@ scripts/run_alpha.sh --config configs/run.yaml --name 1001 --epochs 2 --dags 2 -
 `epochs` — общий потолок поколений. Для продолжения сохраняйте прежние данные, сиды, оценку,
 торговые параметры и вырезы. `--resume` не предназначен для изменения постановки.
 
+## Своя оценка, издержки и часовые данные
+
+- [Своя функция оценки](docs/objectives.md): `--objective custom --objective-file src/objectives/example.py`.
+- Издержки: `--evaluation-costs net|gross` для поиска; `--report-costs net|gross|both` для итоговых графиков. По умолчанию поиск — `net`, графики — `both`.
+- Короткий реальный часовой пример: `make hourly-demo`; результаты в `experiments/hourly_demo/`.
+- [Часовой контур и NHF](docs/hourly.md): готовые конфиги `configs/hourly.yaml`, `configs/hourly_nhf.yaml`, сиды и правила доступности признаков.
+- Все допущенные сигналы: в `configs/variants/finale.yaml` установите `strategy.selection.mode: all_admitted`. Месячные фильтры и ограничение top-10 не применяются.
+- Хвостовая корреляция при месячном отборе: `strategy.selection.correlation: tails`, `tail_k: 10`. Это отдельное k, не число акций итогового портфеля.
+
 ## Как устроен проект
 
 ```text
@@ -96,6 +113,8 @@ scripts/run_alpha.sh --config configs/run.yaml --name 1001 --epochs 2 --dags 2 -
 | `src/foundation/` | данные, периоды, вселенная и общие проверки |
 | `src/factor_research/`, `src/factor_portfolio/` | статистика и торговые модели |
 | `configs/run.yaml`, `configs/demo.yaml` | обычный и демонстрационный запуск |
+| `configs/hourly.yaml`, `configs/hourly_nhf.yaml` | часовые запуски без/с признаками NHF |
+| `src/objectives/` | примеры пользовательской функции оценки |
 | `configs/variants/finale.yaml` | настройки итогового портфеля |
 | `src/seed_pools/examples/`, `src/seed_pools/user/` | примеры и место для своих сидов |
 | `src/seed_pools/alpha_448/` | стандартный стартовый пул |

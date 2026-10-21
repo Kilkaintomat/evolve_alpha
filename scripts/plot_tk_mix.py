@@ -75,7 +75,7 @@ def rank_blend(wides: list[pd.DataFrame]) -> pd.DataFrame:
 
 
 def sim_wide(F: pd.DataFrame, panel: pd.DataFrame,
-             span: tuple[pd.Timestamp, pd.Timestamp]) -> dict:
+             span: tuple[pd.Timestamp, pd.Timestamp], *, cost_mode=None) -> dict:
     # simulate_topk_dropout bounds only the left edge (sim_start); cut the right
     # edge here so per-span metrics stop at the span end, not at the panel end
     dates = panel.index.get_level_values("begin")
@@ -83,7 +83,7 @@ def sim_wide(F: pd.DataFrame, panel: pd.DataFrame,
     F_cut = F[F.index <= span[1]]
     return simulate_topk_dropout(F_cut, panel_cut, k=int(os.environ.get("ALPHA_TK_TOPK", "10")),
                                  n_drop=int(os.environ.get("ALPHA_TK_NDROP", "1")), fee=FEE,
-                                 sim_start=span[0])
+                                 sim_start=span[0], cost_mode=cost_mode)
 
 
 def row(sim: dict) -> dict:

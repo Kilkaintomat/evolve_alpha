@@ -5,6 +5,9 @@ strategy:
   capital_rub: 100000000
   sim_start: "2014-01-01"
   selection:
+    mode: monthly_top                # all_admitted: все допущенные стадией 2, без месячного отбора
+    correlation: full                # tails: Pearson исходных сигналов на объединении хвостов
+    tail_k: 10                       # по k лучших и худших акций каждого сигнала на баре
     train_months: 36
     confirm_months: 6
     block_months: 3

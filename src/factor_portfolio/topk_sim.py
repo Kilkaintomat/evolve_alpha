@@ -58,6 +58,7 @@ def simulate_topk_dropout(
     n_drop: int = 1,
     fee: float = 3e-4,
     sim_start: str | pd.Timestamp | None = None,
+    cost_mode: str | None = None,
 ) -> dict[str, object]:
     """Run the long-only top-k/drop-n book of ``factor`` over ``panel``.
 
@@ -66,6 +67,8 @@ def simulate_topk_dropout(
     card (net_pnl fraction, cagr, ulcer, martin over RUONIA, sharpe/sortino on
     the raw book return, mdd, turnover, swaps, fees).
     """
+    from foundation.costs import effective_fee
+    fee = effective_fee(fee, cost_mode)
     ret_wide = panel["ret"].unstack("secid")  # total return: dividends already embedded
     factor = factor.reindex(index=ret_wide.index, columns=ret_wide.columns)
     # П-23: книга торгует только вселенную оценивания (ликвидность проверяется на каждом

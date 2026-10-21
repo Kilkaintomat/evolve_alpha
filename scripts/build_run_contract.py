@@ -44,6 +44,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "src"))
 DEFAULT_SRC = REPO / "src" / "alpha_factors"
 POOLS_DIR = REPO / "src" / "seed_pools"
 OPS = POOLS_DIR / "ops.py"
@@ -120,6 +121,8 @@ def _book_text(src: Path = DEFAULT_SRC) -> str:
     # TK_FEE записан как float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0, поэтому
     # из строки читается значение В БАЗИСНЫХ ПУНКТАХ, оно и стоит в тексте.
     fee_bps = _env_or_const("ALPHA_TK_FEE_BPS", src / "validate.py", "TK_FEE")
+    from foundation.costs import effective_fee
+    fee_bps = effective_fee(fee_bps)
     top_k = int(_env_or_const("ALPHA_TK_TOPK", src / "validate.py", "TK_TOPK"))
     n_drop = int(_env_or_const("ALPHA_TK_NDROP", src / "validate.py", "TK_NDROP"))
     min_adv = _env_or_const("ALPHA_UNIVERSE_MIN_ADV", UNIVERSE_PY, "MIN_ADV_RUB")
@@ -217,25 +220,19 @@ FITNESS_TEXT = {
 BOOK_B2_ONLY = ("f1_net_pnl", "f5_martin")
 
 _B2_TEXT = """
-THIS RUN SCORES YOU ON THE BETA-NEUTRAL BOOK, NOT ON THE LONG-ONLY ONE. The long-only book
-above is still built and reported, but the objective uses the second construction: your
-ranking is turned into a cross-sectional rank, centred, projected onto the complement of
-the plane spanned by the ones vector and the vector of betas (so both the dollar exposure
-and the beta exposure of the book are zero), normalised to a gross of 1, capped at 20% per
-name, and iterated until the projection and the cap agree. The short leg pays the RUONIA
-rate plus a 2% annual spread on its market value and hands the full dividend to the lender,
-while the long leg keeps the dividend net of tax; the result is stated in the conservative
-convention, where the proceeds of the short sale do not earn anything.
-What this changes for you: market exposure earns nothing here, in either direction. A
-factor that ranks high-beta names on top wins nothing when the market rises, because the
-projection removes exactly that part of the book. BOTH tails must be informative, since the
-bottom of your ranking is sold short and pays the borrow cost; a ranking that only
-identifies winners leaves the short leg to lose money on its own.
+B2 uses the best and worst names of the signal (top-k/drop-n membership). Membership
+scores are projected off the constant vector and lagged market beta, normalized and
+capped at the configured per-name limit. Weights drift between membership changes.
+It reports total return, using the panel's dividend convention. Trading commission is
+its only modeled monetary cost; borrow fees, spread and market impact are not charged
+in B1/B2. The separate final VWAP strategy can model additional costs.
+Both signal tails must be informative. Dollar/beta neutrality is targeted at rebalance;
+realized neutrality and cap convergence are reported rather than assumed.
 """
 
 FITNESS_F1_B2 = ("Objective score (engine key `fitness`) = the NET PnL of the BETA-NEUTRAL long-short book driven by your\n"
                  "ranking, minus the turnover regularizer: the cumulative compounded net return over the whole\n"
-                 "evaluation span, after fees, borrow cost and dividends paid to the lender. Nothing in this\n"
+                 "evaluation span, after configured commission (or before commission in gross mode). Nothing in this\n"
                  "variant charges for volatility or drawdown, so a factor that earned everything in one episode\n"
                  "scores as high as one that earned it steadily; the consistency gates at selection are what\n"
                  "decide whether a spike counts.\n"
@@ -356,8 +353,9 @@ _INTRADAY_NOTE = """
 DATA CONTOUR: intraday_hour. The panel bars are HOURLY (MOEX main session, bar start
 hours 09..18, ~10 bars per trading day; history 2013+). Column `ret` is the TOTAL-RETURN
 open-to-open hourly return: together with the standard execution lag this means a signal
-computed at the close of hour h is executed at the OPEN of hour h+1 (3 bp commission per
-side) and first earns the open(h+1)->open(h+2) return. All rolling windows are counted in
+computed at the close of hour h is executed at the OPEN of hour h+1
+and first earns the open(h+1)->open(h+2) return. Costs follow the configured evaluation mode.
+All rolling windows are counted in
 BARS of this hourly grid: 250 bars is about five trading weeks, not a year. Overnight and
 weekend gaps live in the first bar of each day. Intraday mechanisms (liquidity, momentum
 and reversal at hour scale, time-of-day structure, overnight gaps) are in scope.
@@ -375,17 +373,43 @@ def _extra_columns_note() -> str:
     meta_path = Path(os.environ.get("ALPHA_PANEL_DIR", "data/panel")) / "nhf_columns.json"
     if not meta_path.is_file():
         raise SystemExit(f"--extra-columns {prefix}: нет {meta_path} (список и описания столбцов)")
-    meta = json.loads(meta_path.read_text())
-    cols = [c for c in meta["columns"] if c.startswith(prefix)]
+    from foundation.nhf import extra_metadata
+    meta, cols = extra_metadata(meta_path.parent, prefix)
     desc = meta.get("descriptions", {})
     lines = "\n".join(f"- {c}" + (f": {desc[c]}" if desc.get(c) else "") for c in cols)
     return ("\nEXTRA DATA: besides the standard columns, panel has {n} market-microstructure "
             "columns ({p}*) built from MOEX trades and the reconstructed order book "
-            "(NHFData). Daily value = {agg}. NaN means no data: order-book columns end "
-            "2024-12-30; do not fill NaN with zeros or forward-fill them. Read them like any "
+            "(NHFData). Aggregation = {agg}. Availability = {availability}. "
+            "Use only completed windows. Never align a value before its publication time. "
+            "NaN means no data; do not fill it with zeros or forward-fill it. Coverage varies "
+            "by ticker and source; order-book data may end before trades. Monetary features "
+            "are source RUB, volumes are source shares, whereas panel prices/volumes use "
+            "continuous canonical units. Use dimensionless ratios or explicit conversions. "
+            "Investigate order-flow persistence, liquidity-conditioned reversal, order-book "
+            "imbalance and completed-window spread stress; no future outcomes or daily-close data. "
+            "Read them like any "
             "other column, e.g. panel['{ex}'].unstack('secid').\n{lines}\n").format(
                 n=len(cols), p=prefix, agg=meta.get("aggregation", "see nhf_columns.json"),
-                ex=cols[0], lines=lines)
+                availability=meta.get("availability", "see nhf_columns.json"), ex=cols[0], lines=lines)
+
+
+def _hourly_text(text, annual):
+    """Adapt the daily task template without changing the user's custom DESCRIPTION."""
+    replacements = {
+        "DAILY BARS": "HOURLY BARS", "daily": "hourly",
+        "raw close price (rubles)": "close in continuous canonical price units (first open = 100)",
+        "hourly total return from adj_close": "open-to-open total return, including 87% of dividends",
+        "raw hourly prices (rubles)": "hourly prices in the same continuous canonical units as close",
+        "trailing 252-bar dividend sum over close": "trailing 2520-bar dividend yield",
+        "t+1 close": "t+1 open", "within a day": "within one bar",
+        "one-day": "one-bar", "1-5-21 day": "1-5-21 bar",
+        "126-bar half-year blocks": "126-bar blocks", "half-year": "126-bar block",
+        "half-life 252 bars: the last year dominates, the first years barely count": "half-life 252 bars: recent bars dominate",
+        "sqrt(252)": f"sqrt({annual:g})",
+    }
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+    return text
 
 
 def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
@@ -403,7 +427,14 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
             raise SystemExit(
                 f"{name} is out of sync with validate.py _VALID_FITNESS: "
                 f"missing {missing}, extra {extra}")
-    if fitness not in valid:
+    custom = None
+    if fitness == "custom":
+        from foundation.objective import load_objective
+        custom = load_objective()
+        custom_source = Path(os.environ["ALPHA_OBJECTIVE_FILE"]).read_bytes()
+        if hashlib.sha256(custom_source).hexdigest() != custom[2]:
+            raise ValueError("custom objective changed while building its snapshot; retry")
+    if fitness not in valid and custom is None:
         raise SystemExit(f"--fitness {fitness!r} is not a recognized objective formula; "
                          f"valid: {sorted(valid)}")
 
@@ -419,6 +450,8 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     # 3. wipe and recreate
     _wipe(out, src)
     out.mkdir(parents=True)
+    if custom is not None:
+        (out / "custom_objective.py").write_bytes(custom_source)
 
     # 4. seeds by relative symlink, never copied
     os.symlink(os.path.relpath(pool_dir, out), out / "initial_programs")
@@ -468,10 +501,27 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     if not td_src.is_file():
         raise SystemExit(f"task_description.txt not found in {src}")
     t = td_src.read_text()
+    annual = float(os.environ.get("ALPHA_ANNUAL_BARS", "2458" if contour == "intraday_hour" else "252"))
+    if contour == "intraday_hour":
+        t = _hourly_text(t, annual)
     m = re.search(r"(?ms)^OBJECTIVE SCORE\n(.*?)(?=^Selection later applies)", t)
     if not m:
         raise SystemExit("task_description.txt: OBJECTIVE SCORE anchor missing")
-    body = fitness_text(fitness, fitness_book)
+    custom_books = _book_text(src).split("\nEvery variant", 1)[0] + _B2_TEXT
+    if contour == "intraday_hour":
+        custom_books = _hourly_text(custom_books, annual)
+    body = (f"Custom objective (larger is better): {custom[1]}\n"
+            "This function returns the final score; no extra turnover penalty is added.\n\n" + custom_books
+            if custom is not None else fitness_text(fitness, fitness_book))
+    from foundation.costs import evaluation_costs
+    mode = evaluation_costs()
+    if contour == "intraday_hour":
+        if custom is None:
+            body = _hourly_text(body, annual)
+        body += f"Annualization uses {annual:g} bars/year; rolling windows and half-lives stay in bars.\n"
+    body += (f"Evaluation cost mode: {mode}. B1/B2 returns and book metrics "
+             + ("include the configured trading commission. " if mode == "net" else "exclude trading commission. ")
+             + "IC-based objectives do not subtract monetary costs; the turnover regularizer remains separate.\n\n")
     t = t[:m.start(1)] + body + t[m.end(1):]
     if HELPERS_LINE_OLD not in t:
         raise SystemExit("task_description.txt: HELPERS anchor missing "
@@ -503,12 +553,15 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     # стояло 0.005, в metrics.yaml 0.0025, а ключ --turnover-penalty задаёт третье.
     pen = float(os.environ.get("ALPHA_TURNOVER_PENALTY")
                 or _module_const(src / "validate.py", "TURNOVER_PENALTY"))
-    desc = METRICS_FIT[fitness].replace("0.005 x", f"{pen:g} x")
+    desc = ("Custom objective; see task description" if custom is not None
+            else METRICS_FIT[fitness].replace("0.005 x", f"{pen:g} x"))
     y, n_sub = re.subn(r'(?m)^(  fitness:\n    description: ).*$',
                        lambda mo: mo.group(1) + desc, y, count=1)
     if n_sub != 1:
         raise SystemExit("metrics.yaml: fitness description anchor missing")
     y = y.replace("0.0025 x", f"{pen:g} x")
+    if contour == "intraday_hour":
+        y = y.replace("sqrt(252)", f"sqrt({annual:g})")
     (out / "metrics.yaml").write_text(y)
 
     # 10. manifest
@@ -518,6 +571,8 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         "fitness": fitness,
         "fitness_book": fitness_book,
         "contour": contour,
+        "evaluation_costs": mode,
+        "custom_objective": {"description": custom[1], "sha256": custom[2]} if custom is not None else None,
         "pool": pool,
         "n_seeds": n_seeds,
         # дообучение: родительский прогон и правило выбора альф (None = обычный пул)
@@ -540,6 +595,7 @@ def main() -> int:
         description="Build the run problem directory from src/alpha_factors and a seed pool.")
     ap.add_argument("--objective", "--fitness", dest="fitness", required=True,
                     help="objective formula")
+    ap.add_argument("--objective-file", help="Python file defining DESCRIPTION and evaluate")
     ap.add_argument("--seeds", default="alpha_448",
                     help="seed pool under src/seed_pools (default: alpha_448)")
     ap.add_argument("--out", default=str(DEFAULT_OUT),
@@ -556,6 +612,8 @@ def main() -> int:
                          "панель, тайминг по опенам; в task_description добавляется "
                          "абзац о часовых барах)")
     a = ap.parse_args()
+    if a.objective_file:
+        os.environ["ALPHA_OBJECTIVE_FILE"] = a.objective_file
     man = build_contract(fitness=a.fitness, pool=a.seeds, out=Path(a.out),
                          src=Path(a.src), fitness_book=a.fitness_book, contour=a.contour)
     print(f"OK: {a.out} (objective={man['fitness']} на книге {man['fitness_book']}, "

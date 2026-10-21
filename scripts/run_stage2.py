@@ -280,7 +280,7 @@ _CRIT_ALIASES = {"ricir": "rank_icir", "net_pnl": "calmar",
                  # передающий ALPHA_FITNESS_METRIC=f4_ricir, ронял КАЖДОГО кандидата на
                  # KeyError('f4_ricir_val') и отчёт получался пустым.
                  "f1_net_pnl": "calmar", "f2_ic": "rank_ic", "f3_icir": "rank_icir",
-                 "f4_ricir": "rank_icir", "f5_martin": "calmar"}
+                 "f4_ricir": "rank_icir", "f5_martin": "calmar", "custom": "rank_ic"}
 _CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic")
 
 

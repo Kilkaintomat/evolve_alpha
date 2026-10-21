@@ -85,14 +85,17 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     (engine_config.max_in_flight). Это не число CPU
   --objective metric  оценка прогона, по умолчанию ic (= f2_ic); набор берётся из
                     src/alpha_factors/validate.py
+  --objective-file FILE.py  функция evaluate и DESCRIPTION для --objective custom; копируется в контракт
+  --evaluation-costs MODE  net (по умолчанию) или gross: учитывать комиссию в книге оценки
+  --report-costs MODE  net, gross или both (по умолчанию): режимы итоговых графиков
   --seeds pool      пул альфа-факторов под src/seed_pools (по умолчанию alpha_448)
   --evaluation-book B  книга, с которой оценка берёт числа: b1 (по умолчанию,
                     long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
-                    f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
+                    f1_net_pnl и f5_martin; custom получает обе книги; f2/f3/f4 книгу не читают
   --dags N          графов оценки одновременно; целое >=1, влияет на CPU/RAM
                     (max_concurrent_dags, без конфига 12, в configs/run.yaml 24)
   --panel-dir DIR   каталог панели train/val/test.parquet (ALPHA_PANEL_DIR);
-                    стандарт daily: data/panel_ready_v2, intraday_hour: data/panel_hourly
+                    стандарт daily: data/panel_ready_v2, intraday_hour: data/panel_hourly_ready
   --extra-columns P столбцы панели с префиксом P (например nhf_) видны альфам и описаны в
                     промпте (ALPHA_PANEL_EXTRA_PREFIX); без ключа набор столбцов прежний
   --turnover-penalty X
@@ -107,11 +110,10 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     трассировку каждой стадии каждого DAG и раздувает лог в разы
   --contour C       контур данных и тайминга: daily (по умолчанию, дневная панель,
                     исполнение по клоузу t+1) или intraday_hour (часовая панель
-                    data/panel_hourly, сигнал по клоузу часа h, исполнение по опену
-                    часа h+1, результат по опену h+2; комиссия та же, 3 б.п. за
-                    сторону; книга B2 переключается на top_k=3/n_drop=2).
+                    data/panel_hourly_ready, сигнал по клоузу часа h, исполнение по опену
+                    часа h+1, результат по опену h+2; комиссия задана evaluation_book.fee_bps; книга B2 переключается на top_k=3/n_drop=2).
                     Свой путь панели задаётся --panel-dir или data.panel_dir в YAML.
-                    intraday_hour выставляет: ALPHA_PANEL_DIR=data/panel_hourly без своего пути,
+                    intraday_hour выставляет: ALPHA_PANEL_DIR=data/panel_hourly_ready без своего пути,
                     ALPHA_EVAL_RESAMPLE=1h, ALPHA_EVAL_LAG=decide_t_trade_t1_open,
                     ALPHA_ANNUAL_BARS=2458, ALPHA_B2_TOPK=3, ALPHA_B2_NDROP=2
   --fit-exclude S   вырез окон из окна обучения (задача В-1): либо строка
@@ -148,6 +150,7 @@ EOF
 }
 
 NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""; METRICS_INTERVAL=""; LOG_LEVEL=""
+OBJECTIVE_FILE=""; EVALUATION_COSTS=""; REPORT_COSTS=""
 # Дефолты повторяют эталонный прогон exp_22 (experiments/exp_22/run_meta.json):
 # f2_ic на книге b1, 100 эпох, 40 кандидатов за эпоху, 25 мутаций в работе, 12 DAG.
 # Дефолт портфеля бэктеста k=3/n_drop=2 живёт в scripts/backtest.py и сюда НЕ переносится:
@@ -198,6 +201,9 @@ while [ $# -gt 0 ]; do
     --metrics-interval) METRICS_INTERVAL="${2:-}"; shift 2 ;;
     --log-level)    LOG_LEVEL="${2:-}"; shift 2 ;;
     --objective|--fitness)      FIT="${2:-}"; shift 2 ;;
+    --objective-file) OBJECTIVE_FILE="${2:-}"; shift 2 ;;
+    --evaluation-costs) EVALUATION_COSTS="${2:-}"; shift 2 ;;
+    --report-costs) REPORT_COSTS="${2:-}"; shift 2 ;;
     --seeds)        SEEDS="${2:-}"; shift 2 ;;
     --evaluation-book|--fitness-book) FITBOOK="${2:-}"; shift 2 ;;
     --contour)      CONTOUR="${2:-}"; shift 2 ;;
@@ -257,10 +263,11 @@ if [ -n "$CONFIG_ARG" ]; then
   while IFS='=' read -r k v; do
     [ -n "$k" ] || continue
     case "$k" in
-      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY)
+      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS)
         [ -n "${!k}" ] || printf -v "$k" '%s' "$v" ;;
       TURNOVER_PENALTY) [ -n "$TURNOVER_PENALTY_ARG" ] || TURNOVER_PENALTY_ARG="$v" ;;
       PANEL_DIR)        [ -n "$PANEL_DIR_ARG" ]        || PANEL_DIR_ARG="$v" ;;
+      EXTRA_COLUMNS)    [ -n "$EXTRA_COLUMNS_ARG" ]    || EXTRA_COLUMNS_ARG="$v" ;;
       FITNESS_END)      [ -n "$FITNESS_END_ARG" ]      || FITNESS_END_ARG="$v" ;;
       GATES)            GATES_CFG="$v" ;;
       NO_POSTRUN)       [ -n "$NO_POSTRUN_CLI" ] || NO_POSTRUN="$v" ;;
@@ -299,7 +306,7 @@ aliases = ast.literal_eval(a.group(1)) if a else {}
 print(" ".join(f"{k}:{v}" for k, v in sorted(aliases.items())))
 PY
 ) || die "не смог прочитать _VALID_FITNESS из src/alpha_factors/validate.py"
-FITSET=$(printf '%s\n' "$FITINFO" | sed -n 1p)
+FITSET="$(printf '%s\n' "$FITINFO" | sed -n 1p) custom"
 FITALIASES=$(printf '%s\n' "$FITINFO" | sed -n 2p)
 canon_fit(){ # псевдоним -> каноническое имя; неизвестное значение проходит как есть
   local f p; f=$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')
@@ -415,7 +422,7 @@ case "$FITBOOK" in b1|b2) : ;; *) die "--evaluation-book '$FITBOOK': допус�
 # ошибка вылезла в терминале пользователя до создания папки эксперимента.
 if [ "$FITBOOK" = b2 ]; then
   case "$FIT" in
-    f1_net_pnl|f5_martin|net_pnl|pnl|f1|martin|martin_recency|upi|f5) : ;;
+    f1_net_pnl|f5_martin|net_pnl|pnl|f1|martin|martin_recency|upi|f5|custom) : ;;
     *) die "--evaluation-book b2 бессмыслен для --objective '$FIT': формула считается по рангам и книгу не читает, прогон был бы копией прогона на b1" ;;
   esac
 fi
@@ -423,12 +430,25 @@ in_fitset "$FIT" || die "--objective '$FIT': неизвестная оценка
 # Канонизация псевдонима (ic -> f2_ic) до сборки контракта и паспорта: сборка контракта
 # принимает только канонические имена, а паспорт прогона должен совпадать с exp_22.
 FIT=$(canon_fit "$FIT")
+export ALPHA_EVALUATION_COSTS="${EVALUATION_COSTS:-${ALPHA_EVALUATION_COSTS:-net}}"
+export ALPHA_REPORT_COSTS="${REPORT_COSTS:-${ALPHA_REPORT_COSTS:-both}}"
+case "$ALPHA_EVALUATION_COSTS" in net|gross) : ;; *) die "--evaluation-costs: допустимы net, gross" ;; esac
+case "$ALPHA_REPORT_COSTS" in net|gross|both) : ;; *) die "--report-costs: допустимы net, gross, both" ;; esac
+if [ "$FIT" = custom ]; then
+  OBJECTIVE_FILE="${OBJECTIVE_FILE:-${ALPHA_OBJECTIVE_FILE:-}}"
+  [ -f "$OBJECTIVE_FILE" ] || die "custom: нужен --objective-file FILE.py или evolution.objective_file"
+  export ALPHA_OBJECTIVE_FILE="$OBJECTIVE_FILE"
+  PYTHONPATH=src "$PYBIN" -c 'from foundation.objective import load_objective; load_objective()' \
+    || die "custom: некорректный интерфейс функции оценки"
+elif [ -n "$OBJECTIVE_FILE" ]; then
+  die "--objective-file используется только с --objective custom"
+fi
 
 # --- контур intraday_hour -----------------------------------------------------------
 # Часовая панель кодирует ret как total-return открытие-к-открытию, поэтому прежняя
 # механика симуляторов (score.shift(1), первый заработанный бар t+2) означает на ней
 # ровно контурный тайминг: сигнал по закрытию часа h, исполнение по открытию часа h+1
-# (с комиссией 3 б.п.), результат по открытию часа h+2 (= закрытию h+1 внутри дня).
+# с настроенной комиссией, результат по открытию часа h+2.
 # Экспорт стоит до FINAL_ARGS и до записи паспорта: переменные читаются на импорте
 # foundation, и их наследуют и эволюция, и постобработка внутри tmux-сессии.
 #
@@ -446,20 +466,20 @@ case "$CONTOUR" in
     export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-252}"
     ;;
   intraday_hour)
-    export ALPHA_PANEL_DIR="${PANEL_DIR_ARG:-${ALPHA_PANEL_DIR:-data/panel_hourly}}"
+    export ALPHA_PANEL_DIR="${PANEL_DIR_ARG:-${ALPHA_PANEL_DIR:-data/panel_hourly_ready}}"
     export ALPHA_EVAL_RESAMPLE="1h"
     export ALPHA_EVAL_LAG="decide_t_trade_t1_open"
     # среднее число часовых баров основной сессии в год на FIT-спане 2014-2022
-    # (печатает scripts/build_panel_hourly.py)
+    # масштаб из исправленного источника Exp44, см. docs/hourly.md
     export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-2458}"
     # книга B2 контура: рыночно-нейтральный портфель top_k=3 / n_drop=2
     export ALPHA_B2_TOPK="${ALPHA_B2_TOPK:-3}"
     export ALPHA_B2_NDROP="${ALPHA_B2_NDROP:-2}"
-    # часовая панель в pickle ~219 МБ, дефолтный потолок вывода стадии 64 МБ её режет
-    export GIGAEVO_MAX_OUTPUT_SIZE="${GIGAEVO_MAX_OUTPUT_SIZE:-536870912}"
-    DAG_TIMEOUT=2400
+    # Часовая панель с NHF шире исходной; стандартных 64 МБ для контекста недостаточно.
+    export GIGAEVO_MAX_OUTPUT_SIZE="${GIGAEVO_MAX_OUTPUT_SIZE:-2147483648}"
+    DAG_TIMEOUT="${ALPHA_DAG_TIMEOUT:-2400}"
     PANEL_DIR="$ALPHA_PANEL_DIR"
-    [ -f "$PANEL_DIR/train.parquet" ] || die "контур intraday_hour: нет $PANEL_DIR/train.parquet (соберите: $PYBIN scripts/build_panel_hourly.py)"
+    [ -f "$PANEL_DIR/train.parquet" ] || die "контур intraday_hour: нет $PANEL_DIR/train.parquet (соберите: $PYBIN scripts/prepare_data.py --contour intraday_hour --source data/panel_hourly_source --out data/panel_hourly_ready)"
     ;;
   *) die "--contour '$CONTOUR': допустимы daily и intraday_hour" ;;
 esac
@@ -474,7 +494,7 @@ if [ -n "$EXTRA_COLUMNS_ARG" ]; then
   export ALPHA_PANEL_EXTRA_PREFIX="$EXTRA_COLUMNS_ARG"
   # Широкая панель не влезает в лимит передачи между процессами GigaEvo (64 МБ по умолчанию,
   # exp_920: 68 МБ, все сиды упали на AddContext). Лимит как у часового контура.
-  export GIGAEVO_MAX_OUTPUT_SIZE="${GIGAEVO_MAX_OUTPUT_SIZE:-536870912}"
+  export GIGAEVO_MAX_OUTPUT_SIZE="${GIGAEVO_MAX_OUTPUT_SIZE:-2147483648}"
 fi
 
 # Штраф за оборот ключом: объявленное отступление от П-16. Экспорт нужен проверке П-16,
@@ -641,6 +661,8 @@ fi
 [ -n "$EXTRA_COLUMNS_ARG" ] && FINAL_ARGS+=(--extra-columns "$EXTRA_COLUMNS_ARG")
 [ "$KEEP_REDIS" = 1 ] && FINAL_ARGS+=(--keep-redis)
 [ -n "$INIT_FROM" ] && FINAL_ARGS+=(--init-from "$INIT_FROM" --init-top "$INIT_TOP" --init-by "$INIT_BY")
+FINAL_ARGS+=(--evaluation-costs "$ALPHA_EVALUATION_COSTS" --report-costs "$ALPHA_REPORT_COSTS")
+[ "$FIT" = custom ] && FINAL_ARGS+=(--objective-file "$OBJECTIVE_FILE")
 # --config дописывается ниже, после брони порта: внутрь tmux уходит копия файла из
 # $RUNTIME, чтобы правка конфига между внешним и внутренним вызовом ничего не поменяла.
 # Ключи из FINAL_ARGS стоят раньше и внутри побеждают конфиг, приоритет сохраняется.
@@ -868,6 +890,8 @@ RUN_ENV=(
 # Книга оценки и вселенная из --config: переменные уже экспортированы блоком конфига, но
 # в строке запуска они стоят явно, чтобы dry-run и лог были самодостаточны (как у контура).
 RUN_ENV+=(${CFG_ENV[@]+"${CFG_ENV[@]}"})
+RUN_ENV+=("ALPHA_EVALUATION_COSTS=$ALPHA_EVALUATION_COSTS" "ALPHA_REPORT_COSTS=$ALPHA_REPORT_COSTS")
+[ "$FIT" = custom ] && RUN_ENV+=("ALPHA_OBJECTIVE_FILE=$OBJECTIVE_FILE")
 [ -n "$CONFIG_ARG" ] && RUN_ENV+=("ALPHA_RUN_CONFIG=$EXP_DIR/run_config.yaml")
 # Вырез окон (В-1). Переменная передаётся ТОЛЬКО когда она задана: пустая строка в
 # окружении и её отсутствие для build_context равнозначны, но в строке запуска, которую
@@ -1080,6 +1104,10 @@ fi
 
 log "контракт: $CONTRACT"
 "${BUILD_CMD[@]}" || die "сборка контракта не удалась"
+if [ "$FIT" = custom ]; then
+  export ALPHA_OBJECTIVE_FILE="$CONTRACT/custom_objective.py"
+  RUN_ENV+=("ALPHA_OBJECTIVE_FILE=$ALPHA_OBJECTIVE_FILE")
+fi
 
 # Папка эксперимента заводится СРАЗУ, до первой мутации, и в ней лежит паспорт прогона.
 # Раньше experiments/exp_N появлялась только на постобработке, то есть по ходу прогона
@@ -1201,6 +1229,9 @@ meta = {
     "runtime_env": {k: val for k, val in os.environ.items() if k in {
         "ALPHA_TRAIN_END", "ALPHA_VAL_START", "ALPHA_VAL_END", "ALPHA_TEST_START", "ALPHA_TEST_END",
         "ALPHA_SIM_START", "ALPHA_ARCHIVE_GRID", "ALPHA_MAP_RESOLUTIONS", "ALPHA_DAG_TIMEOUT",
+        "ALPHA_EVALUATION_COSTS", "ALPHA_REPORT_COSTS", "ALPHA_OBJECTIVE_FILE",
+        "ALPHA_PANEL_EXTRA_PREFIX", "ALPHA_EVAL_RESAMPLE", "ALPHA_EVAL_LAG", "ALPHA_ANNUAL_BARS",
+        "ALPHA_B2_TOPK", "ALPHA_B2_NDROP", "ALPHA_B2_CAP", "ALPHA_B2_MAX_PASSES", "ALPHA_B2_TOL", "ALPHA_B2_MIN_BETA_BARS",
         "ALPHA_LLM_FACTORY", "ALPHA_LLM_BASE_URL", "ALPHA_LLM_TEMPERATURE", "ALPHA_LLM_MAX_TOKENS", "ALPHA_LLM_TIMEOUT"}},
 }
 p = pathlib.Path(sys.argv[1])

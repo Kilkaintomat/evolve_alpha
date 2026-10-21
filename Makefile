@@ -1,17 +1,20 @@
 # All commands run from the repository root. Override PY for an existing Python 3.12 env.
 PY ?= .venv/bin/python
+TORCH_BACKEND ?= cpu
 CONFIG ?= configs/run.yaml
 export PYTHONPATH := src:src/gigaevo_core
 export MPLCONFIGDIR := $(CURDIR)/.cache/matplotlib
 export PYTHONDONTWRITEBYTECODE := 1
 .DEFAULT_GOAL := help
-.PHONY: help install env env-evolution prepare-data demo smoke preflight run stop plots report test test-fast test-file lint
+.PHONY: help install install-embeddings hourly-demo env env-evolution prepare-data demo smoke preflight run stop plots report test test-fast test-file lint
 
 help: ## показать команды
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 install: ## установить CPU-окружение Python 3.12 (нужен uv)
 	uv venv .venv --python 3.12
 	uv pip install --python .venv/bin/python --no-deps -r requirements.runtime.lock.txt
+install-embeddings: ## отдельно установить локальные embedding/RAG зависимости; по умолчанию CPU
+	$(PY) scripts/install_embeddings.py --python $(PY) --torch-backend $(TORCH_BACKEND)
 env: ## проверить Python и импорты без LLM и внешних сервисов
 	$(PY) scripts/check_environment.py
 env-evolution: ## дополнительно проверить Redis, tmux и настройки доступа к LLM
@@ -21,6 +24,8 @@ prepare-data: ## подготовить согласованную панель 
 demo: ## короткий бэктест трёх сидов на синтетических данных, без LLM и Redis
 	$(PY) scripts/make_demo_data.py
 	$(PY) scripts/run_demo.py --config configs/demo.yaml
+hourly-demo: ## короткий пример на поставляемых часовых данных и NHF, без LLM
+	$(PY) scripts/run_demo.py --config configs/hourly_demo.yaml --out experiments/hourly_demo
 preflight: ## проверить конфиг, данные и причинность всех выбранных сидов
 	$(PY) scripts/preflight.py --config $(CONFIG)
 smoke: ## те же сиды плюс полный расчёт оценки (448 сидов — длительная проверка)

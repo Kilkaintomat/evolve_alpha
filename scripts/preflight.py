@@ -110,11 +110,25 @@ def main():
         from foundation.panel_contract import verify_certificate
         contour = "intraday_hour" if os.getenv("ALPHA_EVAL_RESAMPLE", "1d") == "1h" else "daily"
         verify_certificate(_PANEL_DIR, contour=contour, required=True)
+        from foundation.costs import evaluation_costs, report_costs
+        evaluation_costs()
+        report_costs()
+        from foundation.objective import objective_fingerprint
+        objective_fingerprint()
+        prefix = os.getenv("ALPHA_PANEL_EXTRA_PREFIX", "")
+        extra_columns = []
+        if prefix:
+            from foundation.nhf import extra_metadata
+            _, extra_columns = extra_metadata(_PANEL_DIR, prefix)
         from foundation.strategy_config import load_strategy
         load_strategy(os.environ.get("ALPHA_STRATEGY_CONFIG", str(ROOT / "configs/variants/finale.yaml")))
         for part, lo, hi in (("train", None, TRAIN_END), ("val", VAL_START, VAL_END)):
             panel = load_panel(part)
             validate_panel(panel, source=str(_PANEL_DIR / f"{part}.parquet"))
+            if extra_columns and (set(extra_columns) - set(panel.columns)):
+                raise ValueError(f"{part}: missing declared extra columns")
+            if extra_columns and not panel[extra_columns].notna().any().any():
+                raise ValueError(f"{part}: extra columns have no observed values")
             dates = panel.index.get_level_values("begin")
             if dates.max().normalize() > hi or (lo is not None and dates.min().normalize() < lo):
                 raise ValueError(f"{part}: dates outside configured partition boundaries")

@@ -73,9 +73,12 @@ def check_units(panel, *, contour="daily"):
 
 def certificate(root, *, contour):
     root = Path(root)
-    return {"version": VERSION, "contour": contour, "timezone": "Europe/Moscow",
+    record = {"version": VERSION, "contour": contour, "timezone": "Europe/Moscow",
             "price_units": "continuous; prices/dividends share a basis; reciprocal volume",
             "parts": {p: sha256(root / f"{p}.parquet") for p in PARTS if (root / f"{p}.parquet").exists()}}
+    if (root / "nhf_columns.json").exists():
+        record["nhf_metadata_sha256"] = sha256(root / "nhf_columns.json")
+    return record
 
 
 def write_certificate(root, *, contour="daily"):
