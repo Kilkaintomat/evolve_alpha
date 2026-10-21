@@ -17,7 +17,7 @@ install-embeddings: ## отдельно установить локальные 
 	$(PY) scripts/install_embeddings.py --python $(PY) --torch-backend $(TORCH_BACKEND)
 env: ## проверить Python и импорты без LLM и внешних сервисов
 	$(PY) scripts/check_environment.py
-env-evolution: ## дополнительно проверить Redis, tmux и настройки доступа к LLM
+env-evolution: ## дополнительно проверить Redis и настройки доступа к LLM
 	$(PY) scripts/check_environment.py --evolution
 prepare-data: ## подготовить согласованную панель из поставляемых данных, без сети
 	$(PY) scripts/prepare_data.py

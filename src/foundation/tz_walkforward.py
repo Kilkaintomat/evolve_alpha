@@ -164,6 +164,8 @@ def tz_metrics(daily: pd.DataFrame, *, ruonia_daily: pd.Series | None = None) ->
     path = (eq / eq.iloc[0]).values if len(eq) else np.array([1.0])
     peak = np.maximum.accumulate(path)
     mdd = float((1.0 - path / peak).max()) if len(path) else 0.0
+    from foundation.trading_calendar import metric_observations
+    ret = metric_observations(ret)
     downside = ret[ret < 0]
     sortino = (float(ret.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_BARS))
                if len(downside) > 2 and float(downside.std(ddof=1)) > 1e-12 else float("nan"))

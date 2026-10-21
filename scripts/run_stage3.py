@@ -628,9 +628,10 @@ def main() -> None:
         beta = float(np.cov(net.values, mkt.values, ddof=1)[0, 1] / mkt.values.var()) \
             if len(net) > 5 and mkt.values.var() > 0 else float("nan")
         path = (1.0 + net).cumprod()
-        card = {"sharpe": float(sharpe_from_returns(net.values)),
-                "sharpe_vs_cash": float(sharpe_from_returns(net_cash.values)),
-                "sharpe_gross_resid": float(sharpe_from_returns(net_resid.values)),
+        from foundation.trading_calendar import metric_observations
+        card = {"sharpe": float(sharpe_from_returns(metric_observations(net).values)),
+                "sharpe_vs_cash": float(sharpe_from_returns(metric_observations(net_cash).values)),
+                "sharpe_gross_resid": float(sharpe_from_returns(metric_observations(net_resid).values)),
                 "calmar": float(calmar_from_path(path.values)),
                 "max_drawdown": float((1 - path / path.cummax()).max()),
                 "net_pnl": float(path.iloc[-1] - 1.0),

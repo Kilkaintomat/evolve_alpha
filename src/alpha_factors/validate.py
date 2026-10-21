@@ -406,7 +406,9 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         listed = liquid_mask(panel)
         factor = factor.where(listed)
 
+        from foundation.trading_calendar import metric_observations
         cov = (factor.notna() & listed).sum(axis=1) / listed.sum(axis=1).replace(0, np.nan)
+        cov = metric_observations(cov)
         coverage = float(cov.dropna().mean()) if cov.notna().any() else 0.0
 
         # Scheme step 4 before step 5: cheap read-outs first, the expensive walk-forward
@@ -426,7 +428,11 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         ics = ic_series(factor, calendar_target(target, skip, eligible=eligible), method="spearman")
         rank_icir_recency = _recency_icir(ics, FITNESS_HALFLIFE)
         w_sig = _signal_weights_wide(factor, listed, SIGNAL_TAIL)
-        adjacent = eligible & eligible.shift(1, fill_value=False)
+        from foundation.trading_calendar import trading_mask, metric_mask, metric_observations
+        # Signal turnover is a proxy book: weights cannot change on a closed Sunday.
+        allowed = trading_mask(w_sig.index)
+        w_sig = w_sig.where(pd.Series(allowed, index=w_sig.index), axis=0).ffill().fillna(0.0)
+        adjacent = eligible & eligible.shift(1, fill_value=False) & metric_mask(eligible.index)
         signal_turnover_ann = float(
             w_sig.diff().abs().sum(axis=1).loc[adjacent].mean() * ANNUAL_BARS)
         turnover_reg = TURNOVER_PENALTY * signal_turnover_ann
@@ -492,7 +498,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         # f5 меряет риск-скорректированную доходность именно вклада отбора; f1 намеренно
         # остаётся на сыром пути B1 как контрольный вариант, иначе сравнение теряет точку
         # отсчёта (П-2, область действия правки).
-        martin_recency = float(_recency_martin(selection_net))
+        martin_recency = float(_recency_martin(metric_observations(selection_net)))
         selection_pnl = float((1.0 + selection_net).prod() - 1.0)
 
         # П-13: карта метрик считается на ОБЕИХ книгах одним и тем же кодом по одному и
@@ -507,7 +513,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
             # не нужно: книга нейтральна по построению, поэтому её путь это уже вклад
             # отбора. Число нужно и карте метрик, и оценке при
             # ALPHA_FITNESS_BOOK=b2.
-            b2_martin = float(_recency_martin(b2.net))
+            b2_martin = float(_recency_martin(metric_observations(b2.net)))
             b2_card = {
                 "b2_net_pnl": float(b2.metrics["net_pnl"]),
                 "b2_sharpe": float(b2.metrics["sharpe"]),
@@ -548,7 +554,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))
         if not np.isfinite(sortino):
-            sortino = _sortino(net.values)
+            sortino = _sortino(metric_observations(net).values)
         out = {
             "sharpe": sharpe,
             "calmar": calmar,

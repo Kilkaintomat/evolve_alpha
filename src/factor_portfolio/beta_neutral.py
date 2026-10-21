@@ -259,7 +259,9 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     n_bars, n_names = ret.shape
     from foundation.splits import evaluation_mask
     active = evaluation_mask(panel).reindex(ret.index, fill_value=False).to_numpy()
-    exit_block = active & ~np.r_[active[1:], True]
+    from foundation.trading_calendar import trading_mask, block_exits, metric_observations
+    permitted = trading_mask(ret.index)
+    exit_block = block_exits(active, ret.index)
     tradeable = ret.notna().to_numpy()
     if "value" in panel:
         tradeable &= panel.value.unstack("secid").reindex_like(ret).gt(0).to_numpy()
@@ -305,6 +307,9 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
             equity = 1.0 + pnl
             cur = (cur * (1.0 + r_a[i]) / equity) if abs(equity) > 1e-9 else cur
 
+        if not permitted[i]:
+            rows[i] = cur
+            continue
         if exit_block[i]:
             if ((np.abs(cur) > 1e-12) & ~tradeable[i]).any():
                 raise ValueError(f"cannot liquidate an untradeable position at reserved block boundary {ret.index[i]}")
@@ -402,15 +407,16 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
 
     # шаг 7: реализованная бета книги, проверка постфактум
     m = mkt.reindex(net.index).fillna(0.0)
-    realized_beta, tstat = _realized_beta(net, m)
+    observed_net = metric_observations(net)
+    realized_beta, tstat = _realized_beta(observed_net, m.reindex(observed_net.index))
 
     path = (1.0 + net).cumprod()
-    peak = path.cummax()
+    peak = path.cummax().clip(lower=1.0)
     metrics = {
         "net_pnl": float(path.iloc[-1] - 1.0) if len(path) else 0.0,
         "max_drawdown": float((1.0 - path / peak).max()) if len(path) else 0.0,
-        "sharpe": float(net.mean() / net.std(ddof=1) * np.sqrt(ANNUAL_BARS))
-        if len(net) > 2 and float(net.std(ddof=1)) > 1e-12 else float("nan"),
+        "sharpe": float(observed_net.mean() / observed_net.std(ddof=1) * np.sqrt(ANNUAL_BARS))
+        if len(observed_net) > 2 and float(observed_net.std(ddof=1)) > 1e-12 else float("nan"),
         "net_pnl_rebate": float((1.0 + net_rebate).prod() - 1.0) if len(net_rebate) else 0.0,
         "gross_mean": float(weights_w.abs().sum(axis=1).mean()) if len(weights_w) else 0.0,
         "turnover_ann": float(dw.mean() * ANNUAL_BARS) if len(dw) else 0.0,

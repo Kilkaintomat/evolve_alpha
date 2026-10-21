@@ -15,6 +15,9 @@ def run_env(directory: Path) -> dict:
     meta = json.loads((directory / "run_meta.json").read_text())
     env = {k: v for k, v in os.environ.items() if not k.startswith("ALPHA_")}
     env.update({k: str(v) for k, v in (meta.get("runtime_env") or {}).items()})
+    # Archives predating the explicit calendar traded every observed session.
+    env.setdefault("ALPHA_TRADE_SUNDAY", "true")
+    env.setdefault("ALPHA_SUNDAY_METRICS", "true")
     for k, v in (meta.get("constants") or {}).items():
         if k.startswith("ALPHA_") and not isinstance(v, (dict, list)):
             env[k] = str(v)

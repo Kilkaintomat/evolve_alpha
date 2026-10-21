@@ -34,6 +34,8 @@ def simulate_vwap(scores, panel, universe, strategy, *, record=True, fee_multipl
     k, budget = int(book["k_per_side"]), int(book["k_per_side"]) * float(book["side_weight"]) * capital
     adv = pd.DataFrame(value, index=dates, columns=names).rolling(
         cost["adv_window"], min_periods=min(10, cost["adv_window"])).median().shift(1).to_numpy()
+    from foundation.trading_calendar import trading_mask
+    permitted = trading_mask(dates)
     qty, cash = np.zeros(len(names)), capital
     daily, orders, trades, positions = [], [], [], []
     for t in np.flatnonzero(dates >= pd.Timestamp(strategy["sim_start"])):
@@ -58,7 +60,7 @@ def simulate_vwap(scores, panel, universe, strategy, *, record=True, fee_multipl
             if ns:
                 desired[ranked[:ns]] = -max(budget + pos[fs].sum(), 0.0) / ns
         desired_qty = np.divide(desired, previous, out=qty.copy(), where=previous > 0)
-        requested = desired_qty - qty
+        requested = desired_qty - qty if permitted[t] else np.zeros_like(qty)
         # The order quantity is fixed before today's prices/volume/close exist.
         limit = np.divide(part * np.nan_to_num(adv[t]), previous,
                           out=np.zeros_like(qty), where=previous > 0)

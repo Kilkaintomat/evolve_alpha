@@ -296,7 +296,8 @@ def main() -> None:
             ruo_cagr = float(np.prod(1.0 + ruo_win.to_numpy())
                              ** (ANNUAL_BARS / n_days) - 1.0)
             ulcer = float(_ulcer_index(path))
-            raw = net.to_numpy()
+            from foundation.trading_calendar import metric_observations
+            raw = metric_observations(net).to_numpy()
             downside = raw[raw < 0]
             sortino = (float(raw.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_BARS))
                        if downside.size > 2
@@ -323,7 +324,7 @@ def main() -> None:
             divpen = short_div_penalty(w_exec, panel_win).fillna(0.0)
             net_honest = net - carry - divpen
             hp = (1.0 + net_honest).cumprod()
-            hraw = net_honest.to_numpy()
+            hraw = metric_observations(net_honest).to_numpy()
             hpath = hp.to_numpy()
             hpeak = hp.cummax()
             hdown = hraw[hraw < 0]
@@ -361,7 +362,7 @@ def main() -> None:
                 ruo_gain = (ruonia_daily(panel_win, net.index) * cash_frac).fillna(0.0)
                 net_ruo = net_honest + ruo_gain
                 rp = (1.0 + net_ruo).cumprod()
-                rraw = net_ruo.to_numpy()
+                rraw = metric_observations(net_ruo).to_numpy()
                 rpath = rp.to_numpy()
                 rpeak = rp.cummax()
                 rdown = rraw[rraw < 0]

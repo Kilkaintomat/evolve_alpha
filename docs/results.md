@@ -12,6 +12,7 @@
 | `stage2_report.json/.md` | статистический допуск, воронка, роли тестов и причины отказа |
 | `selection_no_cluster.json`, `selected/` | допущенные ID и досье |
 | `plots/objective_by_epoch.png`, `metrics_by_epoch.png` | ход поиска; оценка поколений по сохранённому архиву не равна полной истории всех отвергнутых попыток |
+| `plots/evo_children.png`, `metrics_children.png` | сохранённые потомки и их метрики, строятся при постобработке из Redis |
 | `plots/fig_growth_compare_full.png`, `…_val.png` | B1: рост капитала и просадка, лучшие одиночные альфы/смесь и стартовый пул |
 | `plots/initial_pool_comparison.csv` | метрики исходной равной смеси рангов и смеси эволюционных кандидатов в одной B1-модели |
 | `plots/curve_checks.json` | даты, пропуски, крупные движения и проверка накопления |

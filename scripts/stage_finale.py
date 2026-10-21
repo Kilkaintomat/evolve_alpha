@@ -98,9 +98,11 @@ def stats(r: pd.Series, tau: pd.Series, ru: pd.Series) -> dict:
     from foundation.annualization import ANNUAL_BARS
     eq = np.concatenate([[0.0], r.cumsum().to_numpy()])
     inc, mdd = 100 * r.mean() * ANNUAL_BARS, 100 * float((np.maximum.accumulate(eq) - eq).max())
-    sd = r.std(ddof=1)
+    from foundation.trading_calendar import metric_observations
+    observed = metric_observations(r)
+    sd = observed.std(ddof=1)
     return {"доход в год, %": inc, "сверх RUONIA, п.п.": 100 * (r.mean() - ru.mean()) * ANNUAL_BARS,
-            "Sharpe": r.mean() / sd * np.sqrt(ANNUAL_BARS) if sd > 0 else np.nan,
+            "Sharpe": observed.mean() / sd * np.sqrt(ANNUAL_BARS) if sd > 0 else np.nan,
             "MDD, %": -mdd, "Calmar": inc / mdd if mdd > 0 else np.nan,
             "оборот, раз в год": tau.sum() / (len(r) / ANNUAL_BARS) if len(r) else np.nan}
 
@@ -145,6 +147,10 @@ def main(argv: list[str] | None = None) -> int:
     fwd = ((vwap.shift(-2) + 0.87 * wide("dividend").shift(-2).fillna(0.0))
            / vwap.shift(-1) - 1).where(listed)  # VWAP[t+1] -> VWAP[t+2], same for daily/hourly
 
+    from foundation.trading_calendar import trading_mask, metric_mask
+    can_execute = pd.Series(trading_mask(dates), index=dates).shift(-1, fill_value=False)
+    fwd = fwd.where(can_execute & metric_mask(dates), axis=0)
+
     raw, failed = {}, []
     for fid in ids:
         code_p = exp_dir / "all_elites" / fid / "strategy.py"
@@ -166,7 +172,8 @@ def main(argv: list[str] | None = None) -> int:
         rx, ry = x.where(m).rank(axis=1), fwd.where(m).rank(axis=1)
         rx, ry = rx.sub(rx.mean(axis=1), axis=0), ry.sub(ry.mean(axis=1), axis=0)
         ic = (rx * ry).sum(axis=1) / np.sqrt((rx ** 2).sum(axis=1) * (ry ** 2).sum(axis=1))
-        return ic.where(m.sum(axis=1) >= MIN_IC_N)
+        from foundation.trading_calendar import metric_mask
+        return ic.where((m.sum(axis=1) >= MIN_IC_N) & metric_mask(ic.index))
 
     # знак альфы: средний IC на трейне (до TRAIN_END), так фиксирует канон, не VAL
     target_end = pd.DatetimeIndex(pd.Series(dates).shift(-2))
@@ -196,7 +203,8 @@ def main(argv: list[str] | None = None) -> int:
         MI = {mm: k for k, mm in enumerate(months)}
         CS = np.zeros((len(months), NF, NF))
         CN = np.zeros((len(months), NF, NF))
-        for t in range(T):
+        from foundation.trading_calendar import metric_mask
+        for t in np.flatnonzero(metric_mask(dates)):
             r = signal_correlations(corr_values[:, t, :], mode=SEL["correlation"], k=SEL["tail_k"], min_names=MIN_CORR_N)
             ok = np.isfinite(r)
             k = MI[month[t]]

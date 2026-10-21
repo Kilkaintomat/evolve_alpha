@@ -305,6 +305,8 @@ class TZPortfolioSim:
         """
         d = self.data
         rows = []
+        from foundation.trading_calendar import trading_mask
+        permitted = trading_mask(d.dates)
         for i in range(i_start, i_stop):
             # 1) п.12: splits scale the share count on the price-rebase day
             step = d.split_step[i]
@@ -342,7 +344,7 @@ class TZPortfolioSim:
             # 4) п.9: fill yesterday's decision at today's prices
             self._traded_notional = 0.0
             cash_pre_trade = self.cash
-            fee = self._execute(i, p) if self.pending is not None else 0.0
+            fee = self._execute(i, p) if self.pending is not None and permitted[i] else 0.0
             trade_cash = self.cash - cash_pre_trade
             # 5) decide for tomorrow. п.8: top-K книги ордерят только при смене состава;
             # непрерывная signal-схема пересматривает ВЕСА на каждом ребалансе (отчёт _2:

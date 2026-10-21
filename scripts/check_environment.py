@@ -14,7 +14,8 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "src/gigaevo_core")]
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--evolution", action="store_true", help="also require Redis, tmux and LLM credentials")
+    ap.add_argument("--evolution", action="store_true", help="also require Redis and LLM credentials")
+    ap.add_argument("--tmux", action="store_true", help="also require tmux for detached runs")
     a = ap.parse_args()
     errors = []
     if sys.version_info[:2] != (3, 12):
@@ -25,13 +26,13 @@ def main():
             print(f"OK {name} {getattr(module, '__version__', '')}")
         except Exception as exc:
             errors.append(f"{name}: {type(exc).__name__}: {exc}")
-    if a.evolution:
+    if a.evolution or a.tmux:
         import os
         redis = os.environ.get("ALPHA_REDIS_SERVER") or shutil.which("redis-server")
         tmux = shutil.which("tmux") or (str(Path.home() / "miniforge3/bin/tmux") if (Path.home() / "miniforge3/bin/tmux").is_file() else None)
         if not redis or not Path(redis).is_file():
             errors.append("redis-server missing; install it or set ALPHA_REDIS_SERVER")
-        if not tmux:
+        if a.tmux and not tmux:
             errors.append("tmux missing; install it for detached evolution runs")
         try:
             from alpha_runtime.llm import check_access_config

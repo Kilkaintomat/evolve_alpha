@@ -74,6 +74,16 @@ def repo_state(root: Path | str) -> dict:
     root = Path(root)
     commit = _git(root, "rev-parse", "HEAD")
     status = _git(root, "status", "--porcelain")
+    manifest = root / "SOURCE_MANIFEST.json"
+    if not commit and manifest.is_file():
+        source = json.loads(manifest.read_text())
+        declared = source.get("commit", "")
+        changed = [p for p, digest in source.get("files", {}).items()
+                   if not (root / p).is_file() or file_sha256(root / p) != digest]
+        return {"commit": declared, "branch": source.get("branch", ""),
+                "dirty": bool(changed) or not bool(declared), "dirty_files": len(changed),
+                "source": "verified archive manifest"}
+
     return {
         "commit": commit,
         "branch": _git(root, "rev-parse", "--abbrev-ref", "HEAD"),
@@ -99,8 +109,9 @@ def evaluation_contract(root):
     from foundation.annualization import ANNUAL_BARS
     from factor_portfolio import beta_neutral as b2
     import os
-    modules += ("foundation/objective.py", "foundation/costs.py")
-    return {"version": 3, "custom_objective": objective_fingerprint(),
+    from foundation.trading_calendar import policy
+    modules += ("foundation/objective.py", "foundation/costs.py", "foundation/trading_calendar.py")
+    return {"version": 4, "calendar": policy(), "custom_objective": objective_fingerprint(),
             "costs": evaluation_costs(),
             "protocol": EVAL_PROTOCOL.fingerprint(), "annual_bars": ANNUAL_BARS,
             "extra_columns": os.getenv("ALPHA_PANEL_EXTRA_PREFIX", ""),

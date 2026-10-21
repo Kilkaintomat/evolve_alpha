@@ -95,10 +95,13 @@ def simulate_topk_dropout(
     dates = ret_wide.index
     from foundation.splits import evaluation_mask
     active = evaluation_mask(panel).reindex(dates, fill_value=False).to_numpy()
-    exit_block = active & ~np.r_[active[1:], True]
+    from foundation.trading_calendar import trading_mask, block_exits, metric_observations
+    permitted = trading_mask(dates)
+    exit_block = block_exits(active, dates)
     tradeable = ret_wide.notna()
     if "value" in panel:
         tradeable &= panel.value.unstack("secid").reindex_like(ret_wide).gt(0)
+    tradeable = tradeable.to_numpy() & permitted[:, None]
     cols = list(ret_wide.columns)
     ret_a = np.nan_to_num(ret_wide.to_numpy(dtype=float), nan=0.0)
     listed = ret_wide.notna().to_numpy()
@@ -140,12 +143,12 @@ def simulate_topk_dropout(
                       key=lambda j: (-(s[j] if np.isfinite(s[j]) else -np.inf)))
         outside = set(comb[k:])
         sell = [j for j in reversed(held_list) if j in outside][:n_drop]
-        sell = [j for j in sell if tradeable.iloc[t, j]]
+        sell = [j for j in sell if tradeable[t, j]]
 
         n_buy = min(len(sell) + k - len(held_list), len(today))
-        buy = [j for j in today if tradeable.iloc[t, j]][:n_buy]
+        buy = [j for j in today if tradeable[t, j]][:n_buy]
         if exit_block[t]:
-            if any(not tradeable.iloc[t, j] for j in held):
+            if any(not tradeable[t, j] for j in held):
                 raise ValueError(f"cannot liquidate an untradeable position at reserved block boundary {dates[t]}")
             sell, buy = list(held), []
 
@@ -201,7 +204,7 @@ def simulate_topk_dropout(
     # на книге, которая часть времени стоит в деньгах, измерял ставку, а не отбор.
     # Martin ниже ставку вычитает и дальше: без этого величина перестаёт быть Martin
     # ratio, и это же оценка f5_martin, по которой отбирались exp_25 и exp_27.
-    raw = net.to_numpy()
+    raw = metric_observations(net).to_numpy()
     downside = raw[raw < 0]
     sortino = (float(raw.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_DAYS))
                if downside.size > 2 and float(downside.std(ddof=1)) > 1e-12 else float("nan"))

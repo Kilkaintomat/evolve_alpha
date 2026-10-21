@@ -41,6 +41,7 @@ data:
 
 llm:                                   # секретов здесь нет; доступ: docs/llm.md
   base_url: https://openrouter.ai/api/v1
+  transport: ""                         # package.module:create_transport; обычные dict, см. docs/llm.md
   factory: ""                           # package.module:create_llm для собственного доступа
   api_key_env: OPENAI_API_KEY
   temperature: 0.85
@@ -74,3 +75,8 @@ redis:
 costs:
   evaluation: net                     # net | gross
   reporting: both                     # net | gross | both
+
+# Воскресенье определяется по Europe/Moscow. Календарь данных не сокращается.
+calendar:
+  trade_sunday: false                  # нет новых сделок; открытые позиции сохраняются
+  sunday_metrics: true                # false исключает воскресные наблюдения из статистик, но не PnL

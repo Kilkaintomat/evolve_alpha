@@ -3,10 +3,9 @@
 # задачи, redis, эволюция, постобработка. Параметры прогона задаются ключами командной
 # строки, а при их отсутствии скрипт спрашивает их в диалоге.
 #
-# Скрипт сам создаёт detached-сессию tmux и перезапускается внутри неё (правило проекта в
-# /home/kulichenko/trading/CLAUDE.md). Пользователь выполняет одну команду в любом shell;
-# эволюция и постобработка живут в сессии alpha_<name> и переживают разрыв SSH. Режима
-# работы в переднем плане нет; --dry-run и --help работают без tmux.
+# По умолчанию работает в текущем терминале. --tmux создаёт detached-сессию
+# alpha_<name>, которая переживает разрыв SSH. --cpus N ограничивает всё дерево
+# процессов N доступными логическими CPU на Linux; --dags и --parallel управляют очередями.
 #
 # Что делает внутри сессии:
 #   1. build_run_contract.py собирает src/alpha_factors_run/<name> из src/alpha_factors и
@@ -22,6 +21,7 @@
 #   scripts/run_alpha.sh --name exp30 --model google/gemini-3.1-flash-lite \
 #     --epochs 100 --candidates 40 --parallel 25 --objective ic
 set -u
+ORIGINAL_ARGS=("$@")
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
 PYBIN="${ALPHA_PYTHON:-.venv/bin/python}"
@@ -61,6 +61,12 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
 с этими дефолтами; при запуске из другого скрипта или из cron пропущенный ключ молча
 берёт дефолт. Обязателен только --name.
 
+  --tmux            запуск в фоновой tmux-сессии alpha_expN; без флага — текущий терминал
+  --cpus N          Linux: ограничить весь прогон N доступными логическими CPU (не физическими
+                    ядрами); без флага affinity ОС не меняется; BLAS всегда в один поток
+  --trade-sunday BOOL   true/false: разрешить сделки в воскресенье (по умолчанию false)
+  --sunday-metrics BOOL true/false: включать воскресные наблюдения в статистики (по умолчанию true)
+                    полный PnL и просадка учитываются каждый бар в обоих режимах
   --config FILE     конфиг прогона (образец configs/run.yaml): значения подставляются только
                     туда, где их не задал ключ (ключ > конфиг > умолчания). Секции
                     evaluation_book и universe уходят переменными ALPHA_* в эволюцию, контракт
@@ -184,6 +190,7 @@ CONTOUR=""     # daily или intraday_hour (часовая панель, тай
 # задавал, поэтому exp11/exp12/exp_22 остаются сопоставимыми.
 FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=""; FITNESS_END_ARG=""
 TURNOVER_PENALTY_ARG=""; PANEL_DIR_ARG=""; EXTRA_COLUMNS_ARG=""
+USE_TMUX=0; CPUS=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
 # Конфиг прогона (--config): путь, переменные ALPHA_* из него для RUN_ENV, набор порогов
 # стадии 2, признак «--no-postrun задан ключом» (ключ сильнее конфига), --keep-redis.
@@ -192,6 +199,10 @@ CONFIG_ARG=""; CFG_ENV=(); GATES_CFG=""; NO_POSTRUN_CLI=""; KEEP_REDIS=""
 INIT_FROM=""; INIT_TOP=""; INIT_BY=""
 while [ $# -gt 0 ]; do
   case "$1" in
+    --tmux) USE_TMUX=1; shift ;;
+    --cpus) CPUS="${2:-}"; shift 2 ;;
+    --trade-sunday) TRADE_SUNDAY="${2:-}"; shift 2 ;;
+    --sunday-metrics) SUNDAY_METRICS="${2:-}"; shift 2 ;;
     --name)         NAME="${2:-}"; shift 2 ;;
     --model)        MODEL="${2:-}"; shift 2 ;;
     --epochs)       EPOCHS="${2:-}"; shift 2 ;;
@@ -263,7 +274,7 @@ if [ -n "$CONFIG_ARG" ]; then
   while IFS='=' read -r k v; do
     [ -n "$k" ] || continue
     case "$k" in
-      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS)
+      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS)
         [ -n "${!k}" ] || printf -v "$k" '%s' "$v" ;;
       TURNOVER_PENALTY) [ -n "$TURNOVER_PENALTY_ARG" ] || TURNOVER_PENALTY_ARG="$v" ;;
       PANEL_DIR)        [ -n "$PANEL_DIR_ARG" ]        || PANEL_DIR_ARG="$v" ;;
@@ -280,6 +291,20 @@ if [ -n "$CONFIG_ARG" ]; then
   done <<< "$CFG"
   log "конфиг прогона: $CONFIG_ARG"
 fi
+
+# Bind before preflight so validation, engine workers and postrun share the same limit.
+if [ -n "$CPUS" ]; then
+  is_pos_int "$CPUS" || die "--cpus: нужно целое >=1"
+  if [ "$DRY" != 1 ] && [ "${ALPHA_CPU_BOUND:-}" != "$CPUS" ]; then
+    exec "$PYBIN" scripts/with_cpu_limit.py "$CPUS" bash scripts/run_alpha.sh "${ORIGINAL_ARGS[@]}"
+  fi
+fi
+TRADE_SUNDAY="${TRADE_SUNDAY:-${ALPHA_TRADE_SUNDAY:-false}}"
+SUNDAY_METRICS="${SUNDAY_METRICS:-${ALPHA_SUNDAY_METRICS:-true}}"
+for v in TRADE_SUNDAY SUNDAY_METRICS; do
+  case "${!v}" in true|false|0|1) : ;; *) die "$v: ожидается true или false" ;; esac
+done
+export ALPHA_TRADE_SUNDAY="$TRADE_SUNDAY" ALPHA_SUNDAY_METRICS="$SUNDAY_METRICS"
 
 pools_list(){ # имена пулов альфа-факторов через пробел
   local d out=""
@@ -661,6 +686,8 @@ fi
 [ -n "$EXTRA_COLUMNS_ARG" ] && FINAL_ARGS+=(--extra-columns "$EXTRA_COLUMNS_ARG")
 [ "$KEEP_REDIS" = 1 ] && FINAL_ARGS+=(--keep-redis)
 [ -n "$INIT_FROM" ] && FINAL_ARGS+=(--init-from "$INIT_FROM" --init-top "$INIT_TOP" --init-by "$INIT_BY")
+[ -n "$CPUS" ] && FINAL_ARGS+=(--cpus "$CPUS")
+FINAL_ARGS+=(--trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
 FINAL_ARGS+=(--evaluation-costs "$ALPHA_EVALUATION_COSTS" --report-costs "$ALPHA_REPORT_COSTS")
 [ "$FIT" = custom ] && FINAL_ARGS+=(--objective-file "$OBJECTIVE_FILE")
 # --config дописывается ниже, после брони порта: внутрь tmux уходит копия файла из
@@ -736,6 +763,7 @@ PY
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] name=$NAME exp_id=$EXP_ID objective=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
   echo "[dry-run] fit_exclude=${FIT_EXCLUDE:-<нет>} embargo=$FIT_EXCLUDE_EMBARGO manifest=${FIT_EXCLUDE_SRC:-<нет>} evaluation_end=${FITNESS_END_ARG:-<дефолт П-7>}"
+  echo "[dry-run] tmux=$USE_TMUX cpus=${CPUS:-unrestricted} trade_sunday=$TRADE_SUNDAY sunday_metrics=$SUNDAY_METRICS"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена"
   echo "[dry-run] config=${CONFIG_ARG:-<нет>} keep_redis=${KEEP_REDIS:-0} gates=${GATES_CFG:-ensemble} env: ${CFG_ENV[*]:-<нет>}"
@@ -890,6 +918,7 @@ RUN_ENV=(
 # Книга оценки и вселенная из --config: переменные уже экспортированы блоком конфига, но
 # в строке запуска они стоят явно, чтобы dry-run и лог были самодостаточны (как у контура).
 RUN_ENV+=(${CFG_ENV[@]+"${CFG_ENV[@]}"})
+RUN_ENV+=("ALPHA_TRADE_SUNDAY=$TRADE_SUNDAY" "ALPHA_SUNDAY_METRICS=$SUNDAY_METRICS")
 RUN_ENV+=("ALPHA_EVALUATION_COSTS=$ALPHA_EVALUATION_COSTS" "ALPHA_REPORT_COSTS=$ALPHA_REPORT_COSTS")
 [ "$FIT" = custom ] && RUN_ENV+=("ALPHA_OBJECTIVE_FILE=$OBJECTIVE_FILE")
 [ -n "$CONFIG_ARG" ] && RUN_ENV+=("ALPHA_RUN_CONFIG=$EXP_DIR/run_config.yaml")
@@ -1002,7 +1031,7 @@ fi
 # --- перезапуск внутри detached tmux-сессии ----------------------------------------
 # Проверка аргументов уже прошла выше, поэтому кривой ключ падает в терминале
 # пользователя, а не молча внутри сессии.
-if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
+if [ "$USE_TMUX" = 1 ] && [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   preflight
   TMUX_BIN="$(command -v tmux 2>/dev/null || true)"
   if [ -z "$TMUX_BIN" ] && [ -x "$HOME/miniforge3/bin/tmux" ]; then
@@ -1021,7 +1050,7 @@ if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   for v in ALL_PROXY ALPHA_REDIS_SERVER ALPHA_PYTHON TMPDIR; do
     if [ -n "${!v:-}" ]; then INNER_ENV="$INNER_ENV $v=$(printf '%q' "${!v}")"; fi
   done
-  INNER="cd $(printf '%q' "$B") && env $INNER_ENV ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
+  INNER="cd $(printf '%q' "$B") && env $INNER_ENV ALPHA_CPU_BOUND= ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
   INNER="$INNER $(printf '%q ' "${FINAL_ARGS[@]}")2>&1 | tee $(printf '%q' "$LAUNCH_LOG")"
   if [ -z "$TMUX_BIN" ]; then
     die "tmux не найден ни в PATH, ни в $HOME/miniforge3/bin/tmux. Поставьте tmux и запустите: tmux new-session -d -s alpha_$NAME '$INNER'"
@@ -1030,8 +1059,8 @@ if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   # Custom factories declare additional environment names, never values, here.
   TMUX_ENV=()
   for v in "${ALPHA_LLM_API_KEY_ENV:-OPENAI_API_KEY}" HTTPS_PROXY HTTP_PROXY \
-      ALPHA_LLM_FACTORY ALPHA_LLM_BASE_URL ALPHA_LLM_API_KEY_ENV ${ALPHA_LLM_ENV_NAMES:-}; do
-    if [ -n "${!v:-}" ]; then TMUX_ENV+=(-e "$v=${!v}"); fi
+      ALPHA_LLM_FACTORY ALPHA_LLM_TRANSPORT ALPHA_LLM_BASE_URL ALPHA_LLM_API_KEY_ENV ${ALPHA_LLM_ENV_NAMES:-}; do
+    TMUX_ENV+=(-e "$v=${!v:-}")
   done
   "$TMUX_BIN" new-session ${TMUX_ENV[@]+"${TMUX_ENV[@]}"} -d -s "alpha_$NAME" "$INNER" || die "tmux new-session не удался"
   log "сессия alpha_$NAME запущена"
@@ -1041,7 +1070,7 @@ if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   exit 0
 fi
 
-# --- тело прогона (внутри сессии) --------------------------------------------------
+# --- тело прогона (терминал или tmux) --------------------------------------------------
 preflight
 log "===== $NAME: objective=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
 log "окружение прогона: ALPHA_B2_TOPK=${ALPHA_B2_TOPK:-10} ALPHA_B2_NDROP=${ALPHA_B2_NDROP:-1} профайлер=${ALPHA_PROFILER:+задан} ALL_PROXY=${ALL_PROXY:+задан}"
@@ -1182,6 +1211,8 @@ meta = {
     "seed_pool": "$SEEDS",
     "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
     "max_in_flight": $PARALLEL, "max_concurrent_dags": $DAGS,
+    "cpu_limit": int("$CPUS") if "$CPUS" else None,
+    "launch_mode": "tmux" if os.environ.get("ALPHA_RUN_IN_TMUX") else "foreground",
     "redis_port": $PORT, "redis_runtime": "$RUNTIME", "contract_dir": "$CONTRACT",
     "algorithm": "factor_3d_roles_wide", "pipeline": "with_context_prefix",
     "market_provider": "imoex", "target_mode": "market", "book": "long",
@@ -1229,10 +1260,11 @@ meta = {
     "runtime_env": {k: val for k, val in os.environ.items() if k in {
         "ALPHA_TRAIN_END", "ALPHA_VAL_START", "ALPHA_VAL_END", "ALPHA_TEST_START", "ALPHA_TEST_END",
         "ALPHA_SIM_START", "ALPHA_ARCHIVE_GRID", "ALPHA_MAP_RESOLUTIONS", "ALPHA_DAG_TIMEOUT",
+        "ALPHA_TRADE_SUNDAY", "ALPHA_SUNDAY_METRICS",
         "ALPHA_EVALUATION_COSTS", "ALPHA_REPORT_COSTS", "ALPHA_OBJECTIVE_FILE",
         "ALPHA_PANEL_EXTRA_PREFIX", "ALPHA_EVAL_RESAMPLE", "ALPHA_EVAL_LAG", "ALPHA_ANNUAL_BARS",
         "ALPHA_B2_TOPK", "ALPHA_B2_NDROP", "ALPHA_B2_CAP", "ALPHA_B2_MAX_PASSES", "ALPHA_B2_TOL", "ALPHA_B2_MIN_BETA_BARS",
-        "ALPHA_LLM_FACTORY", "ALPHA_LLM_BASE_URL", "ALPHA_LLM_TEMPERATURE", "ALPHA_LLM_MAX_TOKENS", "ALPHA_LLM_TIMEOUT"}},
+        "ALPHA_LLM_FACTORY", "ALPHA_LLM_TRANSPORT", "ALPHA_LLM_BASE_URL", "ALPHA_LLM_TEMPERATURE", "ALPHA_LLM_MAX_TOKENS", "ALPHA_LLM_TIMEOUT"}},
 }
 p = pathlib.Path(sys.argv[1])
 if p.exists():           # продолжение прогона дописывает историю, а не затирает её
@@ -1319,7 +1351,20 @@ REFRESHER=$!
 log "снимки архива в $EXP_DIR каждые ${REFRESH_SEC} с (PID $REFRESHER)"
 
 # Скрипт владеет процессом, поэтому ждём его PID, без опроса pgrep.
+# Ctrl-C/HUP/TERM forward to the engine; finish its archive export and checkpoint.
+INTERRUPTED=0
+stop_engine(){
+  INTERRUPTED=1
+  log "остановка: SIGTERM эволюции; жду сохранения архива"
+  kill -TERM "$PID" 2>/dev/null || true
+}
+trap stop_engine INT TERM HUP
 wait "$PID"; RUN_RC=$?
+if [ "$INTERRUPTED" = 1 ]; then
+  wait "$PID"; RUN_RC=$?
+  NO_POSTRUN=1
+fi
+trap - INT TERM HUP
 kill "$REFRESHER" 2>/dev/null || true
 if [ "$RUN_RC" = 0 ]; then
   log "эволюция завершена штатно"

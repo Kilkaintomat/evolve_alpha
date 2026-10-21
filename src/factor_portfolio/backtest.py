@@ -115,6 +115,25 @@ def run_long_short(
 
     gross = (exec_w * ret.fillna(0.0)).sum(axis=1)
     dw = (exec_w - exec_w.shift(1).fillna(0.0)).abs().sum(axis=1)
+    from foundation.trading_calendar import trading_mask
+    permitted = trading_mask(ret.index)
+    if not permitted.all():
+        # Historical continuous-weight diagnostic: on a closed session preserve
+        # the standing holdings and their price drift, not a rebalanced target.
+        targets = weights.shift(max(lag - 1, 0)).fillna(0.0).to_numpy()
+        changes, pnl, exposure = [], [], []
+        current = np.zeros(len(weights.columns))
+        for i, returns_i in enumerate(ret.fillna(0.0).to_numpy()):
+            exposure.append(current.copy())
+            earned = float(current @ returns_i)
+            pnl.append(earned)
+            drift = current * (1 + returns_i) / (1 + earned) if abs(1 + earned) > 1e-12 else current
+            target = targets[i] if permitted[i] else drift
+            changes.append(float(np.abs(target - drift).sum()))
+            current = target
+        gross = pd.Series(pnl, index=ret.index)
+        dw = pd.Series(changes, index=ret.index)
+        exec_w = pd.DataFrame(exposure, index=ret.index, columns=ret.columns)
     cost = (float(commission_bps) / 1e4) * dw
     net = gross - cost
     return BacktestResult(

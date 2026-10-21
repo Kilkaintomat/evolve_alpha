@@ -133,7 +133,8 @@ def rolling_beta(returns: pd.DataFrame, market: pd.Series, window_bars: int,
 
 def ic_series(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame, *, method: str = "spearman") -> pd.Series:
     """Per-bar cross-sectional IC series (NaN bars dropped)."""
-    return _xs_corr(factor, resid_fwd_return, method=method).dropna()
+    from foundation.trading_calendar import metric_observations
+    return metric_observations(_xs_corr(factor, resid_fwd_return, method=method)).dropna()
 
 
 def rank_ic(factor: pd.DataFrame, resid_fwd_return: pd.DataFrame) -> float:
@@ -221,7 +222,8 @@ def factor_autocorr(factor: pd.DataFrame, prev: pd.DataFrame | None = None) -> f
     lagged = factor.shift(1) if prev is None else prev
     ranks = factor.rank(axis=1)
     prev_ranks = lagged.rank(axis=1)
-    c = _xs_corr(ranks, prev_ranks, method="pearson").dropna()
+    from foundation.trading_calendar import metric_observations
+    c = metric_observations(_xs_corr(ranks, prev_ranks, method="pearson")).dropna()
     return float(c.mean()) if len(c) else 0.0
 
 

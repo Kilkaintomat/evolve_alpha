@@ -522,6 +522,13 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     body += (f"Evaluation cost mode: {mode}. B1/B2 returns and book metrics "
              + ("include the configured trading commission. " if mode == "net" else "exclude trading commission. ")
              + "IC-based objectives do not subtract monetary costs; the turnover regularizer remains separate.\n\n")
+    from foundation.trading_calendar import policy
+    calendar = policy()
+    body += (f"Sunday execution (Europe/Moscow): {calendar['trade_sunday']}. "
+             f"Sunday statistical observations: {calendar['sunday_metrics']}. "
+             "All bars remain in feature history and price accounting. Existing positions continue "
+             "to earn returns/dividends and incur carry on closed execution days. "
+             "Full PnL and drawdown always include Sundays.\n\n")
     t = t[:m.start(1)] + body + t[m.end(1):]
     if HELPERS_LINE_OLD not in t:
         raise SystemExit("task_description.txt: HELPERS anchor missing "

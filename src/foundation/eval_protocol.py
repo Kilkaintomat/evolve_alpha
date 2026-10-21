@@ -113,4 +113,10 @@ def calendar_target(target_wide, steps, *, eligible=None):
         for offset in range(1, steps + 1):
             valid &= keep.shift(-offset, fill_value=False)
         fwd = fwd.where(valid, axis=0)
+    from foundation.trading_calendar import trading_mask, metric_mask
+    # Score signals only if their next-bar order can execute. Metric exclusions
+    # are applied after the target shift; prices/rolling history retain Sundays.
+    import pandas as pd
+    can_execute = pd.Series(trading_mask(target_wide.index), index=target_wide.index).shift(-1, fill_value=False)
+    fwd = fwd.where(can_execute & metric_mask(target_wide.index), axis=0)
     return fwd

@@ -27,7 +27,7 @@ MAPPING: dict[str, dict[str, str]] = {
         "fitness_book": "FITBOOK", "seeds": "SEEDS", "turnover_penalty": "TURNOVER_PENALTY",
         "init_from": "INIT_FROM", "init_top": "INIT_TOP", "init_by": "INIT_BY",
         "dag_timeout": "ALPHA_DAG_TIMEOUT", "archive_grid": "ALPHA_ARCHIVE_GRID",
-        "objective_file": "OBJECTIVE_FILE",
+        "objective_file": "OBJECTIVE_FILE", "cpus": "CPUS",
     },
     "data": {
         "contour": "CONTOUR",
@@ -48,8 +48,9 @@ MAPPING: dict[str, dict[str, str]] = {
     },
     "postrun": {"gates": "GATES", "no_postrun": "NO_POSTRUN", "strategy_config": "ALPHA_STRATEGY_CONFIG"},
     "redis": {"keep_after_run": "KEEP_REDIS"},
+    "calendar": {"trade_sunday": "TRADE_SUNDAY", "sunday_metrics": "SUNDAY_METRICS"},
     "costs": {"evaluation": "EVALUATION_COSTS", "reporting": "REPORT_COSTS"},
-    "llm": {"base_url": "ALPHA_LLM_BASE_URL", "factory": "ALPHA_LLM_FACTORY",
+    "llm": {"base_url": "ALPHA_LLM_BASE_URL", "factory": "ALPHA_LLM_FACTORY", "transport": "ALPHA_LLM_TRANSPORT",
             "api_key_env": "ALPHA_LLM_API_KEY_ENV", "temperature": "ALPHA_LLM_TEMPERATURE",
             "max_tokens": "ALPHA_LLM_MAX_TOKENS", "request_timeout": "ALPHA_LLM_TIMEOUT"},
 }
@@ -57,6 +58,7 @@ MAPPING: dict[str, dict[str, str]] = {
 # Bounds apply to YAML values before any shell command or long computation.
 # None means no upper bound. bool is deliberately not accepted as int.
 NUMBERS = {
+    "evolution.cpus": (int, 1, None),
     "evolution.epochs": (int, 1, None), "evolution.candidates": (int, 1, None),
     "evolution.parallel": (int, 1, None), "evolution.dags": (int, 1, None),
     "evolution.init_top": (int, 1, None), "evolution.init_from": (int, 0, None),
@@ -78,7 +80,7 @@ CHOICES = {
     "evolution.fitness_book": {"b1", "b2"}, "evolution.init_by": {"fitness", "stage2"},
     "postrun.gates": {"research_relaxed", "paper_strict", "ensemble", "strong"},
 }
-BOOLS = {"postrun.no_postrun", "redis.keep_after_run"}
+BOOLS = {"calendar.trade_sunday", "calendar.sunday_metrics", "postrun.no_postrun", "redis.keep_after_run"}
 
 
 def normalize(config):
@@ -136,7 +138,7 @@ def validate_value(key: str, value) -> None:
         bad("имя каталога пула: буквы, цифры, _ и -")
     if key == "llm.api_key_env" and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
         bad("ожидалось имя переменной окружения")
-    if key == "llm.factory" and not re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*", value):
+    if key in {"llm.factory", "llm.transport"} and not re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*", value):
         bad("ожидалось package.module:function")
     if key == "llm.base_url" and not value.startswith(("http://", "https://")):
         bad("ожидался http(s) адрес API")
@@ -146,6 +148,9 @@ def validate_relations(config: dict) -> None:
     b = config.get("book_fitness") or {}
     if b.get("tk_ndrop", 1) > b.get("tk_topk", 10):
         raise SystemExit("run_config: book_fitness.tk_ndrop не может превышать tk_topk")
+    llm = config.get("llm") or {}
+    if llm.get("factory") and llm.get("transport"):
+        raise SystemExit("run_config: choose llm.factory or llm.transport")
     e = config.get("evolution") or {}
     if e.get("fitness_book") == "b2" and e.get("fitness", "f2_ic") not in {"f1_net_pnl", "f5_martin", "custom"}:
         raise SystemExit("run_config: fitness_book=b2 применяется только к f1_net_pnl, f5_martin и custom")
@@ -216,6 +221,7 @@ def apply_environment(config: dict) -> None:
                "PANEL_DIR": "ALPHA_PANEL_DIR", "FITNESS_END": "ALPHA_FITNESS_END",
                "TURNOVER_PENALTY": "ALPHA_TURNOVER_PENALTY",
                "FIT_EXCLUDE": "ALPHA_FIT_EXCLUDE", "FIT_EXCLUDE_EMBARGO": "ALPHA_FIT_EXCLUDE_EMBARGO",
+               "TRADE_SUNDAY": "ALPHA_TRADE_SUNDAY", "SUNDAY_METRICS": "ALPHA_SUNDAY_METRICS",
                "MODEL": "ALPHA_LLM_MODEL", "OBJECTIVE_FILE": "ALPHA_OBJECTIVE_FILE",
                "EVALUATION_COSTS": "ALPHA_EVALUATION_COSTS", "REPORT_COSTS": "ALPHA_REPORT_COSTS",
                "EXTRA_COLUMNS": "ALPHA_PANEL_EXTRA_PREFIX"}

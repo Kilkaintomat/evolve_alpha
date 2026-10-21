@@ -20,7 +20,10 @@ def settings() -> dict:
     factory = os.getenv("ALPHA_LLM_FACTORY", "").strip()
     key_env = os.getenv("ALPHA_LLM_API_KEY_ENV", "OPENAI_API_KEY")
     base_url = os.getenv("ALPHA_LLM_BASE_URL", "https://openrouter.ai/api/v1")
-    return {"factory": factory, "api_key_env": key_env, "base_url": base_url}
+    transport = os.getenv("ALPHA_LLM_TRANSPORT", "").strip()
+    if factory and transport:
+        raise ValueError("Choose llm.factory or llm.transport, not both")
+    return {"factory": factory, "transport": transport, "api_key_env": key_env, "base_url": base_url}
 
 
 def custom_factory(path: str):
@@ -35,8 +38,8 @@ def custom_factory(path: str):
 
 def check_access_config() -> dict:
     cfg = settings()
-    if cfg["factory"]:
-        custom_factory(cfg["factory"])
+    if cfg["factory"] or cfg["transport"]:
+        custom_factory(cfg["factory"] or cfg["transport"])
     elif not os.getenv(cfg["api_key_env"]):
         raise ValueError(f"LLM: set {cfg['api_key_env']} in .env or the environment")
     return cfg
@@ -71,9 +74,14 @@ def create_llm(model: str, temperature: float, max_tokens: int,
     if cfg["factory"]:
         client = custom_factory(cfg["factory"])(**kwargs)
         return client if isinstance(client, Runnable) and callable(getattr(client, "get_last_model", None)) else SingleModelAdapter(client, model)
-    from langchain_openai import ChatOpenAI
     from gigaevo.llm.models import MultiModelRouter
-    client = ChatOpenAI(model=model, temperature=float(temperature), max_tokens=int(max_tokens),
-                        timeout=float(request_timeout), base_url=cfg["base_url"],
-                        api_key=os.environ[cfg["api_key_env"]])
+    if cfg["transport"]:
+        from alpha_runtime.llm_transport import TransportChat
+        params = {k: v for k, v in kwargs.items() if k != "writer"}
+        client = TransportChat(custom_factory(cfg["transport"])(**params), **params)
+    else:
+        from alpha_runtime.openai_transport import create_chat
+        client = create_chat(model=model, temperature=float(temperature), max_tokens=int(max_tokens),
+                             request_timeout=float(request_timeout), base_url=cfg["base_url"],
+                             api_key_env=cfg["api_key_env"])
     return MultiModelRouter([client], [1.0], writer=writer)
