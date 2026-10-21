@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Панели data/panel_iss_{legal,last}: цены и объёмы акций заново из MOEX ISS, как в отчёте Иры 09.10 (§3).
 
-Просьба Павла 12.10 («давай соберём сами панель»): найти, почему наш medium53 в книге Иры
+Просьба Павла 12.10 («давай соберём сами панель»): найти, почему наш medium53 в равновзвешенном лонг-шорт портфеле
 расходится с её числами за 2023–2024. Обучение у нас одинаковое (знаки, веса, код альф), разница
 во входных данных. Ира: «MOEX ISS, основная торговая сессия TRADINGSESSION=3; VWAP = рублёвый
 оборот / количество акций. Дивиденды — события из evolve_alpha. Цены, объём и дивиденды приведены
@@ -193,6 +193,8 @@ def build() -> None:
         report[s] = {"rows": int(len(d)), "iss_rows": int(raw["TRADEDATE"].notna().sum()),
                                  "no_trade_days": int((~traded & b["close"].notna()).sum())}
     df = pd.concat(out).sort_index()
+    from foundation.data_schema import derive_price_features
+    df = derive_price_features(df)
     df = df[[c for c in base.columns] + ["iss_split_factor"]]
     for part, f in frames.items():
         df.loc[f.index].sort_index().to_parquet(OUT / f"{part}.parquet")

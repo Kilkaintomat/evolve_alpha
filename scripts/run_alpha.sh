@@ -24,7 +24,8 @@
 set -u
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
-PYBIN=.venv/bin/python
+PYBIN="${ALPHA_PYTHON:-.venv/bin/python}"
+PREFLIGHT_CHECKED=0
 # redis-server: сначала соседний репозиторий (так он лежит на машине, где считались
 # exp_22..exp_30), затем ALPHA_REDIS_SERVER, затем PATH. Раньше путь был единственным, и
 # на любой другой машине лончер падал с «redis-server нет» на пути к чужому дереву, хотя
@@ -41,7 +42,7 @@ fi
 # Панель, на которой будет считаться фитнес: то же значение по умолчанию, что и в
 # src/foundation/panel_loader.py. Нужно паспорту прогона, чтобы отпечаток брался с тех
 # самых файлов, которые прочитает симуляция.
-PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_iss_last}"
+PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_ready}"
 log(){ echo "[run_alpha $(date '+%m-%d %H:%M:%S')] $*"; }
 die(){ echo "FATAL: $*" >&2; exit 1; }
 
@@ -86,7 +87,7 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
                     f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
   --dags N          max_concurrent_dags (по умолчанию 12, как в exp_22)
-  --panel-dir DIR   панель дневного прогона (ALPHA_PANEL_DIR); без ключа data/panel_iss_last
+  --panel-dir DIR   панель дневного прогона (ALPHA_PANEL_DIR); без ключа data/panel_ready
   --extra-columns P столбцы панели с префиксом P (например nhf_) видны альфам и описаны в
                     промпте (ALPHA_PANEL_EXTRA_PREFIX); без ключа набор столбцов прежний
   --turnover-penalty X
@@ -249,8 +250,8 @@ if [ -n "$CONFIG_ARG" ]; then
       GATES)            GATES_CFG="$v" ;;
       NO_POSTRUN)       [ -n "$NO_POSTRUN_CLI" ] || NO_POSTRUN="$v" ;;
       ALPHA_*)
-        # Переменная из оболочки запуска сильнее конфига (та же логика, что у ключей).
-        [ -n "${!k:-}" ] || export "$k=$v"
+        # Явные значения YAML сильнее унаследованного окружения.
+        export "$k=$v"
         CFG_ENV+=("$k=${!k}") ;;
       *) die "--config: неизвестная переменная $k из scripts/run_config.py" ;;
     esac
@@ -421,7 +422,7 @@ FIT=$(canon_fit "$FIT")
 # в разы дольше, и при 12 одновременных DAG очередь к пулу воркеров входит в тот же
 # таймаут: замер exp30 2026-08-13 дал 66 из 122 DAG убитыми по таймауту 600 с, причём
 # таймаутнутая программа помечается DISCARDED без повтора (dag_runner._maintain).
-DAG_TIMEOUT=600
+DAG_TIMEOUT="${ALPHA_DAG_TIMEOUT:-600}"
 case "$CONTOUR" in
   daily) : ;;
   intraday_hour)
@@ -494,8 +495,10 @@ print(f"вырез: {len(w)} окон, {w[0][0].date()}..{w[-1][1].date()}")
 ' "$FIT_EXCLUDE" || die "--fit-exclude '$FIT_EXCLUDE': не разбирается"
   is_nonneg_int "$FIT_EXCLUDE_EMBARGO" || die "--fit-exclude-embargo '$FIT_EXCLUDE_EMBARGO': нужно целое >= 0"
   log "вырез окон включён: ALPHA_FIT_EXCLUDE задан, эмбарго $FIT_EXCLUDE_EMBARGO баров"
-elif [ "$FIT_EXCLUDE_EMBARGO" != 0 ]; then
-  die "--fit-exclude-embargo без --fit-exclude бессмыслен"
+else
+  FIT_EXCLUDE_EMBARGO=0
+  unset ALPHA_FIT_EXCLUDE
+  export ALPHA_FIT_EXCLUDE_EMBARGO=0
 fi
 
 # --fitness-end: правый край окна обучения. none снимает отсечку целиком.
@@ -641,12 +644,15 @@ if [ -n "$CONFIG_ARG" ] && [ -z "$PORT_ARG" ]; then
 fi
 
 preflight(){
-  [ -f .env ] || die ".env нет (OPENAI_API_KEY для OpenRouter, образец .env.example)"
-  # Пустой ключ из образца .env.example проходил проверку «файл есть», а ошибка авторизации
-  # всплывала через полчаса внутри tmux. Ключ из окружения оболочки сильнее файла: движок
-  # читает .env через load_dotenv() без override.
-  [ -n "${OPENAI_API_KEY:-}" ] || grep -qE '^OPENAI_API_KEY=.+' .env \
-    || die ".env: OPENAI_API_KEY пустой (ключ OpenRouter под этим именем, образец .env.example)"
+  PYTHONPATH=src:src/gigaevo_core "$PYBIN" scripts/check_llm.py --model "$MODEL" \
+    || die "не настроен доступ к LLM: см. docs/llm.md"
+  if [ "$PREFLIGHT_CHECKED" != 1 ]; then
+    env PYTHONPATH=src:src/gigaevo_core ALPHA_FITNESS_METRIC="$FIT" ALPHA_FITNESS_BOOK="$FITBOOK" \
+      ALPHA_FIT_EXCLUDE="$FIT_EXCLUDE" ALPHA_FIT_EXCLUDE_EMBARGO="$FIT_EXCLUDE_EMBARGO" \
+      "$PYBIN" scripts/preflight.py --seeds "$SEEDS" --panel-dir "$PANEL_DIR" \
+      || die "проверка данных/сидов не пройдена; исправьте указанные ошибки"
+    PREFLIGHT_CHECKED=1
+  fi
   [ -x "$RS" ] || die "redis-server нет: ни $B/../evolve_strategies/gigaevo_env/bin/redis-server, ни ALPHA_REDIS_SERVER, ни в PATH"
   [ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
   # Константы П-16 обязаны совпадать с зарегистрированными в протоколе. Расхождение уже
@@ -691,7 +697,7 @@ if [ "$DRY" = 1 ]; then
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена"
   echo "[dry-run] config=${CONFIG_ARG:-<нет>} keep_redis=${KEEP_REDIS:-0} gates=${GATES_CFG:-ensemble} env: ${CFG_ENV[*]:-<нет>}"
   [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
-  [ -f .env ] || echo "[dry-run] ВНИМАНИЕ: .env нет (OPENAI_API_KEY)"
+  [ -f .env ] || echo "[dry-run] .env отсутствует; доступ LLM может быть задан окружением/фабрикой"
   echo "[dry-run] redis-server: ${RS}$([ -x "$RS" ] || echo '  <-- НЕ НАЙДЕН')"
   # Ровно эта строка перезапускается внутри tmux. Печатается потому, что ключ, забытый в
   # FINAL_ARGS, не роняет прогон, а тихо меняет его смысл (так уже случилось с --fit-exclude).
@@ -902,6 +908,14 @@ RUN_ARGV=(
   "+metrics_tracker.interval=$METRICS_INTERVAL"
   "logging.level=$LOG_LEVEL"
 )
+if [ -n "${ALPHA_ARCHIVE_GRID:-}" ]; then
+  RUN_ARGV+=("behavior_space.resolutions=$ALPHA_ARCHIVE_GRID")
+  GRID_SIZE=$("$PYBIN" -c 'import json,math,os; print(math.prod(json.loads(os.environ["ALPHA_ARCHIVE_GRID"])))') || die "неверная archive_grid"
+  RUN_ARGV+=("island_max_size=$GRID_SIZE")
+  export ALPHA_MAP_RESOLUTIONS=$("$PYBIN" -c 'import json,os; print(",".join(map(str,json.loads(os.environ["ALPHA_ARCHIVE_GRID"]))))')
+  RUN_ENV+=("ALPHA_MAP_RESOLUTIONS=$ALPHA_MAP_RESOLUTIONS")
+fi
+
 # Набор порогов допуска здесь НЕ передаётся намеренно (П-8): он зафиксирован по умолчанию
 # в scripts/postrun_alpha.sh (ensemble) и обязан быть одним и тем же во всех сравниваемых
 # прогонах. Другой набор берётся только ручным вызовом постобработки с ключом --gates, и
@@ -959,7 +973,7 @@ if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   INNER_ENV="ALPHA_PROFILER=$(printf '%q' "${ALPHA_PROFILER:-}")"
   INNER_ENV="$INNER_ENV ALPHA_B2_TOPK=$(printf '%q' "${ALPHA_B2_TOPK:-10}")"
   INNER_ENV="$INNER_ENV ALPHA_B2_NDROP=$(printf '%q' "${ALPHA_B2_NDROP:-1}")"
-  for v in ALL_PROXY ALPHA_REDIS_SERVER TMPDIR; do
+  for v in ALL_PROXY ALPHA_REDIS_SERVER ALPHA_PYTHON TMPDIR; do
     if [ -n "${!v:-}" ]; then INNER_ENV="$INNER_ENV $v=$(printf '%q' "${!v}")"; fi
   done
   INNER="cd $(printf '%q' "$B") && env $INNER_ENV ALPHA_RUN_IN_TMUX=1 bash scripts/run_alpha.sh"
@@ -967,7 +981,14 @@ if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   if [ -z "$TMUX_BIN" ]; then
     die "tmux не найден ни в PATH, ни в $HOME/miniforge3/bin/tmux. Поставьте tmux и запустите: tmux new-session -d -s alpha_$NAME '$INNER'"
   fi
-  "$TMUX_BIN" new-session -d -s "alpha_$NAME" "$INNER" || die "tmux new-session не удался"
+  # Session-specific variables avoid stale credentials in a long-lived tmux server.
+  # Custom factories declare additional environment names, never values, here.
+  TMUX_ENV=()
+  for v in "${ALPHA_LLM_API_KEY_ENV:-OPENAI_API_KEY}" HTTPS_PROXY HTTP_PROXY \
+      ALPHA_LLM_FACTORY ALPHA_LLM_BASE_URL ALPHA_LLM_API_KEY_ENV ${ALPHA_LLM_ENV_NAMES:-}; do
+    if [ -n "${!v:-}" ]; then TMUX_ENV+=(-e "$v=${!v}"); fi
+  done
+  "$TMUX_BIN" new-session ${TMUX_ENV[@]+"${TMUX_ENV[@]}"} -d -s "alpha_$NAME" "$INNER" || die "tmux new-session не удался"
   log "сессия alpha_$NAME запущена"
   log "лог:      $LAUNCH_LOG"
   log "смотреть: tail -f $LAUNCH_LOG"
@@ -978,11 +999,11 @@ fi
 # --- тело прогона (внутри сессии) --------------------------------------------------
 preflight
 log "===== $NAME: fitness=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
-log "окружение прогона: ALPHA_B2_TOPK=${ALPHA_B2_TOPK:-10} ALPHA_B2_NDROP=${ALPHA_B2_NDROP:-1} профайлер=${ALPHA_PROFILER:+да}${ALPHA_PROFILER:-нет} ALL_PROXY=${ALL_PROXY:-нет}"
+log "окружение прогона: ALPHA_B2_TOPK=${ALPHA_B2_TOPK:-10} ALPHA_B2_NDROP=${ALPHA_B2_NDROP:-1} профайлер=${ALPHA_PROFILER:+задан} ALL_PROXY=${ALL_PROXY:+задан}"
 for v in HTTPS_PROXY HTTP_PROXY; do
   if [ -n "${!v:-}" ]; then
     # httpx для https:// берёт HTTPS_PROXY раньше ALL_PROXY: туннель будет обойдён
-    log "ВНИМАНИЕ: $v задан (хост ${!v##*@}); для https он перекрывает ALL_PROXY"
+    log "$v задан; значение скрыто"
   fi
 done
 
@@ -1031,6 +1052,11 @@ sys.exit(1 if bad else 0)
 PY
 fi
 
+if [ "$RESUME" = 1 ] && [ -f "$EXP_DIR/run_meta.json" ]; then
+  env "${RUN_ENV[@]}" "$PYBIN" scripts/check_resume.py --meta "$EXP_DIR/run_meta.json" \
+    --panel-dir "$PANEL_DIR" --seeds "$SEEDS" || die "параметры/данные продолжения изменились"
+fi
+
 log "контракт: $CONTRACT"
 "${BUILD_CMD[@]}" || die "сборка контракта не удалась"
 
@@ -1043,6 +1069,14 @@ mkdir -p "$EXP_DIR"
 if [ -n "$CONFIG_ARG" ]; then
   cp "$CONFIG_ARG" "$EXP_DIR/run_config.yaml" || die "не смог скопировать конфиг в $EXP_DIR"
   export ALPHA_RUN_CONFIG="$EXP_DIR/run_config.yaml"
+fi
+# Immutable initial pool and strategy settings for baseline plots and replay.
+if [ ! -d "$EXP_DIR/initial_seeds" ]; then
+  mkdir -p "$EXP_DIR/initial_seeds"
+  cp "src/seed_pools/$SEEDS/"*.py "$EXP_DIR/initial_seeds/" || die "не удалось сохранить стартовые сиды"
+fi
+if [ ! -f "$EXP_DIR/finale_config.yaml" ]; then
+  cp "${ALPHA_STRATEGY_CONFIG:-configs/variants/finale.yaml}" "$EXP_DIR/finale_config.yaml" || die "не удалось сохранить параметры итогового портфеля"
 fi
 PYTHONPATH=src "$PYBIN" - "$EXP_DIR/run_meta.json" <<PY || die "не смог записать паспорт прогона"
 import json, os, sys, time, pathlib
@@ -1142,6 +1176,10 @@ meta = {
     "panel_extra_prefix": os.environ.get("ALPHA_PANEL_EXTRA_PREFIX", ""),
     # Конфиг прогона (--config): копия лежит рядом, None = прогон запущен ключами
     "run_config": os.environ.get("ALPHA_RUN_CONFIG") or None,
+    "runtime_env": {k: val for k, val in os.environ.items() if k in {
+        "ALPHA_TRAIN_END", "ALPHA_VAL_START", "ALPHA_VAL_END", "ALPHA_TEST_START", "ALPHA_TEST_END",
+        "ALPHA_SIM_START", "ALPHA_ARCHIVE_GRID", "ALPHA_MAP_RESOLUTIONS", "ALPHA_DAG_TIMEOUT",
+        "ALPHA_LLM_FACTORY", "ALPHA_LLM_BASE_URL", "ALPHA_LLM_TEMPERATURE", "ALPHA_LLM_MAX_TOKENS", "ALPHA_LLM_TIMEOUT"}},
 }
 p = pathlib.Path(sys.argv[1])
 if p.exists():           # продолжение прогона дописывает историю, а не затирает её
@@ -1165,7 +1203,7 @@ fi
 
 start_redis(){ # $1=port $2=runtime_dir
   local P=$1 D=$2
-  if "$PYBIN" -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3).ping()" 2>/dev/null; then
+  if "$PYBIN" -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3, socket_timeout=3, retry=redis.retry.Retry(redis.backoff.NoBackoff(), 0)).ping()" 2>/dev/null; then
     log "redis :$P уже отвечает"; return 0
   fi
   rm -f "$D/redis.pid"
@@ -1173,7 +1211,7 @@ start_redis(){ # $1=port $2=runtime_dir
   local i
   for i in $(seq 1 24); do
     sleep 3
-    "$PYBIN" -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3).ping()" 2>/dev/null \
+    "$PYBIN" -c "import redis; redis.Redis(port=$P, socket_connect_timeout=3, socket_timeout=3, retry=redis.retry.Retry(redis.backoff.NoBackoff(), 0)).ping()" 2>/dev/null \
       && { log "redis :$P готов"; return 0; }
   done
   log "FATAL: redis :$P не поднялся"; return 1
@@ -1236,6 +1274,12 @@ else
   log "эволюция завершилась с кодом $RUN_RC, постобработку всё равно запускаю (архив уже есть)"
 fi
 
+# Final disk export must include the last completed generation, even with --no-postrun.
+EXPORT_RC=0
+env "${RUN_ENV[@]}" ALPHA_REDIS_HOST=127.0.0.1 "ALPHA_REDIS_PORT=$PORT" \
+    "$PYBIN" scripts/build_experiment.py --exp "$EXP_ID" --redis-db 0 --prefix alpha_factors \
+    >> "$EXP_DIR/refresh.log" 2>&1 || EXPORT_RC=$?
+
 # Снимок сразу после эволюции, до постобработки: она читает архив, но не пишет его, а
 # держать несколько гигабайт единственной копией в памяти на всё время stage2/stage3 нет
 # причины. Периодические save в redis.conf покрывают падение по ходу прогона, этот вызов
@@ -1291,7 +1335,14 @@ else
   REDIS_NOTE="redis :$PORT оставлен (остановить: scripts/stop_alpha.sh --name $NAME --shutdown)"
 fi
 
+"$PYBIN" - "$EXP_DIR/run_status.json" "$RUN_RC" "$POST_RC" "$EXPORT_RC" <<'PY_STATUS'
+import json, sys
+from pathlib import Path
+Path(sys.argv[1]).write_text(json.dumps(dict(zip(("evolution_exit_code", "postrun_exit_code", "export_exit_code"), map(int, sys.argv[2:]))), indent=2) + "\n")
+PY_STATUS
+"$PYBIN" scripts/report_run.py --exp "$EXP_ID" || log "не удалось записать REPORT.md"
 log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, контракт $CONTRACT"
 log "$REDIS_NOTE"
 [ "$RUN_RC" = 0 ] || exit "$RUN_RC"
+[ "$EXPORT_RC" = 0 ] || exit "$EXPORT_RC"
 exit "$POST_RC"

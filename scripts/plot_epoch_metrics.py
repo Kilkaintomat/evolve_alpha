@@ -189,6 +189,8 @@ def render(name: str, groups: dict[int, list[dict]], outdir: str,
     gens = sorted(groups)
     valid_by_gen = {g: [r for r in groups[g] if r["valid"]] for g in gens}
     fit_gens = [g for g in gens if valid_by_gen[g]]
+    if not fit_gens:
+        raise SystemExit("графики не построены: нет валидных кандидатов с метриками")
     mean_fit = [sum(r["fitness"] for r in valid_by_gen[g]) / len(valid_by_gen[g])
                 for g in fit_gens]
     best_fit = [max(r["fitness"] for r in valid_by_gen[g]) for g in fit_gens]

@@ -10,4 +10,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
     o = panel["open"].unstack("secid")
     v = panel["volume"].unstack("secid")
-    return -1 * TS_CORR(RANK(DELTA(LOG(v), 1)), RANK((c - o) / o), 6)
+    return (-1 * TS_CORR(RANK(DELTA(LOG(v), 1)), RANK((c - o) / o), 6)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

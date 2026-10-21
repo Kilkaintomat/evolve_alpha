@@ -8,7 +8,7 @@
 evolution:
   model: google/gemini-3.1-flash-lite   # id модели OpenRouter
   epochs: 50                            # поколений (max_generations)
-  candidates: 40                        # мутаций за поколение
+  candidates: 40                        # порог обработанных программ для синхронизации steady-state (не API-лимит)
   parallel: 25                          # мутаций одновременно в работе
   dags: 24                              # графов оценки одновременно (56 ядер: 24; на маке меньше)
   fitness: f2_ic                        # формула приспособленности, набор в src/alpha_factors/validate.py
@@ -20,14 +20,30 @@ evolution:
                                         # "" = обычный старт с пула seeds. Вырез окон должен совпасть с родителем
   init_top: 50                          # сколько лучших альф родителя взять
   init_by: fitness                      # fitness = лучшие по фитнесу; stage2 = допущенные стадией 2 родителя
+  dag_timeout: 600                      # лимит оценки одного кандидата, секунды
+  archive_grid: [8, 10, 6]              # разрешения осей MAP-Elites; ёмкость = произведение
 
 data:
-  panel_dir: data/panel_iss_last        # панель train/val/test.parquet; канон с 12.10.2026
+  panel_dir: data/panel_ready        # панель train/val/test.parquet; канон с 12.10.2026
   fit_exclude: experiments/cutout/draws_cv2022/draw_002_glued.json
                                         # вырез окон из трейна: путь к манифесту розыгрыша или
                                         # строка "2014-04:2014-06,..."; "" = без выреза (отступление от канона)
   fit_exclude_embargo: 2                # баров эмбарго с каждой стороны каждой дыры
   fitness_end: ""                       # правый край окна обучения; "" = 2022-12-31 (П-7); none = вся панель
+  sim_start: "2014-01-01"               # начало торговли; более ранние бары — прогрев
+  train_end: "2022-12-31"
+  val_start: "2023-01-01"
+  val_end: "2024-12-31"
+  test_start: "2025-01-01"
+  test_end: "2026-12-31"
+
+llm:                                   # секретов здесь нет; доступ: docs/llm.md
+  base_url: https://openrouter.ai/api/v1
+  factory: ""                           # package.module:create_llm для собственного доступа
+  api_key_env: OPENAI_API_KEY
+  temperature: 0.85
+  max_tokens: 12000
+  request_timeout: 120
 
 book_fitness:                           # книга, по которой считается приспособленность одной альфы (B1)
   tk_topk: 10                           # имён в книге
@@ -47,6 +63,7 @@ universe:                               # ликвидная вселенная 
 postrun:
   gates: ensemble                       # набор порогов допуска стадии 2 (П-8); другой набор = предупреждение
   no_postrun: false                     # true = после эволюции только снимок архива, стадии не запускать
+  strategy_config: configs/variants/finale.yaml
 
 redis:
   keep_after_run: false                 # true = не гасить redis после постобработки (архив остаётся в памяти)

@@ -9,4 +9,4 @@ from helper import RANK, TS_MAX, DELTA
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
     vw = panel["vwap"].unstack("secid")
-    return RANK(vw - TS_MAX(vw, 15)) ** DELTA(c, 5)
+    return (RANK(vw - TS_MAX(vw, 15)) ** DELTA(c, 5)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

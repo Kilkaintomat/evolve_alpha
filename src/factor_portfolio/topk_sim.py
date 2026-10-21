@@ -45,7 +45,7 @@ def _ulcer_index(path: np.ndarray) -> float:
     """Ulcer Index in return fractions: sqrt(mean(drawdown^2)) over the path."""
     if path.size == 0:
         return 0.0
-    peak = np.maximum.accumulate(path)
+    peak = np.maximum.accumulate(np.r_[1.0, path])[1:]
     dd = path / peak - 1.0  # <= 0
     return float(np.sqrt(np.mean(dd * dd)))
 
@@ -167,9 +167,11 @@ def simulate_topk_dropout(
 
     equity = pd.Series(equity_path, index=dates, name="equity")
     net = equity.pct_change().fillna(equity.iloc[0] - 1.0 if len(equity) else 0.0)
-    path = (equity / (equity.iloc[0] if len(equity) else 1.0)).to_numpy()
+    # Initial capital is 1 BEFORE the first trade. Dividing by the first observed
+    # equity would erase the first day's entry commission on sliced simulations.
+    path = equity.to_numpy()
 
-    peak = np.maximum.accumulate(path) if path.size else np.array([1.0])
+    peak = np.maximum.accumulate(np.r_[1.0, path])[1:] if path.size else np.array([1.0])
     mdd = float((1.0 - path / peak).max()) if path.size else 0.0
     ulcer = _ulcer_index(path)
     n_days = max(len(path), 1)

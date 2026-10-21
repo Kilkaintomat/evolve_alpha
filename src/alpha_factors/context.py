@@ -20,7 +20,7 @@ FITNESS_PARTITION = os.environ.get("ALPHA_FITNESS_PARTITION", "train_val")
 # sliced to <= 2022-12-31, leaving 2023-2024 for admission). Empty string = no cut.
 # The boundary is structural, not tuned: the February-March 2022 break belongs inside the
 # training window, so the gate window sits in the same regime as the deferred sample.
-FITNESS_END = os.environ.get("ALPHA_FITNESS_END", "2022-12-31").strip()
+FITNESS_END = os.environ.get("ALPHA_FITNESS_END", os.environ.get("ALPHA_TRAIN_END", "2022-12-31")).strip()
 
 
 # Окна, вырезаемые из окна обучения (В-1): "2014-04:2014-06,2015-07:2015-09", границы

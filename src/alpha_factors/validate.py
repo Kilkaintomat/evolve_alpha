@@ -320,7 +320,7 @@ def _block_upis(net: pd.Series) -> np.ndarray:
             upis.append(-10.0)
             continue
         ann = path[-1] ** (252.0 / MARTIN_BLOCK) - 1.0
-        peak = np.maximum.accumulate(path)
+        peak = np.maximum.accumulate(np.r_[1.0, path])[1:]
         ulcer = float(np.sqrt(np.mean(((path - peak) / peak) ** 2)))
         upis.append(float(np.clip(ann / ulcer, -10.0, 10.0)) if ulcer > 1e-6 else 0.0)
     return np.asarray(upis)
@@ -359,7 +359,7 @@ def _sortino(net: np.ndarray, annual_days: int = 252) -> float:
     return float(r.mean() / ds * np.sqrt(annual_days)) if ds > 1e-12 else SENTINEL
 
 
-def validate(context, result=_MISSING) -> dict[str, float]:
+def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, float]:
     """Score one candidate factor. Accepts validate(panel, F) or validate(F) (loads the panel)."""
     try:
         if result is _MISSING:  # non-contextual fallback: only the factor was passed
@@ -380,7 +380,8 @@ def validate(context, result=_MISSING) -> dict[str, float]:
 
         panel = context
         ret_wide = panel["ret"].unstack("secid")
-        factor = _to_wide(result).astype(float).reindex(columns=ret_wide.columns)
+        from foundation.data_schema import factor_frame
+        factor = factor_frame(panel, result)
 
         # IC target under the configured mode: beta-residual vs the market (default),
         # raw, or excess over the RUONIA cash rate (ALPHA_TARGET_MODE=ruonia_excess).
@@ -625,5 +626,9 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             if v is None or (isinstance(v, float) and not np.isfinite(v)):
                 out[k] = SENTINEL if k in _RATIO_KEYS else 0.0
         return out
-    except Exception:
+    except Exception as exc:
+        if strict:
+            raise
+        import warnings
+        warnings.warn(f"alpha validation failed: {type(exc).__name__}: {exc}", RuntimeWarning, stacklevel=2)
         return _sentinels()

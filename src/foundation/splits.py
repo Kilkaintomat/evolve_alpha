@@ -58,8 +58,8 @@ TRAIN_START = pd.Timestamp("2013-01-01")
 TRAIN_END   = _date("ALPHA_TRAIN_END",   "2022-12-31")
 VAL_START   = _date("ALPHA_VAL_START",   "2023-01-01")
 VAL_END     = _date("ALPHA_VAL_END",     "2024-12-31")
-TEST_START  = pd.Timestamp("2025-01-01")
-TEST_END    = pd.Timestamp("2026-12-31")
+TEST_START  = _date("ALPHA_TEST_START", "2025-01-01")
+TEST_END    = _date("ALPHA_TEST_END", "2026-12-31")
 
 # Разбиение окна допуска на V1 и V2 существовало ради двух аргмаксимумов: гейты на V1,
 # гонка комбайнера на V2. Гонка убрана (П-21: на одном годе стандартная ошибка разности
@@ -80,7 +80,7 @@ GATE_END = pd.Timestamp(os.environ.get("ALPHA_GATE_END", str(VAL_END.date())))
 
 # ТЗ walk-forward: первый minitest-день бэктеста (окна mini-train/val лежат левее и могут
 # заходить в 2013 — «до 2014-01-01 только обучение»).
-SIM_START = pd.Timestamp("2014-01-01")
+SIM_START = _date("ALPHA_SIM_START", "2014-01-01")
 
 Partition = Literal["train", "val", "test", "train_val", "train_val_test"]
 

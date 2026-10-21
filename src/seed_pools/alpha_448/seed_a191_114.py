@@ -12,4 +12,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     l = panel["low"].unstack("secid")
     v = panel["volume"].unstack("secid")
     vw = panel["vwap"].unstack("secid")
-    return RANK(SHIFT((h - l) / (TS_SUM(c, 5) / 5), 2)) * RANK(RANK(v)) / ((h - l) / (TS_SUM(c, 5) / 5) / (vw - c))
+    return (RANK(SHIFT((h - l) / (TS_SUM(c, 5) / 5), 2)) * RANK(RANK(v)) / ((h - l) / (TS_SUM(c, 5) / 5) / (vw - c))).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

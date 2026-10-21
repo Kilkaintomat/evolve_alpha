@@ -11,6 +11,10 @@ null в yaml значит «не задавать». Неизвестная се
 from __future__ import annotations
 
 import sys
+import math
+import os
+import re
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -22,10 +26,13 @@ MAPPING: dict[str, dict[str, str]] = {
         "parallel": "PARALLEL", "dags": "DAGS", "fitness": "FIT",
         "fitness_book": "FITBOOK", "seeds": "SEEDS", "turnover_penalty": "TURNOVER_PENALTY",
         "init_from": "INIT_FROM", "init_top": "INIT_TOP", "init_by": "INIT_BY",
+        "dag_timeout": "ALPHA_DAG_TIMEOUT", "archive_grid": "ALPHA_ARCHIVE_GRID",
     },
     "data": {
         "panel_dir": "PANEL_DIR", "fit_exclude": "FIT_EXCLUDE",
         "fit_exclude_embargo": "FIT_EXCLUDE_EMBARGO", "fitness_end": "FITNESS_END",
+        "train_end": "ALPHA_TRAIN_END", "val_start": "ALPHA_VAL_START", "val_end": "ALPHA_VAL_END",
+        "test_start": "ALPHA_TEST_START", "test_end": "ALPHA_TEST_END", "sim_start": "ALPHA_SIM_START",
     },
     "book_fitness": {
         "tk_topk": "ALPHA_TK_TOPK", "tk_ndrop": "ALPHA_TK_NDROP", "fee_bps": "ALPHA_TK_FEE_BPS",
@@ -36,12 +43,95 @@ MAPPING: dict[str, dict[str, str]] = {
         "max_names": "ALPHA_UNIVERSE_MAX_NAMES", "participation": "ALPHA_ADV_PARTICIPATION",
         "max_weight": "ALPHA_MAX_WEIGHT", "book_capital_rub": "ALPHA_BOOK_CAPITAL",
     },
-    "postrun": {"gates": "GATES", "no_postrun": "NO_POSTRUN"},
+    "postrun": {"gates": "GATES", "no_postrun": "NO_POSTRUN", "strategy_config": "ALPHA_STRATEGY_CONFIG"},
     "redis": {"keep_after_run": "KEEP_REDIS"},
+    "llm": {"base_url": "ALPHA_LLM_BASE_URL", "factory": "ALPHA_LLM_FACTORY",
+            "api_key_env": "ALPHA_LLM_API_KEY_ENV", "temperature": "ALPHA_LLM_TEMPERATURE",
+            "max_tokens": "ALPHA_LLM_MAX_TOKENS", "request_timeout": "ALPHA_LLM_TIMEOUT"},
 }
+
+# Bounds apply to YAML values before any shell command or long computation.
+# None means no upper bound. bool is deliberately not accepted as int.
+NUMBERS = {
+    "evolution.epochs": (int, 1, None), "evolution.candidates": (int, 1, None),
+    "evolution.parallel": (int, 1, None), "evolution.dags": (int, 1, None),
+    "evolution.init_top": (int, 1, None), "evolution.init_from": (int, 0, None),
+    "evolution.turnover_penalty": (float, 0, None), "evolution.dag_timeout": (int, 1, None),
+    "data.fit_exclude_embargo": (int, 0, None),
+    "book_fitness.tk_topk": (int, 1, None), "book_fitness.tk_ndrop": (int, 0, None),
+    "book_fitness.fee_bps": (float, 0, 10000),
+    "universe.min_adv_rub": (float, 0, None), "universe.adv_window": (int, 1, None),
+    "universe.min_history_bars": (int, 1, None), "universe.min_traded_frac": (float, 0, 1),
+    "universe.max_names": (int, 0, None), "universe.participation": (float, 0, 1),
+    "universe.max_weight": (float, 0, 1), "universe.book_capital_rub": (float, 1, None),
+    "llm.temperature": (float, 0, 2), "llm.max_tokens": (int, 1, None),
+    "llm.request_timeout": (float, 1, None),
+}
+CHOICES = {
+    "evolution.fitness": {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin"},
+    "evolution.fitness_book": {"b1", "b2"}, "evolution.init_by": {"fitness", "stage2"},
+    "postrun.gates": {"research_relaxed", "paper_strict", "ensemble", "strong"},
+}
+BOOLS = {"postrun.no_postrun", "redis.keep_after_run"}
+
+
+def validate_value(key: str, value) -> None:
+    def bad(message):
+        raise SystemExit(f"run_config: {key}: {message}; получено {value!r}")
+    if key in NUMBERS:
+        typ, lo, hi = NUMBERS[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or (typ is int and not isinstance(value, int)):
+            bad("ожидалось " + ("целое число" if typ is int else "число"))
+        if not math.isfinite(value) or value < lo or (hi is not None and value > hi):
+            bad(f"допустимый диапазон [{lo}, {hi if hi is not None else '+∞'}]")
+    elif key in BOOLS:
+        if not isinstance(value, bool):
+            bad("ожидалось true или false без кавычек")
+    elif key == "evolution.archive_grid":
+        if not isinstance(value, list) or len(value) != 3 or any(type(x) is not int or x < 1 for x in value):
+            bad("ожидался список из трёх целых >= 1")
+    elif not isinstance(value, str):
+        bad("ожидалась строка (даты пишите в кавычках)")
+    if key in CHOICES and value not in CHOICES[key]:
+        bad("допустимы: " + ", ".join(sorted(CHOICES[key])))
+    if key.startswith("data.") and key.split(".")[1] in {"fitness_end", "train_end", "val_start", "val_end", "test_start", "test_end", "sim_start"}:
+        if key == "data.fitness_end" and value.lower() == "none":
+            return
+        try:
+            date.fromisoformat(value)
+        except (TypeError, ValueError):
+            bad("ожидалась дата YYYY-MM-DD")
+    if isinstance(value, str) and any(c in value for c in "\n\r\x00"):
+        bad("переводы строк и нулевой байт запрещены")
+    if key == "evolution.seeds" and not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        bad("имя каталога пула: буквы, цифры, _ и -")
+    if key == "llm.api_key_env" and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
+        bad("ожидалось имя переменной окружения")
+    if key == "llm.factory" and not re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*", value):
+        bad("ожидалось package.module:function")
+    if key == "llm.base_url" and not value.startswith(("http://", "https://")):
+        bad("ожидался http(s) адрес API")
+
+
+def validate_relations(config: dict) -> None:
+    b = config.get("book_fitness") or {}
+    if b.get("tk_ndrop", 1) > b.get("tk_topk", 10):
+        raise SystemExit("run_config: book_fitness.tk_ndrop не может превышать tk_topk")
+    e = config.get("evolution") or {}
+    if e.get("fitness_book") == "b2" and e.get("fitness", "f2_ic") not in {"f1_net_pnl", "f5_martin"}:
+        raise SystemExit("run_config: fitness_book=b2 применяется только к f1_net_pnl и f5_martin")
+    d = config.get("data") or {}
+    bounds = [d.get(k) or default for k, default in (
+        ("sim_start", "2014-01-01"), ("train_end", "2022-12-31"),
+        ("val_start", "2023-01-01"), ("val_end", "2024-12-31"),
+        ("test_start", "2025-01-01"), ("test_end", "2026-12-31"))]
+    if not (bounds[0] < bounds[1] < bounds[2] <= bounds[3] < bounds[4] <= bounds[5]):
+        raise SystemExit("run_config: периоды должны идти sim_start < train_end < val_start <= val_end < test_start <= test_end")
 
 
 def _fmt(value) -> str:
+    if isinstance(value, list):
+        return "[" + ",".join(map(str, value)) + "]"
     if isinstance(value, bool):
         return "1" if value else "0"
     if isinstance(value, float) and value.is_integer() and abs(value) >= 1e6:
@@ -64,11 +154,44 @@ def render(config: dict) -> list[str]:
                                  f"(допустимы: {', '.join(MAPPING[section])})")
             if value is None or (isinstance(value, str) and not value.strip()):
                 continue
+            validate_value(f"{section}.{key}", value)
             text = _fmt(value)
             if "\n" in text:
                 raise SystemExit(f"run_config: значение '{section}.{key}' содержит перевод строки")
             lines.append(f"{MAPPING[section][key]}={text}")
+    validate_relations(config)
     return lines
+
+
+def read_config(path: str | Path) -> dict:
+    config = yaml.safe_load(Path(path).read_text()) or {}
+    if not isinstance(config, dict):
+        raise SystemExit(f"run_config: {path}: ожидался словарь секций")
+    render(config)
+    return config
+
+
+def apply_environment(config: dict) -> None:
+    """Apply before importing foundation/validate; used by smoke and preflight."""
+    aliases = {"FIT": "ALPHA_FITNESS_METRIC", "FITBOOK": "ALPHA_FITNESS_BOOK",
+               "PANEL_DIR": "ALPHA_PANEL_DIR", "FITNESS_END": "ALPHA_FITNESS_END",
+               "TURNOVER_PENALTY": "ALPHA_TURNOVER_PENALTY",
+               "FIT_EXCLUDE": "ALPHA_FIT_EXCLUDE", "FIT_EXCLUDE_EMBARGO": "ALPHA_FIT_EXCLUDE_EMBARGO",
+               "MODEL": "ALPHA_LLM_MODEL"}
+    for line in render(config):
+        k, _, v = line.partition("=")
+        env = k if k.startswith("ALPHA_") else aliases.get(k)
+        if env:
+            os.environ[env] = v
+    d = config.get("data") or {}
+    if not d.get("fit_exclude"):
+        os.environ.pop("ALPHA_FIT_EXCLUDE", None)
+        os.environ["ALPHA_FIT_EXCLUDE_EMBARGO"] = "0"
+    elif Path(d["fit_exclude"]).is_file():
+        import json
+        os.environ["ALPHA_FIT_EXCLUDE"] = json.loads(Path(d["fit_exclude"]).read_text())["alpha_fit_exclude"]
+    if os.environ.get("ALPHA_FITNESS_END", "").lower() == "none":
+        os.environ["ALPHA_FITNESS_END"] = ""
 
 
 def main(argv: list[str]) -> int:
@@ -76,9 +199,7 @@ def main(argv: list[str]) -> int:
         print("использование: run_config.py <config.yaml>", file=sys.stderr)
         return 2
     path = Path(argv[1])
-    config = yaml.safe_load(path.read_text()) or {}
-    if not isinstance(config, dict):
-        raise SystemExit(f"run_config: {path}: ожидался словарь секций")
+    config = read_config(path)
     for line in render(config):
         print(line)
     return 0

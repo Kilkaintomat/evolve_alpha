@@ -1,8 +1,5 @@
 specs:
-  # --- primary fitness: the selection criterion of report _2 ("Sharpe либо Calmar") ---
-  # Value = the ТЗ walk-forward book's Calmar by default. Launch flags (validate.py fills
-  # the key): ALPHA_FITNESS_METRIC = sharpe | rank_ic (x100) | net_pnl flips the metric;
-  # ALPHA_BOOK = long (п.10 'лонги', default) | long_short (п.10 'шорты') flips the book.
+  # Daily B1 diagnostics; see docs/trading.md for B1, B2 and finale differences.
   fitness:
     description: "Primary fitness: one of the five declared variants (f1_net_pnl, f2_ic, f3_icir, f4_ricir, f5_martin) MINUS the shared turnover regularizer 0.0025 x annual turnover. The launch flag names the variant; the regularizer is identical across variants"
     decimals: 3
@@ -14,7 +11,7 @@ specs:
     significant_change: 0.05
     sentinel_value: -100.0
   sharpe:
-    description: "Annualized Sharpe of the ТЗ walk-forward book's daily returns in excess of RUONIA"
+    description: "Annualized mean/std of B1 net daily returns; zero risk-free rate"
     decimals: 3
     is_primary: false
     higher_is_better: true
@@ -77,26 +74,26 @@ specs:
     include_in_prompts: true
   # --- portfolio diagnostics ---
   calmar:
-    description: "Annualized return over max drawdown of the ТЗ walk-forward book (equals fitness in calmar mode)"
+    description: "B1 compounded annual growth rate over maximum drawdown magnitude"
     decimals: 3
     is_primary: false
     higher_is_better: true
     include_in_prompts: true
     sentinel_value: -10.0
   mdd:
-    description: "Max drawdown magnitude of the walk-forward book (diagnostic; Calmar denominator)"
+    description: "Max drawdown magnitude of the B1 book (diagnostic; Calmar denominator)"
     decimals: 4
     is_primary: false
     higher_is_better: false
     include_in_prompts: true
   net_pnl:
-    description: "Cumulative PnL of the walk-forward book over the minitest span (ТЗ п.7, informational)"
+    description: "Compounded net return of the B1 book over the evaluated span"
     decimals: 4
     is_primary: false
     higher_is_better: true
     include_in_prompts: true
   sortino:
-    description: "Sortino of the walk-forward book: mean excess return over RUONIA divided by downside deviation, annualized (ТЗ п.7 card)"
+    description: "Sortino of B1 net returns: annualized mean over std of negative returns (ddof=0); zero target return"
     decimals: 3
     is_primary: false
     higher_is_better: true
@@ -204,7 +201,7 @@ specs:
     higher_is_better: false
     include_in_prompts: true
   selection_pnl:
-    description: "Cumulative return of the SELECTION series: the book path net of its market part (invested fraction x market return). This is the contribution of the ranking itself, roughly 4% of the raw book return"
+    description: "Cumulative return of the SELECTION series: the book path net of its market part (invested fraction x market return). This is the contribution of the ranking itself, not a separately executable portfolio"
     decimals: 4
     is_primary: false
     higher_is_better: true
@@ -222,19 +219,19 @@ specs:
     higher_is_better: false
     include_in_prompts: false
   complexity_score:
-    description: "MAP axis: source complexity score emitted by the engine (weighted AST features)"
+    description: "Diagnostic source complexity score emitted by the engine (weighted AST features); not a current MAP axis"
     decimals: 0
     is_primary: false
     higher_is_better: false
     include_in_prompts: false
   b2_net_pnl:
-    description: "Cumulative net return of the BETA-NEUTRAL long-short book B2 over the same ranking: what the ranking earns with the market removed by construction (projection onto the orthogonal complement of {1, beta}), after 3bp per side, RUONIA+2% borrow and the full dividend to the lender"
+    description: "Cumulative net return of the BETA-NEUTRAL long-short book B2 over the same ranking: what the ranking earns with the market removed by construction (projection onto the orthogonal complement of {1, beta}), after configured commission per side; current B2 does not charge stock borrow or the short dividend tax gap"
     decimals: 4
     is_primary: false
     higher_is_better: true
     include_in_prompts: true
   b2_sharpe:
-    description: "Annualized Sharpe of the beta-neutral book B2 (conservative convention: short-sale proceeds are not rebated)"
+    description: "Annualized Sharpe of the beta-neutral book B2 after commission, zero risk-free rate"
     decimals: 3
     is_primary: false
     higher_is_better: true
@@ -261,7 +258,7 @@ specs:
     higher_is_better: false
     include_in_prompts: false
   b2_martin_recency:
-    description: "Recency-weighted Martin ratio of the B2 daily path (conservative short-proceeds convention). B2 is neutral by construction, so no market part is subtracted; this is the number f5_martin reads when the run declares ALPHA_FITNESS_BOOK=b2"
+    description: "Recency-weighted Martin ratio of the B2 daily path after commission. B2 is neutral by construction, so no market part is subtracted; this is the number f5_martin reads when the run declares ALPHA_FITNESS_BOOK=b2"
     decimals: 3
     is_primary: false
     higher_is_better: true

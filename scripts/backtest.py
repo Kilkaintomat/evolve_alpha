@@ -46,7 +46,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FEE_BPS = 3.0
 DEF_EXP = 22
-DEF_PANEL = "data/panel_holdout_202603_202607"
+DEF_PANEL = "data/panel_ready"
 DEF_WINDOWS = "full,val,w202501,w202601,w202603"
 
 
@@ -70,6 +70,7 @@ def _bootstrap_env(exp: int | None, panel_dir: str) -> dict:
                 contract = str(fallback) if fallback.is_dir() else None
             if contract:
                 os.environ["ALPHA_HELPER_DIR"] = contract
+    os.environ.update({k: str(v) for k, v in meta.get("runtime_env", {}).items()})
     os.environ["ALPHA_PANEL_DIR"] = str(panel_dir)
     return meta
 

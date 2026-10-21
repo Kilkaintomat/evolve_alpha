@@ -10,19 +10,22 @@ For one experiment, on each span, draw
 
 One figure per span:
   fig_growth_compare_full.pdf   fit + val (+ test if --include-holdout), zones shaded
-  fig_growth_compare_val.pdf    отбор (val) 2022-2023 alone
-  fig_growth_compare_test.pdf   тест (holdout) 2024+ alone (only with --include-holdout)
+  fig_growth_compare_val.pdf    отбор (val) configured validation window
+  fig_growth_compare_test.pdf   тест (holdout) configured holdout window (only with --include-holdout)
 
 Book: top-10/drop-1, 3 bp both sides. Ranking (which factors are the bright top-5) is computed
 on the no-holdout panel, so opening the test span can never change which curves are highlighted.
-Span labels come from foundation.splits at runtime (FIT-2014-2021 / VAL-2022-2023 scheme).
+Span labels come from foundation.splits at runtime (configured train/val boundaries).
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
+
+import pandas as pd
 
 import matplotlib
 
@@ -52,8 +55,31 @@ FIT_LABEL = {"tk_pnl_ulcer": "net_pnl−12.4·Ulcer", "ricir": "RankICIR-recency
 
 
 def eq_of(F, panel, span):
-    eq = sim_wide(F, panel, span)["equity"]
-    return eq / eq.iloc[0]
+    from foundation.curve_checks import check_curve
+    sim = sim_wide(F, panel, span)
+    check_curve(sim["net"], sim["equity"])
+    return sim["equity"]
+
+
+def initial_pool_factor(exp: int, panel):
+    """Unselected, unsigned equal-rank starting pool; immutable run snapshot only."""
+    folder = Path(f"experiments/exp_{exp}/initial_seeds")
+    files = sorted(p for p in folder.glob("*.py") if not p.name.startswith("_"))
+    if not files:
+        print("baseline unavailable: run has no initial_seeds snapshot")
+        return None, 0
+    blend, count, failures = None, 0, []
+    for path in files:
+        try:
+            F = tk.factor_wide(path.read_text(), panel)
+            ranked = F.rank(axis=1, pct=True).fillna(0.5)
+            blend = ranked if blend is None else blend.add(ranked, fill_value=0.5)
+            count += 1
+        except Exception as exc:
+            failures.append(f"{path.name}: {type(exc).__name__}: {exc}")
+    if failures:
+        raise ValueError("initial-pool baseline is incomplete: " + "; ".join(failures[:5]))
+    return blend / count, count
 
 
 def load_exp(exp: int, rank_panel, draw_panel):
@@ -72,10 +98,18 @@ def load_exp(exp: int, rank_panel, draw_panel):
 
 
 def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf: Path,
-         title_suffix: str) -> None:
+         title_suffix: str, baseline=None, n_seeds: int = 0) -> None:
     span = SPANS[span_key]
     tk.setup_house_style()
-    fig, ax = plt.subplots(figsize=(13.2, 6.6))
+    fig, (ax, ddax) = plt.subplots(2, 1, figsize=(13.2, 8.6), sharex=True, gridspec_kw={"height_ratios": [3, 1]})
+    if not items:
+        plt.close(fig)
+        raise ValueError("no valid candidate curves; graph cannot be built")
+    if baseline is not None:
+        base_eq = eq_of(baseline, panel, span)
+        ddax.plot(base_eq.index, 100 * (base_eq / base_eq.cummax().clip(lower=1.0) - 1), ls="--", color="#136f75", label="стартовый пул")
+        ax.plot(base_eq.index, base_eq.values, lw=1.8, ls="--", color="#136f75",
+                label=f"стартовый пул: равные ранги {n_seeds} сидов (x{base_eq.iloc[-1]:.2f})")
     if span_key == "full":
         f0, f1 = SPANS["fit"]; v0, v1 = SPANS["select"]
         ax.axvspan(f0, f1, color="#e8eaf0", alpha=0.8)
@@ -107,6 +141,7 @@ def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf:
     # BOLD: equal-rank mix of ALL admitted
     if mix_F is not None:
         mix_eq = eq_of(mix_F, panel, span)
+        ddax.plot(mix_eq.index, 100 * (mix_eq / mix_eq.cummax().clip(lower=1.0) - 1), color="#7a1f12", label="смесь кандидатов")
         ax.plot(mix_eq.index, mix_eq.values, lw=3.0, color="#7a1f12", zorder=4,
                 label=f"смесь всех {len(items)} отобранных (x{mix_eq.iloc[-1]:.2f})")
     # benchmarks
@@ -124,17 +159,22 @@ def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf:
     ax.yaxis.set_minor_formatter(mticker.NullFormatter() if hi / max(lo, 1e-9) > 30 else fmt)
     ax.grid(True, which="major", axis="both", color="#e6e9ed", lw=0.6)
     ax.set_axisbelow(True)
-    ax.set_ylabel("рост капитала (лог-шкала)")
+    ax.set_ylabel("капитал / начальный (лог-шкала)")
+    ddax.set_ylabel("Просадка, % пика")
+    ddax.set_xlabel("Дата торговой сессии (Europe/Moscow)")
+    ddax.grid(alpha=0.25)
+    ddax.legend(fontsize=8, loc="lower left")
     # SHORT title; the top-5 / mix / faint legend below explains the layers.
     ax.set_title(f"exp_{exp} · {title_suffix}", fontsize=13, fontweight="bold")
-    ax.annotate(f"топ-5 факторов ярко · смесь всех {len(items)} отобранных жирно · прочие бледно"
-                "   ·   книга топ-10/дроп-1, комиссия 3 б.п.",
-                (0.0, -0.11), xycoords="axes fraction", fontsize=8.5, color="#7a828c",
+    ddax.annotate(f"топ-5 факторов ярко · смесь всех {len(items)} отобранных жирно · прочие бледно"
+                f"   ·   B1 top-{os.environ.get('ALPHA_TK_TOPK', '10')}/drop-{os.environ.get('ALPHA_TK_NDROP', '1')}, "
+                f"комиссия {os.environ.get('ALPHA_TK_FEE_BPS', '3')} б.п. за сторону, реинвестирование",
+                (0.0, -0.48), xycoords="axes fraction", fontsize=8.5, color="#7a828c",
                 annotation_clip=False)
     ax.legend(loc="upper left", fontsize=7.8, ncol=2, framealpha=0.92, edgecolor="#dfe3e7",
               handlelength=1.7, columnspacing=1.1, labelspacing=0.35)
     ax.margins(x=0.01)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     png_path = out_pdf.with_suffix(".png")
     fig.savefig(png_path, dpi=200)
     # Raster-wrapped PDF (a PNG inside a PDF): no embedded fonts / vector paths, so it opens in
@@ -171,6 +211,7 @@ def main() -> None:
         full_suffix = f"весь период {SPANS['fit'][0].year}–{SPANS['select'][1].year}"
 
     items, mix_F, source = load_exp(a.exp, rank_panel, panel)
+    baseline, n_seeds = initial_pool_factor(a.exp, panel)
     print(f"exp_{a.exp}: {len(items)} отобранных факторов (источник: {source})")
     out = Path(a.out or f"experiments/exp_{a.exp}/plots")
     out.mkdir(parents=True, exist_ok=True)
@@ -185,9 +226,21 @@ def main() -> None:
     if a.include_holdout:
         jobs.append(("test", out / "fig_growth_compare_test.pdf",
                      f"тест (холдаут) {SPANS['test'][0].year}–{SPANS['test'][1].year}"))
+    from foundation.curve_checks import check_curve
+    diagnostics, comparisons = {}, []
     for span_key, out_pdf, suffix in jobs:
-        draw(span_key, a.exp, a.fitness, items, mix_F, panel, out_pdf, suffix)
+        for label, factor in (("initial_pool", baseline), ("evolved_mix", mix_F)):
+            if factor is None:
+                continue
+            sim = sim_wide(factor, panel, SPANS[span_key])
+            diagnostics[f"{span_key}/{label}"] = check_curve(sim["net"], sim["equity"])
+            comparisons.append({"window": span_key, "portfolio": label, "net_pnl": sim["net_pnl"],
+                                "sharpe": sim["sharpe"], "mdd": sim["max_drawdown"],
+                                "fee_bps": float(os.environ.get("ALPHA_TK_FEE_BPS", "3")), "book": "b1", "admission": "research_fallback" if source else "admitted"})
+        draw(span_key, a.exp, a.fitness, items, mix_F, panel, out_pdf, suffix, baseline, n_seeds)
         print(f"{span_key}: {out_pdf}")
+    (out / "curve_checks.json").write_text(json.dumps(diagnostics, indent=2, ensure_ascii=False) + "\n")
+    pd.DataFrame(comparisons).to_csv(out / "initial_pool_comparison.csv", index=False)
 
 
 if __name__ == "__main__":

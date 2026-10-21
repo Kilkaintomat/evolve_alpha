@@ -1,0 +1,40 @@
+# Offline demonstration: make demo. For one LLM epoch, use the regular launcher.
+evolution:
+  model: google/gemini-3.1-flash-lite
+  epochs: 1
+  candidates: 2
+  parallel: 1
+  dags: 1
+  fitness: f2_ic
+  fitness_book: b1
+  seeds: examples
+  dag_timeout: 600
+  archive_grid: [8, 10, 6]
+data:
+  panel_dir: data/demo
+  fit_exclude: ""
+  fit_exclude_embargo: 0
+  sim_start: "2019-01-01"
+  train_end: "2020-12-31"
+  val_start: "2021-01-01"
+  val_end: "2021-06-30"
+  test_start: "2021-07-01"
+  test_end: "2021-12-31"
+book_fitness:
+  tk_topk: 3
+  tk_ndrop: 1
+  fee_bps: 3
+universe:
+  min_adv_rub: 1000000
+  adv_window: 60
+  min_history_bars: 250
+  min_traded_frac: 0.9
+  max_names: 24
+  participation: 0.05
+  max_weight: 0.4
+  book_capital_rub: 1000000
+postrun:
+  gates: ensemble
+  no_postrun: false
+redis:
+  keep_after_run: false

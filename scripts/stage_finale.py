@@ -1,18 +1,18 @@
 #!/usr/bin/env python
-"""Стадия finale: книга Иры на альфах, допущенных стадией 2. Метрики и график для кванта.
+"""Стадия finale: равновзвешенный лонг-шорт портфель на альфах, допущенных стадией 2. Метрики и график для кванта.
 
 Это та же стратегия, что deliverables/2026-10-19_finale/run.py (вариант finale), но на входе не
 зашитый набор medium53, а альфы этого прогона:
   1. альфы: допущенные стадией 2 (experiments/exp_N/selection_no_cluster.json), значения
      считаются из их кода на панели прогона; знак альфы — знак её среднего дневного IC на трейне;
-  2. отбор Иры раз в месяц: окно 36 мес. + подтверждение 6 мес., не меньше 8 положительных
+  2. ежемесячный отбор альф по ICIR раз в месяц: окно 36 мес. + подтверждение 6 мес., не меньше 8 положительных
      кварталов из 12, ранжирование по ICIR, жадно с |corr| ≤ 0.8, до 10 альф;
   3. скор: среднее центрированных рангов выбранных альф;
-  4. книга Иры: 10 в лонг и 10 в шорт по 5 % капитала, вход по VWAP следующей сессии, заморозка
+  4. равновзвешенный лонг-шорт портфель: 10 в лонг и 10 в шорт по 5 % капитала, вход по VWAP следующей сессии, заморозка
      неторгуемых, постоянный капитал, сделка не больше доли медианного оборота, комиссия,
      доплата 13 % дивиденда по шорту в экс-дату.
 Все числа стратегии берутся из блока strategy конфига (по умолчанию configs/variants/finale.yaml),
-поле strategy.library там игнорируется: набор альф задаёт стадия 2.
+набор альф задаёт стадия 2.
 
 Тест 2025+ не читается. Окно VAL 2023–2024 показывается, и каждый показ пишется строкой в
 experiments/exp_N/val_views.jsonl: решение «дообучать» по этим числам это выбор на VAL.
@@ -50,11 +50,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from foundation.market_series import ruonia_daily_rate  # noqa: E402
 from foundation.panel_loader import load_panel  # noqa: E402
-from foundation.splits import TRAIN_END  # noqa: E402
+from foundation.splits import SIM_START, TRAIN_END, VAL_START, VAL_END  # noqa: E402
 from foundation.universe import liquid_mask  # noqa: E402
 
-WINDOWS = {"трейн 2014–2022": ("2014-01-01", "2022-12-31"), "VAL 2023–2024": ("2023-01-01", "2024-12-31"),
-           "V1 2023": ("2023-01-01", "2023-12-31"), "V2 2024": ("2024-01-01", "2024-12-31")}
+FIT_LABEL = f"трейн {SIM_START.year}–{TRAIN_END.year}"
+VAL_LABEL = f"VAL {VAL_START.year}–{VAL_END.year}"
+WINDOWS = {FIT_LABEL: (str(SIM_START.date()), str(TRAIN_END.date())),
+           VAL_LABEL: (str(VAL_START.date()), str(VAL_END.date()))}
+for year in range(VAL_START.year, VAL_END.year + 1):
+    WINDOWS[str(year)] = (str(max(VAL_START, pd.Timestamp(year, 1, 1)).date()),
+                          str(min(VAL_END, pd.Timestamp(year, 12, 31)).date()))
 
 
 # --- мелкие функции, как в варианте finale (blend.centered_rank, medium53_costs.vwap_gap) ---
@@ -100,19 +105,29 @@ def stats(r: pd.Series, tau: pd.Series, ru: pd.Series) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Книга Иры (вариант finale) на альфах стадии 2")
+    ap = argparse.ArgumentParser(description="Равновзвешенный лонг-шорт портфель (вариант finale) на альфах стадии 2")
     ap.add_argument("--exp", type=int, required=True)
-    ap.add_argument("--config", default=str(DEFAULT_CONFIG), help="конфиг стратегии (блок strategy)")
+    ap.add_argument("--config", default=None, help="конфиг стратегии (блок strategy)")
     a = ap.parse_args(argv)
 
     exp_dir = EXPERIMENTS / f"exp_{a.exp}"
     out = exp_dir / "finale"
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json"):
+        (out / name).unlink(missing_ok=True)
+    def skipped(reason):
+        (out / "status.json").write_text(json.dumps({"status": "skipped", "reason": reason}, ensure_ascii=False, indent=2) + "\n")
+        print("finale: " + reason)
+        return 0
+    (out / "status.json").write_text(json.dumps({"status": "building"}) + "\n")
     ids = admitted_ids(exp_dir)
     if not ids:
-        print(f"finale: стадия 2 exp_{a.exp} никого не допустила, книга Иры не строится")
-        return 0
-    cfg_path = Path(a.config)
-    ST = yaml.safe_load(cfg_path.read_text())["strategy"]
+        return skipped("Стадия 2 не допустила альф: итоговый портфель не строится")
+    cfg_path = Path(a.config) if a.config else (exp_dir / "finale_config.yaml")
+    if not cfg_path.exists():
+        cfg_path = DEFAULT_CONFIG
+    from foundation.strategy_config import load_strategy
+    ST = load_strategy(cfg_path)
     SEL, BOOK, COSTS = ST["selection"], ST["book"], ST["costs"]
 
     # --- данные и значения альф -------------------------------------------------------
@@ -183,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         CS[k] += np.where(ok, r, 0.0)
         CN[k] += ok
 
-    # --- помесячный отбор Иры ---------------------------------------------------------
+    # --- ежемесячный отбор альф по ICIR ---------------------------------------------------------
     TRAIN_M, CONF_M, BLOCK_M = SEL["train_months"], SEL["confirm_months"], SEL["block_months"]
     MIN_BLOCKS, CORR_MAX, N_ALPHAS = SEL["min_positive_blocks"], SEL["corr_max"], SEL["n_alphas"]
     end_of_ret = pd.DatetimeIndex(pd.Series(dates).shift(-2))
@@ -191,8 +206,10 @@ def main(argv: list[str] | None = None) -> int:
     def ic_mask(lo, hi):
         return np.asarray((dates >= lo) & (dates < hi) & (end_of_ret < hi))
 
-    refits = [d for d in pd.date_range("2013-01-01", "2024-12-01", freq="MS")
+    refits = [d for d in pd.date_range(dates[0].to_period("M").to_timestamp(), dates[-1], freq="MS")
               if d - pd.DateOffset(months=TRAIN_M + CONF_M) >= dates[0]]
+    if not refits:
+        return skipped("Недостаточно истории для окна обучения и подтверждения")
     selections, monthly = [], {}
     for d in refits:
         t0, t1 = d - pd.DateOffset(months=TRAIN_M + CONF_M), d - pd.DateOffset(months=CONF_M)
@@ -225,13 +242,13 @@ def main(argv: list[str] | None = None) -> int:
     value = wide("value")
     tradable = np.isfinite(vw) & (vw > 0) & (np.nan_to_num(value.to_numpy(dtype=float)) > 0)
     priced = np.isfinite(close.to_numpy(dtype=float))
-    rows_sim = np.asarray(dates >= pd.Timestamp(ST["sim_start"]))
+    rows_sim = np.asarray(dates >= max(pd.Timestamp(ST["sim_start"]), SIM_START))
     rows_sim[0] = False
     univ = listed.to_numpy(dtype=bool)
     rate = ruonia_daily_rate(panel).reindex(dates).fillna(0.0)
     K, SIDE_W = BOOK["k_per_side"], BOOK["side_weight"]
     FEE, PART, CAP, TAX_GAP = COSTS["fee"], COSTS["participation"], float(ST["capital_rub"]), COSTS["short_div_tax_gap"]
-    adv = value.rolling(COSTS["adv_window"], min_periods=10).median().shift(1).to_numpy(dtype=float)
+    adv = value.rolling(COSTS["adv_window"], min_periods=min(10, COSTS["adv_window"])).median().shift(1).to_numpy(dtype=float)
     DY = np.nan_to_num((wide("dividend") / close).to_numpy(dtype=float))
 
     def score(lists: dict, n: int | None) -> np.ndarray:
@@ -289,18 +306,27 @@ def main(argv: list[str] | None = None) -> int:
             rows.append((dates[t], pnl / CAP, np.abs(qc).sum() / CAP))
         return pd.DataFrame(rows, columns=["date", "r", "tau"]).set_index("date")
 
-    sig = {f"отбор Иры, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS),
+    sig = {f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS),
            f"все {NF} допущенных, без отбора": score({refits[0]: FIDS}, None)}
     curves, rows = {}, []
     for name, S in sig.items():
         x = simulate(target_weights(S))
+        if x.empty or not (x["tau"] > 0).any():
+            print(f"finale: {name}: нет исполненных сделок; пустая кривая исключена")
+            continue
         curves[name] = x
         for wn, (lo, hi) in WINDOWS.items():
             xx = x.loc[lo:hi]
             rows.append({"сигнал": name, "окно": wn, **stats(xx["r"], xx["tau"], rate.loc[lo:hi])})
+    if not curves:
+        return skipped("Нет исполненных сделок ни в одной стратегии")
     res = pd.DataFrame(rows)
 
+    from foundation.curve_checks import check_curve
+    diagnostics = {name: check_curve(x["r"], reinvest=False) for name, x in curves.items()}
     out.mkdir(parents=True, exist_ok=True)
+    (out / "curve_checks.json").write_text(json.dumps(diagnostics, indent=2, ensure_ascii=False) + "\n")
+    (out / "strategy.yaml").write_text(yaml.safe_dump(ST, allow_unicode=True, sort_keys=False))
     res.to_csv(out / "metrics.csv", index=False)
     pd.DataFrame(selections).to_csv(out / "selections.csv", index=False)
     pd.DataFrame({k: v["r"] for k, v in curves.items()} | {"RUONIA": rate.loc[curves[next(iter(curves))].index]}
@@ -310,17 +336,18 @@ def main(argv: list[str] | None = None) -> int:
     _plot(curves, rate, res, out / "finale.png", a.exp, ST, NF)
     with (exp_dir / "val_views.jsonl").open("a") as fh:
         fh.write(json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "consumer": "stage_finale",
-                             "window": "2023-01-01:2024-12-31", "n_alphas": NF}, ensure_ascii=False) + "\n")
+                             "window": f"{VAL_START.date()}:{VAL_END.date()}", "n_alphas": NF}, ensure_ascii=False) + "\n")
     with pd.option_context("display.width", 200, "display.max_columns", 12):
         print(res.set_index(["сигнал", "окно"]).round(2).to_string())
     if failed:
         print(f"finale: {len(failed)} альф не посчитались на панели и пропущены: {failed[:3]}")
+    (out / "status.json").write_text(json.dumps({"status": "ok", "curves": list(curves)}, ensure_ascii=False, indent=2) + "\n")
     print(f"finale: {out}")
     return 0
 
 
 def _plot(curves: dict, rate: pd.Series, res: pd.DataFrame, path: Path, exp: int, ST: dict, nf: int) -> None:
-    """Капитал и просадка без реинвестирования, таблица метрик снизу (стиль отчётов Иры)."""
+    """Капитал и просадка без реинвестирования, таблица метрик снизу (общая временная шкала)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -339,22 +366,23 @@ def _plot(curves: dict, rate: pd.Series, res: pd.DataFrame, path: Path, exp: int
     a1.plot(ru.index, ru, color="black", ls="--", lw=1.4, label="RUONIA")
     for ax in (a1, a2):
         ax.grid(alpha=0.25)
-        ax.axvline(pd.Timestamp("2023-01-01"), color="0.55", lw=0.8, ls=":")
+        ax.axvline(VAL_START, color="0.55", lw=0.8, ls=":")
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
     a1.set_xticklabels([])
-    a1.text(pd.Timestamp("2023-01-20"), 0.98, "VAL", color="0.4", transform=a1.get_xaxis_transform(), va="top")
+    a1.text(VAL_START + pd.Timedelta(days=19), 0.98, "VAL", color="0.4", transform=a1.get_xaxis_transform(), va="top")
     cost = ST["costs"]
-    a1.set_title(f"exp_{exp}: книга Иры на {nf} альфах стадии 2. Лонг 10 / шорт 10, "
+    a1.set_title(f"exp_{exp}: равновзвешенный лонг-шорт портфель на {nf} альфах стадии 2. Лонг {ST['book']['k_per_side']} / шорт {ST['book']['k_per_side']}, "
                  f"{float(ST['capital_rub']) / 1e6:g} млн, {cost['fee'] * 1e4:g} б.п., сделка ≤ "
                  f"{cost['participation'] * 100:g} % оборота, без реинвестирования", loc="left", fontsize=10.5)
     a1.set_ylabel("Капитал / начальный")
-    a2.set_ylabel("Просадка, %")
+    a2.set_ylabel("Просадка, % начального капитала")
+    a2.set_xlabel("Дата торговой сессии (Europe/Moscow)")
     a1.legend(loc="upper left", frameon=False, fontsize=9)
     ta = fig.add_subplot(gs[2])
     ta.axis("off")
     cols = ["доход в год, %", "сверх RUONIA, п.п.", "Sharpe", "MDD, %", "Calmar", "оборот, раз в год"]
-    show = res[res["окно"].isin(["трейн 2014–2022", "VAL 2023–2024"])]
+    show = res[res["окно"].isin([FIT_LABEL, VAL_LABEL])]
     cell = [[r["сигнал"], r["окно"]] + [f"{r[c]:.2f}" for c in cols] for _, r in show.iterrows()]
     tb = ta.table(cellText=cell, colLabels=["сигнал", "окно"] + cols, loc="center", cellLoc="center")
     tb.auto_set_font_size(False)

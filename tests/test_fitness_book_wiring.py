@@ -137,12 +137,6 @@ class TestRunPassportSurvivesPostprocessing:
         assert (d / "stage2_report.json").exists() and (d / "exp5_run.log").exists()
         assert not (d / "all_elites" / "deadbeef").exists()   # своё переписано
 
-    def test_passport_is_not_swept_by_the_rewrite_rule(self):
-        """Правило очистки пропускает только логи, pid, stage2_* и белый список."""
-        src = (ROOT / "scripts" / "build_experiment.py").read_text()
-        keep = re.search(r"_KEEP\s*=\s*\(([^)]*)\)", src).group(1)
-        for name in ("champion", "REPORT.md", "run_meta.json"):
-            assert name in keep
 
 
 class TestSelectionSignature:

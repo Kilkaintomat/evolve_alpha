@@ -176,12 +176,16 @@ if [ -n "$FIT_EXCLUDE" ]; then
                "ALPHA_FIT_EXCLUDE_EMBARGO=$FIT_EXCLUDE_EMBARGO")
 fi
 
+POST_ERRORS=0
 run(){ # запустить стадию (или напечатать её под --dry-run); лог -> $LOG
   if [ "$DRY" = 1 ]; then
     printf '[dry-run]'; printf ' %q' "$@"; printf '\n'
     return 0
   fi
   "$@" >>"$LOG" 2>&1
+  local rc=$?
+  [ "$rc" = 0 ] || POST_ERRORS=$((POST_ERRORS + 1))
+  return "$rc"
 }
 
 # То же сообщение в stdout и в лог стадии. Под --dry-run в файл ничего не пишется:
@@ -368,23 +372,23 @@ PY
   logt "exp_$EXP: бэктест composite (окна $BT_WINDOWS) -> experiments/exp_${EXP}/backtest"
   if [ -d "experiments/exp_${EXP}/selected" ] || [ "$DRY" = 1 ]; then
     run env "${COMMON_ENV[@]}" "$PY" scripts/backtest.py --exp "$EXP" \
-        --panel "${ALPHA_PANEL_DIR:-data/panel_iss_last}" --windows "$BT_WINDOWS" \
+        --panel "${ALPHA_PANEL_DIR:-data/panel_ready}" --windows "$BT_WINDOWS" \
         --out "experiments/exp_${EXP}/backtest" \
       || log "exp_$EXP: backtest WARN (продолжаю)"
   else
     log "exp_$EXP: бэктест смеси пропущен: досье отобранных нет"
   fi
 
-  # Книга Иры (вариант finale) на допущенных альфах: помесячный отбор Иры, лонг-шорт 10/10,
+  # Равновзвешенный лонг-шорт портфель (вариант finale) на допущенных альфах: ежемесячный отбор альф по ICIR, лонг-шорт 10/10,
   # постоянный капитал, комиссия и лимит сделки из configs/variants/finale.yaml. Это основные
   # метрики для кванта; тест 2025+ здесь не читается, показ VAL пишется в val_views.jsonl.
   if [ -f "experiments/exp_${EXP}/selection_no_cluster.json" ] || [ "$DRY" = 1 ]; then
-    logt "exp_$EXP: книга Иры (finale) -> experiments/exp_${EXP}/finale"
+    logt "exp_$EXP: равновзвешенный лонг-шорт портфель (finale) -> experiments/exp_${EXP}/finale"
     run env "${COMMON_ENV[@]}" "$PY" scripts/stage_finale.py --exp "$EXP" \
-      && log "exp_$EXP: книга Иры -> experiments/exp_${EXP}/finale/{metrics.csv,finale.png}" \
+      && log "exp_$EXP: равновзвешенный лонг-шорт портфель -> experiments/exp_${EXP}/finale/{metrics.csv,finale.png}" \
       || log "exp_$EXP: finale WARN (продолжаю, см. $LOG)"
   else
-    log "exp_$EXP: книга Иры пропущена: допущенных нет"
+    log "exp_$EXP: равновзвешенный лонг-шорт портфель пропущен: допущенных нет"
   fi
 
   # Growth-графики: на val (и на test при --open-holdout) топ-5 допущенных факторов ярко,
@@ -404,7 +408,10 @@ PY
       || log "exp_$EXP: plots FAILED (см. $LOG)"
   fi
 
-  logt "===== exp_$EXP DONE ====="
+  run env "${COMMON_ENV[@]}" "$PY" scripts/report_run.py --exp "$EXP" \
+    || log "exp_$EXP: отчёт не сформирован, см. $LOG"
+  logt "===== exp_$EXP DONE; stages with errors: $POST_ERRORS ====="
+  [ "$POST_ERRORS" = 0 ]
 }
 
 postrun_one

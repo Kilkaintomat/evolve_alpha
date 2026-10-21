@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from foundation.eval_protocol import EVAL_PROTOCOL                     # noqa: E402
-from foundation.panel_loader import load_panel                         # noqa: E402
+from foundation.panel_loader import load_panel, _PANEL_DIR              # noqa: E402
 from foundation.splits import (SIM_START, TRAIN_END, TEST_END,         # noqa: E402
                                TEST_START, VAL_END, VAL_START)
 
@@ -79,8 +79,10 @@ def audit_schema(panel: pd.DataFrame) -> None:
     check("индекс отсортирован и уникален",
           panel.index.is_monotonic_increasing and panel.index.is_unique)
     nan_close = panel["close"].isna() & panel["adj_close"].isna()
-    check("нет строк без цены вовсе", not nan_close.any(),
-          f"{int(nan_close.sum())} строк" if nan_close.any() else "")
+    invalid = nan_close & (panel["ret"].notna() | panel["volume"].gt(0) | panel["value"].gt(0))
+    check("без цены нет доходности и торгового оборота", not invalid.any(), f"{int(invalid.sum())} нарушений")
+    if nan_close.any():
+        note(f"{int(nan_close.sum())} строк без покрытия цен; они не допускаются в торгуемую вселенную")
 
 
 def audit_returns(panel: pd.DataFrame) -> None:
@@ -119,8 +121,12 @@ def audit_div_yield(panel: pd.DataFrame) -> None:
     check("дивиденды неотрицательны", bool((div >= 0).all().all()))
     # дивиденд обязан стоять на баре, где бумага торговалась
     off = (div > 0) & close.isna()
-    check("дивиденды стоят на торговых барах", not bool(off.any().any()),
-          f"{int(off.sum().sum())} записей вне торгов")
+    # Reference dividends before ISS price coverage cannot be converted to returns.
+    # Preserve their dates; do not invent an execution price or shift the ex-date.
+    unpriced_returns = off & wide(panel, "ret").notna()
+    check("дивиденды без цены не создают доходность", not bool(unpriced_returns.any().any()))
+    if off.any().any():
+        note(f"{int(off.sum().sum())} дивидендных событий вне покрытия цен; доходность NaN")
 
 
 def audit_context(panel: pd.DataFrame) -> None:
@@ -201,7 +207,7 @@ def audit_partitions() -> None:
     bounds = {}
     for part, (lo, hi) in (("train", (None, TRAIN_END)), ("val", (VAL_START, VAL_END)),
                            ("test", (TEST_START, TEST_END))):
-        path = ROOT / "data" / "panel" / f"{part}.parquet"
+        path = _PANEL_DIR / f"{part}.parquet"
         if not path.exists():
             check(f"{part}.parquet существует", False)
             continue

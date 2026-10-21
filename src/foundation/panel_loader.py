@@ -14,9 +14,9 @@ import pandas as pd
 
 from foundation.splits import CAMPAIGN_TEST_ENV, Partition, campaign_test_from_env
 
-# Канон с 12.10.2026: data/panel_iss_last (close = последняя сделка, configs/canon/02_data.yaml).
+# Канон с 12.10.2026: data/panel_ready (close = последняя сделка, configs/canon/02_data.yaml).
 # Старая панель data/panel остаётся в git для воспроизведения exp_22 и фолдов 909–916: ALPHA_PANEL_DIR=data/panel.
-_PANEL_DIR = Path(os.environ.get("ALPHA_PANEL_DIR", "data/panel_iss_last"))
+_PANEL_DIR = Path(os.environ.get("ALPHA_PANEL_DIR", "data/panel_ready"))
 
 # How many prior-partition trading days to prepend when include_warmup=True. Large enough to
 # fill the beta window (250) and the 12-month momentum lookback (252) at the partition edge.
@@ -94,8 +94,10 @@ def _apply_campaign_lock(df: pd.DataFrame, partition: str, *,
 
 def _read_clean(path: Path, *, columns: tuple[str, ...] = _EXPOSED_COLUMNS) -> pd.DataFrame:
     if not path.exists():
-        raise FileNotFoundError(f"{path} not found; build it with scripts/build_panel.py")
+        raise FileNotFoundError(f"{path} not found; run make prepare-data, or set data.panel_dir in the run config")
     df = pd.read_parquet(path)
+    from foundation.data_schema import validate_panel
+    validate_panel(df, required=columns, source=str(path))
     df = df.drop(columns=[c for c in _REALIZED_COLUMNS if c in df.columns], errors="ignore")
     keep = [c for c in columns if c in df.columns]
     if _EXTRA_PREFIX and columns is _EXPOSED_COLUMNS:
@@ -110,6 +112,8 @@ def _unique_begins(df: pd.DataFrame) -> pd.DatetimeIndex:
 def resample_daily(panel: pd.DataFrame) -> pd.DataFrame:
     """Validate the daily grid and return a sorted panel. No-op besides ordering because the
     data is already daily (satisfies EVAL_PROTOCOL.resample)."""
+    from foundation.data_schema import validate_panel
+    validate_panel(panel)
     return panel.sort_index()
 
 

@@ -21,3 +21,10 @@ __pycache__/
 # промежуточные данные пересборки панели
 /data/panel_t1fix/
 /data/cache/
+
+/data/panel_ready/
+/data/demo/
+/experiments/demo/
+/.cache/
+
+*.egg-info/

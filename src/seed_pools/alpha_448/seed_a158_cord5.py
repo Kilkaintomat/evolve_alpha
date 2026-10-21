@@ -11,4 +11,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     v = panel["volume"].unstack("secid")  # объёмы в штуках
     pr = c / SHIFT(c, 1)                # дневное отношение цен
     vr = LOG(v / SHIFT(v, 1) + 1)       # лог-отношение объёмов
-    return TS_CORR(pr, vr, 5)  # итоговый признак Alpha158 (wide begin x secid)
+    return (TS_CORR(pr, vr, 5)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain
