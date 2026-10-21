@@ -1,0 +1,42 @@
+# @package _global_
+
+# Alpha-Pairs Evolution Experiment 2 (alpha_pairs_final)
+# 3D MAP-Elites over (turnover x complexity x autocorr_sign) — 60 cells total.
+# Same evolutionary algorithm as exp1, but with extended seed pool:
+#   - 7 original seeds (rule-based mean-reversion family)
+#   - seed8: LightGBM gradient-boosted classifier on engineered features
+#   - seed9: cointegration-gated mean-reversion (Engle-Granger ADF)
+#   - seed10: feature-ensemble voting (z-score + variance ratio + Hurst + half-life + vol)
+# Plus reusable feature_library.py importable from any seed.
+#
+# Redis DB 11 — keeps exp1 (db=8) untouched.
+#
+# Usage:
+#   python run.py problem.name=alpha_pairs_final experiment=alpha_pairs_final
+
+defaults:
+  - /constants: base
+  - /redis: default
+  - /llm: openrouter_gemini_flash
+  - /prompts: default
+  - /prompt_fetcher: fixed
+  - /evolution: steady_state
+  - /algorithm: alpha_pairs_3d
+  - /pipeline: auto
+  - /runner: default
+  - /scheduling: fifo
+  - /loader: directory
+  - /logging: tensorboard
+  - /metrics: default
+
+# Deeper evolution than exp1 (was 15)
+max_generations: 30
+
+# Higher exploration than exp1 (was 0.7)
+temperature: 0.85
+
+# Larger token budget for richer feature_library-based mutations
+max_tokens: 12000
+
+redis:
+  db: 11

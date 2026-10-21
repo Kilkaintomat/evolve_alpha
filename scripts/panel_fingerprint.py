@@ -1,0 +1,94 @@
+"""Отпечаток панели и состояния дерева для паспорта прогона (experiments/exp_N/run_meta.json).
+
+Панель лежит вне git (data/panel/* в .gitignore, файлы пересобираются scripts/build_panel.py),
+поэтому по коммиту одному нельзя сказать, на каких данных считался архив. Здесь берётся
+sha256 каждого файла панели плюс число баров, имён и границы дат, и всё это сворачивается в
+один общий отпечаток. Рядом пишется состояние дерева: коммит, ветка и признак незакоммиченных
+правок. Двух записей достаточно, чтобы прогон восстановить: коммит даёт код, отпечаток даёт
+данные, признак dirty честно говорит, что код в момент запуска коммиту не соответствовал.
+
+Запуск отдельно (посмотреть, что запишется):
+    PYTHONPATH=src .venv/bin/python scripts/panel_fingerprint.py [data/panel]
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+PARTS = ("train", "val", "test")
+_CHUNK = 1 << 20
+
+
+def file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for block in iter(lambda: fh.read(_CHUNK), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def panel_fingerprint(panel_dir: Path | str, parts: tuple[str, ...] = PARTS) -> dict:
+    """sha256 и форма каждого куска панели плюс сводный отпечаток по ним."""
+    panel_dir = Path(panel_dir)
+    out: dict[str, dict] = {}
+    for part in parts:
+        p = panel_dir / f"{part}.parquet"
+        if not p.exists():
+            continue
+        idx = pd.read_parquet(p, columns=[]).index
+        begins = idx.get_level_values("begin")
+        out[part] = {
+            "sha256": file_sha256(p),
+            "bytes": p.stat().st_size,
+            "rows": int(len(idx)),
+            "names": int(idx.get_level_values("secid").nunique()),
+            "bars": int(begins.nunique()),
+            "first_bar": str(begins.min().date()) if len(begins) else "",
+            "last_bar": str(begins.max().date()) if len(begins) else "",
+        }
+    joint = hashlib.sha256()
+    for part in parts:
+        if part in out:
+            joint.update(f"{part}:{out[part]['sha256']}".encode())
+    return {"dir": str(panel_dir), "parts": out, "digest": joint.hexdigest()}
+
+
+def _git(root: Path, *args: str) -> str:
+    try:
+        r = subprocess.run(["git", "-C", str(root), *args],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def repo_state(root: Path | str) -> dict:
+    """Коммит, ветка и признак незакоммиченных правок рабочего дерева."""
+    root = Path(root)
+    commit = _git(root, "rev-parse", "HEAD")
+    status = _git(root, "status", "--porcelain")
+    return {
+        "commit": commit,
+        "branch": _git(root, "rev-parse", "--abbrev-ref", "HEAD"),
+        "dirty": bool(status.strip()),
+        "dirty_files": len([ln for ln in status.splitlines() if ln.strip()]),
+    }
+
+
+def run_stamp(root: Path | str, panel_dir: Path | str) -> dict:
+    return {"repo": repo_state(root), "panel": panel_fingerprint(panel_dir)}
+
+
+def main() -> None:
+    root = Path(__file__).resolve().parents[1]
+    panel_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "data" / "panel"
+    print(json.dumps(run_stamp(root, panel_dir), indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

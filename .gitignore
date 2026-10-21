@@ -1,0 +1,23 @@
+# .gitignore поставки evolve_alpha: всё, что создаётся при работе, в git не идёт.
+
+# окружение и ключи
+/.venv
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# прогоны: результаты, логи, redis, снимки задачи, пулы дообучения, Hydra
+/experiments/exp_*/
+/experiments/logs/
+/.redis_runtime_*/
+/.redis_port.lock.d/
+/src/alpha_factors_run/
+/src/seed_pools/warm_exp*/
+/outputs/
+
+# промежуточные данные пересборки панели
+/data/panel_t1fix/
+/data/cache/

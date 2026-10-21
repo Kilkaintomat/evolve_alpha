@@ -1,0 +1,43 @@
+# @package _global_
+
+# Alpha-Pairs Evolution Experiment 4 — "WIDE+DEEP"
+# Purpose: contrast vs exp2 on temperature × depth × code-budget. High
+# temperature pushes LLM into radical mutations; longer run gives time for
+# late-stage breakthroughs; larger token budget allows multi-component
+# strategies that need more code.
+#
+# Hypothesis: tail strategies (very high fitness, novel architectures)
+# emerge from this regime. Likely lower pass rate but higher max fitness.
+#
+# Same problem (alpha_pairs_final), seeds and feature_library as exp2.
+# Redis DB 13.
+#
+# Usage:
+#   python run.py problem.name=alpha_pairs_final experiment=alpha_pairs_final_wide
+
+defaults:
+  - /constants: base
+  - /redis: default
+  - /llm: openrouter_gemini_flash
+  - /prompts: default
+  - /prompt_fetcher: fixed
+  - /evolution: steady_state
+  - /algorithm: alpha_pairs_3d
+  - /pipeline: auto
+  - /runner: default
+  - /scheduling: fifo
+  - /loader: directory
+  - /logging: tensorboard
+  - /metrics: default
+
+# Longer evolution to see late-stage breakthroughs
+max_generations: 45
+
+# High temperature — radical mutations
+temperature: 1.0
+
+# Larger token budget — allow complex multi-component strategies
+max_tokens: 16000
+
+redis:
+  db: 13

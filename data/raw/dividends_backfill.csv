@@ -1,0 +1,949 @@
+secid,registry_date,value,currency,period,source,verified
+AFKS,2005-05-16,0.026,RUB,2004,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2006-05-15,0.028,RUB,2005,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2007-05-12,0.048,RUB,2006,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2008-05-17,0.25,RUB,2007,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2010-05-14,0.055,RUB,2009,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2011-05-18,0.26,RUB,2010,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2012-05-21,0.28,RUB,2011,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2013-05-20,0.96,RUB,2012,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2014-07-17,2.06,RUB,2013,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2015-07-16,0.47,RUB,2014,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2016-07-14,0.67,RUB,2015,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2016-10-07,0.38,RUB,2016 I полугодие,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2017-07-13,0.81,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2017-12-08,0.68,RUB,2017 9 месяцев,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2018-07-19,0.11,RUB,2017,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2019-07-18,0.11,RUB,2018,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2020-07-16,0.13,RUB,2019,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2021-07-15,0.31,RUB,2020,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2023-07-19,0.41,RUB,2022,zakritiyareestrov:afk-sistema:ordinary,True
+AFKS,2024-07-17,0.52,RUB,2023,zakritiyareestrov:afk-sistema:ordinary,True
+AKRN,2007-04-10,24.0,RUB,2006,zakritiyareestrov:akron:ordinary,True
+AKRN,2008-04-14,40.0,RUB,2007,zakritiyareestrov:akron:ordinary,True
+AKRN,2009-04-10,80.0,RUB,2008,zakritiyareestrov:akron:ordinary,True
+AKRN,2010-04-09,25.0,RUB,2009,zakritiyareestrov:akron:ordinary,True
+AKRN,2011-04-08,40.0,RUB,2010,zakritiyareestrov:akron:ordinary,True
+AKRN,2012-05-11,46.0,RUB,2011,zakritiyareestrov:akron:ordinary,True
+AKRN,2013-04-11,64.0,RUB,2012,zakritiyareestrov:akron:ordinary,True
+AKRN,2014-06-09,152.0,RUB,2013,zakritiyareestrov:akron:ordinary,True
+AKRN,2015-06-02,139.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2016-06-14,180.0,RUB,2015,zakritiyareestrov:akron:ordinary,True
+AKRN,2016-09-20,155.0,RUB,2016 I полугодие,zakritiyareestrov:akron:ordinary,True
+AKRN,2017-07-11,95.0,RUB,2016,zakritiyareestrov:akron:ordinary,True
+AKRN,2017-09-26,235.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2018-01-23,112.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2018-06-14,185.0,RUB,2017,zakritiyareestrov:akron:ordinary,True
+AKRN,2018-10-30,40.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2019-03-22,130.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2019-06-11,135.0,RUB,2018,zakritiyareestrov:akron:ordinary,True
+AKRN,2019-12-11,101.0,RUB,2019 9 месяцев,zakritiyareestrov:akron:ordinary,True
+AKRN,2020-04-14,157.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2020-06-09,275.0,RUB,2019,zakritiyareestrov:akron:ordinary,True
+AKRN,2021-06-08,30.0,RUB,2020,zakritiyareestrov:akron:ordinary,True
+AKRN,2021-10-11,30.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2021-12-14,720.0,RUB,2021 9 месяцев,zakritiyareestrov:akron:ordinary,True
+AKRN,2022-03-09,240.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2024-05-19,427.0,RUB,2023,zakritiyareestrov:akron:ordinary,True
+AKRN,2025-06-09,107.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+AKRN,2025-06-09,427.0,RUB,2024,zakritiyareestrov:akron:ordinary,True
+AKRN,2026-08-10,235.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:akron:ordinary,True
+BANE,1997-04-15,0.2,RUB,1996,zakritiyareestrov:bashneft:ordinary,True
+BANE,1998-04-21,0.1,RUB,1997,zakritiyareestrov:bashneft:ordinary,True
+BANE,1999-04-05,0.05,RUB,1998,zakritiyareestrov:bashneft:ordinary,True
+BANE,2000-04-10,0.08,RUB,1999,zakritiyareestrov:bashneft:ordinary,True
+BANE,2001-04-03,0.17,RUB,2000,zakritiyareestrov:bashneft:ordinary,True
+BANE,2002-03-14,0.17,RUB,2001,zakritiyareestrov:bashneft:ordinary,True
+BANE,2003-03-13,0.2,RUB,2002,zakritiyareestrov:bashneft:ordinary,True
+BANE,2004-03-16,0.22,RUB,2003,zakritiyareestrov:bashneft:ordinary,True
+BANE,2005-03-09,0.25,RUB,2004,zakritiyareestrov:bashneft:ordinary,True
+BANE,2006-03-10,1.14,RUB,2005,zakritiyareestrov:bashneft:ordinary,True
+BANE,2007-03-07,25.8,RUB,2006,zakritiyareestrov:bashneft:ordinary,True
+BANE,2008-03-12,16.31,RUB,2007,zakritiyareestrov:bashneft:ordinary,True
+BANE,2009-05-22,48.82,RUB,2008,zakritiyareestrov:bashneft:ordinary,True
+BANE,2010-05-21,109.65,RUB,2009,zakritiyareestrov:bashneft:ordinary,True
+BANE,2011-05-20,235.77,RUB,2010,zakritiyareestrov:bashneft:ordinary,True
+BANE,2012-05-15,99.0,RUB,2011,zakritiyareestrov:bashneft:ordinary,True
+BANE,2013-05-15,24.0,RUB,2012,zakritiyareestrov:bashneft:ordinary,True
+BANE,2013-11-05,199.0,RUB,2013 9 месяцев,zakritiyareestrov:bashneft:ordinary,True
+BANE,2014-06-23,211.0,RUB,2013,zakritiyareestrov:bashneft:ordinary,True
+BANE,2015-07-17,113.0,RUB,2014,zakritiyareestrov:bashneft:ordinary,True
+BANE,2016-07-15,164.0,RUB,2015,zakritiyareestrov:bashneft:ordinary,True
+BANE,2017-12-12,148.31,RUB,2017 9 месяцев,zakritiyareestrov:bashneft:ordinary,True
+BANE,2018-07-09,158.95,RUB,2017,zakritiyareestrov:bashneft:ordinary,True
+BANE,2019-06-24,158.95,RUB,2018,zakritiyareestrov:bashneft:ordinary,True
+BANE,2020-07-06,107.81,RUB,2019,zakritiyareestrov:bashneft:ordinary,True
+BANE,2022-07-11,117.29,RUB,2021,zakritiyareestrov:bashneft:ordinary,True
+BANE,2023-07-07,199.89,RUB,2022,zakritiyareestrov:bashneft:ordinary,True
+BANE,2024-07-12,249.69,RUB,2023,zakritiyareestrov:bashneft:ordinary,True
+BANE,2025-07-14,147.31,RUB,2024,zakritiyareestrov:bashneft:ordinary,True
+BANE,2026-07-13,69.29,RUB,2025,zakritiyareestrov:bashneft:ordinary,True
+BANEP,1997-04-15,1.1,RUB,1996,zakritiyareestrov:bashneft:preferred,True
+BANEP,1998-04-21,0.55,RUB,1997,zakritiyareestrov:bashneft:preferred,True
+BANEP,1999-04-05,0.5,RUB,1998,zakritiyareestrov:bashneft:preferred,True
+BANEP,2000-04-10,1.0,RUB,1999,zakritiyareestrov:bashneft:preferred,True
+BANEP,2001-04-03,1.0,RUB,2000,zakritiyareestrov:bashneft:preferred,True
+BANEP,2002-03-14,1.0,RUB,2001,zakritiyareestrov:bashneft:preferred,True
+BANEP,2003-03-13,1.0,RUB,2002,zakritiyareestrov:bashneft:preferred,True
+BANEP,2004-03-16,1.0,RUB,2003,zakritiyareestrov:bashneft:preferred,True
+BANEP,2005-03-09,1.25,RUB,2004,zakritiyareestrov:bashneft:preferred,True
+BANEP,2006-03-10,5.67,RUB,2005,zakritiyareestrov:bashneft:preferred,True
+BANEP,2007-03-07,25.8,RUB,2006,zakritiyareestrov:bashneft:preferred,True
+BANEP,2008-03-12,16.31,RUB,2007,zakritiyareestrov:bashneft:preferred,True
+BANEP,2009-05-22,48.82,RUB,2008,zakritiyareestrov:bashneft:preferred,True
+BANEP,2010-05-21,109.65,RUB,2009,zakritiyareestrov:bashneft:preferred,True
+BANEP,2011-05-20,235.77,RUB,2010,zakritiyareestrov:bashneft:preferred,True
+BANEP,2012-05-15,99.0,RUB,2011,zakritiyareestrov:bashneft:preferred,True
+BANEP,2013-05-15,24.0,RUB,2012,zakritiyareestrov:bashneft:preferred,True
+BANEP,2013-11-05,199.0,RUB,2013 9 месяцев,zakritiyareestrov:bashneft:preferred,True
+BANEP,2014-06-23,211.0,RUB,2013,zakritiyareestrov:bashneft:preferred,True
+BANEP,2015-07-17,113.0,RUB,2014,zakritiyareestrov:bashneft:preferred,True
+BANEP,2016-07-15,164.0,RUB,2015,zakritiyareestrov:bashneft:preferred,True
+BANEP,2017-07-12,0.1,RUB,2016,zakritiyareestrov:bashneft:preferred,True
+BANEP,2017-12-12,148.31,RUB,2017 9 месяцев,zakritiyareestrov:bashneft:preferred,True
+BANEP,2018-07-09,158.95,RUB,2017,zakritiyareestrov:bashneft:preferred,True
+BANEP,2019-06-24,158.95,RUB,2018,zakritiyareestrov:bashneft:preferred,True
+BANEP,2020-07-06,107.81,RUB,2019,zakritiyareestrov:bashneft:preferred,True
+BANEP,2021-07-14,0.1,RUB,2020,zakritiyareestrov:bashneft:preferred,True
+BANEP,2022-07-11,117.29,RUB,2021,zakritiyareestrov:bashneft:preferred,True
+BANEP,2023-07-07,199.89,RUB,2022,zakritiyareestrov:bashneft:preferred,True
+BANEP,2024-07-12,249.69,RUB,2023,zakritiyareestrov:bashneft:preferred,True
+BANEP,2025-07-14,147.31,RUB,2024,zakritiyareestrov:bashneft:preferred,True
+BANEP,2026-07-13,69.29,RUB,2025,zakritiyareestrov:bashneft:preferred,True
+BSPB,2011-03-10,0.11,RUB,2010,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2012-03-11,0.11,RUB,2011,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2013-03-07,0.11,RUB,2012,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2014-07-07,0.11,RUB,2013,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2015-07-03,2.02,RUB,2014,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2016-06-07,1.05,RUB,2015,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2017-05-31,1.05,RUB,2016,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2018-06-04,1.62,RUB,2017,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2019-06-10,3.71,RUB,2018,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2020-12-11,3.33,RUB,2020 9 месяцев,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2021-06-07,4.56,RUB,2020,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2022-08-29,11.81,RUB,2022 I полугодие,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2023-05-10,21.16,RUB,2022,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2023-10-09,19.08,RUB,2023 I полугодие,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2024-05-06,23.37,RUB,2023,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2024-09-30,27.26,RUB,2024 I полугодие,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2025-05-05,29.72,RUB,2024,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2025-10-06,16.61,RUB,2025 I полугодие,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+BSPB,2026-05-12,26.23,RUB,2025,zakritiyareestrov:bank-sankt-peterburg:ordinary,True
+CHMF,2005-04-20,3.0,RUB,2004,zakritiyareestrov:severstal:ordinary,True
+CHMF,2005-04-20,4.0,RUB,2005 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2005-08-03,3.9,RUB,2005 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2005-10-18,3.0,RUB,2005 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2006-04-20,4.0,RUB,2005,zakritiyareestrov:severstal:ordinary,True
+CHMF,2006-08-06,3.6,RUB,2006 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2006-11-15,2.0,RUB,2006 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2007-04-26,5.0,RUB,2006,zakritiyareestrov:severstal:ordinary,True
+CHMF,2007-05-17,2.6,RUB,2007 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2007-08-19,10.0,RUB,2007 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2008-05-14,4.0,RUB,2007,zakritiyareestrov:severstal:ordinary,True
+CHMF,2008-05-14,5.2,RUB,2008 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2008-08-19,18.35,RUB,2008 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2008-11-13,7.17,RUB,2008 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2010-11-11,4.29,RUB,2010 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2010-11-13,2.5,RUB,7 2007 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2011-05-21,2.42,RUB,2010,zakritiyareestrov:severstal:ordinary,True
+CHMF,2011-05-21,3.9,RUB,2011 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2011-08-23,4.37,RUB,2011 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2011-11-14,3.36,RUB,2011 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2012-05-14,3.56,RUB,2011,zakritiyareestrov:severstal:ordinary,True
+CHMF,2012-05-14,4.07,RUB,2012 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2012-08-09,1.52,RUB,2012 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2012-11-09,3.18,RUB,2012 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2013-04-26,0.43,RUB,2013 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2013-04-26,1.89,RUB,2012,zakritiyareestrov:severstal:ordinary,True
+CHMF,2013-08-12,2.03,RUB,2013 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2013-10-31,2.01,RUB,2013 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2014-06-23,2.43,RUB,2014 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2014-06-23,3.83,RUB,2013,zakritiyareestrov:severstal:ordinary,True
+CHMF,2014-09-22,2.14,RUB,2014 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2014-11-25,54.46,RUB,2014 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2015-06-05,12.81,RUB,2015 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2015-06-05,14.65,RUB,2014,zakritiyareestrov:severstal:ordinary,True
+CHMF,2015-09-28,12.63,RUB,2015 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2015-12-21,13.17,RUB,2015 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2016-07-05,8.25,RUB,2016 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2016-07-05,20.27,RUB,2015,zakritiyareestrov:severstal:ordinary,True
+CHMF,2016-09-16,19.66,RUB,2016 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2016-12-13,24.96,RUB,2016 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2017-06-20,24.44,RUB,2017 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2017-06-20,27.73,RUB,2016,zakritiyareestrov:severstal:ordinary,True
+CHMF,2017-09-26,22.28,RUB,2017 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2017-12-05,35.61,RUB,2017 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2018-06-19,27.72,RUB,2017,zakritiyareestrov:severstal:ordinary,True
+CHMF,2018-06-19,38.32,RUB,2018 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2018-09-25,45.94,RUB,2018 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2018-12-04,44.39,RUB,2018 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2019-05-07,32.08,RUB,2018,zakritiyareestrov:severstal:ordinary,True
+CHMF,2019-06-18,35.43,RUB,2019 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2019-09-17,26.72,RUB,2019 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2019-12-03,27.47,RUB,2019 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2020-06-16,26.26,RUB,2019,zakritiyareestrov:severstal:ordinary,True
+CHMF,2020-06-16,27.35,RUB,2020 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2020-09-08,15.44,RUB,2020 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2020-12-08,37.34,RUB,2020 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2021-06-01,36.27,RUB,2020,zakritiyareestrov:severstal:ordinary,True
+CHMF,2021-06-01,46.77,RUB,2021 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2021-09-02,84.45,RUB,2021 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2021-12-14,85.93,RUB,2021 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+CHMF,2024-06-18,38.3,RUB,2024 I квартал,zakritiyareestrov:severstal:ordinary,True
+CHMF,2024-06-18,191.51,RUB,2023,zakritiyareestrov:severstal:ordinary,True
+CHMF,2024-09-10,31.06,RUB,2024 I полугодие,zakritiyareestrov:severstal:ordinary,True
+CHMF,2024-12-17,49.06,RUB,2024 9 месяцев,zakritiyareestrov:severstal:ordinary,True
+FEES,2008-05-15,0.0007977370096,RUB,2007,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2011-05-16,0.0020523650155,RUB,2010,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2014-07-16,0.0003426806681,RUB,2014 I квартал,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2015-07-16,0.0006647883,RUB,2014,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2016-07-11,0.0133185,RUB,2015,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2017-07-19,0.001116473,RUB,2017 I квартал,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2017-07-19,0.0142663525,RUB,2016,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2018-07-18,0.014815395834,RUB,2017,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2019-07-16,0.016042926012,RUB,2018,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2020-01-13,0.00880960765,RUB,2019 9 месяцев,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2020-05-29,0.009494338212,RUB,2019,zakritiyareestrov:fsk-ees:ordinary,True
+FEES,2021-07-16,0.016132865449,RUB,2020,zakritiyareestrov:fsk-ees:ordinary,True
+GAZP,1995-05-05,0.02,RUB,1994,zakritiyareestrov:gazprom:ordinary,True
+GAZP,1996-05-05,0.02,RUB,1995,zakritiyareestrov:gazprom:ordinary,True
+GAZP,1997-04-29,0.02,RUB,1996,zakritiyareestrov:gazprom:ordinary,True
+GAZP,1998-04-28,0.03,RUB,1997,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2000-05-05,0.1,RUB,1999,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2001-05-04,0.3,RUB,2000,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2002-05-13,0.44,RUB,2001,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2003-05-12,0.4,RUB,2002,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2004-05-07,0.69,RUB,2003,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2005-05-06,1.19,RUB,2004,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2006-05-12,1.5,RUB,2005,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2007-05-11,2.54,RUB,2006,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2008-05-08,2.66,RUB,2007,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2009-05-08,0.36,RUB,2008,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2010-05-07,2.39,RUB,2009,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2011-05-12,3.85,RUB,2010,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2012-05-10,8.97,RUB,2011,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2013-05-13,5.99,RUB,2012,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2014-07-17,7.2,RUB,2013,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2015-07-16,7.2,RUB,2014,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2016-07-20,7.89,RUB,2015,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2017-07-20,8.0397,RUB,2016,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2018-07-19,8.04,RUB,2017,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2019-07-18,16.61,RUB,2018,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2020-07-16,15.24,RUB,2019,zakritiyareestrov:gazprom:ordinary,True
+GAZP,2022-10-11,51.03,RUB,2022 I полугодие,zakritiyareestrov:gazprom:ordinary,True
+GMKN,2002-05-16,23.0,RUB,2001,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2003-05-14,21.7,RUB,2002,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2003-11-15,42.1,RUB,2003 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2004-10-08,41.4,RUB,2004 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2005-05-12,28.0,RUB,2004,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2005-11-11,43.0,RUB,2005 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2006-05-15,53.5,RUB,2005,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2006-10-05,56.0,RUB,2006 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2007-05-15,120.0,RUB,2006,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2007-11-13,108.0,RUB,2007 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2008-05-26,112.0,RUB,2007,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2010-05-21,210.0,RUB,2009,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2011-05-16,180.0,RUB,2010,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2012-05-24,196.0,RUB,2011,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2013-04-30,400.83,RUB,2012,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2013-11-01,220.7,RUB,2013 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2014-06-17,248.48,RUB,2013,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2014-12-22,762.34,RUB,2014 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2015-05-25,670.04,RUB,2014,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2015-09-25,305.07,RUB,2015 I полугодие,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2015-12-30,321.95,RUB,2015 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2016-06-21,230.14,RUB,2015,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2016-12-28,444.25,RUB,2016 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2017-06-23,446.1,RUB,2016,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2017-10-19,224.2,RUB,2017 I полугодие,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2018-07-17,607.98,RUB,2017,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2018-10-01,776.02,RUB,2018 I полугодие,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2019-06-21,792.52,RUB,2018,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2019-10-07,883.93,RUB,2019 I полугодие,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2019-12-27,604.09,RUB,2019 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2020-05-25,557.2,RUB,2019,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2020-12-24,623.35,RUB,2020 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2021-06-01,1021.22,RUB,2020,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2022-01-14,1523.17,RUB,2021 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2022-06-14,1166.22,RUB,2021,zakritiyareestrov:norilskiy-nikel:ordinary,True
+GMKN,2023-12-26,915.33,RUB,2023 9 месяцев,zakritiyareestrov:norilskiy-nikel:ordinary,True
+HYDR,2011-05-23,0.00860091,RUB,2010,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2012-04-23,0.00789317,RUB,2011,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2013-05-23,0.00955606,RUB,2012,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2014-07-08,0.01358751,RUB,2013,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2015-07-07,0.01561855,RUB,2014,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2016-07-08,0.038863,RUB,2015,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2017-07-10,0.0466245,RUB,2016,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2018-07-07,0.0263335,RUB,2017,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2019-07-09,0.0367388,RUB,2018,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2020-10-10,0.03568039,RUB,2019,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2021-07-10,0.0530482,RUB,2020,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2022-07-10,0.05304937,RUB,2021,zakritiyareestrov:rusgidro:ordinary,True
+HYDR,2023-07-11,0.050254795,RUB,2022,zakritiyareestrov:rusgidro:ordinary,True
+LSNGP,2013-05-06,1.3234735039,RUB,2012,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2014-07-11,0.4556,RUB,2013,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2017-06-26,8.107405,RUB,2016,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2018-06-19,13.4682,RUB,2017,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2019-07-01,11.1364,RUB,2018,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2020-06-11,13.6226,RUB,2019,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2021-06-29,15.1688,RUB,2020,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2022-06-10,21.2238,RUB,2021,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2023-01-08,0.4435,RUB,2022 9 месяцев,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2023-06-27,18.8302,RUB,2022,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2024-07-02,22.2453,RUB,2023,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSNGP,2025-07-03,25.9523,RUB,2024,zakritiyareestrov:rosseti-lenenergo:preferred,True
+LSRG,2011-03-03,15.0,RUB,2010,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2012-02-17,20.0,RUB,2011,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2013-02-18,20.0,RUB,2012,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2014-07-01,40.0,RUB,2013,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2015-04-18,78.0,RUB,2014,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2016-04-18,78.0,RUB,2015,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2017-06-20,78.0,RUB,2016,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2018-07-10,78.0,RUB,2017,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2019-07-10,78.0,RUB,2018,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2020-05-12,30.0,RUB,2019,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2020-10-12,20.0,RUB,ЧАСТЬ НЕРАСПРЕДЕЛЕННОЙ ПРИБЫЛИ,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2021-05-11,39.0,RUB,2020,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2023-07-07,78.0,RUB,2022,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2024-05-02,100.0,RUB,2023,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2025-04-29,78.0,RUB,2024,zakritiyareestrov:gruppa-lsr:ordinary,False
+LSRG,2026-07-13,78.0,RUB,2025,zakritiyareestrov:gruppa-lsr:ordinary,False
+MAGN,2005-10-14,0.667,RUB,2005 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2006-03-03,0.532,RUB,2005,zakritiyareestrov:mmk:ordinary,True
+MAGN,2006-04-07,0.593,RUB,2006 I квартал,zakritiyareestrov:mmk:ordinary,True
+MAGN,2006-07-14,0.815,RUB,2006 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2006-10-13,0.91,RUB,2006 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2007-02-12,0.891,RUB,2006,zakritiyareestrov:mmk:ordinary,True
+MAGN,2007-07-16,0.418,RUB,2007 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2008-03-07,0.502,RUB,2007,zakritiyareestrov:mmk:ordinary,True
+MAGN,2008-07-21,0.382,RUB,2008 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2010-04-02,0.37,RUB,2009,zakritiyareestrov:mmk:ordinary,True
+MAGN,2011-04-04,0.33,RUB,2010,zakritiyareestrov:mmk:ordinary,True
+MAGN,2012-11-23,0.28,RUB,2012 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2014-12-23,0.58,RUB,2014 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2015-10-09,0.58,RUB,2015 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2016-06-07,0.31,RUB,2015,zakritiyareestrov:mmk:ordinary,True
+MAGN,2016-10-11,0.72,RUB,2016 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2017-06-06,1.242,RUB,2016,zakritiyareestrov:mmk:ordinary,True
+MAGN,2017-10-10,0.869,RUB,2017 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2017-12-19,1.111,RUB,2017 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2018-06-13,0.806,RUB,2017,zakritiyareestrov:mmk:ordinary,True
+MAGN,2018-06-25,0.801,RUB,2018 I квартал,zakritiyareestrov:mmk:ordinary,True
+MAGN,2018-10-09,1.589,RUB,2018 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2018-12-18,2.114,RUB,2018 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2019-06-11,1.398,RUB,2018,zakritiyareestrov:mmk:ordinary,True
+MAGN,2019-06-20,1.488,RUB,2019 I квартал,zakritiyareestrov:mmk:ordinary,True
+MAGN,2019-10-15,0.69,RUB,2019 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2020-01-15,1.65,RUB,2019 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2020-06-17,1.507,RUB,2019,zakritiyareestrov:mmk:ordinary,True
+MAGN,2020-09-23,0.607,RUB,2020 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2021-01-14,2.391,RUB,2020 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2021-06-17,0.945,RUB,2020,zakritiyareestrov:mmk:ordinary,True
+MAGN,2021-06-17,1.795,RUB,2021 I квартал,zakritiyareestrov:mmk:ordinary,True
+MAGN,2021-09-27,3.53,RUB,2021 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MAGN,2022-01-13,2.663,RUB,2021 9 месяцев,zakritiyareestrov:mmk:ordinary,True
+MAGN,2024-06-10,2.752,RUB,2023,zakritiyareestrov:mmk:ordinary,True
+MAGN,2024-10-17,2.494,RUB,2024 I полугодие,zakritiyareestrov:mmk:ordinary,True
+MRKP,2011-05-06,0.00125113337,RUB,2010,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2012-05-14,0.0028,RUB,2011,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2013-05-08,0.00425,RUB,2012,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2014-07-11,0.00563,RUB,2013,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2015-06-29,0.0031,RUB,2014,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2016-06-27,0.008363605,RUB,2015,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2017-06-16,0.011793,RUB,2016,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2018-06-12,0.040247,RUB,2017,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2019-06-25,0.040746,RUB,2018,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2020-01-14,0.0163239,RUB,2019 9 месяцев,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2021-06-15,0.0259262,RUB,2020,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2022-06-27,0.0278233,RUB,2021,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2023-01-08,0.03015,RUB,2022 9 месяцев,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2023-06-23,0.00204,RUB,2022,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2024-06-28,0.03883,RUB,2023,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2025-07-01,0.050215,RUB,2024,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MRKP,2026-06-30,0.0725,RUB,2025,zakritiyareestrov:rosseti-centr-i-privolzhe:ordinary,True
+MSNG,2004-05-13,0.02169,RUB,2003,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2005-05-14,0.0221,RUB,2004,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2006-04-11,0.01607,RUB,2005,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2007-03-30,0.02116389,RUB,2006,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2007-05-10,0.0104408508,RUB,2007 I квартал,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2010-05-06,0.01262335,RUB,2009,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2011-05-12,0.02,RUB,2010,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2012-05-12,0.03,RUB,2011,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2013-04-23,0.03,RUB,2012,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2014-06-16,0.04,RUB,2013,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2015-06-24,0.01,RUB,2014,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2016-06-17,0.05665,RUB,2015,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2017-06-14,0.08482,RUB,2016,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2018-06-18,0.16595,RUB,2017,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2019-07-02,0.21004,RUB,2018,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2020-07-08,0.12075,RUB,2019,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2021-07-05,0.17945,RUB,2020,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2022-07-11,0.22308,RUB,2021,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2023-07-04,0.18652,RUB,2022,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2024-07-09,0.16038,RUB,2023,zakritiyareestrov:mosenergo:ordinary,True
+MSNG,2026-03-03,0.22606373615,RUB,2024,zakritiyareestrov:mosenergo:ordinary,True
+MTLR,2009-06-04,5.53,RUB,2008,zakritiyareestrov:mechel:ordinary,False
+MTLR,2010-05-24,1.09,RUB,2009,zakritiyareestrov:mechel:ordinary,False
+MTLR,2011-04-20,8.73,RUB,2010,zakritiyareestrov:mechel:ordinary,False
+MTLR,2012-05-22,8.06,RUB,2011,zakritiyareestrov:mechel:ordinary,False
+MTLRP,2009-06-04,50.55,RUB,2008,zakritiyareestrov:mechel:preferred,False
+MTLRP,2010-05-24,3.29,RUB,2009,zakritiyareestrov:mechel:preferred,False
+MTLRP,2011-04-20,26.21,RUB,2010,zakritiyareestrov:mechel:preferred,False
+MTLRP,2012-05-22,31.28,RUB,2011,zakritiyareestrov:mechel:preferred,False
+MTLRP,2013-05-17,0.05,RUB,2012,zakritiyareestrov:mechel:preferred,False
+MTLRP,2014-07-11,0.05,RUB,2013,zakritiyareestrov:mechel:preferred,False
+MTLRP,2015-07-11,0.05,RUB,2014,zakritiyareestrov:mechel:preferred,False
+MTLRP,2016-07-11,0.05,RUB,2015,zakritiyareestrov:mechel:preferred,False
+MTLRP,2017-07-11,10.28,RUB,2016,zakritiyareestrov:mechel:preferred,False
+MTLRP,2018-07-18,16.66,RUB,2017,zakritiyareestrov:mechel:preferred,False
+MTLRP,2019-07-18,18.21,RUB,2018,zakritiyareestrov:mechel:preferred,False
+MTLRP,2020-07-17,3.48,RUB,2019,zakritiyareestrov:mechel:preferred,False
+MTLRP,2021-07-13,1.17,RUB,2020,zakritiyareestrov:mechel:preferred,False
+MVID,2010-05-12,2.3,RUB,2009,zakritiyareestrov:m-video:ordinary,True
+MVID,2011-05-12,3.9,RUB,2010,zakritiyareestrov:m-video:ordinary,True
+MVID,2012-05-16,5.8,RUB,2011,zakritiyareestrov:m-video:ordinary,True
+MVID,2012-10-23,30.0,RUB,2012 9 месяцев,zakritiyareestrov:m-video:ordinary,True
+MVID,2013-11-01,13.8,RUB,2013 9 месяцев,zakritiyareestrov:m-video:ordinary,True
+MVID,2014-07-04,20.0,RUB,2013,zakritiyareestrov:m-video:ordinary,True
+MVID,2015-06-29,27.0,RUB,2014,zakritiyareestrov:m-video:ordinary,True
+MVID,2016-07-01,20.0,RUB,2015,zakritiyareestrov:m-video:ordinary,True
+MVID,2019-12-16,33.37,RUB,2019 9 месяцев,zakritiyareestrov:m-video:ordinary,True
+MVID,2020-11-20,30.0,RUB,2019,zakritiyareestrov:m-video:ordinary,True
+MVID,2021-05-18,38.0,RUB,2020,zakritiyareestrov:m-video:ordinary,True
+MVID,2021-12-16,35.0,RUB,2021 9 месяцев,zakritiyareestrov:m-video:ordinary,True
+NLMK,2003-05-08,0.3125,RUB,2002,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2004-05-07,0.6045,RUB,2003,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2004-10-15,1.0,RUB,2004 9 месяцев,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2005-04-04,0.8,RUB,2004,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2005-08-23,1.0,RUB,2005 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2006-04-18,2.0,RUB,2005,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2006-08-15,1.5,RUB,2006 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2007-04-16,1.5,RUB,2006,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2007-08-24,1.5,RUB,2007 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2008-04-18,1.5,RUB,2007,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2008-08-01,2.0,RUB,2008 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2010-04-16,0.22,RUB,2009,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2010-08-25,0.62,RUB,2010 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2011-04-16,1.2,RUB,2010,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2011-08-15,1.4,RUB,2011 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2012-04-10,0.6,RUB,2011,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2013-04-24,0.62,RUB,2012,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2014-06-17,0.67,RUB,2013,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2014-10-11,0.88,RUB,2014 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2015-06-16,1.56,RUB,2014,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2015-06-16,1.64,RUB,2015 I квартал,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2015-10-12,0.93,RUB,2015 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2016-01-08,1.95,RUB,2015 9 месяцев,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2016-06-14,1.13,RUB,2016 I квартал,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2016-06-14,2.43,RUB,2015,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2016-10-12,1.08,RUB,2016 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2017-01-09,3.63,RUB,2016 9 месяцев,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2017-06-14,2.35,RUB,2017 I квартал,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2017-06-14,3.38,RUB,2016,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2017-10-12,3.2,RUB,2017 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2018-01-09,5.13,RUB,2017 9 месяцев,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2018-06-20,3.36,RUB,2017,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2018-06-20,5.73,RUB,2018 I квартал,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2018-10-12,5.24,RUB,2018 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2019-01-09,6.04,RUB,2018 9 месяцев,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2019-05-06,5.8,RUB,2018,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2019-06-19,7.34,RUB,2019 I квартал,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2019-10-10,3.68,RUB,2019 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2020-01-09,3.22,RUB,2019 9 месяцев,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2020-06-09,3.12,RUB,2019,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2020-07-13,3.21,RUB,2020 I квартал,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2020-10-12,4.75,RUB,2020 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2020-12-29,6.43,RUB,2020 9 месяцев,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2021-05-11,7.25,RUB,2020,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2021-06-23,7.71,RUB,2021 I квартал,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2021-09-07,13.62,RUB,2021 I полугодие,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2021-12-07,13.33,RUB,2021 9 месяцев,zakritiyareestrov:nlmk:ordinary,True
+NLMK,2024-05-27,25.43,RUB,2023,zakritiyareestrov:nlmk:ordinary,True
+NMTP,2008-04-23,0.0185,RUB,2007,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2009-04-20,0.0265,RUB,2008,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2010-04-19,0.125,RUB,2009,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2011-05-11,0.023,RUB,2010,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2012-04-25,0.0235,RUB,2011,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2013-04-28,0.02362,RUB,2012,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2014-07-09,0.023364,RUB,2013,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2015-07-13,0.2336,RUB,2014,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2016-07-05,0.0519216,RUB,2016 I квартал,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2016-09-14,0.467,RUB,2016 I полугодие,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2017-05-29,0.7788237,RUB,2016,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2018-10-08,0.519216,RUB,2018 I полугодие,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2019-01-09,0.2648,RUB,2018 9 месяцев,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2019-06-25,0.5,RUB,2018,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2020-07-28,1.35,RUB,2019,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2021-07-12,0.06,RUB,2020,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2022-07-12,0.54,RUB,2021,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2023-07-12,0.798,RUB,2022,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2024-07-10,0.772,RUB,2023,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2025-07-14,0.9573,RUB,2024,zakritiyareestrov:nmtp:ordinary,True
+NMTP,2026-07-13,1.1448,RUB,2025,zakritiyareestrov:nmtp:ordinary,True
+OGKB,2011-05-03,0.0048759,RUB,2010,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2015-06-25,0.00814151591815,RUB,2014,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2016-06-20,0.00567376233395,RUB,2015,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2017-06-20,0.00825304739908,RUB,2016,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2018-07-10,0.016319020075,RUB,2017,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2019-06-28,0.036784587,RUB,2018,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2020-07-10,0.0544445744,RUB,2019,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2021-07-02,0.0600458012915,RUB,2020,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2022-07-11,0.0965536029864,RUB,2021,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2023-07-10,0.0580758473514,RUB,2022,zakritiyareestrov:ogk-2:ordinary,True
+OGKB,2025-11-05,0.0598167018,RUB,2024,zakritiyareestrov:ogk-2:ordinary,True
+PLZL,2007-05-11,3.23,RUB,2006,zakritiyareestrov:polyus:ordinary,True
+PLZL,2008-05-21,2.95,RUB,2007,zakritiyareestrov:polyus:ordinary,True
+PLZL,2009-08-07,6.55,RUB,2009 I полугодие,zakritiyareestrov:polyus:ordinary,True
+PLZL,2010-04-13,9.28,RUB,2009,zakritiyareestrov:polyus:ordinary,True
+PLZL,2010-07-19,8.52,RUB,2010 I полугодие,zakritiyareestrov:polyus:ordinary,True
+PLZL,2011-04-12,11.25,RUB,2010,zakritiyareestrov:polyus:ordinary,True
+PLZL,2011-10-06,26.23,RUB,2011 9 месяцев,zakritiyareestrov:polyus:ordinary,True
+PLZL,2012-10-15,62.95,RUB,2012 9 месяцев,zakritiyareestrov:polyus:ordinary,True
+PLZL,2017-07-17,152.41,RUB,2016,zakritiyareestrov:polyus:ordinary,True
+PLZL,2017-09-25,104.3,RUB,2017 I полугодие,zakritiyareestrov:polyus:ordinary,True
+PLZL,2018-06-10,147.12,RUB,2017,zakritiyareestrov:polyus:ordinary,True
+PLZL,2018-10-18,131.11,RUB,2018 I полугодие,zakritiyareestrov:polyus:ordinary,True
+PLZL,2019-05-16,143.62,RUB,2018,zakritiyareestrov:polyus:ordinary,True
+PLZL,2019-10-10,162.98,RUB,2019 I полугодие,zakritiyareestrov:polyus:ordinary,True
+PLZL,2020-08-28,244.75,RUB,2019,zakritiyareestrov:polyus:ordinary,True
+PLZL,2020-10-20,240.18,RUB,2020 I полугодие,zakritiyareestrov:polyus:ordinary,True
+PLZL,2021-06-07,387.15,RUB,2020,zakritiyareestrov:polyus:ordinary,True
+PLZL,2021-10-11,267.48,RUB,2021 I полугодие,zakritiyareestrov:polyus:ordinary,True
+PLZL,2024-12-13,1301.75,RUB,2024 9 месяцев,zakritiyareestrov:polyus:ordinary,True
+PLZL,2025-04-25,73.0,RUB,2024,zakritiyareestrov:polyus:ordinary,True
+PLZL,2025-10-13,70.85,RUB,2025 I полугодие,zakritiyareestrov:polyus:ordinary,True
+PLZL,2025-12-22,36.0,RUB,2025 9 месяцев,zakritiyareestrov:polyus:ordinary,True
+PLZL,2026-05-18,56.8,RUB,2025,zakritiyareestrov:polyus:ordinary,True
+PLZL,2026-07-13,29.05,RUB,2026 I квартал,zakritiyareestrov:polyus:ordinary,True
+RASP,2005-09-06,1.35,RUB,2005 I полугодие,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2007-04-27,1.94,RUB,2006,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2007-10-25,1.25,RUB,2007 9 месяцев,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2008-04-24,3.75,RUB,2007,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2008-11-14,1.5,RUB,2008 9 месяцев,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2011-07-13,5.0,RUB,2011 I полугодие,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2019-10-20,2.5,RUB,2019 I полугодие,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2020-06-08,2.83,RUB,2019,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2020-10-15,2.7,RUB,2020 I полугодие,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2021-06-07,5.7,RUB,2020,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2021-10-04,23.0,RUB,2021 I полугодие,zakritiyareestrov:raspadskaya:ordinary,True
+RASP,2022-01-18,28.0,RUB,2021 9 месяцев,zakritiyareestrov:raspadskaya:ordinary,True
+ROSN,2007-05-23,1.33,RUB,2006,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2008-04-16,1.6,RUB,2007,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2009-04-30,1.92,RUB,2008,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2010-04-29,2.3,RUB,2009,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2011-04-21,2.76,RUB,2010,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2012-05-04,3.45,RUB,2011,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2012-05-04,4.08,RUB,2011 дополнительные,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2013-05-06,8.05,RUB,2012,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2014-07-08,12.85,RUB,2013,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2015-06-29,8.21,RUB,2014,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2016-06-27,11.75,RUB,2015,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2017-07-03,5.98,RUB,2016,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2017-10-10,3.83,RUB,2017 I полугодие,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2018-07-02,6.65,RUB,2017,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2018-10-09,14.58,RUB,2018 I полугодие,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2019-06-17,11.33,RUB,2018,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2019-10-11,15.34,RUB,2019 I полугодие,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2020-06-15,18.07,RUB,2019,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2021-06-15,6.94,RUB,2020,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2021-10-11,18.03,RUB,2021 I полугодие,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2022-07-11,23.63,RUB,2021,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2023-01-12,20.39,RUB,2022 9 месяцев,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2023-07-11,17.97,RUB,2022,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2024-01-11,30.77,RUB,2023 9 месяцев,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2024-07-09,29.01,RUB,2023,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2025-01-10,36.47,RUB,2024 9 месяцев,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2025-07-20,14.68,RUB,2024,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2026-01-12,11.56,RUB,2025 9 месяцев,zakritiyareestrov:rosneft:ordinary,True
+ROSN,2026-07-09,2.27,RUB,2025,zakritiyareestrov:rosneft:ordinary,True
+RSTI,2016-07-19,0.00831813,RUB,2016 I квартал,zakritiyareestrov:rosseti:ordinary,False
+RSTI,2017-07-19,0.00621446,RUB,2016,zakritiyareestrov:rosseti:ordinary,False
+RSTI,2018-07-09,0.011965,RUB,2018 I квартал,zakritiyareestrov:rosseti:ordinary,False
+RSTI,2019-07-08,0.02443,RUB,2019 I квартал,zakritiyareestrov:rosseti:ordinary,False
+RSTI,2020-06-15,0.0885155625,RUB,2019,zakritiyareestrov:rosseti:ordinary,False
+RSTI,2021-07-17,0.02453341692,RUB,2020,zakritiyareestrov:rosseti:ordinary,False
+RTKM,1998-05-10,0.08222,RUB,1997,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2000-05-08,0.1645,RUB,1999,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2001-05-09,0.1634,RUB,2000,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2002-04-14,0.2144961,RUB,2001,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2003-04-28,0.54347,RUB,2002,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2004-05-11,0.87807,RUB,2003,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2005-05-06,1.4593,RUB,2004,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2006-05-05,1.5617,RUB,2005,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2007-04-27,1.479,RUB,2006,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2008-04-22,1.9399,RUB,2007,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2009-04-14,1.941,RUB,2008,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2010-05-07,1.4002,RUB,2009,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2010-09-21,1.1113,RUB,2010 9 месяцев,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2012-04-28,4.69,RUB,2011,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2013-04-30,2.4369,RUB,2012,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2014-07-14,3.115959860078,RUB,2013,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2015-07-03,3.34,RUB,2014,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2016-07-08,5.915466946266,RUB,2015,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2017-07-07,5.387002045593,RUB,2016,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2018-07-08,5.045825249373,RUB,2017,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2019-01-13,2.5,RUB,2018 9 месяцев,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2019-07-04,2.5,RUB,2018,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2020-08-21,5.0,RUB,2019,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2021-07-12,5.0,RUB,2020,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2022-07-20,4.56,RUB,2021,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2023-12-01,5.4465,RUB,2022,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2024-09-27,6.06,RUB,2023,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2025-08-13,2.71,RUB,2024,zakritiyareestrov:rostelekom:ordinary,True
+RTKM,2026-07-20,2.71,RUB,2025,zakritiyareestrov:rostelekom:ordinary,True
+RTKMP,1994-12-01,0.01,RUB,1993,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,1995-05-15,0.1015,RUB,1994,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,1996-05-01,0.44675,RUB,1995,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,1997-06-02,0.47561,RUB,1996,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,1998-05-10,0.57362,RUB,1997,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2000-05-08,0.8093,RUB,1999,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2001-05-09,0.4243,RUB,2000,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2002-04-14,0.9195237,RUB,2001,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2003-04-28,1.27472,RUB,2002,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2004-05-11,3.25301,RUB,2003,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2005-05-06,2.9738,RUB,2004,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2006-05-05,3.7178,RUB,2005,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2007-04-27,2.9589,RUB,2006,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2008-04-22,3.8809,RUB,2007,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2009-04-14,2.9124,RUB,2008,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2010-05-07,2.1005,RUB,2009,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2010-09-21,1.6677,RUB,2010 9 месяцев,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2011-05-10,0.4344,RUB,2010,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2012-04-28,4.69,RUB,2011,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2013-04-30,4.1022,RUB,2012,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2014-07-14,4.848555414552,RUB,2013,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2015-07-03,4.05,RUB,2014,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2016-07-08,5.915466946266,RUB,2015,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2017-07-07,5.387002045593,RUB,2016,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2018-07-08,5.045825249373,RUB,2017,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2019-01-13,2.5,RUB,2018 9 месяцев,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2019-07-04,2.5,RUB,2018,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2020-08-21,5.0,RUB,2019,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2021-07-12,5.0,RUB,2020,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2022-07-20,4.56,RUB,2021,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2023-12-01,5.4465,RUB,2022,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2024-09-27,6.06,RUB,2023,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2025-08-13,6.25,RUB,2024,zakritiyareestrov:rostelekom:preferred,True
+RTKMP,2026-07-20,2.71,RUB,2025,zakritiyareestrov:rostelekom:preferred,True
+SBER,1998-04-29,0.01,RUB,1997,zakritiyareestrov:sberbank:ordinary,True
+SBER,1999-06-07,0.02,RUB,1998,zakritiyareestrov:sberbank:ordinary,True
+SBER,2000-06-12,0.03,RUB,1999,zakritiyareestrov:sberbank:ordinary,True
+SBER,2001-05-10,0.04,RUB,2000,zakritiyareestrov:sberbank:ordinary,True
+SBER,2002-04-30,0.05,RUB,2001,zakritiyareestrov:sberbank:ordinary,True
+SBER,2003-05-10,0.1,RUB,2002,zakritiyareestrov:sberbank:ordinary,True
+SBER,2004-05-01,0.13,RUB,2003,zakritiyareestrov:sberbank:ordinary,True
+SBER,2005-05-07,0.17,RUB,2004,zakritiyareestrov:sberbank:ordinary,True
+SBER,2006-04-28,0.26,RUB,2005,zakritiyareestrov:sberbank:ordinary,True
+SBER,2007-05-12,0.38,RUB,2006,zakritiyareestrov:sberbank:ordinary,True
+SBER,2008-05-08,0.51,RUB,2007,zakritiyareestrov:sberbank:ordinary,True
+SBER,2009-05-08,0.48,RUB,2008,zakritiyareestrov:sberbank:ordinary,True
+SBER,2010-04-16,0.08,RUB,2009,zakritiyareestrov:sberbank:ordinary,True
+SBER,2011-04-15,0.92,RUB,2010,zakritiyareestrov:sberbank:ordinary,True
+SBER,2012-04-12,2.08,RUB,2011,zakritiyareestrov:sberbank:ordinary,True
+SBER,2013-04-11,2.57,RUB,2012,zakritiyareestrov:sberbank:ordinary,True
+SBER,2014-06-17,3.2,RUB,2013,zakritiyareestrov:sberbank:ordinary,True
+SBER,2015-06-15,0.45,RUB,2014,zakritiyareestrov:sberbank:ordinary,True
+SBER,2016-06-14,1.97,RUB,2015,zakritiyareestrov:sberbank:ordinary,True
+SBER,2017-06-14,6.0,RUB,2016,zakritiyareestrov:sberbank:ordinary,True
+SBER,2018-06-26,12.0,RUB,2017,zakritiyareestrov:sberbank:ordinary,True
+SBER,2019-06-13,16.0,RUB,2018,zakritiyareestrov:sberbank:ordinary,True
+SBER,2020-10-05,18.7,RUB,2019,zakritiyareestrov:sberbank:ordinary,True
+SBER,2021-05-12,18.7,RUB,2020,zakritiyareestrov:sberbank:ordinary,True
+SBER,2023-05-11,25.0,RUB,2022,zakritiyareestrov:sberbank:ordinary,True
+SBER,2024-07-11,33.3,RUB,2023,zakritiyareestrov:sberbank:ordinary,True
+SBER,2025-07-18,34.84,RUB,2024,zakritiyareestrov:sberbank:ordinary,True
+SBER,2026-07-20,37.64,RUB,2025,zakritiyareestrov:sberbank:ordinary,True
+SBERP,1998-04-29,0.01,RUB,1997,zakritiyareestrov:sberbank:preferred,True
+SBERP,1999-06-07,0.03,RUB,1998,zakritiyareestrov:sberbank:preferred,True
+SBERP,2000-06-12,0.03,RUB,1999,zakritiyareestrov:sberbank:preferred,True
+SBERP,2001-05-10,0.04,RUB,2000,zakritiyareestrov:sberbank:preferred,True
+SBERP,2002-04-30,0.05,RUB,2001,zakritiyareestrov:sberbank:preferred,True
+SBERP,2003-05-10,0.11,RUB,2002,zakritiyareestrov:sberbank:preferred,True
+SBERP,2004-05-01,0.14,RUB,2003,zakritiyareestrov:sberbank:preferred,True
+SBERP,2005-05-07,0.18,RUB,2004,zakritiyareestrov:sberbank:preferred,True
+SBERP,2006-04-28,0.29,RUB,2005,zakritiyareestrov:sberbank:preferred,True
+SBERP,2007-05-12,0.46,RUB,2006,zakritiyareestrov:sberbank:preferred,True
+SBERP,2008-05-08,0.65,RUB,2007,zakritiyareestrov:sberbank:preferred,True
+SBERP,2009-05-08,0.63,RUB,2008,zakritiyareestrov:sberbank:preferred,True
+SBERP,2010-04-16,0.45,RUB,2009,zakritiyareestrov:sberbank:preferred,True
+SBERP,2011-04-15,1.15,RUB,2010,zakritiyareestrov:sberbank:preferred,True
+SBERP,2012-04-12,2.59,RUB,2011,zakritiyareestrov:sberbank:preferred,True
+SBERP,2013-04-11,3.2,RUB,2012,zakritiyareestrov:sberbank:preferred,True
+SBERP,2014-06-17,3.2,RUB,2013,zakritiyareestrov:sberbank:preferred,True
+SBERP,2015-06-15,0.45,RUB,2014,zakritiyareestrov:sberbank:preferred,True
+SBERP,2016-06-14,1.97,RUB,2015,zakritiyareestrov:sberbank:preferred,True
+SBERP,2017-06-14,6.0,RUB,2016,zakritiyareestrov:sberbank:preferred,True
+SBERP,2018-06-26,12.0,RUB,2017,zakritiyareestrov:sberbank:preferred,True
+SBERP,2019-06-13,16.0,RUB,2018,zakritiyareestrov:sberbank:preferred,True
+SBERP,2020-10-05,18.7,RUB,2019,zakritiyareestrov:sberbank:preferred,True
+SBERP,2021-05-12,18.7,RUB,2020,zakritiyareestrov:sberbank:preferred,True
+SBERP,2023-05-11,25.0,RUB,2022,zakritiyareestrov:sberbank:preferred,True
+SBERP,2024-07-11,33.3,RUB,2023,zakritiyareestrov:sberbank:preferred,True
+SBERP,2025-07-18,34.84,RUB,2024,zakritiyareestrov:sberbank:preferred,True
+SBERP,2026-07-20,37.64,RUB,2025,zakritiyareestrov:sberbank:preferred,True
+SELG,2012-04-21,0.15,RUB,2011,zakritiyareestrov:seligdar:ordinary,False
+SELG,2019-12-24,0.78,RUB,2019 9 месяцев,zakritiyareestrov:seligdar:ordinary,False
+SELG,2020-06-26,1.42,RUB,2019,zakritiyareestrov:seligdar:ordinary,False
+SELG,2020-11-30,2.55,RUB,2020 9 месяцев,zakritiyareestrov:seligdar:ordinary,False
+SELG,2021-06-25,1.95,RUB,2020,zakritiyareestrov:seligdar:ordinary,False
+SELG,2022-06-21,4.5,RUB,2021,zakritiyareestrov:seligdar:ordinary,False
+SELG,2023-12-03,2.0,RUB,2023 9 месяцев,zakritiyareestrov:seligdar:ordinary,False
+SELG,2024-06-15,2.0,RUB,2023,zakritiyareestrov:seligdar:ordinary,False
+SIBN,2000-08-04,0.3,RUB,2000 I полугодие,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2001-08-03,3.79,RUB,2001 I полугодие,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2001-11-02,2.32,RUB,2001 9 месяцев,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2003-03-28,7.22,RUB,2002,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2003-07-31,1.46,RUB,2003 I полугодие,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2003-07-31,6.44,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2005-07-27,13.91,RUB,2004,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2006-05-05,7.9,RUB,2005,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2007-05-18,8.08,RUB,2006,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2008-05-15,5.4,RUB,2007,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2009-05-15,5.4,RUB,2008,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2010-05-14,3.57,RUB,2009,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2011-04-25,4.44,RUB,2010,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2012-04-24,7.3,RUB,2011,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2013-04-23,9.3,RUB,2012,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2013-08-25,4.09,RUB,2013 I полугодие,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2015-06-22,1.85,RUB,2014,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2015-10-16,5.92,RUB,2015 I полугодие,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2016-06-27,0.55,RUB,2015,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2017-06-26,10.68,RUB,2016,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2017-12-29,10.0,RUB,2017 9 месяцев,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2018-06-26,5.0,RUB,2017,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2018-12-28,22.05,RUB,2018 9 месяцев,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2019-07-01,7.95,RUB,2018,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2019-10-18,18.14,RUB,2019 I полугодие,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2020-06-26,19.82,RUB,2019,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2020-12-29,5.0,RUB,2020 9 месяцев,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2021-06-25,10.0,RUB,2020,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2021-12-28,40.0,RUB,2021 9 месяцев,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2022-07-08,16.0,RUB,2021,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2022-12-30,69.78,RUB,2022 9 месяцев,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2023-07-10,12.16,RUB,2022,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2023-12-27,82.94,RUB,2023 9 месяцев,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2024-07-08,19.49,RUB,2023,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2024-10-14,51.96,RUB,2024 I полугодие,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2025-07-08,27.21,RUB,2024,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2025-10-13,17.3,RUB,2025 I полугодие,zakritiyareestrov:gazprom-neft:ordinary,True
+SIBN,2026-07-06,28.11,RUB,2025,zakritiyareestrov:gazprom-neft:ordinary,True
+SNGS,2001-03-16,0.041,RUB,2000,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2002-02-12,0.033,RUB,2001,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2003-01-31,0.032,RUB,2002,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2004-02-02,0.14,RUB,2003,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2005-03-25,0.4,RUB,2004,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2006-03-20,0.8,RUB,2005,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2007-03-17,0.53,RUB,2006,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2008-03-14,0.6,RUB,2007,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2009-05-15,0.6,RUB,2008,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2010-05-14,0.45,RUB,2009,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2011-05-13,0.5,RUB,2010,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2012-05-14,0.6,RUB,2011,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2013-05-14,0.5,RUB,2012,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2014-07-16,0.6,RUB,2013,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2015-07-16,0.65,RUB,2014,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2016-07-18,0.6,RUB,2015,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2017-07-19,0.6,RUB,2016,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2018-07-19,0.65,RUB,2017,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2019-07-18,0.65,RUB,2018,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2020-07-20,0.65,RUB,2019,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2021-07-20,0.7,RUB,2020,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2022-07-20,0.8,RUB,2021,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2023-07-20,0.8,RUB,2022,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2024-07-18,0.85,RUB,2023,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2025-07-17,0.9,RUB,2024,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGS,2026-07-16,0.85,RUB,2025,zakritiyareestrov:surgutneftegaz:ordinary,True
+SNGSP,2001-03-16,0.18,RUB,2000,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2002-02-12,0.1,RUB,2001,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2003-01-31,0.096,RUB,2002,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2004-02-02,0.16,RUB,2003,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2005-03-25,0.607,RUB,2004,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2006-03-20,1.05,RUB,2005,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2007-03-17,0.71,RUB,2006,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2008-03-14,0.82,RUB,2007,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2009-05-15,1.326,RUB,2008,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2010-05-14,1.0488,RUB,2009,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2011-05-13,1.18,RUB,2010,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2012-05-14,2.15,RUB,2011,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2013-05-14,1.48,RUB,2012,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2014-07-16,2.36,RUB,2013,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2015-07-16,8.21,RUB,2014,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2016-07-18,6.92,RUB,2015,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2017-07-19,0.6,RUB,2016,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2018-07-19,1.38,RUB,2017,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2019-07-18,7.62,RUB,2018,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2020-07-20,0.97,RUB,2019,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2021-07-20,6.72,RUB,2020,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2022-07-20,4.73,RUB,2021,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2023-07-20,0.8,RUB,2022,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2024-07-18,12.29,RUB,2023,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2025-07-17,8.5,RUB,2024,zakritiyareestrov:surgutneftegaz:preferred,True
+SNGSP,2026-07-16,0.85,RUB,2025,zakritiyareestrov:surgutneftegaz:preferred,True
+TATN,1998-05-22,0.06,RUB,1997,zakritiyareestrov:tatneft:ordinary,True
+TATN,1999-04-30,0.04,RUB,1998,zakritiyareestrov:tatneft:ordinary,True
+TATN,2000-04-21,0.1,RUB,1999,zakritiyareestrov:tatneft:ordinary,True
+TATN,2001-04-20,0.1,RUB,2000,zakritiyareestrov:tatneft:ordinary,True
+TATN,2002-05-09,0.1,RUB,2001,zakritiyareestrov:tatneft:ordinary,True
+TATN,2003-05-11,0.1,RUB,2002,zakritiyareestrov:tatneft:ordinary,True
+TATN,2004-05-10,0.3,RUB,2003,zakritiyareestrov:tatneft:ordinary,True
+TATN,2005-05-12,0.9,RUB,2004,zakritiyareestrov:tatneft:ordinary,True
+TATN,2006-05-15,1.0,RUB,2005,zakritiyareestrov:tatneft:ordinary,True
+TATN,2007-05-14,4.6,RUB,2006,zakritiyareestrov:tatneft:ordinary,True
+TATN,2008-05-12,5.65,RUB,2007,zakritiyareestrov:tatneft:ordinary,True
+TATN,2009-05-12,4.42,RUB,2008,zakritiyareestrov:tatneft:ordinary,True
+TATN,2010-05-07,6.56,RUB,2009,zakritiyareestrov:tatneft:ordinary,True
+TATN,2011-05-06,5.02,RUB,2010,zakritiyareestrov:tatneft:ordinary,True
+TATN,2012-05-14,7.08,RUB,2011,zakritiyareestrov:tatneft:ordinary,True
+TATN,2013-05-13,8.6,RUB,2012,zakritiyareestrov:tatneft:ordinary,True
+TATN,2014-07-16,8.23,RUB,2013,zakritiyareestrov:tatneft:ordinary,True
+TATN,2015-07-15,10.58,RUB,2014,zakritiyareestrov:tatneft:ordinary,True
+TATN,2016-07-08,10.96,RUB,2015,zakritiyareestrov:tatneft:ordinary,True
+TATN,2017-07-07,22.81,RUB,2016,zakritiyareestrov:tatneft:ordinary,True
+TATN,2017-12-23,27.78,RUB,2017 9 месяцев,zakritiyareestrov:tatneft:ordinary,True
+TATN,2018-07-06,12.16,RUB,2017,zakritiyareestrov:tatneft:ordinary,True
+TATN,2018-10-12,30.27,RUB,2018 I полугодие,zakritiyareestrov:tatneft:ordinary,True
+TATN,2019-01-09,22.26,RUB,2018 9 месяцев,zakritiyareestrov:tatneft:ordinary,True
+TATN,2019-07-05,32.38,RUB,2018,zakritiyareestrov:tatneft:ordinary,True
+TATN,2019-09-27,40.11,RUB,2019 I полугодие,zakritiyareestrov:tatneft:ordinary,True
+TATN,2019-12-30,24.36,RUB,2019 9 месяцев,zakritiyareestrov:tatneft:ordinary,True
+TATN,2020-10-12,9.94,RUB,2020 I полугодие,zakritiyareestrov:tatneft:ordinary,True
+TATN,2021-07-09,12.3,RUB,2020,zakritiyareestrov:tatneft:ordinary,True
+TATN,2021-10-12,16.52,RUB,2021 I полугодие,zakritiyareestrov:tatneft:ordinary,True
+TATN,2022-01-10,9.98,RUB,2021 9 месяцев,zakritiyareestrov:tatneft:ordinary,True
+TATN,2022-07-08,16.14,RUB,2021,zakritiyareestrov:tatneft:ordinary,True
+TATN,2022-10-11,32.71,RUB,2022 I полугодие,zakritiyareestrov:tatneft:ordinary,True
+TATN,2023-01-10,6.86,RUB,2022 9 месяцев,zakritiyareestrov:tatneft:ordinary,True
+TATN,2023-07-11,27.71,RUB,2022,zakritiyareestrov:tatneft:ordinary,True
+TATN,2023-10-11,27.54,RUB,2023 I полугодие,zakritiyareestrov:tatneft:ordinary,True
+TATN,2024-01-09,35.17,RUB,2023 9 месяцев,zakritiyareestrov:tatneft:ordinary,True
+TATN,2024-07-09,25.17,RUB,2023,zakritiyareestrov:tatneft:ordinary,True
+TATN,2024-10-08,38.2,RUB,2024 I полугодие,zakritiyareestrov:tatneft:ordinary,True
+TATN,2025-01-08,17.39,RUB,2024 9 месяцев,zakritiyareestrov:tatneft:ordinary,True
+TATN,2025-06-02,43.11,RUB,2024,zakritiyareestrov:tatneft:ordinary,True
+TATN,2025-10-14,14.35,RUB,2025 I полугодие,zakritiyareestrov:tatneft:ordinary,True
+TATN,2026-01-11,8.13,RUB,2025 9 месяцев,zakritiyareestrov:tatneft:ordinary,True
+TATN,2026-07-15,11.61,RUB,2025,zakritiyareestrov:tatneft:ordinary,True
+TATNP,1998-05-22,0.1,RUB,1997,zakritiyareestrov:tatneft:preferred,True
+TATNP,1999-04-30,0.1,RUB,1998,zakritiyareestrov:tatneft:preferred,True
+TATNP,2000-04-21,0.15,RUB,1999,zakritiyareestrov:tatneft:preferred,True
+TATNP,2001-04-20,0.2,RUB,2000,zakritiyareestrov:tatneft:preferred,True
+TATNP,2002-05-09,1.0,RUB,2001,zakritiyareestrov:tatneft:preferred,True
+TATNP,2003-05-11,1.0,RUB,2002,zakritiyareestrov:tatneft:preferred,True
+TATNP,2004-05-10,1.0,RUB,2003,zakritiyareestrov:tatneft:preferred,True
+TATNP,2005-05-12,1.0,RUB,2004,zakritiyareestrov:tatneft:preferred,True
+TATNP,2006-05-15,1.0,RUB,2005,zakritiyareestrov:tatneft:preferred,True
+TATNP,2007-05-14,4.6,RUB,2006,zakritiyareestrov:tatneft:preferred,True
+TATNP,2008-05-12,5.65,RUB,2007,zakritiyareestrov:tatneft:preferred,True
+TATNP,2009-05-12,4.42,RUB,2008,zakritiyareestrov:tatneft:preferred,True
+TATNP,2010-05-07,6.56,RUB,2009,zakritiyareestrov:tatneft:preferred,True
+TATNP,2011-05-06,5.02,RUB,2010,zakritiyareestrov:tatneft:preferred,True
+TATNP,2012-05-14,7.08,RUB,2011,zakritiyareestrov:tatneft:preferred,True
+TATNP,2013-05-13,8.6,RUB,2012,zakritiyareestrov:tatneft:preferred,True
+TATNP,2014-07-16,8.23,RUB,2013,zakritiyareestrov:tatneft:preferred,True
+TATNP,2015-07-15,10.58,RUB,2014,zakritiyareestrov:tatneft:preferred,True
+TATNP,2016-07-08,10.96,RUB,2015,zakritiyareestrov:tatneft:preferred,True
+TATNP,2017-07-07,22.81,RUB,2016,zakritiyareestrov:tatneft:preferred,True
+TATNP,2017-12-23,27.78,RUB,2017 9 месяцев,zakritiyareestrov:tatneft:preferred,True
+TATNP,2018-07-06,12.16,RUB,2017,zakritiyareestrov:tatneft:preferred,True
+TATNP,2018-10-12,30.27,RUB,2018 I полугодие,zakritiyareestrov:tatneft:preferred,True
+TATNP,2019-01-09,22.26,RUB,2018 9 месяцев,zakritiyareestrov:tatneft:preferred,True
+TATNP,2019-07-05,32.38,RUB,2018,zakritiyareestrov:tatneft:preferred,True
+TATNP,2019-09-27,40.11,RUB,2019 I полугодие,zakritiyareestrov:tatneft:preferred,True
+TATNP,2019-12-30,24.36,RUB,2019 9 месяцев,zakritiyareestrov:tatneft:preferred,True
+TATNP,2020-06-30,1.0,RUB,2019,zakritiyareestrov:tatneft:preferred,True
+TATNP,2020-10-12,9.94,RUB,2020 I полугодие,zakritiyareestrov:tatneft:preferred,True
+TATNP,2021-07-09,12.3,RUB,2020,zakritiyareestrov:tatneft:preferred,True
+TATNP,2021-10-12,16.52,RUB,2021 I полугодие,zakritiyareestrov:tatneft:preferred,True
+TATNP,2022-01-10,9.98,RUB,2021 9 месяцев,zakritiyareestrov:tatneft:preferred,True
+TATNP,2022-07-08,16.14,RUB,2021,zakritiyareestrov:tatneft:preferred,True
+TATNP,2022-10-11,32.71,RUB,2022 I полугодие,zakritiyareestrov:tatneft:preferred,True
+TATNP,2023-01-10,6.86,RUB,2022 9 месяцев,zakritiyareestrov:tatneft:preferred,True
+TATNP,2023-07-11,27.71,RUB,2022,zakritiyareestrov:tatneft:preferred,True
+TATNP,2023-10-11,27.54,RUB,2023 I полугодие,zakritiyareestrov:tatneft:preferred,True
+TATNP,2024-01-09,35.17,RUB,2023 9 месяцев,zakritiyareestrov:tatneft:preferred,True
+TATNP,2024-07-09,25.17,RUB,2023,zakritiyareestrov:tatneft:preferred,True
+TATNP,2024-10-08,38.2,RUB,2024 I полугодие,zakritiyareestrov:tatneft:preferred,True
+TATNP,2025-01-08,17.39,RUB,2024 9 месяцев,zakritiyareestrov:tatneft:preferred,True
+TATNP,2025-06-02,43.11,RUB,2024,zakritiyareestrov:tatneft:preferred,True
+TATNP,2025-10-14,14.35,RUB,2025 I полугодие,zakritiyareestrov:tatneft:preferred,True
+TATNP,2026-01-11,8.13,RUB,2025 9 месяцев,zakritiyareestrov:tatneft:preferred,True
+TATNP,2026-07-15,11.61,RUB,2025,zakritiyareestrov:tatneft:preferred,True
+TGKA,2010-05-12,4.36687e-05,RUB,2009,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2011-05-12,4.6791e-05,RUB,2010,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2012-05-02,4.8741e-05,RUB,2011,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2013-04-30,0.000121805,RUB,2012,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2014-07-04,0.000166988,RUB,2013,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2015-07-10,0.000225403,RUB,2014,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2016-07-07,0.000243004,RUB,2015,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2017-07-07,0.000345336,RUB,2016,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2018-05-07,2.839307e-05,RUB,2007 I квартал,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2018-05-07,0.000103369,RUB,2006,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2018-06-25,0.000489802,RUB,2017,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2019-06-26,0.000644605,RUB,2018,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2020-07-07,0.001036523,RUB,2019,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2021-07-05,0.001070552,RUB,2020,zakritiyareestrov:tgk-1:ordinary,True
+TGKA,2025-07-08,0.000828802,RUB,2024,zakritiyareestrov:tgk-1:ordinary,True
+TRMK,2005-05-05,0.084,RUB,2005 I квартал,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2006-05-15,0.54222,RUB,2005,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2007-05-21,4.3,RUB,2006,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2007-11-08,3.63,RUB,2007 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2008-05-15,1.03,RUB,2007,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2008-10-03,1.75,RUB,2008 9 месяцев,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2011-05-19,0.85,RUB,2010,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2011-10-03,0.93,RUB,2011 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2012-05-21,2.7,RUB,2011,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2012-09-27,1.5,RUB,2012 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2013-05-20,0.84,RUB,2012,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2013-10-04,1.04,RUB,2013 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2014-07-07,0.78,RUB,2013,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2015-01-12,0.3969989689157,RUB,2014 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2015-10-23,2.42,RUB,2015 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2016-10-10,1.94,RUB,2016 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2017-06-20,1.96,RUB,2016,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2018-07-02,2.28,RUB,2017,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2019-07-18,2.55,RUB,2019 I квартал,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2020-12-07,3.0,RUB,2020 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2021-04-26,9.67,RUB,2020,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2021-09-17,17.71,RUB,2021 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2022-05-27,0.82,RUB,2021,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2022-09-09,9.68,RUB,2022 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2023-01-31,6.78,RUB,2022 9 месяцев,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2023-09-05,13.45,RUB,2023 I полугодие,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRMK,2024-06-04,9.51,RUB,2023,zakritiyareestrov:trubnaya-metallurgicheskaya-kompaniya:ordinary,True
+TRNFP,2008-05-26,258.45,RUB,2007,zakritiyareestrov:transneft:preferred,True
+TRNFP,2009-05-28,236.78,RUB,2008,zakritiyareestrov:transneft:preferred,True
+TRNFP,2010-05-28,250.39,RUB,2009,zakritiyareestrov:transneft:preferred,True
+TRNFP,2011-05-24,314.73,RUB,2010,zakritiyareestrov:transneft:preferred,True
+TRNFP,2012-05-24,716.58,RUB,2011,zakritiyareestrov:transneft:preferred,True
+TRNFP,2013-05-30,685.1,RUB,2012,zakritiyareestrov:transneft:preferred,True
+TRNFP,2014-07-20,724.21,RUB,2013,zakritiyareestrov:transneft:preferred,True
+TRNFP,2015-07-20,757.87,RUB,2014,zakritiyareestrov:transneft:preferred,True
+TRNFP,2016-07-20,823.31,RUB,2015,zakritiyareestrov:transneft:preferred,True
+TRNFP,2017-07-20,4296.48,RUB,2016,zakritiyareestrov:transneft:preferred,True
+TRNFP,2017-09-19,3875.49,RUB,2017 I полугодие,zakritiyareestrov:transneft:preferred,True
+TRNFP,2018-07-10,7578.27,RUB,2017,zakritiyareestrov:transneft:preferred,True
+TRNFP,2019-07-20,1394.73,RUB,2018,zakritiyareestrov:transneft:preferred,True
+TRNFP,2019-07-20,9311.22,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ,zakritiyareestrov:transneft:preferred,True
+TRNFP,2020-10-20,11612.2,RUB,2019,zakritiyareestrov:transneft:preferred,True
+TRNFP,2021-07-19,9224.28,RUB,2020,zakritiyareestrov:transneft:preferred,True
+TRNFP,2022-07-20,10497.36,RUB,2021,zakritiyareestrov:transneft:preferred,True
+TRNFP,2023-07-20,16665.2,RUB,2022,zakritiyareestrov:transneft:preferred,True
+TRNFP,2024-07-19,177.2,RUB,2023,zakritiyareestrov:transneft:preferred,True
+TRNFP,2025-07-17,198.25,RUB,2024,zakritiyareestrov:transneft:preferred,True
+URKA,2005-11-22,2.46,RUB,2005 9 месяцев,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2006-11-07,1.59,RUB,2006 9 месяцев,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2008-05-13,1.9,RUB,2007,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2008-08-13,4.0,RUB,2008 I полугодие,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2009-05-25,1.9,RUB,2008,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2010-05-11,1.7,RUB,2009,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2011-05-24,4.55,RUB,2010,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2012-04-26,4.0,RUB,2011,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2012-11-06,4.71,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ ПРОШЛЫХ ЛЕТ,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2013-04-25,3.9,RUB,2012,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2013-10-29,2.21,RUB,2013 9 месяцев,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2014-06-20,1.63,RUB,2013,zakritiyareestrov:uralkaliy:ordinary,True
+URKA,2015-01-15,2.96,RUB,2014 9 месяцев,zakritiyareestrov:uralkaliy:ordinary,True
+YNDX,2024-09-20,80.0,RUB,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ,zakritiyareestrov:yandeks:ordinary,False
+YNDX,2025-04-28,80.0,RUB,2024,zakritiyareestrov:yandeks:ordinary,False
+YNDX,2025-09-29,80.0,RUB,2025 I полугодие,zakritiyareestrov:yandeks:ordinary,False
+YNDX,2026-04-27,110.0,RUB,2025,zakritiyareestrov:yandeks:ordinary,False

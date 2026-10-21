@@ -1,0 +1,38 @@
+# @package _global_
+
+# Single mutation LLM: google/gemini-3.1-pro-preview via OpenRouter,
+# forced through Google Vertex AI (Cloud) provider. Google AI Studio
+# provider geo-blocks our account ("User location is not supported")
+# at run time; Vertex AI does not.
+#
+# Provider routing details:
+#   OpenRouter lists two endpoints for gemini-3.1-pro-preview:
+#     - google-ai-studio (provider_name "Google AI Studio")  — geo-restricted
+#     - google-vertex/global (provider_name "Google")        — works for us
+#   `provider.order=["google-vertex/global"]` + `allow_fallbacks: false`
+#   makes OpenRouter route 100% of requests through Vertex AI, eliminating
+#   the intermittent "User location is not supported" 400 errors we saw on
+#   2026-05-15 ~10:42 UTC.
+#
+# Requires env var: OPENAI_API_KEY=<openrouter-api-key>
+#
+# Usage:
+#   python run.py ... llm=gemini31_pro
+
+llm:
+  _target_: gigaevo.llm.models.MultiModelRouter
+  _convert_: all
+  models:
+    - _target_: langchain_openai.ChatOpenAI
+      model: google/gemini-3.1-pro-preview
+      api_key: ${oc.env:OPENAI_API_KEY}
+      temperature: ${temperature}
+      max_tokens: ${max_tokens}
+      base_url: https://openrouter.ai/api/v1
+      request_timeout: ${request_timeout}
+      extra_body:
+        provider:
+          order: ["google-vertex/global"]
+          allow_fallbacks: false
+  probabilities: [1.0]
+  writer: ${writer}

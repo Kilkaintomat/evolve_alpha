@@ -1,0 +1,106 @@
+# Вариант «finale»: итоговая стратегия (Павел 16.10, deliverables/2026-10-16_final_strategy) плюс дивиденд шорта
+# по канону (Павел 19.10: «создай конфиг finale и добавь это начисление»).
+#
+# Основа — вариант ira.yaml (книга и отбор Иры, её отчёт 09.10 и сообщение 14.10), поверх него наши решения:
+# вселенная liquid до 50 бумаг, 5 б.п., сделка ≤ 5 % медианного оборота за 20 сессий, постоянный капитал 100 млн.
+# Отличие от final_strategy 16.10: шорт доплачивает 13 % дивиденда в экс-дату (канон costs.short_dividend = gap_013,
+# решение Павла 09.10). В 16.10 эта доплата не начислялась, шорт платил 87 % через ret.
+#
+# Ключи params — параметры канона; run.py пишет каждое отличие от канона в deviations run.json с текстом why.
+# Блок strategy — числа стратегии, которых нет в каноне.
+
+env:                                    # задать до импорта foundation.*
+  ALPHA_PANEL_DIR: data/panel_iss_last
+  ALPHA_USDRUB_GAP: leave_nan
+  ALPHA_UNIVERSE: liquid
+  ALPHA_UNIVERSE_MAX_NAMES: "50"
+
+params:
+  data.panel:
+    value: data/panel_iss_last
+    why: "канон с 12.10"
+  data.usdrub_gap:
+    value: leave_nan
+    why: "как в ira.yaml и final_strategy 16.10: кэш альф посчитан без протяжки курса"
+  data.universe:
+    value: liquid
+    why: "канон П-23: до 50 самых ликвидных, пересчёт каждый день; покрытие дивидендов проверяется"
+  data.price_basis:
+    value: vwap
+    why: "Ира 09.10 [59:04]: вход по VWAP следующей сессии"
+  combining.method:
+    value: equal_rank
+    why: "Ира 08.10 [54:14]: равный скор выбранных альф"
+  signal.normalization:
+    value: centered_rank
+    why: "отчёт Иры §1: среднее подписанных процентильных рангов, пропуск = 0.5 (у нас 0 после центрирования)"
+  book.side:
+    value: long_short_equal_10_10
+    why: "Ира 09.10 [52:32]: 10 в лонг, 10 в шорт"
+  book.width:
+    value: 10
+    why: "Ира 09.10 [52:32]: 10/10"
+  book.n_drop:
+    value: full_daily
+    why: "Ира 09.10 [59:04]: книга перестраивается каждый день"
+  book.weight_scheme:
+    value: equal_5pct
+    why: "Ира 09.10 [52:32]: все по 5 % капитала"
+  book.cap:
+    value: 0.05
+    why: "вес бумаги фиксирован 5 %"
+  book.neutrality:
+    value: none
+    why: "Ира 08.10 [54:39]: нейтральность только по деньгам 50/50"
+  book.admission:
+    value: none
+    why: "фильтр по объёму не нужен: вселенная liquid и лимит сделки 5 % ADV20"
+  costs.fee_bps:
+    value: 5
+    why: "ДГР 13.10: 5 б.п. (в каноне пока 3)"
+  costs.participation_cap:
+    value: 0.05_adv20_median_clip_in_book
+    why: "Павел 16.10: сделка по бумаге ≤ 5 % медианы оборота 20 прошлых сессий, остаток не переносится"
+  costs.spread:
+    value: none
+    why: "Павел 12.10: без спреда, как у Иры"
+  costs.borrow_fee:
+    value: none
+    why: "Павел 12.10: как у Иры; в каноне 2 % решено, но не реализовано — показывается отдельной строкой"
+  costs.short_dividend:
+    value: gap_013
+    why: "канон 09.10; отчёт Иры §1: лонг 87 % выплаты, шорт целиком. В final_strategy 16.10 не начислялось"
+  costs.cash_yield:
+    value: none
+    why: "чистая альфа; RUONIA — отдельная линия"
+  costs.capital_mode:
+    value: constant_withdraw
+    why: "постоянный капитал, без реинвестирования (правило Павла 15.10)"
+  selection.library:
+    value: "medium53 + отбор Иры по тексту (N=10, раз в месяц)"
+    why: "итоговая стратегия 16.10"
+
+strategy:
+  library: medium53                      # experiments/contourB_exp_909/set_members.json, sets.medium53
+  capital_rub: 100000000
+  sim_start: "2014-01-01"
+  selection:                             # отчёт Иры §2, сообщение 14.10
+    train_months: 36
+    confirm_months: 6
+    block_months: 3
+    min_positive_blocks: 8
+    rank_by: icir
+    corr_max: 0.8
+    min_corr_names: 20
+    min_ic_names: 10
+    n_alphas: 10
+    refit: monthly_first_day
+  book:
+    k_per_side: 10
+    side_weight: 0.05
+    untradable: freeze
+  costs:
+    fee: 0.0005
+    participation: 0.05
+    adv_window: 20
+    short_div_tax_gap: 0.13

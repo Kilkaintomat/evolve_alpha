@@ -1,0 +1,393 @@
+{
+ "base": "data/panel_t1fix",
+ "from": "2012-01-01",
+ "till": "2026-06-01",
+ "boards": [
+  "TQBR",
+  "EQBR"
+ ],
+ "session": 3,
+ "close": "CLOSE",
+ "rows": {
+  "AFKS": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 356
+  },
+  "AKRN": {
+   "rows": 3364,
+   "iss_rows": 3008,
+   "no_trade_days": 356
+  },
+  "BANE": {
+   "rows": 3355,
+   "iss_rows": 3008,
+   "no_trade_days": 347
+  },
+  "BANEP": {
+   "rows": 3355,
+   "iss_rows": 3008,
+   "no_trade_days": 347
+  },
+  "BSPB": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 358
+  },
+  "CHMF": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 356
+  },
+  "FEES": {
+   "rows": 3352,
+   "iss_rows": 2996,
+   "no_trade_days": 356
+  },
+  "FESH": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 358
+  },
+  "GAZP": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 356
+  },
+  "GMKN": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 360
+  },
+  "HYDR": {
+   "rows": 3366,
+   "iss_rows": 3366,
+   "no_trade_days": 19
+  },
+  "LSNGP": {
+   "rows": 3321,
+   "iss_rows": 2965,
+   "no_trade_days": 356
+  },
+  "LSRG": {
+   "rows": 3364,
+   "iss_rows": 3364,
+   "no_trade_days": 34
+  },
+  "MAGN": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 356
+  },
+  "MFON": {
+   "rows": 1609,
+   "iss_rows": 1253,
+   "no_trade_days": 356
+  },
+  "MRKP": {
+   "rows": 3364,
+   "iss_rows": 3322,
+   "no_trade_days": 43
+  },
+  "MSNG": {
+   "rows": 3364,
+   "iss_rows": 3364,
+   "no_trade_days": 33
+  },
+  "MTLRP": {
+   "rows": 3364,
+   "iss_rows": 3364,
+   "no_trade_days": 40
+  },
+  "MVID": {
+   "rows": 3364,
+   "iss_rows": 3008,
+   "no_trade_days": 356
+  },
+  "NLMK": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 356
+  },
+  "NMTP": {
+   "rows": 3364,
+   "iss_rows": 3008,
+   "no_trade_days": 356
+  },
+  "OGKB": {
+   "rows": 3364,
+   "iss_rows": 3105,
+   "no_trade_days": 259
+  },
+  "PLZL": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 359
+  },
+  "RASP": {
+   "rows": 3364,
+   "iss_rows": 3008,
+   "no_trade_days": 356
+  },
+  "ROSN": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 356
+  },
+  "RTKMP": {
+   "rows": 3355,
+   "iss_rows": 3355,
+   "no_trade_days": 37
+  },
+  "SBERP": {
+   "rows": 3366,
+   "iss_rows": 3366,
+   "no_trade_days": 0
+  },
+  "SIBN": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 358
+  },
+  "SNGS": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 356
+  },
+  "SNGSP": {
+   "rows": 3366,
+   "iss_rows": 3010,
+   "no_trade_days": 356
+  },
+  "TATNP": {
+   "rows": 3366,
+   "iss_rows": 3366,
+   "no_trade_days": 39
+  },
+  "TGKA": {
+   "rows": 3364,
+   "iss_rows": 3364,
+   "no_trade_days": 0
+  },
+  "TRMK": {
+   "rows": 3364,
+   "iss_rows": 3364,
+   "no_trade_days": 24
+  },
+  "TRNFP": {
+   "rows": 3362,
+   "iss_rows": 3123,
+   "no_trade_days": 239
+  },
+  "URKA": {
+   "rows": 1687,
+   "iss_rows": 1687,
+   "no_trade_days": 56
+  },
+  "LKOH": {
+   "rows": 3313,
+   "iss_rows": 3313,
+   "no_trade_days": 0
+  },
+  "NVTK": {
+   "rows": 3313,
+   "iss_rows": 3313,
+   "no_trade_days": 90
+  },
+  "SBER": {
+   "rows": 3313,
+   "iss_rows": 3313,
+   "no_trade_days": 0
+  },
+  "VTBR": {
+   "rows": 3313,
+   "iss_rows": 3313,
+   "no_trade_days": 4
+  },
+  "MOEX": {
+   "rows": 3305,
+   "iss_rows": 3305,
+   "no_trade_days": 0
+  },
+  "POLY": {
+   "rows": 2776,
+   "iss_rows": 2743,
+   "no_trade_days": 33
+  },
+  "ALRS": {
+   "rows": 3241,
+   "iss_rows": 3241,
+   "no_trade_days": 40
+  },
+  "IRAO": {
+   "rows": 3231,
+   "iss_rows": 3231,
+   "no_trade_days": 31
+  },
+  "MGNT": {
+   "rows": 3241,
+   "iss_rows": 3241,
+   "no_trade_days": 10
+  },
+  "MTLR": {
+   "rows": 3241,
+   "iss_rows": 3241,
+   "no_trade_days": 19
+  },
+  "MTSS": {
+   "rows": 3241,
+   "iss_rows": 3241,
+   "no_trade_days": 22
+  },
+  "PHOR": {
+   "rows": 3241,
+   "iss_rows": 3241,
+   "no_trade_days": 38
+  },
+  "PIKK": {
+   "rows": 3241,
+   "iss_rows": 3241,
+   "no_trade_days": 40
+  },
+  "RTKM": {
+   "rows": 3241,
+   "iss_rows": 3241,
+   "no_trade_days": 24
+  },
+  "TATN": {
+   "rows": 3241,
+   "iss_rows": 3241,
+   "no_trade_days": 10
+  },
+  "AFLT": {
+   "rows": 3158,
+   "iss_rows": 3158,
+   "no_trade_days": 0
+  },
+  "RSTI": {
+   "rows": 2239,
+   "iss_rows": 2133,
+   "no_trade_days": 106
+  },
+  "YNDX": {
+   "rows": 2511,
+   "iss_rows": 2511,
+   "no_trade_days": 0
+  },
+  "SELG": {
+   "rows": 3010,
+   "iss_rows": 3010,
+   "no_trade_days": 5
+  },
+  "RUAL": {
+   "rows": 2809,
+   "iss_rows": 2809,
+   "no_trade_days": 4
+  },
+  "UPRO": {
+   "rows": 2494,
+   "iss_rows": 2494,
+   "no_trade_days": 2
+  },
+  "RNFT": {
+   "rows": 2390,
+   "iss_rows": 2390,
+   "no_trade_days": 2
+  },
+  "SFIN": {
+   "rows": 2112,
+   "iss_rows": 2112,
+   "no_trade_days": 2
+  },
+  "ENPG": {
+   "rows": 1573,
+   "iss_rows": 1573,
+   "no_trade_days": 0
+  },
+  "FLOT": {
+   "rows": 1416,
+   "iss_rows": 1416,
+   "no_trade_days": 2
+  },
+  "SMLT": {
+   "rows": 1400,
+   "iss_rows": 1400,
+   "no_trade_days": 2
+  },
+  "OZON": {
+   "rows": 1383,
+   "iss_rows": 1383,
+   "no_trade_days": 38
+  },
+  "SPBE": {
+   "rows": 1131,
+   "iss_rows": 1131,
+   "no_trade_days": 2
+  },
+  "VKCO": {
+   "rows": 1114,
+   "iss_rows": 1114,
+   "no_trade_days": 26
+  },
+  "POSI": {
+   "rows": 1111,
+   "iss_rows": 1111,
+   "no_trade_days": 2
+  },
+  "WUSH": {
+   "rows": 880,
+   "iss_rows": 880,
+   "no_trade_days": 0
+  },
+  "ASTR": {
+   "rows": 669,
+   "iss_rows": 669,
+   "no_trade_days": 0
+  },
+  "EUTR": {
+   "rows": 642,
+   "iss_rows": 642,
+   "no_trade_days": 0
+  },
+  "UGLD": {
+   "rows": 641,
+   "iss_rows": 641,
+   "no_trade_days": 5
+  },
+  "SVCB": {
+   "rows": 624,
+   "iss_rows": 624,
+   "no_trade_days": 0
+  },
+  "IVAT": {
+   "rows": 507,
+   "iss_rows": 507,
+   "no_trade_days": 0
+  },
+  "YDEX": {
+   "rows": 472,
+   "iss_rows": 472,
+   "no_trade_days": 0
+  },
+  "HEAD": {
+   "rows": 426,
+   "iss_rows": 426,
+   "no_trade_days": 0
+  },
+  "T": {
+   "rows": 381,
+   "iss_rows": 381,
+   "no_trade_days": 4
+  },
+  "X5": {
+   "rows": 354,
+   "iss_rows": 354,
+   "no_trade_days": 0
+  },
+  "RAGR": {
+   "rows": 327,
+   "iss_rows": 327,
+   "no_trade_days": 0
+  }
+ }
+}

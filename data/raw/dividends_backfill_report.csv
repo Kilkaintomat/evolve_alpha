@@ -1,0 +1,41 @@
+secid,iss_records,backfill_records,matched,disagree,iss_zero_records,worst_rel_diff,verified,note,slug,share_class
+AFKS,12,20,12,0,0,0.0,True,,afk-sistema,ordinary
+AKRN,20,29,20,0,0,0.0,True,,akron,ordinary
+BANE,12,30,12,0,0,0.0,True,,bashneft,ordinary
+BANEP,14,32,14,0,0,0.0,True,,bashneft,preferred
+BSPB,9,19,9,0,0,0.0,True,,bank-sankt-peterburg,ordinary
+CHMF,32,64,30,0,0,0.0,True,,severstal,ordinary
+FEES,9,12,6,0,3,0.0,True,,fsk-ees,ordinary
+GAZP,10,26,8,0,0,0.0,True,,gazprom,ordinary
+GMKN,21,36,21,0,0,0.0,True,,norilskiy-nikel,ordinary
+HYDR,11,13,10,0,0,0.0,True,,rusgidro,ordinary
+LSNGP,8,12,8,0,0,0.0,True,,rosseti-lenenergo,preferred
+LSRG,12,16,12,1,0,0.95,False,,gruppa-lsr,ordinary
+MAGN,23,36,23,0,0,0.0,True,,mmk,ordinary
+MRKP,8,17,8,0,0,0.0,True,,rosseti-centr-i-privolzhe,ordinary
+MSNG,12,21,11,0,0,0.0,True,,mosenergo,ordinary
+MTLR,1,4,0,0,1,0.0,False,нет записей ISS для сверки,mechel,ordinary
+MTLRP,8,13,8,1,0,1.0,False,,mechel,preferred
+MVID,9,12,8,0,0,0.0,True,,m-video,ordinary
+NLMK,29,48,27,0,0,0.0,True,,nlmk,ordinary
+NMTP,14,21,14,0,0,0.0,True,,nmtp,ordinary
+OGKB,7,11,6,0,0,0.0,True,,ogk-2,ordinary
+PLZL,13,24,12,0,0,0.0,True,,polyus,ordinary
+RASP,6,12,6,0,0,0.0,True,,raspadskaya,ordinary
+ROSN,19,29,19,0,0,0.0,True,,rosneft,ordinary
+RSTI,0,6,0,0,0,0.0,False,нет записей ISS для сверки,rosseti,ordinary
+RTKM,13,29,13,0,0,0.0,True,,rostelekom,ordinary
+RTKMP,13,34,13,0,0,0.0,True,,rostelekom,preferred
+SBER,6,28,6,0,0,0.0,True,,sberbank,ordinary
+SBERP,6,28,6,0,0,0.0,True,,sberbank,preferred
+SELG,9,8,7,1,1,0.95,False,,seligdar,ordinary
+SIBN,23,38,21,0,0,0.0,True,,gazprom-neft,ordinary
+SNGS,12,26,12,0,0,0.0,True,,surgutneftegaz,ordinary
+SNGSP,12,26,12,0,0,0.0,True,,surgutneftegaz,preferred
+TATN,23,44,20,0,1,0.0,True,,tatneft,ordinary
+TATNP,23,45,21,0,0,0.0,True,,tatneft,preferred
+TGKA,8,15,4,0,3,0.0,True,,tgk-1,ordinary
+TRMK,16,27,16,0,0,0.0,True,,trubnaya-metallurgicheskaya-kompaniya,ordinary
+TRNFP,8,20,8,0,0,0.0,True,,transneft,preferred
+URKA,3,13,3,0,0,0.0,True,,uralkaliy,ordinary
+YNDX,0,4,0,0,0,0.0,False,нет записей ISS для сверки,yandeks,ordinary

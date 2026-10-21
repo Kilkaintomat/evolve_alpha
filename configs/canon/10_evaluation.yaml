@@ -1,0 +1,166 @@
+# Ось «evaluation» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+evaluation:
+  title: Оценка
+  params:
+    sharpe:
+      about: Как считать Sharpe (доходность на единицу риска) — со ставкой RUONIA или без
+      value: excess_ruonia
+      variants:
+        - {value: raw, note: "без вычета ставки; так в отчётах до 06.10; показывается рядом"}
+        - {value: excess_ruonia, note: "основной с 06.10"}
+      reason: "Павел 06.10: основной Sharpe — сверх RUONIA. На этапе Б усреднённая книга с волатильностью 5–9 % давала обычный Sharpe 3–4.8 за счёт ставки в числителе"
+      source: decision
+      status: decided
+      decided_at: "2026-10-06"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/fold_selection/PREREG_AMENDMENT_4.md]
+      implemented: false
+    benchmark:
+      about: С чем сравниваем доходность книги
+      value: ruonia
+      variants:
+        - {value: ruonia, note: "книга лонг-шорт и бета-нейтральная, её альтернатива — депозит"}
+        - {value: imoex}
+        - {value: mcftrr_ruonia_cropped, note: "обрезать по длине книги"}
+      reason: "Павел 09.10: главный бенчмарк RUONIA, «оставляем»; MCFTRR рядом не показываем"
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+    verdict_metric:
+      about: Какая метрика решает при сравнении методов
+      value: rankic_minus_turnover_l002
+      variants:
+        - {value: mean_rankic, note: "П-17, 28.07; не видит издержек"}
+        - {value: rankic_minus_turnover_l002, note: "RankIC × 100 − 0.02 × годовой оборот сигнала"}
+      reason: >-
+        Павел 09.10: «давай попробуем» RankIC минус штраф за оборот с λ = 0.02. Замер
+        experiments/evolution_fitness_check: Спирмен с PnL книги B2 после издержек на VAL 0.50–0.57
+        против 0.39–0.49 у RankIC с λ = 0.0025, во всех 20 сочетаниях фолда и книги. λ подобран на
+        архивах, перепроверить. П-17 (28.07): книги — контроль; ранг на VAL не предсказал холдаут.
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      implemented: false
+      evidence: [docs/protocol/INDEX.md, docs/protocol/ir_ceiling.md:27]
+    acceptance:
+      about: Пороги, при которых стратегия считается годной
+      value: sharpe1_calmar1_mdd10_ruonia_plus1
+      variants:
+        - {value: sharpe1_calmar1_mdd10_ruonia_plus1, note: "Яна 14.08: Sharpe > 1, Calmar > 1, MDD около 10%; 29.09: обгонять RUONIA на 1–2%"}
+      reason: Пороги из решений, для сравнения вердиктов разных прогонов
+      source: decision
+      status: decided
+      decided_at: "2026-09-29"
+      evidence: [knowledge/chats/decisions.md:31]
+    stability_acceptance:
+      about: >-
+        Вторая приёмка — стабильность против RUONIA, «не рывок в конце, а стабильно, пусть даже мало».
+        С-1 доля скользящих 12-месячных окон, где книга впереди RUONIA; С-2 самый долгий отрезок под
+        RUONIA (отношение капитала книги к капиталу RUONIA ниже своего максимума); С-3 превышение над
+        RUONIA без трёх лучших месяцев. Трейн и VAL отдельно
+      value: p95_random_books
+      variants:
+        - {value: p95_random_books, note: "порог каждой меры — 95-й перцентиль 200 случайных книг той же ширины и оборота на том же окне"}
+        - {value: fixed_70pct_18m, note: "предложение Claude 05.10: С-1 ≥ 70 %, С-2 ≤ 18 мес., С-3 > 0; отклонено"}
+      reason: "Павел 05–06.10: порог не выдумывать, а брать из данных — верхние 5 % случайных книг, не кандидатов"
+      source: decision
+      status: decided
+      decided_at: "2026-10-06"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, .planning/plan_week_2026-10-05.md]
+      implemented: false
+    pnl_per_turnover:
+      about: >-
+        PnL на рубль оборота, бп: сколько книга зарабатывает с каждого рубля сделок. Это же
+        безубыточный полуспред — спред, который съел бы всю прибыль
+      value: quality_metric_ref_20bps
+      variants:
+        - {value: quality_metric_ref_20bps, note: "показывать рядом с результатами, 20 бп Дениса — опорная линия"}
+        - {value: capacity_threshold_20bps, note: "20 бп Дениса как порог ёмкости; Павел 04.10 отклонил"}
+      reason: >-
+        Павел 04.10 вечером: PnL на рубль оборота — метрика качества, её показываем рядом с
+        результатами; 20 бп Дениса рисуем опорной линией, порогом ёмкости они не служат
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      where: scripts/medium53_exp44.py:175
+      implemented: false
+    capacity:
+      about: >-
+        Ёмкость книги по методу отчёта Иры 09.10 §16: капитал, при котором ни одна сделка дня не
+        превышает 5 % дневного оборота своей бумаги. Допустимый NAV дня = минимум по сделкам
+        [5 % × оборот бумаги / |доля сделки в NAV|]; показываются «строго» (минимум по дням), 99 % и 95 % дней,
+        медиана и доля дней с превышением при заданном капитале. Считается после бэктеста, книгу не режет
+      value: ira_s16_strict_daily
+      variants:
+        - {value: ira_s16_strict_daily, note: "метод Иры §16; вместо «исполнено от желаемого» при обрезке сделок"}
+        - {value: executed_share_clip, note: "доля нужного объёма, исполненная при обрезке сделок по 5 % ADV20; Павел 16.10 заменил на метод Иры"}
+        - {value: ruonia_contour_cagr_to_ruonia, note: "решение 04.10: капитал, при котором CAGR контура ruonia падает до RUONIA; не реализовано, заменено 16.10"}
+        - {value: pnl_per_turnover_20bps, note: "порог Дениса 20 бп; Павел 04.10 отклонил"}
+      reason: >-
+        Павел 16.10: «вот надо так спрашивать как она» — ёмкость считать как Ира: при каком капитале ни
+        одна сделка дня не превысит 5 % оборота своей бумаги. Повод: на топ-50 обрезка сделок давала
+        «исполнено 96 % при 150 млн», а у Иры на всех бумагах выходило около 50 млн — это разные вопросы
+      source: decision
+      status: decided
+      decided_at: "2026-10-16"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, knowledge/from_colleagues/2026-10-09_ira_strategy_robustness/strategy_robustness_moex.txt]
+      where: scripts/capacity_nhf_ira.py
+      implemented: true
+    book_start:
+      about: Книга на окне стартует с нуля или вырезается из непрерывной книги
+      value: continuous_sliced
+      variants:
+        - {value: continuous_sliced, note: "ноутбуки 13/16/18, maxvol32"}
+        - {value: cold_per_window, note: "medium53_*: платит вход в первый день окна"}
+      reason: Сумма отрезков должна совпадать с целым окном
+      source: mine
+      status: proposed
+    bootstrap:
+      about: Считать ли доверительные интервалы бутстрапом (перевыборкой дней)
+      value: stationary_for_mcs
+      variants:
+        - {value: "off", note: "пауза 25.09–05.10"}
+        - {value: fixed_block_20, note: "старая реализация, не по статье"}
+        - {value: stationary_for_mcs, note: "стационарный бутстрап Politis–Romano 1994 для Model Confidence Set (Hansen, Lunde, Nason 2011) при выборе из сетки"}
+      reason: "Павел 05.10: бутстрап разрешаю — стационарный, по статье, для группы равных (MCS) при выборе из сетки эксперимента"
+      source: decision
+      status: decided
+      decided_at: "2026-10-05"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, .planning/streams/blending.md]
+      implemented: false
+    comparison_test:
+      about: Каким тестом сравниваются варианты
+      value: sign_test_plus_nw_t_lag5
+      variants:
+        - {value: sign_test_plus_nw_t_lag5, note: "сравнение фолдов и Марковица"}
+        - {value: nw_andrews_cap30, note: "стадия 2"}
+      reason: Так считали сравнения после 25.09
+      source: code
+      status: as_built
+      where: [scripts/m2_markowitz_summary.py:28, src/factor_research/pool.py:113]
+    random_baselines:
+      about: Сколько случайных наборов для сравнения
+      value: 200
+      variants: [{value: 30}, {value: 200}, {value: 499}]
+      reason: "30 мало для 95-го перцентиля. Павел 06.10: порог второй приёмки — 95-й перцентиль 200 случайных книг"
+      source: decision
+      status: decided
+      decided_at: "2026-10-06"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+    seed:
+      about: Сид случайности для стадий после эволюции (эволюция не сидируется)
+      value: 20260916
+      variants: [{value: 0}, {value: 42}, {value: 20260916}]
+      reason: Один сид проекта, всегда в run.json
+      source: mine
+      status: proposed

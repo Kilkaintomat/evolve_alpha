@@ -1,0 +1,38 @@
+# @package _global_
+
+# Alpha-Pairs Evolution Experiment 3 — "FOCUSED"
+# Purpose: contrast vs exp2 on the temperature axis. Low temperature drives
+# the LLM toward conservative, well-known mutation patterns; expected outcome:
+# higher pass rate, more incremental improvements, fewer wild ideas.
+#
+# Same problem (alpha_pairs_final), seeds and feature_library as exp2.
+# Redis DB 12.
+#
+# Usage:
+#   python run.py problem.name=alpha_pairs_final experiment=alpha_pairs_final_focused
+
+defaults:
+  - /constants: base
+  - /redis: default
+  - /llm: openrouter_gemini_flash
+  - /prompts: default
+  - /prompt_fetcher: fixed
+  - /evolution: steady_state
+  - /algorithm: alpha_pairs_3d
+  - /pipeline: auto
+  - /runner: default
+  - /scheduling: fifo
+  - /loader: directory
+  - /logging: tensorboard
+  - /metrics: default
+
+max_generations: 30
+
+# Low temperature — exploit known directions
+temperature: 0.4
+
+# Tighter token budget — forces concise mutations
+max_tokens: 8000
+
+redis:
+  db: 12

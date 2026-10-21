@@ -1,0 +1,82 @@
+# @package _global_
+
+# 3D MAP-Elites for the alpha_factors problem.
+# Axes are behavioral (factor style / mechanism), orthogonal to the Calmar fitness:
+#   ic_decay_horizon  - information horizon (bars to half RankIC): fast reversal vs slow momentum
+#   factor_autocorr   - lag-1 rank autocorrelation of the factor (turnover proxy)
+#   complexity_score  - source complexity score emitted by the engine
+# Total cells: 5 x 4 x 3 = 60. Dynamic expansion grows the grid 10% on out-of-range values.
+#
+# Usage:
+#   python run.py ... algorithm=factor_3d
+
+defaults:
+  - _base
+
+behavior_space:
+  _target_: gigaevo.config.helpers.build_behavior_space
+  keys:
+    - ic_decay_horizon
+    - factor_autocorr
+    # 2026-07-09 (exp_11): style_max_corr replaces complexity_score as the third axis —
+    # |corr| to the nearest canonical style anchor, so cells separate MECHANISMS
+    # (bins: <1/3 novel mechanism, 1/3-2/3 style-related, >2/3 style clone).
+    # Complexity stays controlled by the prompt budget + stage-2 gates.
+    - style_max_corr
+  # П-22 (2026-07-28): все три оси приходят из validate.py уже преобразованными по
+  # Розенблатту, то есть равномерными на [0, 1] (сырые значения пишутся рядом с суффиксом
+  # _raw). Прежние границы [1, 40] и [0.85, 1] относились к исходным единицам: с ними
+  # каждый кандидат попадал бы в одну клетку или включал бы расширение сетки. Архивы,
+  # набранные до правки, по занятости клеток с новыми несопоставимы.
+  bounds:
+    - [0.0, 1.0]
+    - [0.0, 1.0]
+    - [0.0, 1.0]
+  resolutions:
+    - 5
+    - 4
+    - 3
+  binning_types:
+    - ${binning_type}
+    - ${binning_type}
+    - ${binning_type}
+  dynamic: true
+  expansion_buffer_ratio: 0.1
+
+islands:
+  - _target_: gigaevo.evolution.strategies.map_elites.IslandConfig
+    island_id: ${island_id}
+    max_size: ${island_max_size}
+    behavior_space: ${behavior_space}
+    archive_selector:
+      _target_: gigaevo.evolution.strategies.map_elites.SumArchiveSelector
+      fitness_keys:
+        - ${primary_key}
+      fitness_key_higher_is_better:
+        - ${higher_is_better}
+    elite_selector:
+      # 2026-07-09 (exp_11): WeightedEliteSelector replaces FitnessProportional —
+      # sigmoid-scaled fitness TIMES a 1/(1+child_count) novelty penalty, so a
+      # high-fitness family stops monopolizing parenthood (exp_9: 90% of mutations
+      # were exploitation archetypes on the residual-momentum family).
+      _target_: gigaevo.evolution.strategies.map_elites.WeightedEliteSelector
+      fitness_key: ${primary_key}
+      fitness_key_higher_is_better: ${higher_is_better}
+      lambda_: 10.0
+    archive_remover:
+      _target_: gigaevo.evolution.strategies.map_elites.FitnessArchiveRemover
+      fitness_key: ${primary_key}
+      fitness_key_higher_is_better: ${higher_is_better}
+    migrant_selector:
+      _target_: gigaevo.evolution.strategies.map_elites.TopFitnessMigrantSelector
+      fitness_key: ${primary_key}
+      fitness_key_higher_is_better: ${higher_is_better}
+    migration_rate: ${migration_rate}
+
+evolution_strategy:
+  _target_: gigaevo.evolution.strategies.map_elites.MapElitesMultiIsland
+  island_configs: ${islands}
+  program_storage: ${ref:redis_storage}
+  migration_interval: ${migration_interval}
+  enable_migration: ${enable_migration}
+  max_migrants_per_island: ${max_migrants_per_island}

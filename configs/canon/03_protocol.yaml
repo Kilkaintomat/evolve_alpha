@@ -1,0 +1,120 @@
+# Ось «protocol» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+protocol:
+  title: Протокол оценки сигнала
+  params:
+    contour:
+      about: Дневной или часовой контур; часовой переключает сразу панель, бары, лаг и годовой множитель
+      value: daily
+      variants:
+        - {value: daily}
+        - {value: intraday_hour, note: "panel_hourly, 1h, t+1 open, ANNUAL_BARS 2458, dag_timeout 2400; на паузе"}
+      reason: Главная ветка дневная
+      source: code
+      status: as_built
+      where: scripts/run_alpha.sh:354
+    lag:
+      about: >-
+        Подпись протокола: когда решаем и когда торгуем. На расчёт не влияет: тайминг задают
+        exec_lag_bars = 2 и устройство панели
+      value: decide_t_trade_t1_close
+      variants:
+        - {value: decide_t_trade_t1_close}
+        - {value: decide_t_trade_t1_open, note: часовой контур}
+      reason: ТЗ
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md]
+      env: ALPHA_EVAL_LAG
+      code_default: decide_t_trade_t1_close
+      where: src/foundation/eval_protocol.py:24
+    resample:
+      about: Подпись протокола о частоте баров. На расчёт не влияет, контур задаёт панель
+      value: 1d
+      variants: [{value: 1d}, {value: 1h}]
+      reason: Контур daily
+      source: code
+      status: as_built
+      env: ALPHA_EVAL_RESAMPLE
+      code_default: 1d
+      where: src/foundation/eval_protocol.py:23
+    target_mode:
+      about: Режим цели. market — доходность против рынка; ruonia_excess — сырая доходность минус ставка
+      value: market
+      variants:
+        - {value: market}
+        - {value: ruonia_excess, note: "запрещён П-3; plot_ic_decay включает его сам"}
+      reason: П-3
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md:34]
+      env: ALPHA_TARGET_MODE
+      code_default: market
+      where: src/foundation/market_series.py:78
+    target:
+      about: Вычитать ли из доходности движение рынка (остаток после беты к рынку)
+      value: resid
+      variants:
+        - {value: resid, note: "остаток после беты"}
+        - {value: noresid, note: "сырая доходность"}
+      reason: П-3, книги нейтральны к рынку, значит важен остаток
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md:34]
+      env: ALPHA_MARKET_CLEAN
+      env_value: {not_in: [noresid, raw, none, "off", "0", "false", "no"]}
+      code_default: resid
+      where: src/foundation/market_series.py:17
+    market_provider:
+      about: Против какого рынка считается бета и остаток
+      value: imoex
+      variants:
+        - {value: imoex}
+        - {value: mcftrr}
+        - {value: synthetic_ew}
+        - {value: none}
+      reason: Э-1, выбор рынка по переносу ранжирования между окнами
+      source: decision
+      status: decided
+      decided_at: "2026-08-01"
+      evidence: [docs/protocol/e1_benchmark_choice.json, docs/protocol/INDEX.md:121]
+      env: ALPHA_MARKET_PROVIDER
+      code_default: imoex
+      effective: "foundation.market_series:DEFAULT_PROVIDER"
+      where: src/foundation/market_series.py:15
+    beta:
+      about: Как считается бета бумаги к рынку
+      value: window250_min125_shrunk_lag1
+      variants:
+        - {value: window250_min125_shrunk_lag1, note: "окно 250, не меньше 125 баров, доходности обрезаны до ±100%, сжатие Вашичека к среднему, лаг 1"}
+      reason: Единственный вариант в коде
+      source: code
+      status: as_built
+      where: [src/factor_research/ic_metrics.py:65, src/factor_portfolio/beta_neutral.py:59]
+    horizon_bars:
+      about: На сколько дней вперёд меряем доходность
+      value: 1
+      variants:
+        - {value: 1}
+        - {value: 5, note: "dd_lab ic_blend_h5"}
+      reason: Ребаланс каждый день
+      source: code
+      status: as_built
+      where: src/foundation/eval_protocol.py:35
+    annual_bars:
+      about: Сколько баров в году при переводе дневных чисел в годовые
+      value: 252
+      variants:
+        - {value: 252}
+        - {value: 2458, note: часовой контур}
+      reason: Брать из ALPHA_ANNUAL_BARS; в части скриптов 252 вписан руками
+      source: code
+      status: as_built
+      env: ALPHA_ANNUAL_BARS
+      code_default: 252
+      effective: "foundation.annualization:ANNUAL_BARS"
+      where: src/foundation/annualization.py:13

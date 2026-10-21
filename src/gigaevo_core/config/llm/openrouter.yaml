@@ -1,0 +1,30 @@
+# @package _global_
+
+# Single mutation LLM, model id chosen at launch: any OpenRouter model through
+# ALPHA_LLM_MODEL.
+#
+# Replaces the one-file-per-model configs (gemini31_flash_lite.yaml, qwen3_235b.yaml, ...):
+# scripts/run_alpha.sh --model <vendor/model> exports ALPHA_LLM_MODEL and always composes
+# llm=openrouter, so a new model needs no new file. ALPHA_LLM_MODEL has NO default: an
+# unset variable fails at compose time instead of routing the run to some other model.
+#
+# Requires env vars:
+#   ALPHA_LLM_MODEL=<vendor/model>    e.g. google/gemini-3.1-flash-lite
+#   OPENAI_API_KEY=<openrouter-api-key>
+#
+# Usage:
+#   ALPHA_LLM_MODEL=google/gemini-3.1-flash-lite python run.py ... llm=openrouter
+
+llm:
+  _target_: gigaevo.llm.models.MultiModelRouter
+  _convert_: all
+  models:
+    - _target_: langchain_openai.ChatOpenAI
+      model: ${oc.env:ALPHA_LLM_MODEL}
+      api_key: ${oc.env:OPENAI_API_KEY}
+      temperature: ${temperature}
+      max_tokens: ${max_tokens}
+      base_url: https://openrouter.ai/api/v1
+      request_timeout: ${request_timeout}
+  probabilities: [1.0]
+  writer: ${writer}

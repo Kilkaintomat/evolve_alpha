@@ -1,0 +1,23 @@
+# @package _global_
+
+# Single mutation LLM: qwen/qwen3.5-397b-a17b via OpenRouter.
+# exp25-analog contour (experiment_exp34).
+#
+# Requires env var: OPENAI_API_KEY=<openrouter-api-key>
+#
+# Usage:
+#   python run.py ... llm=qwen35_397b
+
+llm:
+  _target_: gigaevo.llm.models.MultiModelRouter
+  _convert_: all
+  models:
+    - _target_: langchain_openai.ChatOpenAI
+      model: qwen/qwen3.5-397b-a17b
+      api_key: ${oc.env:OPENAI_API_KEY}
+      temperature: ${temperature}
+      max_tokens: ${max_tokens}
+      base_url: https://openrouter.ai/api/v1
+      request_timeout: ${request_timeout}
+  probabilities: [1.0]
+  writer: ${writer}

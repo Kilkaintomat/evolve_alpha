@@ -1,0 +1,133 @@
+# Ось «calendar» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+calendar:
+  title: Календарь
+  params:
+    warmup:
+      about: >-
+        Сколько истории до первой сделки уходит на прогрев скользящих окон (бета 250 дней,
+        факторы с окнами до 252 дней)
+      value: 2013_250_bars_then_sim_start_2014
+      variants:
+        - {value: 2013_250_bars_then_sim_start_2014, note: "2013 год = 250 баров до SIM_START 2014-01-01"}
+        - {value: 2013_in_combiner_training, note: "dd_lab, контуры A/B, medium53, _make_17, run_stage3 _train_xy"}
+        - {value: warmup_500, note: "dd_lab WARMUP_BARS=500, торговля с 2015-01-09"}
+      reason: В 2013 срез бумаг неполный, многие факторы не определены
+      source: code
+      status: as_built
+      where: [src/foundation/splits.py:57, src/foundation/splits.py:83]
+    fit_start:
+      about: С какой даты комбайнер учит веса и знаки
+      value: "2014-01-01"
+      variants:
+        - {value: "2013-01-08", note: "dd_lab, контуры A/B, run_stage3 _train_xy, medium53_exp44"}
+        - {value: "2014-01-01", note: "SIM_START, как у фитнеса"}
+        - {value: cache_start, note: "combiners_b2_k3n2: веса без левой границы"}
+      reason: То же начало, что у фитнеса эволюции
+      source: mine
+      status: proposed
+    report_start:
+      about: С какой даты книга считается в отчёте на обучающем окне
+      value: "2014-01-01"
+      variants:
+        - {value: "2013-01-08", note: "medium53_*, maxvol32"}
+        - {value: "2014-01-01"}
+        - {value: "2015-01-09", note: dd_lab}
+      reason: Совпадает с SIM_START
+      source: mine
+      status: proposed
+    train_end:
+      about: Правая граница данных для эволюции и обучения
+      value: "2022-12-31"
+      variants:
+        - {value: "2021-12-31", note: "старый комментарий в run_stage3; walk-forward Дениса 30.09 работает на 2013–2021"}
+        - {value: "2022-12-31"}
+      reason: П-7
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md:38]
+      env: ALPHA_TRAIN_END
+      code_default: "2022-12-31"
+      effective: "foundation.splits:TRAIN_END"
+      where: src/foundation/splits.py:58
+    val_scheme:
+      about: Как устроена проверка перед тестом
+      value: v1_2023_select_v2_2024_confirm
+      variants:
+        - {value: v1_2023_select_v2_2024_confirm, note: "каскад: 2023 выбирает, 2024 только подтверждает"}
+        - {value: single_2023_2024, note: "так сейчас считают run_stage2 и run_stage3 (splits.py:64, П-21)"}
+        - {value: cutout_holes_2014_2022, note: "фолды 909–916: отбор на вырезанных окнах, 2023–2024 — тест кампании"}
+        - {value: expanding_wf_2013_2021, note: "предложение Дениса 30.09: трейн растёт 2013–2018/19/20, проверка 2 года, шаг полгода"}
+      reason: >-
+        Решение Павла 04.10: 2024 год аномально удачный, в нём растёт всё, поэтому одно окно
+        2023–2024 переоценивает методы. В коде стадий 2 и 3 разбиение удалено (splits.py:64),
+        его нужно вернуть; до этого прогоны стадий 2 и 3 объявляют отступление.
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, src/foundation/splits.py:64, knowledge/chats/decisions.md]
+      implemented: false
+      env: ALPHA_GATE_END
+      env_value: null
+      where: src/foundation/splits.py:78
+    boundary_skip_bars:
+      about: >-
+        Сколько баров выбросить на границе окон, чтобы сделка не перетекла в соседнее окно.
+        Равно 1 (лаг сигнала) плюс горизонт цели
+      value: 2
+      variants:
+        - {value: 2, note: "горизонт 1 день"}
+        - {value: 6, note: "горизонт 5 дней, dd_lab ic_blend_h5"}
+      reason: П-7
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md:38]
+      where: src/foundation/eval_protocol.py:52
+    campaign_test:
+      about: >-
+        Окно, которое вырезается из любой панели офлайн-стадий как тест кампании вырезанных
+        окон. Если переменная осталась в окружении, бары окна молча пропадут
+      value: none
+      variants:
+        - {value: none, note: "обычная схема"}
+        - {value: "2023-01-01:2024-12-31", note: "кампания вырезанных окон, фолды 909–916"}
+      reason: Задаётся на прогон кампании, в обычной схеме должна быть пустой
+      source: code
+      status: as_built
+      env: ALPHA_CAMPAIGN_TEST
+      env_value: ""
+      where: src/foundation/panel_loader.py:53
+    test_window:
+      about: >-
+        Тест 2025+ (до конца панели). Его читают для метрик по пятницам; выбирать по нему
+        ничего нельзя, числа на нём описательные
+      value: "2025-01-01:panel_end"
+      variants:
+        - {value: "2025-01-01:panel_end", note: "data/panel_t1fix и data/panel кончаются 2026-06-01"}
+        - {value: "2025-01-01:2026-07-31", note: "data/panel_holdout_202603_202607"}
+      reason: >-
+        Решение Павла 04.10: тест читается для пятничных метрик, строгого запрета нет, но лучше
+        не трогать. record_run пишет каждое чтение теста в experiments/test_reads.jsonl.
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+    fresh_holdout:
+      about: Отложенная выборка, которую ещё никто не смотрел
+      value: none
+      variants:
+        - {value: none, note: "свежего холдаута нет"}
+        - {value: "2026-03-01:2026-07-31", note: "объявлен в августе, с тех пор прочитан"}
+      reason: >-
+        Март–июль 2026 прочитан: holdout26_b1 04.08, union4_2526, exp35, medium53_*, отчёт Q3;
+        top30_alltime по нему отбирал альфы. Чистого куска не осталось.
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, .planning/canon_audit_2026-10-04.md, data/panel_holdout_202603_202607/README.md]

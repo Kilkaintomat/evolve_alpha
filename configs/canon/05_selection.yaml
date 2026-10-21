@@ -1,0 +1,174 @@
+# Ось «selection» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+selection:
+  title: Отбор
+  params:
+    library:
+      about: Какой именованный набор альф идёт в сложение (наборы — в разделе sets)
+      value: medium53
+      variants:
+        - {value: medium53, note: "отчёт начальству Q3"}
+        - {value: medium53_top35_train_pnl, note: "синк 01.10: лучшие 35 из 53 по PnL на трейне; не собран"}
+        - {value: medium150}
+        - {value: union4_strong_237}
+        - {value: union4_339}
+        - {value: all_archive, note: "без отбора, весь архив"}
+      reason: "Что идёт к Ире и в прод, 35 или 53, не решено. Павел 09.10: пока medium53; новые эволюции будут давать новые наборы, их проверяем по запросу"
+      source: decision
+      status: open
+      decided_at: "2026-09-30"
+      evidence: [knowledge/chats/decisions.md, .planning/TODO.md]
+    stage2_gate:
+      about: Статистический отбор альф перед сложением
+      value: none
+      variants:
+        - {value: none, note: "без отбора"}
+        - {value: ensemble, note: "П-8; умолчание postrun_alpha.sh; |t|≥2 + BH q=0.25 + знак по дырам + доля лет ≥0.6; medium53"}
+        - {value: strong, note: "|t|≥3 + BH q=0.15 + знак по дырам + доля лет обучения ≥0.6 + автокорреляция ≥0.7 + знак хвостов П-20; run_stage3 его отчёт не читает"}
+        - {value: research_relaxed, note: "умолчание run_stage2.py без ключа"}
+        - {value: paper_strict}
+        - {value: ensemble_nobh, note: "base118/base190; патч вне репозитория"}
+        - {value: ensemble_top40, note: "Павел 09.10: гейты ensemble без BH, затем не больше 40 лучших по |t_NW| на дырах; scripts/stage2_top_n.py; exp_917 40, exp_919 31"}
+      reason: >-
+        Решение Павла 04.10: отбор проводится отдельно как свой эксперимент, по умолчанию его нет.
+        Старые наборы собраны с ensemble (П-8).
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, docs/protocol/INDEX.md:39]
+      where: [scripts/run_stage2.py:320, scripts/postrun_alpha.sh:75]
+    hole_sign_alpha:
+      about: >-
+        Уровень значимости правила «знак альфы держится в дырах». При 9 дырах это 7 из 9,
+        при 11 — 8 из 11
+      value: 0.30
+      variants:
+        - {value: 0.30, note: "двусторонний тест, правка 11.09; фолды 909–916"}
+      reason: >-
+        Предрегистрация exp907 писала 6 из 9; 11.09 перешли на двусторонний тест, вышло 7 из 9.
+        Справка run_stage2.py:340 («6 из 9») устарела.
+      source: decision
+      status: decided
+      decided_at: "2026-09-11"
+      evidence: [docs/report_week_2026-09-11.md:335, src/factor_research/gate_registry.py:37]
+      where: src/factor_research/gate_registry.py:37
+    gate_thresholds:
+      about: Внутренние пороги пресетов отбора (записываются в отчёт стадии 2)
+      value: presets_in_run_stage2
+      variants:
+        - {value: presets_in_run_stage2, note: "strong: fdr_q 0.15, roll 0.6, autocorr 0.7; ensemble: fdr_q 0.25, roll 0.55, autocorr 0.7; на вырезе roll заменён знаком по дырам"}
+      reason: Не трогать; менять только с записью в отчёте
+      source: code
+      status: as_built
+      where: scripts/run_stage2.py:367
+    dedup_ast:
+      about: Порог похожести кода, выше которого альфа считается копией и выбрасывается
+      value: 0.95
+      variants: [{value: 0.95}]
+      reason: Из копий остаётся та, у которой выше фитнес архива
+      source: code
+      status: as_built
+      where: src/factor_research/dedup.py:24
+    max_lib:
+      about: Потолок числа альф в библиотеке стадии 3 (после сортировки по критерию)
+      value: 100
+      variants: [{value: 100}, {value: all}]
+      reason: Действует только на пути run_stage3; medium53 и union4 им не резались
+      source: code
+      status: as_built
+      where: scripts/run_stage3.py:360
+    criterion:
+      about: По какой метрике стадии 2 и 3 упорядочивают альфы
+      value: rank_ic
+      variants:
+        - {value: rank_ic, note: "при f2_ic"}
+        - {value: calmar, note: "умолчание без ALPHA_FITNESS_METRIC"}
+        - {value: rank_icir}
+        - {value: b2_net_pnl}
+      reason: Следует из фитнеса
+      source: code
+      status: as_built
+      where: scripts/run_stage3.py:345
+    cluster_algo:
+      about: Как склеивать похожие альфы в группы
+      value: none
+      variants:
+        - {value: none}
+        - {value: average_1_minus_abs_corr, note: "dd_lab --clusters; отсечка 0.70 в stage3 только диагностика"}
+        - {value: ward, note: "cv_pooled K=8"}
+        - {value: kmeans, note: "ноутбуки 13, 18; seed 20260916"}
+        - {value: spectral, note: "clusters_k"}
+        - {value: gmm, note: "clusters_k"}
+        - {value: maxvol, note: "ноутбуки 11, 12, 17"}
+        - {value: constrained_kmeans_min2, note: "Bradley, Bennett, Demiriz 2000; K задан, в кластере не меньше 2 альф; ряды RankIC трейна, знак выровнен по трейну, расстояние 1 − ρ без модуля, как в ONC López de Prado–Lewis 2019; эксперимент «отбор на фолдах», решения 05–06.10"}
+      reason: >-
+        Решение Павла 04.10: по умолчанию без кластеров, типы должны настраиваться. Замер:
+        K не выигрывает, разницы с «без кластеров» нет.
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/cv_pooled_strong_k8_ward/README.md]
+      implemented: false
+    cluster_rep:
+      about: Кластеры похожих альф — какую альфу брать из каждой группы
+      value: best_abs_mean_ic
+      variants:
+        - {value: none}
+        - {value: best_abs_mean_ic, note: "ноутбук 18"}
+        - {value: best_abs_icir, note: dd_lab}
+        - {value: medoid}
+        - {value: cluster_mean, note: "синтетическое среднее группы"}
+      reason: "Павел 09.10: пока без кластеров (cluster_algo = none), но если кластеры включены, из группы берётся лучшая по RankIC"
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      evidence: [.planning/canon_decisions.md]
+      implemented: false
+    cluster_k:
+      about: Кластеры похожих альф — на сколько групп делить (0 — без кластеров)
+      value: 0
+      kind: range
+      min: 0
+      max: 500
+      variants: [{value: 8, note: "cv_pooled"}, {value: 32, note: "ноутбук 17"}]
+      reason: 0 — без кластеров
+      source: decision
+      status: open
+      decided_at: "2026-10-04"
+      evidence: [.planning/canon_decisions.md]
+      implemented: false
+    selection_window:
+      about: На каких днях считается критерий отбора
+      value: train_2014_2022
+      variants:
+        - {value: train_2014_2022}
+        - {value: cutout_holes, note: "фолды, ноутбуки 11, 14, 15, 18"}
+        - {value: val_2023_2024}
+        - {value: alltime_2015_2026_06, note: "top30_alltime; включает тест, только описательно"}
+      reason: Отбор не должен видеть дни проверки
+      source: mine
+      status: proposed
+    folds:
+      about: Какие фолды CV входят в объединения
+      value: "909,910,914,916"
+      variants:
+        - {value: "909,910,914,916", note: "915 исключён: 2 strong"}
+        - {value: "909,910,914,915,916"}
+      reason: Правило исключения фолда задним числом; записать порог числом до следующего счёта
+      source: mine
+      status: proposed
+    fold_merge:
+      about: Как объединять результаты фолдов CV — склеить альфы или усреднить готовые книги
+      value: mix4
+      variants:
+        - {value: union, note: "склеить альфы"}
+        - {value: mix4, note: "среднее готовых книг"}
+      reason: >-
+        Выбрано по Sharpe на тесте 2025–26 (1.88 против 1.05, union там — union4_339), а на VAL
+        выигрывал union. Честного сравнения на VAL по RankIC нет.
+      source: measurement
+      status: open
+      evidence: [experiments/union4_2526/RULE.md]

@@ -1,0 +1,27 @@
+# @package _global_
+
+# Single mutation LLM: Qwen3-235B-A22B-Instruct-2507 served LOCALLY via vLLM.
+# vLLM exposes an OpenAI-compatible REST endpoint, so ChatOpenAI works
+# unchanged --- only base_url + model name differ from OpenRouter configs.
+#
+# Pre-requisite: vLLM server running on localhost:8777 (TP=8 on 8×H100).
+# See scripts/start_vllm_qwen235b.sh for the launch command.
+#
+# Usage:
+#   python run.py ... llm=qwen_local
+#   # or override model name to e.g. Qwen3-30B-A3B-Instruct-2507
+#   python run.py ... llm=qwen_local llm.models.0.model=Qwen3-30B-A3B-Instruct-2507
+
+llm:
+  _target_: gigaevo.llm.models.MultiModelRouter
+  _convert_: all
+  models:
+    - _target_: langchain_openai.ChatOpenAI
+      model: Qwen3-235B-A22B-Instruct-2507
+      api_key: EMPTY                          # vLLM ignores; ChatOpenAI requires non-empty
+      temperature: ${temperature}
+      max_tokens: ${max_tokens}
+      base_url: http://localhost:8777/v1
+      request_timeout: ${request_timeout}
+  probabilities: [1.0]
+  writer: ${writer}
