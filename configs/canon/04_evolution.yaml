@@ -5,7 +5,7 @@ evolution:
   title: Эволюция
   params:
     problem_contract:
-      about: Каталог задачи, из которого собирается копия для прогона (промпт, целевая оценка, сиды)
+      about: Каталог задачи, из которого собирается копия для прогона (промпт, оценка, сиды)
       value: src/alpha_factors
       variants:
         - {value: src/alpha_factors}
@@ -119,7 +119,7 @@ evolution:
       effective: "alpha_factors.validate:FITNESS_METRIC"
       where: src/alpha_factors/validate.py:80
     turnover_penalty:
-      about: Наказание за частую смену сигнала внутри целевой оценки
+      about: Наказание за частую смену сигнала внутри оценки
       value: 0.0025
       variants: [{value: 0.0025}]
       reason: П-16, калибровка
@@ -133,11 +133,11 @@ evolution:
       where: src/alpha_factors/validate.py:134
     fitness_end:
       about: >-
-        Правая граница окна целевой оценки. Пустая переменная снимает обрезку, и эволюция видит VAL
+        Правая граница окна оценки. Пустая переменная снимает обрезку, и эволюция видит VAL
       value: "2022-12-31"
       variants:
         - {value: "2022-12-31"}
-        - {value: "", note: "без обрезки: целевая оценка на 2014–2024, видит VAL"}
+        - {value: "", note: "без обрезки: оценка на 2014–2024, видит VAL"}
       reason: Совпадает с train_end; в кампаниях вырезанных окон они читаются из разных переменных
       source: code
       status: as_built
@@ -147,7 +147,7 @@ evolution:
       effective: "alpha_factors.context:FITNESS_END"
       where: src/alpha_factors/context.py:23
     fitness_book:
-      about: Какая книга входит в целевую оценку. Меняет только f1 и f5; карта метрик считает обе книги всегда
+      about: Какая книга входит в оценку. Меняет только f1 и f5; карта метрик считает обе книги всегда
       value: b1
       variants:
         - {value: b1, note: "фолды 909–916"}
@@ -162,7 +162,7 @@ evolution:
       effective: "alpha_factors.validate:FITNESS_BOOK"
       where: src/foundation/fitness_book.py:44
     b1_topk:
-      about: Ширина книги B1 внутри целевой оценки (карта метрик, f1, f5, мягкий гейт is_valid)
+      about: Ширина книги B1 внутри оценки (карта метрик, f1, f5, мягкий гейт is_valid)
       value: 10
       variants: [{value: 10}]
       reason: Так считались exp_22 и фолды 909–916; лаунчер предупреждает не трогать
@@ -173,7 +173,7 @@ evolution:
       effective: "alpha_factors.validate:TK_TOPK"
       where: src/alpha_factors/validate.py:100
     b1_ndrop:
-      about: Сколько бумаг книга B1 внутри целевой оценки меняет за раз
+      about: Сколько бумаг книга B1 внутри оценки меняет за раз
       value: 1
       variants: [{value: 1}]
       reason: Так считались exp_22 и фолды 909–916
@@ -185,11 +185,11 @@ evolution:
       where: src/alpha_factors/validate.py:101
     b1_capital:
       about: >-
-        Капитал книги B1 внутри целевой оценки, руб. Через потолок min(20%, 5% оборота бумаги / капитал)
+        Капитал книги B1 внутри оценки, руб. Через потолок min(20%, 5% оборота бумаги / капитал)
         он меняет B1: при 50 млн доходность за обучение +1.94 против +2.68
       value: 1.0e+6
       variants: [{value: 1.0e+6}, {value: 5.0e+7, note: "замер в universe.py"}]
-      reason: Решение 29.07, на нём шли фолды; при f2_ic саму целевую оценку не меняет
+      reason: Решение 29.07, на нём шли фолды; при f2_ic саму оценку не меняет
       source: decision
       status: decided
       decided_at: "2026-07-29"

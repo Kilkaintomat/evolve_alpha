@@ -23,7 +23,7 @@ demo: ## короткий бэктест трёх сидов на синтети
 	$(PY) scripts/run_demo.py --config configs/demo.yaml
 preflight: ## проверить конфиг, данные и причинность всех выбранных сидов
 	$(PY) scripts/preflight.py --config $(CONFIG)
-smoke: ## те же сиды плюс полный расчёт целевой оценки (448 сидов — длительная проверка)
+smoke: ## те же сиды плюс полный расчёт оценки (448 сидов — длительная проверка)
 	$(PY) scripts/smoke_eval.py --config $(CONFIG)
 run: ## запустить эволюцию: make run NAME=1001 CONFIG=configs/run.yaml
 	@test -n "$(NAME)" || { echo 'Нужен NAME=<свободный номер>'; exit 2; }

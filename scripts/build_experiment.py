@@ -269,9 +269,9 @@ def _write_summary(out: Path, exp_id: int, programs: list[dict], valid: list[dic
             f"- покрытие ниш: {cov['occupied']} клеток из {cov['reachable']} достижимых "
             f"({cov['frac_reachable']:.0%}); номинальный размер сетки {cov['nominal']} "
             f"(П-22: знаменатель это достижимые клетки, а не номинальные)")
-    label = "целевой оценке" if primary == "fitness" else primary
+    label = "оценке" if primary == "fitness" else primary
     lines += ["", f"## Лучшие {len(top)} по {label}", "",
-              "| # | id | source | name | целевая оценка | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |",
+              "| # | id | source | name | оценка | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |",
               "|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|"]
     for i, p in enumerate(top, 1):
         m = p.get("metrics", {})

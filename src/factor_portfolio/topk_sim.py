@@ -197,7 +197,7 @@ def simulate_topk_dropout(
     # Sharpe и Sortino по сырой доходности книги (решение 2026-07-30): вычет ставки
     # на книге, которая часть времени стоит в деньгах, измерял ставку, а не отбор.
     # Martin ниже ставку вычитает и дальше: без этого величина перестаёт быть Martin
-    # ratio, и это же целевая оценка f5_martin, под которым отбирались exp_25 и exp_27.
+    # ratio, и это же оценка f5_martin, по которой отбирались exp_25 и exp_27.
     raw = net.to_numpy()
     downside = raw[raw < 0]
     sortino = (float(raw.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_DAYS))

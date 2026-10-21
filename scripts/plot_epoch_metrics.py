@@ -7,14 +7,14 @@ evolve_alpha. Конвенция рисования (зафиксирована 
     metadata.iteration — движок штампует её при создании мутации
     (gigaevo/evolution/engine/mutation.py:80, значение = metrics.total_generations,
     steady_state.py:277); у исходных факторов iteration = 0;
-  - objective_by_epoch.png: две линии — лучший кандидат эпохи и средняя целевая оценка по
+  - objective_by_epoch.png: две линии — лучший кандидат эпохи и средняя оценка по
     валидным кандидатам эпохи; без подписей значений у точек;
   - metrics_by_epoch.png: 3x3 панелей, в каждой лучший и средний по эпохе;
     PnL и MDD в процентах; сетка alpha=0.3, dpi 110;
   - никаких кросс-программных максимумов из логов (не строить из лог-карты).
 
 Зафиксированное отступление от эталона (05-07-PLAN, 2026-07-17): в контуре
-top-k целевая оценка считается только на fit-спане 2014-2019, val-метрик по кандидату
+top-k оценка считается только на fit-спане 2014-2019, val-метрик по кандидату
 нет, поэтому панель «компаунд train+val» эталона неприменима. Главная панель —
 PnL fit в процентах. Дополнительные панели контура: Ulcer index, Martin ratio,
 RankIC, покрытие вселенной и доля валидных кандидатов эпохи.
@@ -198,11 +198,11 @@ def render(name: str, groups: dict[int, list[dict]], outdir: str,
     fig, ax = plt.subplots(figsize=(9, 4.5))
     ax.plot(fit_gens, best_fit, marker="o", lw=1.4, label="лучший кандидат")
     ax.plot(fit_gens, mean_fit, marker=".", lw=1.2, ls="--",
-            label="средняя целевая оценка (валидные кандидаты)")
+            label="средняя оценка (валидные кандидаты)")
     ax.set_xlabel(xlabel)
-    ax.set_ylabel("Целевая оценка")
+    ax.set_ylabel("Оценка")
     ax.legend(fontsize=8)
-    ax.set_title(f"{name}: целевая оценка по {xlabel}м")
+    ax.set_title(f"{name}: оценка по {xlabel}м")
     ax.grid(alpha=0.3)
     fig.tight_layout()
     fig.savefig(f"{outdir}/objective_by_epoch.png", dpi=110)

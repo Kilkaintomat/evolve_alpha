@@ -9,7 +9,7 @@
 | Доступ к модели | `src/alpha_runtime/llm.py`, `scripts/check_llm.py` | адаптер LLM и отдельная проверка доступа |
 | Загрузка | `foundation/panel_loader.py`, `data_schema.py`, `splits.py` | контракт данных, границы, защита holdout |
 | Универсум | `foundation/universe.py` | доступные бумаги и ограничения ликвидности |
-| Задача | `alpha_factors/context.py`, `task_description.txt`, `validate.py`, `metrics.yaml` | вход LLM, данные, целевая оценка и описание метрик |
+| Задача | `alpha_factors/context.py`, `task_description.txt`, `validate.py`, `metrics.yaml` | вход LLM, данные, оценка и описание метрик |
 | Исполнение | `alpha_pipeline/builder.py`, `prefix_stage.py` | DAG выполнения и повтор на префиксе |
 | Поиск | `gigaevo_core/gigaevo/evolution/`, `memory/` | мутации, архив MAP-Elites, история |
 | Допуск | `scripts/run_stage2.py`, `factor_research/pool.py`, `gate_registry.py` | статистические тесты и причины отказа |

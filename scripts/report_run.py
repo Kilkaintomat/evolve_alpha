@@ -14,7 +14,7 @@ def report(directory: Path) -> Path:
     s2 = json.loads(s2path.read_text()) if s2path.exists() else {}
     ids = s2.get("admitted") or []
     lines = [f"# Результаты {directory.name}", "",
-             f"Целевая оценка: `{meta.get('fitness')}`; пул: `{meta.get('seed_pool')}`; модель: `{meta.get('model')}`.",
+             f"Оценка: `{meta.get('fitness')}`; пул: `{meta.get('seed_pool')}`; модель: `{meta.get('model')}`.",
              f"Поколений (потолок): {meta.get('epochs')}; кандидатов на поколение: {meta.get('candidates_per_generation')}.",
              f"Панель: `{meta.get('panel_dir')}`; отпечаток: `{meta.get('panel', {}).get('digest', 'не записан')}`.",
              f"Коммит: `{meta.get('repo', {}).get('commit', 'не записан')}`.", "",

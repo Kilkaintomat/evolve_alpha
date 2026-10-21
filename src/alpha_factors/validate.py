@@ -5,7 +5,7 @@ validate(panel, F). The candidate is scored on the DELIVERED book: one pass of
 simulate_topk_dropout(k=10, n_drop=1, fee=3bp) over the fit window (П-4, П-5), with the IC
 family measured against beta-residual forward returns (П-3).
 
-Пять объявленных функций целевой оценки (Э-3 отчёта об аудите), выстроенных лестницей:
+Пять объявленных функций оценки (Э-3 отчёта об аудите), выстроенных лестницей:
 каждая соседняя пара различается ровно одним решением, поэтому разницу между ними есть к
 чему отнести.
 
@@ -40,7 +40,7 @@ from foundation.market_series import market_return, market_clean_enabled, ic_tar
 from foundation.splits import SIM_START
 from foundation.universe import liquid_mask
 from foundation.behavior_axes import to_uniform
-# run_walkforward больше не участвует в целевой оценке (П-4/П-5 отчёта об аудите):
+# run_walkforward больше не участвует в оценке (П-4/П-5 отчёта об аудите):
 # книга кандидата считается одним проходом simulate_topk_dropout.
 # from foundation.tz_walkforward import run_walkforward
 from factor_portfolio.topk_sim import simulate_topk_dropout
@@ -63,8 +63,8 @@ COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
 # dominant unstack(...).fillna(const) idiom at evolution time (constants.DANGEROUS_PATTERNS,
 # absent from all 448 seeds); (3) the stage-2 prefix-replay is the authoritative hard gate.
 # pit_fill_frac (share of non-live cells the raw factor painted) is reported, not gated.
-# Пять объявленных вариантов целевой оценке (Э-3). Старые ключи (calmar, sharpe,
-# sortino, tk_martin, tk_pnl_ulcer) выбираемыми целевыми оценками больше не являются: член Ulcer
+# Пять объявленных вариантов оценки (Э-3). Старые ключи (calmar, sharpe,
+# sortino, tk_martin, tk_pnl_ulcer) больше не задают функцию оценки: член Ulcer
 # убран (П-1), а calmar/sharpe/sortino остались полями карты метрик. Решение пользователя
 # от 2026-07-28: пять канонических формул, старые прогоны не воспроизводим.
 _VALID_FITNESS = {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin"}
@@ -79,7 +79,7 @@ _FITNESS_ALIASES = {
 }
 FITNESS_METRIC = os.environ.get("ALPHA_FITNESS_METRIC", "f4_ricir").strip().lower() or "f4_ricir"
 FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)
-# Книга, с которой целевая оценка берёт числа (Э-4, второй вопрос: дала бы эволюция,
+# Книга, с которой оценка берёт числа (Э-4, второй вопрос: дала бы эволюция,
 # оптимизирующая на бета-нейтральной книге, лучшие факторы). Меняет ровно два варианта:
 # f1 берёт накопленную доходность выбранной книги, f5 берёт Martin её дневного ряда.
 # f2, f3 и f4 книжной величины не содержат вовсе, поэтому для них ключ бессмысленен и
@@ -87,7 +87,7 @@ FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)
 # «F2 на B1» и засорял бы сравнение.
 #
 # У B1 ряд для f5 это СЕЛЕКЦИОННЫЙ ряд, то есть путь книги за вычетом рыночной части
-# (П-2): книга инвестирована почти всё время, и без вычитания в целевой оценке
+# (П-2): книга инвестирована почти всё время, и без вычитания в оценке
 # доминировала бы общая для всех кандидатов бета. У B2 вычитать нечего, она нейтральна по
 # построению, поэтому берётся её собственный дневной ряд в консервативной конвенции
 # (выручка от продажи в короткую не возвращается).
@@ -429,7 +429,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
             w_sig.diff().abs().sum(axis=1).loc[adjacent].mean() * ANNUAL_BARS)
         turnover_reg = TURNOVER_PENALTY * signal_turnover_ann
 
-        # Клон-гейт до бэктеста работает только для вариантов, чья целевая оценка
+        # Клон-гейт до бэктеста работает только для вариантов, чья оценка
         # известна ДО симуляции книги, то есть для IC-семейства (f2, f3, f4). У f1 и f5
         # величина берётся из книги, поэтому отсекать клона раньше симуляции нечем.
         clone_sig = None
@@ -449,12 +449,12 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
                 })
                 return out
 
-        # Целевая оценка считается на ПОСТАВЛЯЕМОЙ книге: long-only top-k/drop-n
+        # Оценка считается на ПОСТАВЛЯЕМОЙ книге: long-only top-k/drop-n
         # (механика qlib TopkDropoutStrategy), k=10, n_drop=1, комиссия 3bp, один проход с
         # SIM_START (2014-01-01). Так предписывают П-4 и П-5 отчёта об аудите
         # (docs/fitness_and_selection_audit.pdf).
         #
-        # П-4: walk-forward в целевой оценке не давал out-of-sample. Скользящее окно
+        # П-4: walk-forward в оценке не давал out-of-sample. Скользящее окно
         # даёт его только тогда, когда в окне обучения что-то оценивается и применяется
         # вперёд; формула фактора фиксирована до контакта с данными, оценивался только
         # top_k, а он на 30-барном блоке не разрешается. Замер: run_walkforward с сеткой из
@@ -463,7 +463,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         # П-5: до этой правки кандидат ранжировался по книге tz_sim (top_k из сетки, порог
         # ребалансировки 1%), а поставлялся в книге top-10/drop-1 из simulate_topk_dropout,
         # и расхождение нигде не контролировалось. Критерий приёмки из отчёта: метрики
-        # целевой оценки и финальной таблицы метрик на одном факторе совпадают до
+        # оценки и финальной таблицы метрик на одном факторе совпадают до
         # машинной точности, что и даёт общий вызов одной функции.
         m = simulate_topk_dropout(factor, panel, k=TK_TOPK, n_drop=TK_NDROP,
                                   fee=TK_FEE, sim_start=SIM_START)
@@ -475,7 +475,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         # части. Книга инвестирована 99% времени, и 96% ранжируемой величины у всех
         # кандидатов общие: на research-спане книга без коротких позиций дала +1253%,
         # дельта-нейтральная составляющая того же сигнала +47%, вклад отбора 3.8%. Пока
-        # целевая оценка считалась на сыром пути, различия между факторами тонули в
+        # оценка считалась на сыром пути, различия между факторами тонули в
         # шуме одного источника. Селекционный ряд это надстройка над той же книгой B1, а
         # не другая книга: invested это доля капитала в бумагах на баре.
         try:
@@ -494,7 +494,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         selection_pnl = float((1.0 + selection_net).prod() - 1.0)
 
         # П-13: карта метрик считается на ОБЕИХ книгах одним и тем же кодом по одному и
-        # тому же сигналу. Целевая оценка остаётся на B1 и объявлена до запуска, но
+        # тому же сигналу. Оценка остаётся на B1 и объявлена до запуска, но
         # фактор, выигравший на B1, мог выиграть бетой, и без B2 это неразличимо.
         # Стоимость: около 0.5 с на кандидата против 0.3 с у B1.
         b2_martin = SENTINEL
@@ -502,7 +502,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
             b2 = simulate_beta_neutral(factor, panel, sim_start=SIM_START)
             # Martin дневного ряда B2 в консервативной конвенции. Вычитать рыночную часть
             # не нужно: книга нейтральна по построению, поэтому её путь это уже вклад
-            # отбора. Число нужно и карте метрик, и целевой оценке при
+            # отбора. Число нужно и карте метрик, и оценке при
             # ALPHA_FITNESS_BOOK=b2.
             b2_martin = float(_recency_martin(b2.net))
             b2_card = {
@@ -533,9 +533,9 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
                        "b2_turnover_ann": 0.0, "b2_martin_recency": SENTINEL,
                        "b2_long_excess": SENTINEL, "b2_short_excess": SENTINEL,
                        "b2_signal_retention": 0.0, "b2_ok": 0.0}
-            # Если целевая оценка берёт числа именно из этой книги, посчитать её нечем.
+            # Если оценка берёт числа именно из этой книги, посчитать её нечем.
             # Возвращать заглушку по одному полю и валидную оценку по остальным значило бы
-            # пустить кандидата в архив с целевой оценкой, которой не существует.
+            # пустить кандидата в архив с оценкой, которой не существует.
             if FITNESS_BOOK == "b2":
                 out = _sentinels()
                 out.update({"coverage": coverage, "rank_ic": float(rep["rank_ic"]),

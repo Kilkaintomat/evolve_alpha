@@ -209,7 +209,7 @@ FITNESS_TEXT = {
     "f5_martin": FITNESS_F5,
 }
 
-# --- вариант целевой оценки на бета-нейтральной книге (Э-4, второй вопрос) --------
+# --- вариант оценки на бета-нейтральной книге (Э-4, второй вопрос) --------
 # Ключ ALPHA_FITNESS_BOOK=b2 переводит f1 и f5 на книгу B2. Осмыслен он только для этих
 # двух: f2, f3 и f4 считаются по рангам и книжной величины не содержат вовсе, поэтому
 # прогон «F2 на B2» был бы побитовой копией «F2 на B1». Сборка контракта такую пару
@@ -255,7 +255,7 @@ FITNESS_TEXT_B2 = {"f1_net_pnl": FITNESS_F1_B2, "f5_martin": FITNESS_F5_B2}
 
 
 def fitness_text(fitness: str, fitness_book: str = "b1") -> str:
-    """Секция FITNESS выбранного варианта под объявленную книгу целевой оценки."""
+    """Секция FITNESS выбранного варианта под объявленную книгу оценки."""
     if fitness_book == "b2":
         if fitness not in FITNESS_TEXT_B2:
             raise SystemExit(
@@ -431,7 +431,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         shutil.copy2(source, out / name)
         if _sha256(source) != _sha256(out / name):
             raise SystemExit(f"{name}: sha256 mismatch after copy")
-    # Диспетчер целевой оценки обязан быть на месте: контракт называет вариант, а
+    # Диспетчер оценки обязан быть на месте: контракт называет вариант, а
     # считает его validate.py, и расхождение между ними тихо оптимизировало бы не то.
     v = (out / "validate.py").read_text()
     for anchor in ("fitness_core = {", "turnover_reg", f'"{fitness}"'):
@@ -494,7 +494,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
          + rest)
     (out / "task_description.txt").write_text(t)
 
-    # 9. metrics.yaml: описание целевой оценки выбранного варианта
+    # 9. metrics.yaml: описание оценки выбранного варианта
     y_src = src / "metrics.yaml"
     if not y_src.is_file():
         raise SystemExit(f"metrics.yaml not found in {src}")
@@ -547,7 +547,7 @@ def main() -> int:
     ap.add_argument("--src", default=str(DEFAULT_SRC),
                     help=f"source contract directory (default: {DEFAULT_SRC})")
     ap.add_argument("--evaluation-book", "--fitness-book", dest="fitness_book", choices=["b1", "b2"], default="b1",
-                    help="книга, с которой целевая оценка берёт числа: b1 (по умолчанию, "
+                    help="книга, с которой оценка берёт числа: b1 (по умолчанию, "
                          "long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Осмыслен "
                          f"только для {', '.join(BOOK_B2_ONLY)}: остальные формулы считаются "
                          "по рангам и книжной величины не содержат")

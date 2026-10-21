@@ -216,10 +216,10 @@ def main() -> None:
     out = Path(a.out or f"experiments/exp_{a.exp}/plots")
     out.mkdir(parents=True, exist_ok=True)
     v0, v1 = SPANS["select"]
-    # Запасной вариант (стадия 2 никого не допустила, показан топ-5 архива по целевой оценке)
+    # Запасной вариант (стадия 2 никого не допустила, показан топ-5 архива по оценке)
     # обязан быть виден в самом заголовке: пометка только в логе уже приводила к тому,
     # что запасные графики читали как отбор (exp_990, 20.10.2026).
-    fallback = "ОТБОРА НЕТ, топ-5 архива по целевой оценке · " if source else ""
+    fallback = "ОТБОРА НЕТ, топ-5 архива по оценке · " if source else ""
     jobs = [("full", out / "fig_growth_compare_full.pdf", fallback + full_suffix),
             ("select", out / "fig_growth_compare_val.pdf",
              f"{fallback}отбор (val) {v0.year}–{v1.year}")]

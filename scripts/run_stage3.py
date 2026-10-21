@@ -332,7 +332,7 @@ _B2_CRITS = ("b2_net_pnl", "b2_sharpe")
 def resolve_criterion(raw: str, book: str) -> str:
     """Критерий упорядочивания библиотеки для пары (значение --criterion, книга прогона).
 
-    Книга перекрывает псевдоним только у книжных вариантов целевой оценке. Явно
+    Книга перекрывает псевдоним только у книжных вариантов оценки. Явно
     названный критерий (`--criterion rank_icir`) книгой не трогается: он уже конкретен.
     """
     scoped = book_scoped_criterion(raw, book)
@@ -399,8 +399,8 @@ def main() -> None:
         raise SystemExit(
             f"--criterion={args.criterion!r} не является критерием stage-3. "
             f"Допустимо: {', '.join(_CRIT_CHOICES)}; "
-            f"псевдонимы целевых оценок: {', '.join(sorted(_CRIT_ALIASES))}")
-    print(f"книга целевой оценки прогона: {fit_book} ({BOOK_LABELS[fit_book]}); "
+            f"псевдонимы оценок: {', '.join(sorted(_CRIT_ALIASES))}")
+    print(f"книга оценки прогона: {fit_book} ({BOOK_LABELS[fit_book]}); "
           f"критерий библиотеки: {crit}")
     # walk-forward book metrics carry no rank_icir key: the descriptive comparison and the
     # metric-card fallbacks always read a book metric
@@ -460,7 +460,7 @@ def main() -> None:
     stab, pnl_ulcer = {}, {}   # stability primary + net_pnl - lambda*Ulcer tie-break (V1)
     for fid in cand_ids:
         try:
-            # П-23: та же вселенная оценивания, что в целевой оценке и в гейтах
+            # П-23: та же вселенная оценивания, что в оценке и в гейтах
             F_val = apply_universe(_factor_wide(facs[fid]["code"], val_panel), val_panel)
             rec = s2f.get(fid, {})
             wf = run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)

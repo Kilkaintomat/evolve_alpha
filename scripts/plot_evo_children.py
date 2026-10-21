@@ -106,15 +106,15 @@ def render(name: str, rows: list[dict], attempts: int, outdir: Path) -> Path:
         1, 2, figsize=(12.8, 4.8), gridspec_kw={"width_ratios": [2, 1]})
 
     ax.scatter(xs[valid], fit[valid], s=14, alpha=0.55, color="#3b6ea5",
-               label="валидный кандидат (целевая оценка)")
+               label="валидный кандидат (оценка)")
     ax.scatter(xs[~valid], np.full((~valid).sum(), floor), s=22, marker="x",
                color="#a33327", alpha=0.5, label="невалидный кандидат (условный уровень)")
     ax.plot(xs, best, drawstyle="steps-post", color="#16324f", lw=1.8,
-            label="лучшая достигнутая целевая оценка")
+            label="лучшая достигнутая оценка")
     ax.axhline(floor, color="grey", lw=0.6, ls=":")
     ax.set_xlabel("порядковый номер кандидата в порядке появления")
-    ax.set_ylabel("целевая оценка")
-    ax.set_title(f"{name}: целевая оценка каждого кандидата эволюции", fontsize=11)
+    ax.set_ylabel("оценка")
+    ax.set_title(f"{name}: оценка каждого кандидата эволюции", fontsize=11)
     ax.legend(loc="upper left", bbox_to_anchor=(0, 1.0), fontsize=8,
               framealpha=0.95, edgecolor="#d7dbdd")
     ax.margins(x=0.01)
