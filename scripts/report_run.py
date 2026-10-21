@@ -14,7 +14,7 @@ def report(directory: Path) -> Path:
     s2 = json.loads(s2path.read_text()) if s2path.exists() else {}
     ids = s2.get("admitted") or []
     lines = [f"# Результаты {directory.name}", "",
-             f"Фитнес: `{meta.get('fitness')}`; пул: `{meta.get('seed_pool')}`; модель: `{meta.get('model')}`.",
+             f"Целевая оценка: `{meta.get('fitness')}`; пул: `{meta.get('seed_pool')}`; модель: `{meta.get('model')}`.",
              f"Поколений (потолок): {meta.get('epochs')}; кандидатов на поколение: {meta.get('candidates_per_generation')}.",
              f"Панель: `{meta.get('panel_dir')}`; отпечаток: `{meta.get('panel', {}).get('digest', 'не записан')}`.",
              f"Коммит: `{meta.get('repo', {}).get('commit', 'не записан')}`.", "",
@@ -46,13 +46,16 @@ def report(directory: Path) -> Path:
             lines += ["## Равновзвешенный лонг-шорт портфель с ежемесячным отбором", "",
                       "| " + " | ".join(rows[0]) + " |", "| " + " | ".join("---" for _ in rows[0]) + " |"]
             lines += ["| " + " | ".join(r) + " |" for r in rows[1:]]
-            lines += ["", "PnL — после комиссии и дивидендной доплаты по шорту, без реинвестирования.",
-                      "Плата за заём, спред и рыночное воздействие в этой модели не начисляются.", ""]
+            lines += ["", "PnL — с дивидендами и за вычетом заданных издержек, без реинвестирования.",
+                      "Комиссия, спред и ставка займа заданы в finale/strategy.yaml; разложение — cost_attribution.csv. "
+                      "Рыночное воздействие не моделируется.", ""]
     lines += ["## Файлы", ""]
     for label, path in (("Конфигурация эволюции", "run_config.yaml"), ("Паспорт", "run_meta.json"),
                         ("Конфигурация итогового портфеля", "finale_config.yaml"),
                         ("Архив лучших альф", "SUMMARY.md"), ("Досье отобранных альф", "selected/INDEX.md"),
                         ("График итогового портфеля", "finale/finale.png"),
+                        ("Журналы заявок, сделок, позиций и денег", "finale/journals.json"),
+                        ("Издержки и сценарий удвоенной комиссии", "finale/cost_attribution.csv"),
                         ("Сравнение со стартовым пулом B1", "plots/initial_pool_comparison.csv"),
                         ("Проверки временной шкалы и накопления B1", "plots/curve_checks.json"),
                         ("Статус построения графиков", "plots/plot_status.json")):

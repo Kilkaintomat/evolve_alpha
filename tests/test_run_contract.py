@@ -34,7 +34,7 @@ import build_run_contract as brc  # noqa: E402
 
 SRC = REPO / "src" / "alpha_factors"
 POOLS = REPO / "src" / "seed_pools"
-FITNESS_RE = re.compile(r"(?ms)^FITNESS\n(.*?)(?=^Selection later applies)")
+FITNESS_RE = re.compile(r"(?ms)^OBJECTIVE SCORE\n(.*?)(?=^Selection later applies)")
 
 
 def _build(tmp_path: Path, fitness: str = "f2_ic", pool: str = "alpha101",
@@ -275,15 +275,15 @@ class TestDriftDetection:
         v.write_text(v.read_text().replace("_VALID_FITNESS = {", "_FITNESS_SET = {", 1))
         with pytest.raises(SystemExit) as e:
             brc.build_contract(fitness="f4_ricir", pool="alpha101", out=tmp_path / "c", src=src)
-        assert "_VALID_FITNESS anchor missing" in str(e.value)
+        assert "_VALID_OBJECTIVE SCORE anchor missing" in str(e.value)
 
     def test_missing_fitness_section_anchor(self, tmp_path):
         src = _src_copy(tmp_path)
         td = src / "task_description.txt"
-        td.write_text(td.read_text().replace("\nFITNESS\n", "\nSCORING\n", 1))
+        td.write_text(td.read_text().replace("\nOBJECTIVE SCORE\n", "\nSCORING\n", 1))
         with pytest.raises(SystemExit) as e:
             brc.build_contract(fitness="f4_ricir", pool="alpha101", out=tmp_path / "c", src=src)
-        assert "FITNESS anchor missing" in str(e.value)
+        assert "OBJECTIVE SCORE anchor missing" in str(e.value)
 
     def test_missing_helpers_anchor(self, tmp_path):
         src = _src_copy(tmp_path)

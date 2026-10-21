@@ -254,6 +254,12 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     b_a = beta.to_numpy(dtype=float)
     r_a = np.nan_to_num(ret.to_numpy(dtype=float), nan=0.0)
     n_bars, n_names = ret.shape
+    from foundation.splits import evaluation_mask
+    active = evaluation_mask(panel).reindex(ret.index, fill_value=False).to_numpy()
+    exit_block = active & ~np.r_[active[1:], True]
+    tradeable = ret.notna().to_numpy()
+    if "value" in panel:
+        tradeable &= panel.value.unstack("secid").reindex_like(ret).gt(0).to_numpy()
     # Счёт бара t торгуется на баре t+1: тот же сдвиг, что score_wide = factor.shift(1)
     # в книге B1. Первая заработанная доходность приходится на t+2.
     lag = max(EVAL_PROTOCOL.exec_lag_bars - 1, 1)
@@ -281,6 +287,8 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     purged = 0
 
     for i in range(n_bars):
+        if not active[i]:
+            continue
         if i:
             # дрейф: позиции едут вместе с ценами, капитал меняется на PnL книги
             w_long = np.where(cur > 0.0, cur, 0.0)
@@ -294,6 +302,14 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
             equity = 1.0 + pnl
             cur = (cur * (1.0 + r_a[i]) / equity) if abs(equity) > 1e-9 else cur
 
+        if exit_block[i]:
+            if ((np.abs(cur) > 1e-12) & ~tradeable[i]).any():
+                raise ValueError(f"cannot liquidate an untradeable position at reserved block boundary {ret.index[i]}")
+            turn_path[i] = float(np.abs(cur).sum())
+            cur = np.zeros(n_names)
+            held_l.clear()
+            held_s.clear()
+            continue
         j = i - lag
         if j >= 0:
             s = f_a[j]
@@ -368,6 +384,7 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     # книги B1 это полная доходность. Сравнение двух книг шло между разными величинами.
     # Теперь обе книги отчитываются полной доходностью за вычетом одной и той же комиссии.
     net = gross_ret - fee * dw
+    net, dw, weights, leg = net.loc[active], dw.loc[active], weights.loc[active], leg.loc[active]
     net_rebate = net
     if sim_start is not None:
         keep = net.index >= pd.Timestamp(sim_start)

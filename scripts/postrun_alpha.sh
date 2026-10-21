@@ -22,7 +22,7 @@
 # Запуск руками (в tmux, см. /home/kulichenko/trading/CLAUDE.md):
 #   tmux new-session -d -s postrun_exp20 \
 #     'cd /home/kulichenko/trading/evolve_alpha && bash scripts/postrun_alpha.sh \
-#        --exp 20 --fitness rank_ic --redis-port 6400 \
+#        --exp 20 --objective rank_ic --redis-port 6400 \
 #        --contract-dir src/alpha_factors_run/exp20 2>&1 | tee experiments/logs/postrun_20.log'
 set -u
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
@@ -32,13 +32,13 @@ log(){ echo "[postrun $(date '+%m-%d %H:%M:%S')] $*"; }
 
 usage(){
   cat <<'EOF'
-scripts/postrun_alpha.sh --exp <N> --fitness <metric> --redis-port <port>
+scripts/postrun_alpha.sh --exp <N> --objective <metric> --redis-port <port>
                          --contract-dir <path> [--run-log <path>]
                          [--open-holdout] [--dry-run]
 
   --exp N             номер эксперимента (целое): experiments/exp_<N>
-  --fitness metric    фитнес прогона (ALPHA_FITNESS_METRIC для стадий)
-  --fitness-book B    книга приспособленности прогона, b1 или b2: стадии обязаны
+  --objective metric    целевая оценка прогона (ALPHA_FITNESS_METRIC для стадий)
+  --evaluation-book B    книга целевой оценки прогона, b1 или b2: стадии обязаны
                       считать её так же, как считала эволюция (ALPHA_FITNESS_BOOK)
   --contour C         контур прогона: daily (по умолчанию) или intraday_hour
                       (часовая панель data/panel_hourly, ALPHA_ANNUAL_BARS=2458,
@@ -78,13 +78,13 @@ EOF
 }
 
 EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0; FITBOOK="b1"
-WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0; CONTOUR="daily"
+WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0; CONTOUR=""
 FIT_EXCLUDE=""; FIT_EXCLUDE_EMBARGO=0; NO_REDIS=0; FORCE=0; STAGE2_ARGS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
-    --fitness)       FIT="${2:-}"; shift 2 ;;
-    --fitness-book)  FITBOOK="${2:-}"; shift 2 ;;
+    --objective|--fitness)       FIT="${2:-}"; shift 2 ;;
+    --evaluation-book|--fitness-book)  FITBOOK="${2:-}"; shift 2 ;;
     --contour)       CONTOUR="${2:-}"; shift 2 ;;
     --redis-port)    PORT="${2:-}"; shift 2 ;;
     --contract-dir)  CONTRACT="${2:-}"; shift 2 ;;
@@ -105,12 +105,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$EXP" ]      || { echo "нужен --exp <N>" >&2; usage >&2; exit 2; }
-[ -n "$FIT" ]      || { echo "нужен --fitness <metric>" >&2; usage >&2; exit 2; }
+[ -n "$FIT" ]      || { echo "нужен --objective <metric>" >&2; usage >&2; exit 2; }
 if [ "$NO_REDIS" = 1 ]; then PORT="${PORT:-0}"; fi
 [ -n "$PORT" ]     || { echo "нужен --redis-port <port> (или --no-redis)" >&2; usage >&2; exit 2; }
 [ -n "$CONTRACT" ] || { echo "нужен --contract-dir <path>" >&2; usage >&2; exit 2; }
 case "$EXP" in  ''|*[!0-9]*) echo "--exp: нужно целое, получено '$EXP'" >&2; exit 2 ;; esac
-case "$FITBOOK" in b1|b2) : ;; *) echo "--fitness-book: допустимы b1 и b2, получено '$FITBOOK'" >&2; exit 2 ;; esac
+case "$FITBOOK" in b1|b2) : ;; *) echo "--evaluation-book: допустимы b1 и b2, получено '$FITBOOK'" >&2; exit 2 ;; esac
 case "$PORT" in ''|*[!0-9]*) echo "--redis-port: нужно целое, получено '$PORT'" >&2; exit 2 ;; esac
 [ -n "$RUN_LOG" ] || RUN_LOG="experiments/logs/exp_${EXP}_run.log"
 [ "$DRY" = 1 ] || mkdir -p experiments/logs
@@ -119,6 +119,7 @@ LOG="experiments/logs/postrun_${EXP}.log"
 # Контур intraday_hour: те же переменные, что выставляет run_alpha.sh. При запуске из
 # лончера они уже унаследованы; явный ключ нужен самостоятельному вызову постобработки,
 # иначе стадии посчитали бы часовой прогон на дневной панели.
+CONTOUR="${CONTOUR:-daily}"
 case "$CONTOUR" in
   daily) : ;;
   intraday_hour)
@@ -154,15 +155,15 @@ fi
 # ALPHA_WF_LOOKBACK / ALPHA_WF_TEST / ALPHA_WF_STEP: `env VAR=val ...` дополняет окружение,
 # а не очищает его, поэтому экспортированные run_alpha.sh значения доходят до каждой стадии
 # сами. Ключи --wf-lookback / --wf-test делают геометрию ЯВНОЙ для самостоятельного вызова
-# этого скрипта, чтобы стадии не разошлись молча с геометрией, на которой считался фитнес.
+# этого скрипта, чтобы стадии не разошлись молча с геометрией, на которой считалась целевая оценка.
 COMMON_ENV=(
   ALPHA_TARGET_MODE=market
   # Бенчмарк резидуализации из Э-1 (docs/protocol/e1_benchmark_choice.json), тот же, что у
   # эволюции: иначе гейты судили бы фактор по другой цели предсказания.
   ALPHA_MARKET_PROVIDER=imoex
   ALPHA_BOOK=long
-  # Книга приспособленности прогона. Без неё стадии взяли бы значение по умолчанию b1 и
-  # пересчитали бы приспособленность не по той книге, на которой шла эволюция.
+  # Книга целевой оценки прогона. Без неё стадии взяли бы значение по умолчанию b1 и
+  # пересчитали бы целевую оценку не по той книге, на которой шла эволюция.
   "ALPHA_FITNESS_BOOK=$FITBOOK"
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   "PYTHONPATH=src:$CONTRACT"
@@ -204,9 +205,9 @@ postrun_one(){
      && [ -f "experiments/exp_${EXP}/plots/evo_children.png" ]; then
     log "exp_$EXP: постобработка уже выполнена (графики на месте), пропускаю"; return 0
   fi
-  logt "===== exp_$EXP (fitness=$FIT, redis :$PORT, contract=$CONTRACT) START ====="
+  logt "===== exp_$EXP (objective=$FIT, redis :$PORT, contract=$CONTRACT) START ====="
   # Геометрия окон печатается такой, какой её увидит tz_walkforward на импорте, чтобы
-  # расхождение между фитнесом и гейтом было видно в логе, а не всплывало в отчёте.
+  # расхождение между целевой оценкой и гейтом было видно в логе, а не всплывало в отчёте.
   logt "exp_$EXP: окна walk-forward: lookback=${ALPHA_WF_LOOKBACK:-100 (дефолт)} test=${ALPHA_WF_TEST:-30 (дефолт)} step=${ALPHA_WF_STEP:-30 (дефолт)}"
 
   if [ "$NO_REDIS" = 1 ]; then
@@ -220,7 +221,7 @@ postrun_one(){
     || { log "exp_$EXP: build FAILED (см. $LOG)"; return 1; }
 
   # Графики ЭВОЛЮЦИИ по живому redis: evo_children.png (каждый сохранённый ребёнок точкой
-  # x=номер y=фитнес, невалидные крестом, линия лучшего, воронка валидности) и
+  # x=номер y=целевая оценка, невалидные крестом, линия лучшего, воронка валидности) и
   # metrics_children.png (панели метрик по детям).
   logt "exp_$EXP: графики эволюции (evo_children + metrics_children)"
   run env "${COMMON_ENV[@]}" "$PY" scripts/plot_evo_children.py \
@@ -239,7 +240,7 @@ postrun_one(){
     || log "exp_$EXP: plot_epoch_metrics WARN (продолжаю)"
   fi
 
-  # П-8: набор порогов выбран ДО прогонов и одинаков для всех вариантов приспособленности.
+  # П-8: набор порогов выбран ДО прогонов и одинаков для всех вариантов целевой оценке.
   # Взят ensemble (t>=2.0, DSR>=0.1, FDR q=0.25): research_relaxed (t>=2.0, DSR>=0.5) на
   # exp_20 допустил ноль, а набор порогов, выбираемый по тому, допустил он кого-нибудь или
   # нет, превращает решение в подгонку. Набор ensemble написан ровно для членов ансамбля,
@@ -298,13 +299,13 @@ postrun_one(){
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер + ОДНОКРАТНОЕ вскрытие TEST 2025+"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
         "$PY" scripts/run_stage3.py --exp "$EXP" --library all --combiner equal_rank --book long_only \
-        --fitness-book "$FITBOOK" \
+        --evaluation-book "$FITBOOK" \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   else
     logt "exp_$EXP: run_stage3 — фиксированный комбайнер, холдаут 2025+ закрыт (--skip-holdout)"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
         "$PY" scripts/run_stage3.py --exp "$EXP" --library all --combiner equal_rank --book long_only \
-        --fitness-book "$FITBOOK" --skip-holdout \
+        --evaluation-book "$FITBOOK" --skip-holdout \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   fi
 
@@ -333,7 +334,7 @@ if ids:
     # Подпись прогона. Поле book раньше было зашито строкой "long_only" независимо от
     # ключей, поэтому прогон на бета-нейтральной книге получал метаданные, утверждающие
     # обратное, и досье факторов (scripts/export_selected.py читает подпись отсюда)
-    # повторяли ошибку в каждом файле. Теперь книга приспособленности идёт отдельным полем,
+    # повторяли ошибку в каждом файле. Теперь книга целевой оценки идёт отдельным полем,
     # а book описывает книгу ЧЕМПИОНА стадии 3, которая от неё не зависит.
     (d / "selection_no_cluster.json").write_text(json.dumps(
         {"exp": int(n), "fitness_metric": fit, "fitness_book": fitbook,
@@ -342,12 +343,12 @@ if ids:
          "admitted": ids, "n_admitted": len(ids)}, indent=2, ensure_ascii=False))
     print(f"selection: {len(ids)} допущенных факторов")
 else:
-    print("selection: пусто — графики пойдут по фолбэку топ-5 архива по фитнесу")
+    print("selection: пусто — графики пойдут по фолбэку топ-5 архива по целевой оценке")
 PY
     # Ноль допущенных не ошибка постобработки, но без явной строки в логе запуска человек
     # принимает запасные графики топ-5 архива за отбор (дымовой прогон exp_990, 20.10).
     if [ ! -f "experiments/exp_${EXP}/selection_no_cluster.json" ]; then
-      logt "exp_$EXP: ВНИМАНИЕ: стадия 2 допустила 0 факторов. Досье и бэктест смеси пропускаются, графики роста показывают топ-5 архива по фитнесу, это НЕ отбор"
+      logt "exp_$EXP: ВНИМАНИЕ: стадия 2 допустила 0 факторов. Досье и бэктест смеси пропускаются, графики роста показывают топ-5 архива по целевой оценке, это НЕ отбор"
     fi
   fi
 
@@ -372,7 +373,7 @@ PY
   logt "exp_$EXP: бэктест composite (окна $BT_WINDOWS) -> experiments/exp_${EXP}/backtest"
   if [ -d "experiments/exp_${EXP}/selected" ] || [ "$DRY" = 1 ]; then
     run env "${COMMON_ENV[@]}" "$PY" scripts/backtest.py --exp "$EXP" \
-        --panel "${ALPHA_PANEL_DIR:-data/panel_ready}" --windows "$BT_WINDOWS" \
+        --panel "${ALPHA_PANEL_DIR:-data/panel_ready_v2}" --windows "$BT_WINDOWS" \
         --out "experiments/exp_${EXP}/backtest" \
       || log "exp_$EXP: backtest WARN (продолжаю)"
   else
@@ -396,13 +397,13 @@ PY
   logt "exp_$EXP: growth-графики (топ-5 ярко + смесь жирно + прочие бледно)"
   if [ "$OPEN_HOLDOUT" = 1 ]; then
     run env "${COMMON_ENV[@]}" ALPHA_HOLDOUT_OK=1 ALPHA_PARTITION=test \
-        "$PY" scripts/plot_growth_selected.py --exp "$EXP" --fitness "$FIT" \
+        "$PY" scripts/plot_growth_selected.py --exp "$EXP" --objective "$FIT" \
         --include-holdout --out "experiments/exp_${EXP}/plots" \
       && log "exp_$EXP: графики -> experiments/exp_${EXP}/plots/fig_growth_compare_{full,val,test}.pdf" \
       || log "exp_$EXP: plots FAILED (см. $LOG)"
   else
     run env "${COMMON_ENV[@]}" \
-        "$PY" scripts/plot_growth_selected.py --exp "$EXP" --fitness "$FIT" \
+        "$PY" scripts/plot_growth_selected.py --exp "$EXP" --objective "$FIT" \
         --out "experiments/exp_${EXP}/plots" \
       && log "exp_$EXP: графики -> experiments/exp_${EXP}/plots/fig_growth_compare_{full,val}.pdf" \
       || log "exp_$EXP: plots FAILED (см. $LOG)"

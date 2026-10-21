@@ -4,7 +4,7 @@
 # После завершения прогона квант смотрит, сколько альф допустила стадия 2, и при
 # необходимости меняет пороги. Эта команда:
 #   1. читает паспорт experiments/exp_N/run_meta.json и восстанавливает окружение прогона
-#      (панель, вырез окон, книга фитнеса, константы книги и вселенной, контракт);
+#      (панель, вырез окон, книга целевой оценки, константы книги и вселенной, контракт);
 #   2. откладывает результаты прошлой попытки в experiments/exp_N/selection_runs/<номер>_<метка>/;
 #   3. запускает постобработку без redis (scripts/postrun_alpha.sh --no-redis --force):
 #      стадия 2 с новыми порогами, стадия 3, досье, бэктест, графики роста;
@@ -66,7 +66,7 @@ LABEL=$(printf '%s' "$LABEL" | tr -c 'A-Za-z0-9_.-' '_')
 
 # --- окружение прогона из паспорта --------------------------------------------------
 # Печатает строки ИМЯ=значение: ключи постобработки (POSTRUN_*) и переменные ALPHA_*,
-# с которыми считалась эволюция. Константы книги и вселенной входят в фитнес и гейты,
+# с которыми считалась эволюция. Константы книги и вселенной входят в целевую оценку и гейты,
 # поэтому стадия 2 обязана получить те же значения, что были у эволюции.
 META=$("$PY" - "$D/run_meta.json" <<'PY'
 import json, sys
@@ -121,8 +121,8 @@ for kv in ${PASS_ENV[@]+"${PASS_ENV[@]}"}; do
   case "$kv" in ALPHA_PANEL_EXTRA_PREFIX=?*) PASS_ENV+=("GIGAEVO_MAX_OUTPUT_SIZE=${GIGAEVO_MAX_OUTPUT_SIZE:-536870912}") ;; esac
 done
 
-POSTRUN_ARGV=(bash scripts/postrun_alpha.sh --exp "$EXP" --fitness "$POSTRUN_FIT"
-              --fitness-book "$POSTRUN_FITBOOK" --contour "$POSTRUN_CONTOUR"
+POSTRUN_ARGV=(bash scripts/postrun_alpha.sh --exp "$EXP" --objective "$POSTRUN_FIT"
+              --evaluation-book "$POSTRUN_FITBOOK" --contour "$POSTRUN_CONTOUR"
               --contract-dir "$POSTRUN_CONTRACT" --gates "$GATES" --no-redis --force)
 [ -n "$POSTRUN_RUN_LOG" ] && POSTRUN_ARGV+=(--run-log "$POSTRUN_RUN_LOG")
 if [ -n "$POSTRUN_FIT_EXCLUDE" ]; then
@@ -149,7 +149,7 @@ ATTEMPT=$(printf '%02d' $((last + 1)))
 NEXT_DIR="$RUNS/${ATTEMPT}_${LABEL}"
 
 if [ "$DRY" = 1 ]; then
-  log "прогон exp_$EXP: fitness=$POSTRUN_FIT книга=$POSTRUN_FITBOOK вырез=${POSTRUN_FIT_EXCLUDE:-нет} эмбарго=$POSTRUN_FIT_EXCLUDE_EMBARGO"
+  log "прогон exp_$EXP: objective=$POSTRUN_FIT книга=$POSTRUN_FITBOOK вырез=${POSTRUN_FIT_EXCLUDE:-нет} эмбарго=$POSTRUN_FIT_EXCLUDE_EMBARGO"
   log "окружение: ${PASS_ENV[*]:-<нет>}"
   log "попыток отбора до этой: $n_prev; новая попадёт в $NEXT_DIR"
   printf '[dry-run]'; printf ' %q' env ${PASS_ENV[@]+"${PASS_ENV[@]}"} "${POSTRUN_ARGV[@]}"; printf '\n'

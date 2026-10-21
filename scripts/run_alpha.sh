@@ -20,7 +20,7 @@
 # Два способа запуска:
 #   scripts/run_alpha.sh --name exp30          # дефолты exp_22: f2_ic, b1, 100 эпох, alpha_448
 #   scripts/run_alpha.sh --name exp30 --model google/gemini-3.1-flash-lite \
-#     --epochs 100 --candidates 40 --parallel 25 --fitness ic
+#     --epochs 100 --candidates 40 --parallel 25 --objective ic
 set -u
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
@@ -39,20 +39,20 @@ if [ ! -x "$RS" ]; then
     RS="$(command -v redis-server)"
   fi
 fi
-# Панель, на которой будет считаться фитнес: то же значение по умолчанию, что и в
+# Панель, на которой будет считаться целевая оценка: то же значение по умолчанию, что и в
 # src/foundation/panel_loader.py. Нужно паспорту прогона, чтобы отпечаток брался с тех
 # самых файлов, которые прочитает симуляция.
-PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_ready}"
+PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_ready_v2}"
 log(){ echo "[run_alpha $(date '+%m-%d %H:%M:%S')] $*"; }
 die(){ echo "FATAL: $*" >&2; exit 1; }
 
 usage(){
   cat <<'EOF'
 scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
-                     [--candidates <N>] [--parallel <N>] [--fitness <metric>]
+                     [--candidates <N>] [--parallel <N>] [--objective <metric>]
                      [--seeds <pool>] [--dags <N>] [--contour <daily|intraday_hour>]
                      [--fit-exclude <spec|manifest.json>] [--fit-exclude-embargo <N>]
-                     [--fitness-end <YYYY-MM-DD|none>]
+                     [--evaluation-end <YYYY-MM-DD|none>]
                      [--config <run.yaml>] [--keep-redis]
                      [--open-holdout] [--resume] [--no-postrun] [--dry-run] [--help]
 
@@ -63,13 +63,13 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
 
   --config FILE     конфиг прогона (образец configs/run.yaml): значения подставляются только
                     туда, где их не задал ключ (ключ > конфиг > умолчания). Секции
-                    book_fitness и universe уходят переменными ALPHA_* в эволюцию, контракт
+                    evaluation_book и universe уходят переменными ALPHA_* в эволюцию, контракт
                     и стадии; копия файла кладётся в experiments/exp_N/run_config.yaml
   --init-from K     дообучение: стартовый пул собирается из альф прогона exp_K
                     (scripts/build_seed_pool_from_exp.py) в src/seed_pools/warm_exp<N>; вырез
                     окон обязан совпасть с вырезом exp_K. Паспорт пишет init.mode=warm_start
-  --init-top N      сколько лучших по фитнесу альф exp_K взять (по умолчанию 50)
-  --init-by B       fitness (N лучших по фитнесу, по умолчанию) или stage2 (допущенные
+  --init-top N      сколько лучших по целевой оценке альф exp_K взять (по умолчанию 50)
+  --init-by B       objective (N лучших по целевой оценке, по умолчанию) или stage2 (допущенные
                     стадией 2 exp_K)
   --keep-redis      не гасить redis после постобработки (по умолчанию он гасится, архив
                     остаётся снимком .rdb в .redis_runtime_<name>, --resume его поднимет)
@@ -80,18 +80,18 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --epochs N        max_generations (по умолчанию 100)
   --candidates N    max_mutations_per_generation (по умолчанию 40)
   --parallel N      engine_config.max_in_flight (по умолчанию 25)
-  --fitness metric  фитнес прогона, по умолчанию ic (= f2_ic); набор берётся из
+  --objective metric  целевая оценка прогона, по умолчанию ic (= f2_ic); набор берётся из
                     src/alpha_factors/validate.py
   --seeds pool      пул альфа-факторов под src/seed_pools (по умолчанию alpha_448)
-  --fitness-book B  книга, с которой фитнес берёт числа: b1 (по умолчанию,
+  --evaluation-book B  книга, с которой целевая оценка берёт числа: b1 (по умолчанию,
                     long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Меняет только
                     f1_net_pnl и f5_martin; f2/f3/f4 книжной величины не содержат
   --dags N          max_concurrent_dags (по умолчанию 12, как в exp_22)
-  --panel-dir DIR   панель дневного прогона (ALPHA_PANEL_DIR); без ключа data/panel_ready
+  --panel-dir DIR   панель дневного прогона (ALPHA_PANEL_DIR); без ключа data/panel_ready_v2
   --extra-columns P столбцы панели с префиксом P (например nhf_) видны альфам и описаны в
                     промпте (ALPHA_PANEL_EXTRA_PREFIX); без ключа набор столбцов прежний
   --turnover-penalty X
-                    штраф за оборот в фитнесе (ALPHA_TURNOVER_PENALTY). Без ключа действует
+                    штраф за оборот в целевой оценке (ALPHA_TURNOVER_PENALTY). Без ключа действует
                     значение протокола П-16; с ключом это объявленное отступление, оно
                     пишется в run_meta.json (turnover_penalty_declared)
   --metrics-interval N
@@ -115,7 +115,7 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --fit-exclude-embargo N
                     баров эмбарго с каждой стороны каждой дыры, скрываемых от эволюции
                     ДОПОЛНИТЕЛЬНО (по умолчанию 0). Окно допуска стадии 2 не расширяет
-  --fitness-end D   правый край окна обучения; none снимает отсечку и даёт эволюции всю
+  --evaluation-end D   правый край окна обучения; none снимает отсечку и даёт эволюции всю
                     панель train_val минус вырез. По умолчанию значение из
                     src/alpha_factors/context.py (2022-12-31, буква П-7); ЛЮБОЕ другое
                     значение — осознанное отклонение от П-7, и оно попадает в паспорт
@@ -138,7 +138,7 @@ NAME=""; MODEL=""; EPOCHS=""; CANDIDATES=""; PARALLEL=""; DAGS=""; FIT=""; METRI
 # Дефолт портфеля бэктеста k=3/n_drop=2 живёт в scripts/backtest.py и сюда НЕ переносится:
 # ALPHA_TK_TOPK/ALPHA_TK_NDROP в окружении эволюции меняют карту метрик и гейт is_valid
 # каждого кандидата (validate.py, вызов simulate_topk_dropout) и ломают сопоставимость
-# с exp_22, чей фитнес считался на книге k=10/n_drop=1.
+# с exp_22, чей целевая оценка считался на книге k=10/n_drop=1.
 DEF_MODEL="google/gemini-3.1-flash-lite"
 DEF_EPOCHS=100
 DEF_CANDIDATES=40
@@ -160,8 +160,8 @@ DEF_LOG_LEVEL="INFO"
 # Пустое значение значит «ключом не задано»: так блок --config ниже отличает ключ от
 # умолчания и не перебивает ключ. Умолчания подставляются после конфига (блок ниже).
 DEF_SEEDS="alpha_448"; SEEDS=""   # WF/WF_LOOKBACK/WF_TEST убраны вместе с ключом --walkforward
-DEF_FITBOOK="b1"; FITBOOK=""      # книга фитнеса: b1 (Э-3) или b2 (Э-4, только f1 и f5)
-CONTOUR="daily"     # daily или intraday_hour (часовая панель, тайминг по опенам); в конфиг не входит
+DEF_FITBOOK="b1"; FITBOOK=""      # книга целевой оценки: b1 (Э-3) или b2 (Э-4, только f1 и f5)
+CONTOUR=""     # daily или intraday_hour (часовая панель, тайминг по опенам); в конфиг не входит
 # Вырез окон (В-1). Пустая строка = прежнее поведение, ни один прогон до 2026-09 её не
 # задавал, поэтому exp11/exp12/exp_22 остаются сопоставимыми.
 FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=""; FITNESS_END_ARG=""
@@ -182,16 +182,16 @@ while [ $# -gt 0 ]; do
     --dags)         DAGS="${2:-}"; shift 2 ;;
     --metrics-interval) METRICS_INTERVAL="${2:-}"; shift 2 ;;
     --log-level)    LOG_LEVEL="${2:-}"; shift 2 ;;
-    --fitness)      FIT="${2:-}"; shift 2 ;;
+    --objective|--fitness)      FIT="${2:-}"; shift 2 ;;
     --seeds)        SEEDS="${2:-}"; shift 2 ;;
-    --fitness-book) FITBOOK="${2:-}"; shift 2 ;;
+    --evaluation-book|--fitness-book) FITBOOK="${2:-}"; shift 2 ;;
     --contour)      CONTOUR="${2:-}"; shift 2 ;;
     --fit-exclude)  FIT_EXCLUDE="${2:-}"; shift 2 ;;
     --fit-exclude-embargo) FIT_EXCLUDE_EMBARGO="${2:-}"; shift 2 ;;
     # служебный: внешний вызов уже разобрал манифест, внутреннему нужен только путь
     # для паспорта прогона
     --fit-exclude-manifest) FIT_EXCLUDE_SRC="${2:-}"; shift 2 ;;
-    --fitness-end)  FITNESS_END_ARG="${2:-}"; shift 2 ;;
+    --evaluation-end|--fitness-end)  FITNESS_END_ARG="${2:-}"; shift 2 ;;
     --turnover-penalty) TURNOVER_PENALTY_ARG="${2:-}"; shift 2 ;;
     --panel-dir)    PANEL_DIR_ARG="${2:-}"; shift 2 ;;
     --extra-columns) EXTRA_COLUMNS_ARG="${2:-}"; shift 2 ;;
@@ -232,7 +232,7 @@ is_exp_name(){ # exp20 или 20
 
 # --- конфиг прогона: заполняет только то, чего не задал ключ (ключ > конфиг > DEF_*) ---
 # Значения ложатся в те же переменные, что и ключи, поэтому проверки, FINAL_ARGS и вложенный
-# вызов в tmux дальше по скрипту ничего о конфиге не знают. Секции book_fitness и universe
+# вызов в tmux дальше по скрипту ничего о конфиге не знают. Секции evaluation_book и universe
 # экспортируются в эту оболочку (их читают сборка контракта, паспорт и постобработка) и
 # собираются в CFG_ENV для строки запуска эволюции. Стоит ДО диалога: с --config диалог
 # спрашивает только недостающее, обычно один --name.
@@ -242,7 +242,7 @@ if [ -n "$CONFIG_ARG" ]; then
   while IFS='=' read -r k v; do
     [ -n "$k" ] || continue
     case "$k" in
-      MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY)
+      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY)
         [ -n "${!k}" ] || printf -v "$k" '%s' "$v" ;;
       TURNOVER_PENALTY) [ -n "$TURNOVER_PENALTY_ARG" ] || TURNOVER_PENALTY_ARG="$v" ;;
       PANEL_DIR)        [ -n "$PANEL_DIR_ARG" ]        || PANEL_DIR_ARG="$v" ;;
@@ -269,7 +269,7 @@ pools_list(){ # имена пулов альфа-факторов через п�
   printf '%s' "$out"
 }
 
-# Набор фитнесов и псевдонимы читаются из validate.py, чтобы лончер и сборка контракта
+# Набор целевых оценок и псевдонимы читаются из validate.py, чтобы лончер и сборка контракта
 # не могли разойтись: источник правды у них один. Первая строка вывода — канонические
 # имена, вторая — пары alias:canonical.
 FITINFO=$("$PYBIN" - src/alpha_factors/validate.py <<'PY'
@@ -354,9 +354,9 @@ if [ "$NEED_ASK" = 1 ] && [ -t 0 ] && [ -c /dev/tty ]; then
     is_pos_int "$PARALLEL" || echo "нужно целое >= 1, получено '$PARALLEL'"
   done
   while ! in_fitset "$FIT"; do
-    echo "Фитнес, допустимые значения: $FITSET (ic = f2_ic)"
-    FIT=$(ask "Фитнес" "$DEF_FIT")
-    in_fitset "$FIT" || echo "неизвестный фитнес '$FIT'"
+    echo "Целевая оценка, допустимые значения: $FITSET (ic = f2_ic)"
+    FIT=$(ask "Целевая оценка" "$DEF_FIT")
+    in_fitset "$FIT" || echo "неизвестная целевая оценка '$FIT'"
   done
   echo "Пулы альфа-факторов: $(pools_list)"
   [ -n "$SEEDS" ] || SEEDS="$DEF_SEEDS"
@@ -394,17 +394,17 @@ done
 if [ -z "$INIT_FROM" ]; then
   [ -d "src/seed_pools/$SEEDS" ] || die "--seeds '$SEEDS': нет пула src/seed_pools/$SEEDS (есть: $(pools_list))"
 fi
-case "$FITBOOK" in b1|b2) : ;; *) die "--fitness-book '$FITBOOK': допустимы b1 и b2" ;; esac
+case "$FITBOOK" in b1|b2) : ;; *) die "--evaluation-book '$FITBOOK': допустимы b1 и b2" ;; esac
 # Прогон «F2 на B2» был бы побитовой копией «F2 на B1»: эти три формулы считаются по
 # рангам и книжной величины не содержат. Отклоняем здесь, а не в сборке контракта, чтобы
 # ошибка вылезла в терминале пользователя до создания папки эксперимента.
 if [ "$FITBOOK" = b2 ]; then
   case "$FIT" in
     f1_net_pnl|f5_martin|net_pnl|pnl|f1|martin|martin_recency|upi|f5) : ;;
-    *) die "--fitness-book b2 бессмыслен для --fitness '$FIT': формула считается по рангам и книгу не читает, прогон был бы копией прогона на b1" ;;
+    *) die "--evaluation-book b2 бессмыслен для --objective '$FIT': формула считается по рангам и книгу не читает, прогон был бы копией прогона на b1" ;;
   esac
 fi
-in_fitset "$FIT" || die "--fitness '$FIT': неизвестный фитнес; допустимы: $FITSET"
+in_fitset "$FIT" || die "--objective '$FIT': неизвестная целевая оценка; допустимы: $FITSET"
 # Канонизация псевдонима (ic -> f2_ic) до сборки контракта и паспорта: сборка контракта
 # принимает только канонические имена, а паспорт прогона должен совпадать с exp_22.
 FIT=$(canon_fit "$FIT")
@@ -423,10 +423,15 @@ FIT=$(canon_fit "$FIT")
 # таймаут: замер exp30 2026-08-13 дал 66 из 122 DAG убитыми по таймауту 600 с, причём
 # таймаутнутая программа помечается DISCARDED без повтора (dag_runner._maintain).
 DAG_TIMEOUT="${ALPHA_DAG_TIMEOUT:-600}"
+CONTOUR="${CONTOUR:-daily}"
 case "$CONTOUR" in
-  daily) : ;;
+  daily)
+    export ALPHA_EVAL_RESAMPLE="1d"
+    export ALPHA_EVAL_LAG="decide_t_trade_t1_close"
+    export ALPHA_ANNUAL_BARS="${ALPHA_ANNUAL_BARS:-252}"
+    ;;
   intraday_hour)
-    export ALPHA_PANEL_DIR="${ALPHA_PANEL_DIR:-data/panel_hourly}"
+    export ALPHA_PANEL_DIR="${PANEL_DIR_ARG:-${ALPHA_PANEL_DIR:-data/panel_hourly}}"
     export ALPHA_EVAL_RESAMPLE="1h"
     export ALPHA_EVAL_LAG="decide_t_trade_t1_open"
     # среднее число часовых баров основной сессии в год на FIT-спане 2014-2022
@@ -501,7 +506,7 @@ else
   export ALPHA_FIT_EXCLUDE_EMBARGO=0
 fi
 
-# --fitness-end: правый край окна обучения. none снимает отсечку целиком.
+# --evaluation-end: правый край окна обучения. none снимает отсечку целиком.
 if [ -n "$FITNESS_END_ARG" ]; then
   case "$FITNESS_END_ARG" in
     none|NONE) ALPHA_FITNESS_END="" ;;
@@ -514,8 +519,9 @@ fi
 # --- дообучение: стартовый пул из альф прошлого прогона ---------------------------
 # Пул собирается один раз внешним вызовом в src/seed_pools/warm_exp<N> (номер ЭТОГО прогона,
 # он уникален). Внутренний вызов в tmux и --resume находят его готовым. Вырез окон обязан
-# совпасть с родительским: элиты родителя выбраны по фитнесу на барах вне его дыр, и если
+# совпасть с родительским: элиты родителя выбраны по целевой оценке на барах вне его дыр, и если
 # у потомка дыры другие, стадия 2 потомка судила бы его на барах, которые видел предок.
+[ "$INIT_BY" = objective ] && INIT_BY=fitness
 INIT_MODE=scratch; [ "$RESUME" = 1 ] && INIT_MODE=resume
 if [ -n "$INIT_FROM" ]; then
   INIT_FROM="${INIT_FROM#exp}"; INIT_FROM="${INIT_FROM#_}"
@@ -524,7 +530,7 @@ if [ -n "$INIT_FROM" ]; then
   [ -n "$INIT_TOP" ] || INIT_TOP=50
   [ -n "$INIT_BY" ]  || INIT_BY=fitness
   is_pos_int "$INIT_TOP" || die "--init-top '$INIT_TOP': нужно целое >= 1"
-  case "$INIT_BY" in fitness|stage2) : ;; *) die "--init-by '$INIT_BY': допустимы fitness и stage2" ;; esac
+  case "$INIT_BY" in fitness|stage2) : ;; *) die "--init-by '$INIT_BY': допустимы objective и stage2" ;; esac
   [ "$INIT_FROM" != "$EXP_ID" ] || die "--init-from $INIT_FROM: прогон не может дообучаться от самого себя (для продолжения есть --resume)"
   PARENT="experiments/exp_$INIT_FROM"
   [ -d "$PARENT/all_elites" ] || die "--init-from $INIT_FROM: нет $PARENT/all_elites"
@@ -559,7 +565,7 @@ if was != now:
   INIT_MODE=warm_start
   export ALPHA_INIT_FROM="$INIT_FROM" ALPHA_INIT_TOP="$INIT_TOP" ALPHA_INIT_BY="$INIT_BY"
   log "дообучение от exp_$INIT_FROM: пул $WARM_POOL ($INIT_BY, top $INIT_TOP)"
-  [ "$INIT_BY" = stage2 ] && log "ВНИМАНИЕ: --init-by stage2: родители отобраны стадией 2 на тех же дырах, на которых будет судиться потомок; его допуск смещён вверх. Честнее --init-by fitness (родители выбраны по фитнесу вне дыр)"
+  [ "$INIT_BY" = stage2 ] && log "ВНИМАНИЕ: --init-by stage2: родители отобраны стадией 2 на тех же дырах, на которых будет судиться потомок; его допуск смещён вверх. Честнее --init-by objective (родители выбраны по целевой оценке вне дыр)"
 fi
 export ALPHA_INIT_MODE="$INIT_MODE"
 
@@ -592,8 +598,8 @@ export ALPHA_INIT_MODE="$INIT_MODE"
 # он уходит во вложенный запуск внутри tmux, поэтому там ничего спрашивать не нужно, а в
 # логе запуска остаётся строка, которую можно повторить руками.
 FINAL_ARGS=(--name "$NAME" --model "$MODEL" --epochs "$EPOCHS" --candidates "$CANDIDATES"
-            --parallel "$PARALLEL" --fitness "$FIT" --seeds "$SEEDS" --dags "$DAGS"
-            --fitness-book "$FITBOOK" --contour "$CONTOUR")
+            --parallel "$PARALLEL" --objective "$FIT" --seeds "$SEEDS" --dags "$DAGS"
+            --evaluation-book "$FITBOOK" --contour "$CONTOUR")
 # --redis-port дописывается ниже, после выбора и брони порта: внутренний вызов обязан взять
 # тот же порт, иначе выбор пошёл бы заново и мог совпасть с портом соседнего прогона.
 # [ "$WF" = 1 ] && FINAL_ARGS+=(--walkforward --wf-lookback "$WF_LOOKBACK" --wf-test "$WF_TEST")
@@ -614,7 +620,7 @@ if [ -n "$FIT_EXCLUDE" ]; then
   # источник и его отпечаток.
   [ -n "$FIT_EXCLUDE_SRC" ] && FINAL_ARGS+=(--fit-exclude-manifest "$FIT_EXCLUDE_SRC")
 fi
-[ -n "$FITNESS_END_ARG" ] && FINAL_ARGS+=(--fitness-end "$FITNESS_END_ARG")
+[ -n "$FITNESS_END_ARG" ] && FINAL_ARGS+=(--evaluation-end "$FITNESS_END_ARG")
 [ -n "$TURNOVER_PENALTY_ARG" ] && FINAL_ARGS+=(--turnover-penalty "$TURNOVER_PENALTY_ARG")
 [ -n "$PANEL_DIR_ARG" ] && FINAL_ARGS+=(--panel-dir "$PANEL_DIR_ARG")
 [ -n "$EXTRA_COLUMNS_ARG" ] && FINAL_ARGS+=(--extra-columns "$EXTRA_COLUMNS_ARG")
@@ -691,8 +697,8 @@ PY
 
 # --- сухой прогон ------------------------------------------------------------------
 if [ "$DRY" = 1 ]; then
-  echo "[dry-run] name=$NAME exp_id=$EXP_ID fitness=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
-  echo "[dry-run] fit_exclude=${FIT_EXCLUDE:-<нет>} embargo=$FIT_EXCLUDE_EMBARGO manifest=${FIT_EXCLUDE_SRC:-<нет>} fitness_end=${FITNESS_END_ARG:-<дефолт П-7>}"
+  echo "[dry-run] name=$NAME exp_id=$EXP_ID objective=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
+  echo "[dry-run] fit_exclude=${FIT_EXCLUDE:-<нет>} embargo=$FIT_EXCLUDE_EMBARGO manifest=${FIT_EXCLUDE_SRC:-<нет>} evaluation_end=${FITNESS_END_ARG:-<дефолт П-7>}"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена"
   echo "[dry-run] config=${CONFIG_ARG:-<нет>} keep_redis=${KEEP_REDIS:-0} gates=${GATES_CFG:-ensemble} env: ${CFG_ENV[*]:-<нет>}"
@@ -705,8 +711,8 @@ if [ "$DRY" = 1 ]; then
 fi
 
 # --- контракт ----------------------------------------------------------------------
-BUILD_CMD=("$PYBIN" scripts/build_run_contract.py --fitness "$FIT" --seeds "$SEEDS"
-           --fitness-book "$FITBOOK" --contour "$CONTOUR" --out "$CONTRACT")
+BUILD_CMD=("$PYBIN" scripts/build_run_contract.py --objective "$FIT" --seeds "$SEEDS"
+           --evaluation-book "$FITBOOK" --contour "$CONTOUR" --out "$CONTRACT")
 
 # --- свободный порт redis ----------------------------------------------------------
 pick_port(){ # печатает первый свободный порт 6400..6499
@@ -837,14 +843,14 @@ RUN_ENV=(
   # передаётся явно, чтобы выбор не держался на значении по умолчанию в коде.
   ALPHA_MARKET_PROVIDER=imoex
   ALPHA_BOOK=long
-  # Книга, с которой приспособленность берёт числа (Э-4). b1 это Э-3, b2 переводит f1 и
+  # Книга, с которой целевая оценка берёт числа (Э-4). b1 это Э-3, b2 переводит f1 и
   # f5 на бета-нейтральную книгу; поставляемая книга и таблица метрик не меняются.
   "ALPHA_FITNESS_BOOK=$FITBOOK"
   "ALPHA_LLM_MODEL=$MODEL"
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
   PYTHONPATH=src
 )
-# Книга фитнеса и вселенная из --config: переменные уже экспортированы блоком конфига, но
+# Книга целевой оценки и вселенная из --config: переменные уже экспортированы блоком конфига, но
 # в строке запуска они стоят явно, чтобы dry-run и лог были самодостаточны (как у контура).
 RUN_ENV+=(${CFG_ENV[@]+"${CFG_ENV[@]}"})
 [ -n "$CONFIG_ARG" ] && RUN_ENV+=("ALPHA_RUN_CONFIG=$EXP_DIR/run_config.yaml")
@@ -919,9 +925,9 @@ fi
 # Набор порогов допуска здесь НЕ передаётся намеренно (П-8): он зафиксирован по умолчанию
 # в scripts/postrun_alpha.sh (ensemble) и обязан быть одним и тем же во всех сравниваемых
 # прогонах. Другой набор берётся только ручным вызовом постобработки с ключом --gates, и
-# тогда его нужно повторить для каждого варианта приспособленности.
+# тогда его нужно повторить для каждого варианта целевой оценки.
 POSTRUN_ARGV=(
-  bash scripts/postrun_alpha.sh --exp "$EXP_ID" --fitness "$FIT" --fitness-book "$FITBOOK"
+  bash scripts/postrun_alpha.sh --exp "$EXP_ID" --objective "$FIT" --evaluation-book "$FITBOOK"
   --redis-port "$PORT" --contract-dir "$CONTRACT" --run-log "$RUN_LOG"
   --contour "$CONTOUR"
 )
@@ -998,7 +1004,7 @@ fi
 
 # --- тело прогона (внутри сессии) --------------------------------------------------
 preflight
-log "===== $NAME: fitness=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
+log "===== $NAME: objective=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
 log "окружение прогона: ALPHA_B2_TOPK=${ALPHA_B2_TOPK:-10} ALPHA_B2_NDROP=${ALPHA_B2_NDROP:-1} профайлер=${ALPHA_PROFILER:+задан} ALL_PROXY=${ALL_PROXY:+задан}"
 for v in HTTPS_PROXY HTTP_PROXY; do
   if [ -n "${!v:-}" ]; then
@@ -1009,7 +1015,7 @@ done
 
 # Продолжение прогона пересобирает контракт, поэтому сверяем его с тем, под которым
 # считался архив.
-# Иначе --resume с другим --fitness или --seeds молча подменил бы задачу под уже
+# Иначе --resume с другим --objective или --seeds молча подменил бы задачу под уже
 # посчитанными метриками, и половина архива оказалась бы оценена по одной цели, половина
 # по другой.
 # Коэффициент Ulcer из сверки убран вместе с самим членом (П-1): переменная $LAMBDA в
@@ -1030,7 +1036,7 @@ for key, was, now in bad:
           file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
-  log "продолжение: контракт совпадает с прошлым (fitness=$FIT на книге $FITBOOK, seeds=$SEEDS)"
+  log "продолжение: контракт совпадает с прошлым (objective=$FIT на книге $FITBOOK, seeds=$SEEDS)"
 fi
 
 # Вырез в контракт не входит (он живёт в окружении), поэтому --resume с другим вырезом
@@ -1151,7 +1157,8 @@ meta = {
     # котором считался архив.
     "repo": stamp["repo"],
     "panel": stamp["panel"],
-    # Вселенная и капитал книги входят в приспособленность через потолок веса по обороту
+    "evaluation_contract": stamp["evaluation_contract"],
+    # Вселенная и капитал книги входят в целевую оценку через потолок веса по обороту
     # (П-23, пункт 2): недоразмещённое остаётся деньгами без ставки, поэтому величина
     # капитала двигает F1 и F5. Без записи в паспорт прогон задним числом не связать с той
     # вселенной, на которой считался архив.
@@ -1249,7 +1256,7 @@ log "PID $PID (redis :$PORT), жду завершения"
 
 # Папка эксперимента обновляется ПО ХОДУ прогона: раз в REFRESH_SEC живой архив redis
 # выкладывается в experiments/exp_N/all_elites вместе с SUMMARY.md, где видно число
-# сохранённых программ, валидных факторов, лучший фитнес и покрытие ниш. Снимок только
+# сохранённых программ, валидных факторов, лучшая целевая оценка и покрытие ниш. Снимок только
 # читает redis, поэтому эволюции не мешает; первый делается через минуту после старта,
 # чтобы папка не стояла пустой. Цикл живёт ровно столько, сколько живёт процесс прогона.
 REFRESH_SEC=${ALPHA_REFRESH_SEC:-600}

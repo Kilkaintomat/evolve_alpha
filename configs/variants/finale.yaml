@@ -24,3 +24,5 @@ strategy:
     participation: 0.05
     adv_window: 20
     short_div_tax_gap: 0.13
+    spread_bps: 0.0                   # дополнительная односторонняя стоимость исполнения
+    borrow_rate_annual: 0.0           # годовая ставка займа коротких позиций; 0 = не моделируется

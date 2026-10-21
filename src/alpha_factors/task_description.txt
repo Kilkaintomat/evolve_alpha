@@ -38,15 +38,15 @@ A wide pandas DataFrame indexed by begin with secid columns (or a (begin, secid)
 factor value for every bar. NaN abstains on that name and bar. The value on the last bar is the
 live decision; earlier bars let the world model measure the factor over time.
 
-FITNESS
-Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR minus a turnover regularizer.
+OBJECTIVE SCORE
+Objective score (engine key `fitness`) = annualized RECENCY-WEIGHTED RankICIR minus a turnover regularizer.
 Mechanics: every bar the cross-sectional Spearman correlation (RankIC) between your factor
 and the beta-residual return of bar t+2 is computed; the daily ICs are averaged with
 exponential recency weights (half-life 252 bars: the last year dominates, the first years
 barely count), divided by their weighted std and annualized (x sqrt(252)). From that skill
 score the harness subtracts 0.0025 x the annual gross turnover of the book built from your
-ranking: a ranking that reshuffles daily burns ~0.15-0.3 of fitness, a slow one (rank
-autocorrelation >= 0.9) loses ~0.025. The same regularizer enters every fitness variant, so it
+ranking: a ranking that reshuffles daily burns ~0.15-0.3 of objective score, a slow one (rank
+autocorrelation >= 0.9) loses ~0.025. The same regularizer enters every objective score variant, so it
 never decides which variant wins.
 
 The target you are graded against is the BETA-RESIDUAL return: the stock's return minus its own
@@ -67,7 +67,7 @@ The full metric card (rank_ic, rank_icir, rank_icir_recency, martin_recency,
 signal_turnover_ann, plus the book's net_pnl / sharpe / calmar / mdd and the decay and
 autocorrelation axes) is reported per candidate.
 
-Selection later applies Newey-West t-stat gates on data the fitness never saw and collapses
+Selection later applies Newey-West t-stat gates on data the objective score never saw and collapses
 AST near-clones before anything is admitted. Every survivor then enters the final library
 with an EQUAL weight, so a family of near-identical formulas does not gain influence by
 being numerous: it dilutes the weight of every genuine mechanism next to it, and the
@@ -80,7 +80,7 @@ exactly like a direct one. What admission does not forgive is a sign that does n
 two conditions carry that, the share of rolling sub-windows whose mean IC keeps the majority
 sign inside the unseen window, and the agreement of the yearly IC sign across the whole span,
 fitted years and unseen years together. A factor whose edge sits in one episode or one rate
-regime fails the second, however spectacular its headline fitness. Book drawdown is measured
+regime fails the second, however spectacular its headline objective score. Book drawdown is measured
 and reported but gates nothing. Prefer mechanisms with a behavioral or structural reason to
 persist (investor habits, slow information diffusion, microstructure frictions) over patterns
 mined from one market phase; ask of every candidate "why would this still work in a year
@@ -105,7 +105,7 @@ of the same formula are collapsed at selection by an AST clone filter, and whate
 it enters the library at an equal weight alongside everything else. A crowded family
 therefore spends the portfolio's budget on one repeated bet instead of adding an
 independent one, and the correlation crowding of the library is measured and reported.
-A mediocre factor with a NEW mechanism is worth more than another top-fitness momentum clone.
+A mediocre factor with a NEW mechanism is worth more than another top-objective score momentum clone.
 Underexplored directions, pick one and commit to its mechanism:
   * price-volume interplay: OBV-style flow, volume-price correlation, abnormal volume,
     volume-conditioned reversal, VWAP pressure (close vs vwap);

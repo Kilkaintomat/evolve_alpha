@@ -191,7 +191,7 @@ def draw(span_key: str, exp: int, fit_metric: str, items, mix_F, panel, out_pdf:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp", type=int, required=True)
-    ap.add_argument("--fitness", default="", help="metric name for the title (tk_pnl_ulcer/ricir/rank_ic)")
+    ap.add_argument("--objective", "--fitness", dest="fitness", default="", help="metric name for the title (tk_pnl_ulcer/ricir/rank_ic)")
     ap.add_argument("--include-holdout", action="store_true")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
@@ -216,10 +216,10 @@ def main() -> None:
     out = Path(a.out or f"experiments/exp_{a.exp}/plots")
     out.mkdir(parents=True, exist_ok=True)
     v0, v1 = SPANS["select"]
-    # Запасной вариант (стадия 2 никого не допустила, показан топ-5 архива по фитнесу)
+    # Запасной вариант (стадия 2 никого не допустила, показан топ-5 архива по целевой оценке)
     # обязан быть виден в самом заголовке: пометка только в логе уже приводила к тому,
     # что запасные графики читали как отбор (exp_990, 20.10.2026).
-    fallback = "ОТБОРА НЕТ, топ-5 архива по фитнесу · " if source else ""
+    fallback = "ОТБОРА НЕТ, топ-5 архива по целевой оценке · " if source else ""
     jobs = [("full", out / "fig_growth_compare_full.pdf", fallback + full_suffix),
             ("select", out / "fig_growth_compare_val.pdf",
              f"{fallback}отбор (val) {v0.year}–{v1.year}")]

@@ -2,12 +2,12 @@
 """Собрать стартовый пул нового прогона из альф прошлого прогона (дообучение).
 
 Берёт альфы из experiments/exp_K/all_elites и кладёт их код в src/seed_pools/<pool>/ вместе с
-index.json, где записано происхождение: родительский прогон, его фитнес, вырез окон, панель,
+index.json, где записано происхождение: родительский прогон, его целевая оценка, вырез окон, панель,
 число опробованных программ и правило выбора. Новый прогон стартует с этого пула обычным
 способом (--seeds <pool>); лончер делает это сам по ключу --init-from (scripts/run_alpha.sh).
 
 Правила выбора:
-  --by fitness   N лучших валидных альф по фитнесу родителя (по умолчанию, N = --top);
+  --by fitness   N лучших валидных альф по целевой оценке родителя (по умолчанию, N = --top);
   --by stage2    альфы, допущенные стадией 2 родителя (selection_no_cluster.json).
 
 Код альфы копируется без изменений: он уже прошёл проверки движка и импортирует операторы
@@ -61,6 +61,8 @@ def _admitted(exp_dir: Path) -> list[str]:
 
 
 def build(exp: int, pool: str, by: str, top: int, force: bool) -> Path:
+    if by == "objective":
+        by = "fitness"
     exp_dir = EXPERIMENTS / f"exp_{exp}"
     meta_path = exp_dir / "run_meta.json"
     if not (exp_dir / "all_elites").is_dir():
@@ -109,7 +111,7 @@ def build(exp: int, pool: str, by: str, top: int, force: bool) -> Path:
             "parent_turnover_penalty": (run_meta.get("constants") or {}).get("ALPHA_TURNOVER_PENALTY"),
             "parent_programs_stored": int(exp_meta.get("programs_stored", 0) or 0),
             "parent_run_meta_sha256": _sha256(meta_path) if meta_path.is_file() else None,
-            # что видел отбор, по которому выбраны родители: train (фитнес на окне обучения)
+            # что видел отбор, по которому выбраны родители: train (целевая оценка на окне обучения)
             # или окно допуска стадии 2 (дыры выреза либо 2023–2024)
             "selection_saw": "train" if by == "fitness" else "stage2_window",
             "by": by, "top": top if by == "fitness" else None,
@@ -125,8 +127,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--exp", type=int, required=True, help="номер родительского прогона")
     ap.add_argument("--pool", required=True, help="имя нового пула в src/seed_pools/")
-    ap.add_argument("--by", choices=["fitness", "stage2"], default="fitness")
-    ap.add_argument("--top", type=int, default=50, help="сколько лучших по фитнесу (для --by fitness)")
+    ap.add_argument("--by", choices=["objective", "fitness", "stage2"], default="objective")
+    ap.add_argument("--top", type=int, default=50, help="сколько лучших по целевой оценке (для --by objective)")
     ap.add_argument("--force", action="store_true", help="перезаписать существующий пул")
     a = ap.parse_args(argv)
     if a.top < 1:

@@ -22,9 +22,9 @@ calendar:
       value: "2014-01-01"
       variants:
         - {value: "2013-01-08", note: "dd_lab, контуры A/B, run_stage3 _train_xy, medium53_exp44"}
-        - {value: "2014-01-01", note: "SIM_START, как у фитнеса"}
+        - {value: "2014-01-01", note: "SIM_START, как у целевой оценки"}
         - {value: cache_start, note: "combiners_b2_k3n2: веса без левой границы"}
-      reason: То же начало, что у фитнеса эволюции
+      reason: То же начало, что у целевой оценки эволюции
       source: mine
       status: proposed
     report_start:

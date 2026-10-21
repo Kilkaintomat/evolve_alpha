@@ -65,7 +65,7 @@ def main():
         ("finale", ["scripts/stage_finale.py", "--exp", str(args.exp)]),
     ]
     expected = {
-        "epochs": [out / "fitness_by_epoch.png", out / "metrics_by_epoch.png"],
+        "epochs": [out / "objective_by_epoch.png", out / "metrics_by_epoch.png"],
         "growth": [out / "fig_growth_compare_full.png", out / "fig_growth_compare_val.png",
                    out / "initial_pool_comparison.csv", out / "curve_checks.json"],
         "finale": [directory / "finale/status.json"],
@@ -86,7 +86,12 @@ def main():
             detail = json.loads(expected[name][0].read_text())
             state, reason = detail["status"], detail.get("reason", "")
             if state == "ok":
-                expected[name] += [directory / "finale" / p for p in ("finale.png", "metrics.csv", "daily_returns.parquet", "curve_checks.json")]
+                expected[name] += [directory / "finale" / p for p in ("finale.png", "metrics.csv", "daily_returns.parquet", "curve_checks.json", "journals.json", "cost_attribution.csv")]
+                journals = directory / "finale/journals.json"
+                if journals.exists():
+                    expected[name] += [directory / "finale" / subdir / f"{kind}.parquet"
+                                       for subdir in json.loads(journals.read_text()).values()
+                                       for kind in ("daily", "orders", "trades", "positions")]
                 if not all(p.is_file() for p in expected[name]):
                     state, reason = "failed", "Finale reported success but an artifact is missing"
         records.append({"plot": name, "exit_code": run.returncode, "status": state, "reason": reason, "log": log.name})

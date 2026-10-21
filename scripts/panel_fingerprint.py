@@ -55,7 +55,9 @@ def panel_fingerprint(panel_dir: Path | str, parts: tuple[str, ...] = PARTS) -> 
     for part in parts:
         if part in out:
             joint.update(f"{part}:{out[part]['sha256']}".encode())
-    return {"dir": str(panel_dir), "parts": out, "digest": joint.hexdigest()}
+    from foundation.panel_contract import verify_certificate
+    contract = verify_certificate(panel_dir)
+    return {"dir": str(panel_dir), "parts": out, "digest": joint.hexdigest(), "unit_contract": contract}
 
 
 def _git(root: Path, *args: str) -> str:
@@ -81,7 +83,17 @@ def repo_state(root: Path | str) -> dict:
 
 
 def run_stamp(root: Path | str, panel_dir: Path | str) -> dict:
-    return {"repo": repo_state(root), "panel": panel_fingerprint(panel_dir)}
+    return {"repo": repo_state(root), "panel": panel_fingerprint(panel_dir),
+            "evaluation_contract": evaluation_contract(root)}
+
+
+def evaluation_contract(root):
+    # Prevent a resumed archive from mixing old glued calendars with corrected scoring.
+    modules = ("alpha_factors/context.py", "alpha_factors/validate.py", "alpha_factors/helper.py", "foundation/splits.py",
+               "foundation/eval_protocol.py", "foundation/data_schema.py", "foundation/panel_contract.py",
+               "foundation/panel_loader.py", "factor_research/ic_metrics.py",
+               "factor_portfolio/topk_sim.py", "factor_portfolio/beta_neutral.py")
+    return {"version": 2, "sources": {name: file_sha256(Path(root) / "src" / name) for name in modules}}
 
 
 def main() -> None:

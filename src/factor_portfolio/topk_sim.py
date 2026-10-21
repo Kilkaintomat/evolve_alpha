@@ -90,6 +90,12 @@ def simulate_topk_dropout(
         ruonia = ruonia.loc[keep]
 
     dates = ret_wide.index
+    from foundation.splits import evaluation_mask
+    active = evaluation_mask(panel).reindex(dates, fill_value=False).to_numpy()
+    exit_block = active & ~np.r_[active[1:], True]
+    tradeable = ret_wide.notna()
+    if "value" in panel:
+        tradeable &= panel.value.unstack("secid").reindex_like(ret_wide).gt(0)
     cols = list(ret_wide.columns)
     ret_a = np.nan_to_num(ret_wide.to_numpy(dtype=float), nan=0.0)
     listed = ret_wide.notna().to_numpy()
@@ -109,6 +115,8 @@ def simulate_topk_dropout(
     traded_notional = 0.0
 
     for t in range(len(dates)):
+        if not active[t]:
+            continue  # book was closed at the previous block's final observable bar
         # 1) total-return price move (dividends already embedded in ret) accrues
         #    to the standing book
         pos = pos * (1.0 + ret_a[t])
@@ -129,9 +137,14 @@ def simulate_topk_dropout(
                       key=lambda j: (-(s[j] if np.isfinite(s[j]) else -np.inf)))
         outside = set(comb[k:])
         sell = [j for j in reversed(held_list) if j in outside][:n_drop]
+        sell = [j for j in sell if tradeable.iloc[t, j]]
 
         n_buy = min(len(sell) + k - len(held_list), len(today))
-        buy = today[:n_buy]
+        buy = [j for j in today if tradeable.iloc[t, j]][:n_buy]
+        if exit_block[t]:
+            if any(not tradeable.iloc[t, j] for j in held):
+                raise ValueError(f"cannot liquidate an untradeable position at reserved block boundary {dates[t]}")
+            sell, buy = list(held), []
 
         for j in sell:
             proceeds = pos[j] * (1.0 - fee)
@@ -165,6 +178,8 @@ def simulate_topk_dropout(
         held_path.append(len(held))
         invested_path.append(float(pos.sum()) / max(float(pos.sum() + cash), 1e-12))
 
+    dates = dates[active]
+    ruonia = ruonia.reindex(dates)
     equity = pd.Series(equity_path, index=dates, name="equity")
     net = equity.pct_change().fillna(equity.iloc[0] - 1.0 if len(equity) else 0.0)
     # Initial capital is 1 BEFORE the first trade. Dividing by the first observed
@@ -182,7 +197,7 @@ def simulate_topk_dropout(
     # Sharpe и Sortino по сырой доходности книги (решение 2026-07-30): вычет ставки
     # на книге, которая часть времени стоит в деньгах, измерял ставку, а не отбор.
     # Martin ниже ставку вычитает и дальше: без этого величина перестаёт быть Martin
-    # ratio, и это же фитнес f5_martin, под которым отбирались exp_25 и exp_27.
+    # ratio, и это же целевая оценка f5_martin, под которым отбирались exp_25 и exp_27.
     raw = net.to_numpy()
     downside = raw[raw < 0]
     sortino = (float(raw.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_DAYS))

@@ -139,6 +139,8 @@ def _source(p: dict) -> str:
 def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors",
           primary: str = "fitness", top: int = 15) -> Path:
     """Read the run from Redis and write experiments/exp_<exp_id>/. Returns the archive path."""
+    if primary == "objective":
+        primary = "fitness"  # stable engine/archive field
     programs = load_programs(redis_db, prefix)
     done_ids = load_done_ids(redis_db, prefix)
     valid = [p for p in programs
@@ -155,7 +157,7 @@ def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors",
     # попадал под очистку и удалялся первым же шагом постобработки: у exp_90 и exp_106
     # паспорта на диске не осталось, хотя лончер их писал. Без него прогон нельзя привязать
     # к состоянию кода и данных, то есть серия сравниваемых прогонов теряет смысл.
-    _OWNED = {"all_elites", "00_top_fitness", "01_top_sharpe", "02_top_rank_icir",
+    _OWNED = {"all_elites", "00_top_objective", "00_top_fitness", "01_top_sharpe", "02_top_rank_icir",
               "03_slow_decay", "04_top_calmar"}
     for child in list(out.iterdir()):
         if child.name not in _OWNED:
@@ -183,7 +185,7 @@ def build(exp_id: int, *, redis_db: int, prefix: str = "alpha_factors",
         return sorted(valid, key=lambda p: float((p.get("metrics") or {}).get(key, -1e18)), reverse=reverse)
 
     buckets = {
-        "00_top_fitness": ("fitness", True),
+        "00_top_objective": ("fitness", True),
         "01_top_sharpe": ("sharpe", True),
         "02_top_rank_icir": ("rank_icir", True),
         "03_slow_decay": ("ic_decay_horizon", True),
@@ -267,8 +269,9 @@ def _write_summary(out: Path, exp_id: int, programs: list[dict], valid: list[dic
             f"- покрытие ниш: {cov['occupied']} клеток из {cov['reachable']} достижимых "
             f"({cov['frac_reachable']:.0%}); номинальный размер сетки {cov['nominal']} "
             f"(П-22: знаменатель это достижимые клетки, а не номинальные)")
-    lines += ["", f"## Top {len(top)} by {primary}", "",
-              "| # | id | source | name | fitness | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |",
+    label = "целевой оценке" if primary == "fitness" else primary
+    lines += ["", f"## Лучшие {len(top)} по {label}", "",
+              "| # | id | source | name | целевая оценка | pnl | sharpe | calmar | mdd | sortino | rank_ic | ic_tstat | decay | autoc | cplx | cov |",
               "|---|----|--------|------|---------|-----|--------|--------|-----|---------|---------|----------|-------|-------|------|-----|"]
     for i, p in enumerate(top, 1):
         m = p.get("metrics", {})
@@ -289,8 +292,8 @@ def main() -> None:
     parser.add_argument("--exp", type=int, required=True, help="experiment id")
     parser.add_argument("--redis-db", type=int, default=int(os.environ.get("ALPHA_REDIS_DB", "12")))
     parser.add_argument("--prefix", default="alpha_factors", help="Redis key prefix")
-    parser.add_argument("--primary", default="fitness",
-                        help="primary ranking metric (fitness = the launch criterion, Calmar by default)")
+    parser.add_argument("--primary", default="objective",
+                        help="ranking metric: objective uses the configured search criterion")
     parser.add_argument("--top", type=int, default=15)
     args = parser.parse_args()
     build(args.exp, redis_db=args.redis_db, prefix=args.prefix, primary=args.primary, top=args.top)

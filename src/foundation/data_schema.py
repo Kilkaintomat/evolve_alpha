@@ -1,11 +1,12 @@
-"""Daily panel contract. Missing observations are allowed; ambiguous keys are not."""
+"""Daily/hourly panel contract. Missing observations are allowed; ambiguous keys are not."""
 from __future__ import annotations
 
+import os
 import numpy as np
 import pandas as pd
 
 
-def validate_panel(panel: pd.DataFrame, *, required=(), source="panel") -> None:
+def validate_panel(panel: pd.DataFrame, *, required=(), source="panel", contour=None) -> None:
     def fail(message):
         raise ValueError(f"{source}: {message}")
     if not isinstance(panel.index, pd.MultiIndex) or list(panel.index.names) != ["begin", "secid"]:
@@ -19,8 +20,15 @@ def validate_panel(panel: pd.DataFrame, *, required=(), source="panel") -> None:
     dates = panel.index.get_level_values("begin")
     if not isinstance(dates, pd.DatetimeIndex) or dates.hasnans:
         fail("begin must contain non-null pandas datetime64 values")
-    if dates.tz is not None or not dates.equals(dates.normalize()):
+    contour = contour or ("intraday_hour" if os.getenv("ALPHA_EVAL_RESAMPLE", "1d") == "1h" else "daily")
+    if contour not in {"daily", "intraday_hour"}:
+        fail(f"unknown contour: {contour}")
+    if dates.tz is not None:
+        fail("begin must be timezone-naive, interpreted as Europe/Moscow")
+    if contour == "daily" and not dates.equals(dates.normalize()):
         fail("daily begin must be a timezone-naive session date at 00:00, interpreted as Europe/Moscow")
+    if contour == "intraday_hour" and not dates.equals(dates.floor("h")):
+        fail("hourly begin must identify the start of an hour in Europe/Moscow")
     names = panel.index.get_level_values("secid")
     if any(not isinstance(s, str) or not s.strip() for s in names.unique()):
         fail("secid must be a nonempty string")
@@ -48,7 +56,7 @@ def derive_price_features(panel: pd.DataFrame) -> pd.DataFrame:
     close/dividend are already in continuous split-adjusted units. Keep gaps as NaN;
     dividends without an observable price are retained as reference events, not returns.
     """
-    validate_panel(panel, required=("close", "dividend"))
+    validate_panel(panel, required=("close", "dividend"), contour="daily")
     panel = panel.sort_index().copy()
     close = panel.close.unstack("secid")
     div = panel.dividend.unstack("secid").fillna(0.0)

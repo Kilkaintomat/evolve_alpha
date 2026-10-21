@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""Панели data/panel_iss_{legal,last}: цены и объёмы акций заново из MOEX ISS, как в отчёте Иры 09.10 (§3).
+"""Панели data/panel_iss_{legal,last}: цены и объёмы акций заново из MOEX ISS, по спецификации данных эталонного лонг-шорт портфеля от 09.10 (§3).
 
 Просьба Павла 12.10 («давай соберём сами панель»): найти, почему наш medium53 в равновзвешенном лонг-шорт портфеле
 расходится с её числами за 2023–2024. Обучение у нас одинаковое (знаки, веса, код альф), разница
-во входных данных. Ира: «MOEX ISS, основная торговая сессия TRADINGSESSION=3; VWAP = рублёвый
+во входных данных. Спецификация: «MOEX ISS, основная торговая сессия TRADINGSESSION=3; VWAP = рублёвый
 оборот / количество акций. Дивиденды — события из evolve_alpha. Цены, объём и дивиденды приведены
 к непрерывным единицам с учётом корпоративных действий, без будущего обратного исправления».
 
@@ -15,8 +15,8 @@
    Строка дня: режим TQBR (раньше него EQBR), сессия 3 (итог дня), если ISS отдаёт сессии.
    Непрерывные единицы: цена × F, объём / F, F — произведение after/before сплитов ISS по дату
    включительно (как shares_factor нашей панели). Дивиденды, покрытие, рынок, курс, RUONIA,
-   сектор — из data/panel_t1fix без изменений (у Иры дивиденды наши же).
-   День без сделок: close = прошлый close, ret = 0, vwap пусто, value = 0, как в нашей панели.
+   сектор — из data/panel_t1fix; дивиденды переводятся из прежних единиц S в единицы F.
+   День без сделок: close = прошлый close, vwap пусто, value = 0; доходность учитывает дивиденд, как в нашей панели.
    ret = (close + 0.87 · дивиденд) / прошлый close − 1, обрезка |ret| ≤ 1 (как build_panel).
 3. diff: где новая панель расходится с data/panel_t1fix в 2023–2024 (close, vwap, value, сплиты).
 
@@ -180,7 +180,7 @@ def build() -> None:
         n["open"], n["high"], n["low"], n["close"] = px["open"], px["high"], px["low"], close
         n["volume"] = (vol_raw / F).where(close.notna())
         n["value"] = val.where(close.notna())
-        n["vwap"] = (val / vol_raw * F).where(traded)              # Ира: оборот / количество, в непрерывных единицах
+        n["vwap"] = (val / vol_raw * F).where(traded)              # VWAP: оборот / количество в непрерывных единицах
         ratio = close / b["close"]
         n["adj_close"] = b["adj_close"] * ratio
         n["cap"] = b["cap"] * ratio
@@ -194,7 +194,9 @@ def build() -> None:
                                  "no_trade_days": int((~traded & b["close"].notna()).sum())}
     df = pd.concat(out).sort_index()
     from foundation.data_schema import derive_price_features
-    df = derive_price_features(df)
+    from foundation.panel_contract import harmonize_legacy_iss, check_units
+    df = derive_price_features(harmonize_legacy_iss(df))
+    check_units(df)
     df = df[[c for c in base.columns] + ["iss_split_factor"]]
     for part, f in frames.items():
         df.loc[f.index].sort_index().to_parquet(OUT / f"{part}.parquet")

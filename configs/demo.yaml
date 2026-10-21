@@ -5,12 +5,13 @@ evolution:
   candidates: 2
   parallel: 1
   dags: 1
-  fitness: f2_ic
-  fitness_book: b1
+  objective: f2_ic
+  evaluation_book: b1
   seeds: examples
   dag_timeout: 600
   archive_grid: [8, 10, 6]
 data:
+  contour: daily
   panel_dir: data/demo
   fit_exclude: ""
   fit_exclude_embargo: 0
@@ -20,7 +21,7 @@ data:
   val_end: "2021-06-30"
   test_start: "2021-07-01"
   test_end: "2021-12-31"
-book_fitness:
+evaluation_book:
   tk_topk: 3
   tk_ndrop: 1
   fee_bps: 3

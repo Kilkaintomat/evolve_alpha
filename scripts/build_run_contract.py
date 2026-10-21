@@ -161,36 +161,36 @@ autocorrelation axes) is reported per candidate.
 
 _BOOK_TEXT = _book_text()
 
-FITNESS_F1 = ("Primary key is `fitness` = the NET PnL of the long-only top-10 book driven by your ranking,\n"
-              "minus the turnover regularizer: the cumulative compounded net return over the whole fitness\n"
+FITNESS_F1 = ("Objective score (engine key `fitness`) = the NET PnL of the long-only top-10 book driven by your ranking,\n"
+              "minus the turnover regularizer: the cumulative compounded net return over the whole evaluation\n"
               "span, after fees. Nothing in this variant charges for volatility or drawdown, so a factor\n"
               "that earned everything in one episode scores as high as one that earned it steadily; the\n"
               "consistency gates at selection are what decide whether a spike counts.\n"
               + _BOOK_TEXT)
 
-FITNESS_F2 = ("Primary key is `fitness` = the mean RankIC of your factor (scaled x100), minus the turnover\n"
+FITNESS_F2 = ("Objective score (engine key `fitness`) = the mean RankIC of your factor (scaled x100), minus the turnover\n"
               "regularizer. RankIC on a bar is the cross-sectional Spearman correlation between your factor\n"
-              "and the T+2 beta-residual forward return; fitness averages it over the span, so a factor that\n"
+              "and the T+2 beta-residual forward return; the objective score averages it over the span, so a factor that\n"
               "orders the cross-section correctly EVERY bar wins. Because the ordering is what is scored, a\n"
               "monotone factor (wide quantile spread, both tails informative) beats one that only separates\n"
               "the extreme top.\n"
               + _BOOK_TEXT)
 
-FITNESS_F3 = ("Primary key is `fitness` = the annualized RankIC information ratio, minus the turnover\n"
+FITNESS_F3 = ("Objective score (engine key `fitness`) = the annualized RankIC information ratio, minus the turnover\n"
               "regularizer: the mean daily RankIC divided by its own standard deviation, x sqrt(252). A\n"
               "factor with a small but steady edge beats one with the same average IC delivered through a\n"
               "few violent bars. All bars weigh the same here, so an edge that worked years ago counts as\n"
               "much as one that works now.\n"
               + _BOOK_TEXT)
 
-FITNESS_F4 = ("Primary key is `fitness` = annualized RECENCY-WEIGHTED RankICIR, minus the turnover\n"
+FITNESS_F4 = ("Objective score (engine key `fitness`) = annualized RECENCY-WEIGHTED RankICIR, minus the turnover\n"
               "regularizer. Mechanics: the daily RankICs are averaged with exponential recency weights\n"
               "(half-life 252 bars: the last year dominates, the first years barely count), divided by\n"
               "their weighted std and annualized (x sqrt(252)). A factor tuned to one old episode scores\n"
               "nothing; a factor whose edge is alive in the recent regime scores.\n"
               + _BOOK_TEXT)
 
-FITNESS_F5 = ("Primary key is `fitness` = the recency-weighted MARTIN RATIO of the SELECTION series of the\n"
+FITNESS_F5 = ("Objective score (engine key `fitness`) = the recency-weighted MARTIN RATIO of the SELECTION series of the\n"
               "book, minus a dispersion penalty and the turnover regularizer. The selection series is the\n"
               "book's daily path with its market part removed (the invested fraction times the market\n"
               "return), so what is scored is the contribution of your RANKING, not the market the book is\n"
@@ -209,7 +209,7 @@ FITNESS_TEXT = {
     "f5_martin": FITNESS_F5,
 }
 
-# --- вариант приспособленности на бета-нейтральной книге (Э-4, второй вопрос) --------
+# --- вариант целевой оценки на бета-нейтральной книге (Э-4, второй вопрос) --------
 # Ключ ALPHA_FITNESS_BOOK=b2 переводит f1 и f5 на книгу B2. Осмыслен он только для этих
 # двух: f2, f3 и f4 считаются по рангам и книжной величины не содержат вовсе, поэтому
 # прогон «F2 на B2» был бы побитовой копией «F2 на B1». Сборка контракта такую пару
@@ -218,7 +218,7 @@ BOOK_B2_ONLY = ("f1_net_pnl", "f5_martin")
 
 _B2_TEXT = """
 THIS RUN SCORES YOU ON THE BETA-NEUTRAL BOOK, NOT ON THE LONG-ONLY ONE. The long-only book
-above is still built and reported, but the fitness reads the second construction: your
+above is still built and reported, but the objective uses the second construction: your
 ranking is turned into a cross-sectional rank, centred, projected onto the complement of
 the plane spanned by the ones vector and the vector of betas (so both the dollar exposure
 and the beta exposure of the book are zero), normalised to a gross of 1, capped at 20% per
@@ -233,15 +233,15 @@ bottom of your ranking is sold short and pays the borrow cost; a ranking that on
 identifies winners leaves the short leg to lose money on its own.
 """
 
-FITNESS_F1_B2 = ("Primary key is `fitness` = the NET PnL of the BETA-NEUTRAL long-short book driven by your\n"
+FITNESS_F1_B2 = ("Objective score (engine key `fitness`) = the NET PnL of the BETA-NEUTRAL long-short book driven by your\n"
                  "ranking, minus the turnover regularizer: the cumulative compounded net return over the whole\n"
-                 "fitness span, after fees, borrow cost and dividends paid to the lender. Nothing in this\n"
+                 "evaluation span, after fees, borrow cost and dividends paid to the lender. Nothing in this\n"
                  "variant charges for volatility or drawdown, so a factor that earned everything in one episode\n"
                  "scores as high as one that earned it steadily; the consistency gates at selection are what\n"
                  "decide whether a spike counts.\n"
                  + _BOOK_TEXT + _B2_TEXT)
 
-FITNESS_F5_B2 = ("Primary key is `fitness` = the recency-weighted MARTIN RATIO of the BETA-NEUTRAL book's daily\n"
+FITNESS_F5_B2 = ("Objective score (engine key `fitness`) = the recency-weighted MARTIN RATIO of the BETA-NEUTRAL book's daily\n"
                  "path, minus a dispersion penalty and the turnover regularizer. No market part is subtracted\n"
                  "here: the book is neutral by construction, so its path is already the contribution of your\n"
                  "RANKING. That path is cut into 126-bar half-year blocks; the Martin ratio of each block\n"
@@ -255,7 +255,7 @@ FITNESS_TEXT_B2 = {"f1_net_pnl": FITNESS_F1_B2, "f5_martin": FITNESS_F5_B2}
 
 
 def fitness_text(fitness: str, fitness_book: str = "b1") -> str:
-    """Секция FITNESS выбранного варианта под объявленную книгу приспособленности."""
+    """Секция FITNESS выбранного варианта под объявленную книгу целевой оценки."""
     if fitness_book == "b2":
         if fitness not in FITNESS_TEXT_B2:
             raise SystemExit(
@@ -267,17 +267,17 @@ def fitness_text(fitness: str, fitness_book: str = "b1") -> str:
 
 # --- metrics.yaml fitness descriptions ---------------------------------------------
 METRICS_FIT = {
-    "f1_net_pnl": ('"Primary fitness (f1_net_pnl): cumulative compounded net return of the long-only '
+    "f1_net_pnl": ('"Primary objective score (f1_net_pnl): cumulative compounded net return of the long-only '
                    'top-10/drop-1 book MINUS 0.005 x annual turnover; volatility and drawdown are '
                    'unpriced here, this is the control variant."'),
-    "f2_ic": ('"Primary fitness (f2_ic): mean per-bar cross-sectional Spearman IC of the factor against '
+    "f2_ic": ('"Primary objective score (f2_ic): mean per-bar cross-sectional Spearman IC of the factor against '
               'the T+2 beta-residual forward return, scaled x100, MINUS 0.005 x annual turnover."'),
-    "f3_icir": ('"Primary fitness (f3_icir): annualized RankIC information ratio (mean daily RankIC over '
+    "f3_icir": ('"Primary objective score (f3_icir): annualized RankIC information ratio (mean daily RankIC over '
                 'its own standard deviation, x sqrt(252)) MINUS 0.005 x annual turnover; every bar weighs '
                 'the same."'),
-    "f4_ricir": ('"Primary fitness (f4_ricir): annualized RECENCY-weighted RankICIR (half-life 252 bars) '
+    "f4_ricir": ('"Primary objective score (f4_ricir): annualized RECENCY-weighted RankICIR (half-life 252 bars) '
                  'MINUS 0.005 x annual turnover; the recent regime dominates."'),
-    "f5_martin": ('"Primary fitness (f5_martin): recency-weighted Martin ratio of the book SELECTION series '
+    "f5_martin": ('"Primary objective score (f5_martin): recency-weighted Martin ratio of the book SELECTION series '
                   '(book path net of the invested fraction times the market return) over 126-bar blocks '
                   'MINUS the block dispersion MINUS 0.005 x annual turnover."'),
 }
@@ -293,7 +293,7 @@ def _valid_fitness(validate_py: Path) -> set[str]:
         raise SystemExit(f"validate.py not found: {validate_py}")
     m = re.search(r"(?ms)^_VALID_FITNESS\s*=\s*(\{.*?\})", validate_py.read_text())
     if not m:
-        raise SystemExit("validate.py: _VALID_FITNESS anchor missing")
+        raise SystemExit("validate.py: _VALID_OBJECTIVE SCORE anchor missing")
     return set(ast.literal_eval(m.group(1)))
 
 
@@ -404,7 +404,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
                 f"{name} is out of sync with validate.py _VALID_FITNESS: "
                 f"missing {missing}, extra {extra}")
     if fitness not in valid:
-        raise SystemExit(f"--fitness {fitness!r} is not a recognized fitness metric; "
+        raise SystemExit(f"--fitness {fitness!r} is not a recognized objective formula; "
                          f"valid: {sorted(valid)}")
 
     # 2. seed pool
@@ -431,7 +431,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         shutil.copy2(source, out / name)
         if _sha256(source) != _sha256(out / name):
             raise SystemExit(f"{name}: sha256 mismatch after copy")
-    # Диспетчер приспособленности обязан быть на месте: контракт называет вариант, а
+    # Диспетчер целевой оценки обязан быть на месте: контракт называет вариант, а
     # считает его validate.py, и расхождение между ними тихо оптимизировало бы не то.
     v = (out / "validate.py").read_text()
     for anchor in ("fitness_core = {", "turnover_reg", f'"{fitness}"'):
@@ -468,9 +468,9 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     if not td_src.is_file():
         raise SystemExit(f"task_description.txt not found in {src}")
     t = td_src.read_text()
-    m = re.search(r"(?ms)^FITNESS\n(.*?)(?=^Selection later applies)", t)
+    m = re.search(r"(?ms)^OBJECTIVE SCORE\n(.*?)(?=^Selection later applies)", t)
     if not m:
-        raise SystemExit("task_description.txt: FITNESS anchor missing")
+        raise SystemExit("task_description.txt: OBJECTIVE SCORE anchor missing")
     body = fitness_text(fitness, fitness_book)
     t = t[:m.start(1)] + body + t[m.end(1):]
     if HELPERS_LINE_OLD not in t:
@@ -494,7 +494,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
          + rest)
     (out / "task_description.txt").write_text(t)
 
-    # 9. metrics.yaml: описание приспособленности выбранного варианта
+    # 9. metrics.yaml: описание целевой оценки выбранного варианта
     y_src = src / "metrics.yaml"
     if not y_src.is_file():
         raise SystemExit(f"metrics.yaml not found in {src}")
@@ -538,16 +538,16 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="Build the run problem directory from src/alpha_factors and a seed pool.")
-    ap.add_argument("--fitness", required=True,
-                    help="fitness metric (validate.py _VALID_FITNESS)")
+    ap.add_argument("--objective", "--fitness", dest="fitness", required=True,
+                    help="objective formula")
     ap.add_argument("--seeds", default="alpha_448",
                     help="seed pool under src/seed_pools (default: alpha_448)")
     ap.add_argument("--out", default=str(DEFAULT_OUT),
                     help=f"output problem directory (default: {DEFAULT_OUT})")
     ap.add_argument("--src", default=str(DEFAULT_SRC),
                     help=f"source contract directory (default: {DEFAULT_SRC})")
-    ap.add_argument("--fitness-book", choices=["b1", "b2"], default="b1",
-                    help="книга, с которой приспособленность берёт числа: b1 (по умолчанию, "
+    ap.add_argument("--evaluation-book", "--fitness-book", dest="fitness_book", choices=["b1", "b2"], default="b1",
+                    help="книга, с которой целевая оценка берёт числа: b1 (по умолчанию, "
                          "long-only top-k/drop-n) или b2 (бета-нейтральная, Э-4). Осмыслен "
                          f"только для {', '.join(BOOK_B2_ONLY)}: остальные формулы считаются "
                          "по рангам и книжной величины не содержат")
@@ -558,7 +558,7 @@ def main() -> int:
     a = ap.parse_args()
     man = build_contract(fitness=a.fitness, pool=a.seeds, out=Path(a.out),
                          src=Path(a.src), fitness_book=a.fitness_book, contour=a.contour)
-    print(f"OK: {a.out} (fitness={man['fitness']} на книге {man['fitness_book']}, "
+    print(f"OK: {a.out} (objective={man['fitness']} на книге {man['fitness_book']}, "
           f"pool={man['pool']}, {man['n_seeds']} seeds symlinked, ops embedded)")
     return 0
 

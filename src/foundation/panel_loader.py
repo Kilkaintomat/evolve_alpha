@@ -14,9 +14,9 @@ import pandas as pd
 
 from foundation.splits import CAMPAIGN_TEST_ENV, Partition, campaign_test_from_env
 
-# Канон с 12.10.2026: data/panel_ready (close = последняя сделка, configs/canon/02_data.yaml).
+# Исправленная рабочая панель с 22.10.2026: data/panel_ready_v2 (close = последняя сделка, configs/canon/02_data.yaml).
 # Старая панель data/panel остаётся в git для воспроизведения exp_22 и фолдов 909–916: ALPHA_PANEL_DIR=data/panel.
-_PANEL_DIR = Path(os.environ.get("ALPHA_PANEL_DIR", "data/panel_ready"))
+_PANEL_DIR = Path(os.environ.get("ALPHA_PANEL_DIR", "data/panel_ready_v2"))
 
 # How many prior-partition trading days to prepend when include_warmup=True. Large enough to
 # fill the beta window (250) and the 12-month momentum lookback (252) at the partition edge.
@@ -98,6 +98,9 @@ def _read_clean(path: Path, *, columns: tuple[str, ...] = _EXPOSED_COLUMNS) -> p
     df = pd.read_parquet(path)
     from foundation.data_schema import validate_panel
     validate_panel(df, required=columns, source=str(path))
+    from foundation.panel_contract import check_units
+    contour = "intraday_hour" if os.getenv("ALPHA_EVAL_RESAMPLE", "1d") == "1h" else "daily"
+    check_units(df, contour=contour)
     df = df.drop(columns=[c for c in _REALIZED_COLUMNS if c in df.columns], errors="ignore")
     keep = [c for c in columns if c in df.columns]
     if _EXTRA_PREFIX and columns is _EXPOSED_COLUMNS:
@@ -147,6 +150,7 @@ def _fix_units(df: pd.DataFrame) -> pd.DataFrame:
     if os.environ.get("ALPHA_PRICE_UNITS", "raw") == "adj":
         f = df["adj_close"] / df["close"]
         df = df.assign(**{c: df[c] * f for c in ("open", "high", "low", "close", "vwap") if c in df.columns})
+        df.attrs["price_view"] = "total_return_adjusted"
     return df
 
 

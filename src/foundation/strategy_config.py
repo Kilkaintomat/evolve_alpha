@@ -11,12 +11,15 @@ def load_strategy(path):
     if not isinstance(config, dict) or not isinstance(config.get('strategy'), dict):
         raise ValueError(f'{path}: expected strategy mapping')
     st = config['strategy']
+    if isinstance(st.get('costs'), dict):
+        st['costs'].setdefault('spread_bps', 0.0)
+        st['costs'].setdefault('borrow_rate_annual', 0.0)
     schemas = {
         '': {'capital_rub', 'sim_start', 'selection', 'book', 'costs'},
         'selection': {'train_months', 'confirm_months', 'block_months', 'min_positive_blocks',
                       'rank_by', 'corr_max', 'min_corr_names', 'min_ic_names', 'n_alphas', 'refit'},
         'book': {'k_per_side', 'side_weight', 'untradable'},
-        'costs': {'fee', 'participation', 'adv_window', 'short_div_tax_gap'},
+        'costs': {'fee', 'participation', 'adv_window', 'short_div_tax_gap', 'spread_bps', 'borrow_rate_annual'},
     }
     for section, keys in schemas.items():
         values = st if not section else st.get(section)
@@ -34,6 +37,8 @@ def load_strategy(path):
         ('corr_max', st['selection']['corr_max'], 0, 1),
         ('side_weight', st['book']['side_weight'], 0, 1),
         *[(key, st['costs'][key], 0, 1) for key in ('fee', 'participation', 'short_div_tax_gap')],
+        ('spread_bps', st['costs']['spread_bps'], 0, 10000),
+        ('borrow_rate_annual', st['costs']['borrow_rate_annual'], 0, 10),
     ]:
         if isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value) or not lo <= value <= hi:
             raise ValueError(f'{path}: {key} must be finite number in [{lo}, {hi}]')

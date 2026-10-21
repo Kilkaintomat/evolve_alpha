@@ -12,7 +12,7 @@
 #   3. по ключу --shutdown гасим redis и убиваем tmux-сессию.
 #
 # Возобновление после остановки или падения:
-#   scripts/run_alpha.sh --name <name> --resume ... (те же --model/--fitness/--epochs)
+#   scripts/run_alpha.sh --name <name> --resume ... (те же --model/--objective/--epochs)
 # run_alpha.sh при --resume берёт порт из существующего .redis_runtime_<name>/redis.conf,
 # поднимает redis (он читает снимок), и run.py идёт веткой resume: подбирает зависшие
 # RUNNING-программы, восстанавливает счётчик поколений и состояние стратегии, а 448 альфа-факторов
@@ -135,4 +135,4 @@ except redis.exceptions.ConnectionError:
   fi
 fi
 
-log "готово. Возобновить: scripts/run_alpha.sh --name $NAME --resume ... (те же --model/--fitness)"
+log "готово. Возобновить: scripts/run_alpha.sh --name $NAME --resume ... (те же --model/--objective)"

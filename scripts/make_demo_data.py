@@ -41,6 +41,8 @@ def main():
         panel[(begin >= lo) & (begin <= hi)].to_parquet(out / f"{part}.parquet")
     (out / "BUILD.json").write_text(json.dumps({"synthetic": True, "seed": 20261022,
                                                "schema_version": 2, "n_securities": 24}, indent=2) + "\n")
+    from foundation.panel_contract import write_certificate
+    write_certificate(out)
     print(f"synthetic demo panel: {out}")
 
 

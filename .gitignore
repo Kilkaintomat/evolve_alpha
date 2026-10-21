@@ -22,9 +22,11 @@ __pycache__/
 /data/panel_t1fix/
 /data/cache/
 
-/data/panel_ready/
+/data/panel_ready_v2/
 /data/demo/
 /experiments/demo/
 /.cache/
 
 *.egg-info/
+
+/data/panel_ready/

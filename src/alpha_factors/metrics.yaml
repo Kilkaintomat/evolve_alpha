@@ -1,7 +1,7 @@
 specs:
   # Daily B1 diagnostics; see docs/trading.md for B1, B2 and finale differences.
   fitness:
-    description: "Primary fitness: one of the five declared variants (f1_net_pnl, f2_ic, f3_icir, f4_ricir, f5_martin) MINUS the shared turnover regularizer 0.0025 x annual turnover. The launch flag names the variant; the regularizer is identical across variants"
+    description: "Primary objective score: one of the five declared variants (f1_net_pnl, f2_ic, f3_icir, f4_ricir, f5_martin) MINUS the shared turnover regularizer 0.0025 x annual turnover. The launch flag names the variant; the regularizer is identical across variants"
     decimals: 3
     is_primary: true
     higher_is_better: true
@@ -29,7 +29,7 @@ specs:
     upper_bound: 1.0
     include_in_prompts: true
   rank_icir_recency:
-    description: "Annualized recency-weighted RankICIR (half-life 252 bars) vs the residual return at t+2: the skill core of the ricir fitness before the turnover penalty"
+    description: "Annualized recency-weighted RankICIR (half-life 252 bars) vs the residual return at t+2: the skill core of the ricir objective score before the turnover penalty"
     decimals: 3
     is_primary: false
     higher_is_better: true
@@ -49,7 +49,7 @@ specs:
     significant_change: 0.05
     sentinel_value: -100.0
   signal_turnover_ann:
-    description: "Annual gross turnover of the continuous tail-signal book built from the ranking (sum|dw| x 252); 0.0025 x this is SUBTRACTED from the fitness — slow rankings (rank autocorr >= 0.9) keep it under ~10x"
+    description: "Annual gross turnover of the continuous tail-signal book built from the ranking (sum|dw| x 252); 0.0025 x this is SUBTRACTED from the objective score — slow rankings (rank autocorr >= 0.9) keep it under ~10x"
     decimals: 1
     is_primary: false
     higher_is_better: false
@@ -65,7 +65,7 @@ specs:
     upper_bound: 1.0
     include_in_prompts: true
   clone_rejected:
-    description: "1 = the candidate was REJECTED before backtest as a near-duplicate of an already-evaluated factor (rank-signature correlation >= 0.95) with no fitness gain; re-spelling an existing factor scores nothing — change the MECHANISM (different data fields, different anomaly), not windows or weights"
+    description: "1 = the candidate was REJECTED before backtest as a near-duplicate of an already-evaluated factor (rank-signature correlation >= 0.95) with no objective score gain; re-spelling an existing factor scores nothing — change the MECHANISM (different data fields, different anomaly), not windows or weights"
     decimals: 0
     is_primary: false
     higher_is_better: false
@@ -127,7 +127,7 @@ specs:
     higher_is_better: true
     include_in_prompts: true
   ic_tstat:
-    description: "RankICIR * sqrt(T) on the fitness partition; Stage-2 gates on the Newey-West t-stat at the HLZ multiple-testing bar 3.0"
+    description: "RankICIR * sqrt(T) on the objective score partition; Stage-2 gates on the Newey-West t-stat at the HLZ multiple-testing bar 3.0"
     decimals: 2
     is_primary: false
     higher_is_better: true
@@ -186,7 +186,7 @@ specs:
     higher_is_better: false
     include_in_prompts: true
   fitness_core:
-    description: "The fitness BEFORE the shared turnover regularizer: the variant's own quantity (net_pnl, RankIC x100, annualized ICIR, recency ICIR or the selection-series Martin ratio)"
+    description: "The objective score BEFORE the shared turnover regularizer: the variant's own quantity (net_pnl, RankIC x100, annualized ICIR, recency ICIR or the selection-series Martin ratio)"
     decimals: 3
     is_primary: false
     higher_is_better: true
@@ -195,7 +195,7 @@ specs:
     include_in_prompts: true
     sentinel_value: -100.0
   turnover_reg:
-    description: "The turnover regularizer subtracted from every fitness variant: 0.0025 x the annual gross turnover of the signal book. Identical across variants, so it never decides which variant wins"
+    description: "The turnover regularizer subtracted from every objective score variant: 0.0025 x the annual gross turnover of the signal book. Identical across variants, so it never decides which variant wins"
     decimals: 3
     is_primary: false
     higher_is_better: false
@@ -288,7 +288,7 @@ specs:
     higher_is_better: true
     include_in_prompts: false
   fitness_book:
-    description: "Which book the fitness read its numbers from: 1 = B1 (long-only top-k/drop-n), 2 = B2 (beta-neutral). Only f1_net_pnl and f5_martin depend on it; f2/f3/f4 are computed from ranks and never touch a book"
+    description: "Which book the objective score read its numbers from: 1 = B1 (long-only top-k/drop-n), 2 = B2 (beta-neutral). Only f1_net_pnl and f5_martin depend on it; f2/f3/f4 are computed from ranks and never touch a book"
     decimals: 0
     is_primary: false
     higher_is_better: false

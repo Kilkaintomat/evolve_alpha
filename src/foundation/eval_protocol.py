@@ -80,7 +80,7 @@ def trim_window_tail(dates, *, protocol: EvalProtocol = EVAL_PROTOCOL):
     return dates[:-n]
 
 
-def forward_target(target_wide, dates=None, *, horizon_bars: int | None = None,
+def forward_target(target_wide, dates=None, *, horizon_bars: int | None = None, eligible=None,
                    protocol: EvalProtocol = EVAL_PROTOCOL):
     """Цель IC бара t: доходность бара t + ic_skip_bars + horizon_bars, сдвиг по ПОЛНОЙ оси.
 
@@ -100,5 +100,17 @@ def forward_target(target_wide, dates=None, *, horizon_bars: int | None = None,
         horizon_bars: горизонт в барах; по умолчанию protocol.horizon_bars.
     """
     h = protocol.horizon_bars if horizon_bars is None else int(horizon_bars)
-    fwd = target_wide.shift(-(protocol.ic_skip_bars + h))
+    fwd = calendar_target(target_wide, protocol.ic_skip_bars + h, eligible=eligible)
     return fwd if dates is None else fwd.reindex(dates)
+
+
+def calendar_target(target_wide, steps, *, eligible=None):
+    """Forward target on the full grid; purge paths crossing a reserved block."""
+    fwd = target_wide.shift(-steps)
+    if eligible is not None:
+        keep = eligible.reindex(target_wide.index, fill_value=False).astype(bool)
+        valid = keep.copy()
+        for offset in range(1, steps + 1):
+            valid &= keep.shift(-offset, fill_value=False)
+        fwd = fwd.where(valid, axis=0)
+    return fwd

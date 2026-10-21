@@ -226,7 +226,7 @@ def factor_autocorr(factor: pd.DataFrame, prev: pd.DataFrame | None = None) -> f
 
 
 def ic_decay(factor: pd.DataFrame, resid: pd.DataFrame, *, horizons: tuple[int, ...] = (1, 5, 10, 20, 40),
-             skip_bars: int | None = None) -> dict[int, float]:
+             skip_bars: int | None = None, eligible=None) -> dict[int, float]:
     """RankIC at each tradable forward horizon (resid shifted back by skip + h).
 
     skip_bars is the execution gap of the protocol (decide at t, fill at t+1 close means the
@@ -235,7 +235,8 @@ def ic_decay(factor: pd.DataFrame, resid: pd.DataFrame, *, horizons: tuple[int, 
     if skip_bars is None:
         from foundation.eval_protocol import EVAL_PROTOCOL
         skip_bars = EVAL_PROTOCOL.ic_skip_bars
-    return {h: rank_ic(factor, resid.shift(-(skip_bars + h))) for h in horizons}
+    from foundation.eval_protocol import calendar_target
+    return {h: rank_ic(factor, calendar_target(resid, skip_bars + h, eligible=eligible)) for h in horizons}
 
 
 def ic_half_life(decay: dict[int, float]) -> float:
@@ -259,7 +260,7 @@ def ic_half_life(decay: dict[int, float]) -> float:
 
 def ic_report(factor: pd.DataFrame, resid: pd.DataFrame, *,
               horizons: tuple[int, ...] = (1, 5, 10, 20, 40),
-              skip_bars: int | None = None) -> dict[str, float]:
+              skip_bars: int | None = None, eligible=None) -> dict[str, float]:
     """Full diagnostic panel. *resid* is the same-bar residual return; forward shifts here.
 
     The 1-bar IC target respects the execution gap: with the ТЗ convention (decide at t,
@@ -269,8 +270,9 @@ def ic_report(factor: pd.DataFrame, resid: pd.DataFrame, *,
         from foundation.eval_protocol import EVAL_PROTOCOL
         skip_bars = EVAL_PROTOCOL.ic_skip_bars
     h1 = horizons[0]
-    fwd = resid.shift(-(skip_bars + h1))
-    decay = ic_decay(factor, resid, horizons=horizons, skip_bars=skip_bars)
+    from foundation.eval_protocol import calendar_target
+    fwd = calendar_target(resid, skip_bars + h1, eligible=eligible)
+    decay = ic_decay(factor, resid, horizons=horizons, skip_bars=skip_bars, eligible=eligible)
     return {
         "rank_ic": rank_ic(factor, fwd),
         "ic": ic(factor, fwd),

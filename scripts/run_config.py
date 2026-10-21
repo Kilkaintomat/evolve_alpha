@@ -29,6 +29,7 @@ MAPPING: dict[str, dict[str, str]] = {
         "dag_timeout": "ALPHA_DAG_TIMEOUT", "archive_grid": "ALPHA_ARCHIVE_GRID",
     },
     "data": {
+        "contour": "CONTOUR",
         "panel_dir": "PANEL_DIR", "fit_exclude": "FIT_EXCLUDE",
         "fit_exclude_embargo": "FIT_EXCLUDE_EMBARGO", "fitness_end": "FITNESS_END",
         "train_end": "ALPHA_TRAIN_END", "val_start": "ALPHA_VAL_START", "val_end": "ALPHA_VAL_END",
@@ -68,11 +69,35 @@ NUMBERS = {
     "llm.request_timeout": (float, 1, None),
 }
 CHOICES = {
+    "data.contour": {"daily", "intraday_hour"},
     "evolution.fitness": {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin"},
     "evolution.fitness_book": {"b1", "b2"}, "evolution.init_by": {"fitness", "stage2"},
     "postrun.gates": {"research_relaxed", "paper_strict", "ensemble", "strong"},
 }
 BOOLS = {"postrun.no_postrun", "redis.keep_after_run"}
+
+
+def normalize(config):
+    """Public neutral names -> unchanged engine/archive compatibility fields."""
+    import copy
+    config = copy.deepcopy(config)
+    def move(mapping, new, old):
+        if new not in mapping:
+            return
+        if old in mapping and mapping[old] != mapping[new]:
+            raise SystemExit(f"run_config: conflicting aliases {new} and {old}")
+        mapping[old] = mapping.pop(new)
+    move(config, "evaluation_book", "book_fitness")
+    evolution = config.get("evolution") or {}
+    if isinstance(evolution, dict):
+        move(evolution, "objective", "fitness")
+        move(evolution, "evaluation_book", "fitness_book")
+        if evolution.get("init_by") == "objective":
+            evolution["init_by"] = "fitness"
+    data = config.get("data") or {}
+    if isinstance(data, dict):
+        move(data, "evaluation_end", "fitness_end")
+    return config
 
 
 def validate_value(key: str, value) -> None:
@@ -140,6 +165,7 @@ def _fmt(value) -> str:
 
 
 def render(config: dict) -> list[str]:
+    config = normalize(config)
     lines: list[str] = []
     for section, keys in config.items():
         if section not in MAPPING:
@@ -168,11 +194,17 @@ def read_config(path: str | Path) -> dict:
     if not isinstance(config, dict):
         raise SystemExit(f"run_config: {path}: ожидался словарь секций")
     render(config)
-    return config
+    return normalize(config)
 
 
 def apply_environment(config: dict) -> None:
     """Apply before importing foundation/validate; used by smoke and preflight."""
+    config = normalize(config)
+    contour = (config.get("data") or {}).get("contour")
+    if contour:
+        os.environ["ALPHA_EVAL_RESAMPLE"] = "1h" if contour == "intraday_hour" else "1d"
+        os.environ["ALPHA_EVAL_LAG"] = "decide_t_trade_t1_open" if contour == "intraday_hour" else "decide_t_trade_t1_close"
+        os.environ["ALPHA_ANNUAL_BARS"] = "2458" if contour == "intraday_hour" else "252"
     aliases = {"FIT": "ALPHA_FITNESS_METRIC", "FITBOOK": "ALPHA_FITNESS_BOOK",
                "PANEL_DIR": "ALPHA_PANEL_DIR", "FITNESS_END": "ALPHA_FITNESS_END",
                "TURNOVER_PENALTY": "ALPHA_TURNOVER_PENALTY",

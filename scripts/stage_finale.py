@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     exp_dir = EXPERIMENTS / f"exp_{a.exp}"
     out = exp_dir / "finale"
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json"):
+    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json", "journals.json", "cost_attribution.csv"):
         (out / name).unlink(missing_ok=True)
     def skipped(reason):
         (out / "status.json").write_text(json.dumps({"status": "skipped", "reason": reason}, ensure_ascii=False, indent=2) + "\n")
@@ -236,20 +236,9 @@ def main(argv: list[str] | None = None) -> int:
                            "список": " ".join(FIDS[g] for g in chosen[:N_ALPHAS])})
 
     # --- скор, книга, симуляция -------------------------------------------------------
-    R = np.nan_to_num(ret.to_numpy(dtype=float))
-    gap = vwap_gap(close.to_numpy(dtype=float), vwap.to_numpy(dtype=float))
-    vw = vwap.to_numpy(dtype=float)
-    value = wide("value")
-    tradable = np.isfinite(vw) & (vw > 0) & (np.nan_to_num(value.to_numpy(dtype=float)) > 0)
-    priced = np.isfinite(close.to_numpy(dtype=float))
-    rows_sim = np.asarray(dates >= max(pd.Timestamp(ST["sim_start"]), SIM_START))
-    rows_sim[0] = False
-    univ = listed.to_numpy(dtype=bool)
+    from factor_portfolio.vwap_execution import simulate_vwap
     rate = ruonia_daily_rate(panel).reindex(dates).fillna(0.0)
-    K, SIDE_W = BOOK["k_per_side"], BOOK["side_weight"]
-    FEE, PART, CAP, TAX_GAP = COSTS["fee"], COSTS["participation"], float(ST["capital_rub"]), COSTS["short_div_tax_gap"]
-    adv = value.rolling(COSTS["adv_window"], min_periods=min(10, COSTS["adv_window"])).median().shift(1).to_numpy(dtype=float)
-    DY = np.nan_to_num((wide("dividend") / close).to_numpy(dtype=float))
+    ST = {**ST, "sim_start": str(max(pd.Timestamp(ST["sim_start"]), SIM_START).date())}
 
     def score(lists: dict, n: int | None) -> np.ndarray:
         S = np.full((T, NS), np.nan)
@@ -266,55 +255,28 @@ def main(argv: list[str] | None = None) -> int:
             S[rows] = np.where(voted, np.nansum(X, axis=0) / len(lst), np.nan)
         return S
 
-    def target_weights(S: np.ndarray) -> np.ndarray:
-        W = np.zeros_like(R)
-        budget = K * SIDE_W
-        for t in np.flatnonzero(rows_sim):
-            prev = W[t - 1]
-            eq = 1.0 + float((prev * R[t]).sum())
-            drift = prev * (1.0 + R[t]) / eq if abs(eq) > 1e-9 else prev
-            frozen = (prev != 0) & priced[t] & ~tradable[t]
-            fl, fs = frozen & (drift > 0), frozen & (drift < 0)
-            nl, ns = K - int(fl.sum()), K - int(fs.sum())
-            s = np.where(univ[t - 1] & np.isfinite(S[t - 1]) & tradable[t] & ~frozen, S[t - 1], np.nan)
-            ok = np.flatnonzero(np.isfinite(s))
-            if len(ok) < nl + ns:
-                W[t] = drift
-                continue
-            order = ok[np.argsort(s[ok], kind="stable")]
-            w = np.where(frozen, drift, 0.0)
-            if nl > 0:
-                w[order[-nl:]] = (budget - drift[fl].sum()) / nl
-            if ns > 0:
-                w[order[:ns]] = -(budget + drift[fs].sum()) / ns
-            W[t] = w
-        return W
-
-    def simulate(W: np.ndarray) -> pd.DataFrame:
-        h = np.zeros(W.shape[1])
-        rows = []
-        for t in np.flatnonzero(rows_sim):
-            pnl = float((h * R[t]).sum())
-            sdiv = TAX_GAP * float((np.clip(-h, 0, None) * DY[t]).sum())
-            h = h * (1.0 + R[t])
-            q = CAP * W[t] - h
-            lim = np.where(tradable[t], PART * np.nan_to_num(adv[t], nan=0.0), 0.0)
-            lim = np.where(~priced[t], np.inf, lim)
-            qc = np.clip(q, -lim, lim)
-            h = h + qc
-            pnl += float((qc * gap[t]).sum()) - FEE * float(np.abs(qc).sum()) - sdiv
-            rows.append((dates[t], pnl / CAP, np.abs(qc).sum() / CAP))
-        return pd.DataFrame(rows, columns=["date", "r", "tau"]).set_index("date")
-
     sig = {f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS),
            f"все {NF} допущенных, без отбора": score({refits[0]: FIDS}, None)}
-    curves, rows = {}, []
-    for name, S in sig.items():
-        x = simulate(target_weights(S))
+    curves, rows, stress_rows, journals = {}, [], [], {}
+    for number, (name, S) in enumerate(sig.items(), 1):
+        signal = pd.DataFrame(S, index=dates, columns=secids)
+        ledger = simulate_vwap(signal, panel, listed, ST)
+        x = ledger["daily"]
         if x.empty or not (x["tau"] > 0).any():
             print(f"finale: {name}: нет исполненных сделок; пустая кривая исключена")
             continue
         curves[name] = x
+        journal_dir = out / f"portfolio_{number}"
+        journal_dir.mkdir(exist_ok=True)
+        for kind, frame in ledger.items():
+            frame.to_parquet(journal_dir / f"{kind}.parquet")
+        journals[name] = journal_dir.name
+        stress = simulate_vwap(signal, panel, listed, ST, record=False, fee_multiplier=2.0)["daily"]
+        for label, path in (("base", x), ("commission_x2", stress)):
+            stress_rows.append({"portfolio": name, "scenario": label,
+                                "net_pnl_rub": float(path["r"].sum() * ST["capital_rub"]),
+                                **{key + "_rub": float(path[key].sum()) for key in
+                                   ("price_pnl", "execution_pnl", "dividend_cash", "commission", "spread", "borrow")}})
         for wn, (lo, hi) in WINDOWS.items():
             xx = x.loc[lo:hi]
             rows.append({"сигнал": name, "окно": wn, **stats(xx["r"], xx["tau"], rate.loc[lo:hi])})
@@ -328,6 +290,8 @@ def main(argv: list[str] | None = None) -> int:
     (out / "curve_checks.json").write_text(json.dumps(diagnostics, indent=2, ensure_ascii=False) + "\n")
     (out / "strategy.yaml").write_text(yaml.safe_dump(ST, allow_unicode=True, sort_keys=False))
     res.to_csv(out / "metrics.csv", index=False)
+    pd.DataFrame(stress_rows).to_csv(out / "cost_attribution.csv", index=False)
+    (out / "journals.json").write_text(json.dumps(journals, ensure_ascii=False, indent=2) + "\n")
     pd.DataFrame(selections).to_csv(out / "selections.csv", index=False)
     pd.DataFrame({k: v["r"] for k, v in curves.items()} | {"RUONIA": rate.loc[curves[next(iter(curves))].index]}
                  ).to_parquet(out / "daily_returns.parquet")
@@ -374,7 +338,9 @@ def _plot(curves: dict, rate: pd.Series, res: pd.DataFrame, path: Path, exp: int
     cost = ST["costs"]
     a1.set_title(f"exp_{exp}: равновзвешенный лонг-шорт портфель на {nf} альфах стадии 2. Лонг {ST['book']['k_per_side']} / шорт {ST['book']['k_per_side']}, "
                  f"{float(ST['capital_rub']) / 1e6:g} млн, {cost['fee'] * 1e4:g} б.п., сделка ≤ "
-                 f"{cost['participation'] * 100:g} % оборота, без реинвестирования", loc="left", fontsize=10.5)
+                 f"{cost['participation'] * 100:g} % оборота, без реинвестирования\n"
+                 f"Спред {cost.get('spread_bps', 0):g} б.п./сторона; заём {100 * cost.get('borrow_rate_annual', 0):g}% годовых; дивиденды учтены",
+                 loc="left", fontsize=10.5)
     a1.set_ylabel("Капитал / начальный")
     a2.set_ylabel("Просадка, % начального капитала")
     a2.set_xlabel("Дата торговой сессии (Europe/Moscow)")

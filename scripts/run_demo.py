@@ -80,10 +80,10 @@ def main():
 эволюция и статистический допуск здесь не выполнялись, LLM и Redis не использовались.
 
 - Конфиг: [run_config.yaml](run_config.yaml).
-- Проверено сидов: {len(records)}; фитнес: {config['evolution']['fitness']}.
+- Проверено сидов: {len(records)}; целевая оценка: {config['evolution']['fitness']}.
 - Обучение: {SIM_START.date()}–{TRAIN_END.date()}; валидация: {VAL_START.date()}–{VAL_END.date()}.
 - Капитал B1: {config['universe']['book_capital_rub']:g} руб.; комиссия: {book['fee_bps']} б.п. за сторону.
-- Лучший исходный сид по обучающему фитнесу: [{best['seed']}](best_seed.py).
+- Лучший исходный сид по обучающему целевой оценке: [{best['seed']}](best_seed.py).
 - Метрики: [metrics.csv](metrics.csv); график капитала и просадки: [demo.png](demo.png).
 - Контроль накопления и временной шкалы: [curve_checks.json](curve_checks.json).
 - Время выполнения: {elapsed:.1f} с. Тестовая выборка не оценивалась.

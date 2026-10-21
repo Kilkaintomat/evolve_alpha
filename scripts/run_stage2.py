@@ -365,7 +365,7 @@ def main() -> None:
         raise SystemExit(
             f"--criterion={args.criterion!r} не является критерием stage-2 "
             f"(ALPHA_FITNESS_METRIC={_crit_env!r}). Допустимо: {', '.join(_CRIT_CHOICES)}; "
-            f"псевдонимы фитнесов: {', '.join(sorted(_CRIT_ALIASES))}")
+            f"псевдонимы целевых оценок: {', '.join(sorted(_CRIT_ALIASES))}")
 
     _PRESETS = {"research_relaxed": {"tstat_gate": 2.0, "dsr_gate": 0.5,
                                      "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
@@ -499,7 +499,7 @@ def main() -> None:
         try:
             leak = check_factor_code(f["code"], val_panel)
             # П-23: гейты судят кандидата на вселенной оценивания, той же, на которой
-            # считалась приспособленность; иначе IC и книга смотрят разные кросс-секции.
+            # считалась целевая оценка; иначе IC и книга смотрят разные кросс-секции.
             F_val = apply_universe(_factor_wide(f["code"], val_panel).astype(float),
                                    val_panel)
             if book_layer == "topk":
@@ -637,7 +637,7 @@ def main() -> None:
             rep["sortino_val"] = float(wf_val.metrics.get("sortino", float("nan")))
             rep["book_span"] = [str(GATE_START.date()), str(GATE_END.date())]
             rep["book_span_bars"] = int(len(wf_val.daily))
-            # П-13: карта метрик на ОБЕИХ книгах и на этом окне тоже. Приспособленность
+            # П-13: карта метрик на ОБЕИХ книгах и на этом окне тоже. Целевая оценка
             # остаётся на B1, но фактор, выигравший на ней, мог выиграть бетой, и без
             # рядом посчитанной бета-нейтральной книги это неразличимо.
             # Цена: около 3 секунд на кандидата против 0.5 у одной книги, то есть на

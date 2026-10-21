@@ -17,7 +17,14 @@ def check(meta_path, panel_dir, pool):
     from foundation import splits
     meta = json.loads(Path(meta_path).read_text())
     errors = []
-    digest = run_stamp(ROOT, panel_dir)['panel']['digest']
+    stamp = run_stamp(ROOT, panel_dir)
+    from foundation.panel_contract import verify_certificate
+    verify_certificate(panel_dir, required=True)
+    digest = stamp['panel']['digest']
+    if meta.get('evaluation_contract') != stamp['evaluation_contract']:
+        errors.append('evaluation implementation changed or legacy archive lacks its contract')
+    if (meta.get('panel') or {}).get('unit_contract') != stamp['panel']['unit_contract']:
+        errors.append('price-unit contract changed')
     if digest != (meta.get('panel') or {}).get('digest'):
         errors.append('panel contents or panel path changed')
     constants = {

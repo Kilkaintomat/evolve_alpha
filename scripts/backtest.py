@@ -21,7 +21,7 @@ w202501 / w202601 / w202603 от своей даты до конца панел�
 VAL требуют партиции test и вскрытого холдаута (foundation.holdout_lock).
 
 Окружение прогона восстанавливается из experiments/exp_<N>/run_meta.json (константы
-ALPHA_*, книга фитнеса, контракт), панель берётся из --panel.
+ALPHA_*, книга целевой оценки, контракт), панель берётся из --panel.
 
 Выход (--out, по умолчанию experiments/exp_<N>/backtest). Кэш сигнала общий для
 обеих книг и лежит в корне --out, результаты книги в подкаталоге b1/ или b2/:
@@ -46,7 +46,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FEE_BPS = 3.0
 DEF_EXP = 22
-DEF_PANEL = "data/panel_ready"
+DEF_PANEL = "data/panel_ready_v2"
 DEF_WINDOWS = "full,val,w202501,w202601,w202603"
 
 

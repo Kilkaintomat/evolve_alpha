@@ -163,12 +163,14 @@ def REGBETA(y, x, window: int):
 
 def CORR(y, x, window: int):
     """Trailing rolling Pearson correlation of *y* and a market Series *x* over *window* bars."""
-    return y.rolling(window, min_periods=max(5, _mp(window))).corr(x)
+    return y.rolling(window, min_periods=max(5, _mp(window))).corr(x).replace([np.inf, -np.inf], np.nan)
 
 
 def TS_CORR(a, b, window: int):
     """Elementwise trailing rolling correlation of two aligned wide frames (per secid column)."""
-    return a.rolling(window, min_periods=max(5, _mp(window))).corr(b, pairwise=False)
+    # Zero variance can leave a tiny covariance after rolling arithmetic and yield
+    # +/-inf. Correlation is undefined there: abstain, never invent a signal.
+    return a.rolling(window, min_periods=max(5, _mp(window))).corr(b, pairwise=False).replace([np.inf, -np.inf], np.nan)
 
 
 # --- elementwise ---------------------------------------------------------------

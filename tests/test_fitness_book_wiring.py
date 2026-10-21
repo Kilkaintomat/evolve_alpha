@@ -148,7 +148,7 @@ class TestSelectionSignature:
 
     def test_postrun_passes_the_book_to_stage3(self):
         src = (ROOT / "scripts" / "postrun_alpha.sh").read_text()
-        assert src.count('--fitness-book "$FITBOOK"') == 2   # ветки с холдаутом и без
+        assert src.count('--evaluation-book "$FITBOOK"') == 2   # ветки с холдаутом и без
 
     def test_dossier_reports_the_fitness_book(self, tmp_path, monkeypatch):
         spec = importlib.util.spec_from_file_location(

@@ -67,7 +67,7 @@ selection:
       about: Порог похожести кода, выше которого альфа считается копией и выбрасывается
       value: 0.95
       variants: [{value: 0.95}]
-      reason: Из копий остаётся та, у которой выше фитнес архива
+      reason: Из копий остаётся та, у которой выше целевая оценка архива
       source: code
       status: as_built
       where: src/factor_research/dedup.py:24
@@ -87,7 +87,7 @@ selection:
         - {value: calmar, note: "умолчание без ALPHA_FITNESS_METRIC"}
         - {value: rank_icir}
         - {value: b2_net_pnl}
-      reason: Следует из фитнеса
+      reason: Следует из целевой оценки
       source: code
       status: as_built
       where: scripts/run_stage3.py:345

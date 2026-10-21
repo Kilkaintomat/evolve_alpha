@@ -23,7 +23,7 @@ def _date(env: str, default: str) -> pd.Timestamp:
 # 2026-07-28). Было: обучение 2014-2021, допуск 2022-2023 (внутри него V1 под гейты и V2
 # под гонку комбайнера), отложенная выборка 2024+. Стало:
 #   TRAIN  data start → 2022-12-31 — прогрев (2013) + окно обучения (FIT) с
-#          SIM_START = 2014-01-01; приспособленность и шаги проверки живут здесь
+#          SIM_START = 2014-01-01; целевая оценка и шаги проверки живут здесь
 #   VAL    2023-01-01 → 2024-12-31 — окно допуска, единственный статистический отбор
 #   TEST   2025-01-01 → data end   — отложенная выборка, однократная оценка вердикта,
 #          закрыта переменной окружения ALPHA_PARTITION
@@ -238,6 +238,24 @@ def keep_exclude_windows(panel: pd.DataFrame, windows) -> pd.DataFrame:
     if not windows:
         return panel.iloc[:0]
     return panel[in_windows(_begins(panel), windows)]
+
+
+def mask_exclude_windows(panel: pd.DataFrame, windows, *, embargo_bars: int = 0) -> pd.DataFrame:
+    """Hide every reserved value while preserving calendar lags and rolling windows."""
+    if not windows:
+        return panel
+    masked = panel.copy()
+    hidden = _panel_hidden_mask(panel, windows, embargo_bars=embargo_bars)
+    if hidden.any():
+        for col in masked.select_dtypes(include=["bool", "integer"]):
+            masked[col] = masked[col].astype(float)
+        masked.loc[hidden, :] = np.nan
+    return masked
+
+
+def evaluation_mask(panel: pd.DataFrame) -> pd.Series:
+    """Entirely hidden calendar rows are never scored or traded."""
+    return panel.notna().any(axis=1).groupby(level="begin").any().sort_index()
 
 
 def exclude_window_dates(dates, windows, *, trim_tail: bool = True):
