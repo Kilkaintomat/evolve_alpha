@@ -12,13 +12,13 @@
 Текущий вариант скачивания с GitHub:
 
 ```bash
-git clone --depth 1 --branch codex/standalone-readiness-20261022 https://github.com/iani-kuli/evolve_alpha.git
+git clone --depth 1 --branch main https://github.com/iani-kuli/evolve_alpha.git
 cd evolve_alpha
 ```
 
-`--depth 1` скачивает последний срез без полной истории; `--branch` выбирает рабочую
+`--depth 1` скачивает последний срез без полной истории; `--branch main` выбирает основную
 ветку, URL задаёт репозиторий. Для закрытого репозитория нужен доступ к GitHub.
-`cd` переводит в скачанный каталог. Ветка `main` может содержать другую версию.
+`cd` переводит в скачанный каталог.
 
 Если проект передан архивом или готовым каталогом, пропустите `git clone`:
 распакуйте или скопируйте полную поставку и перейдите в её корень — папку с

@@ -1,0 +1,42 @@
+# Лёгкие проверки на каждый push в main и запрос на слияние.
+# Полный CPU-набор запускается автором через make test; порядок в CONTRIBUTING.md.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Синтаксис Python и shell
+        run: make lint PY=python
+
+      - name: Контракты запуска и постобработки
+        run: |
+          grep -Fq -- '--objective metric' scripts/run_alpha.sh
+          grep -Fq -- '--fitness = --objective' scripts/run_alpha.sh
+          POSTRUN_HELP=$(bash scripts/postrun_alpha.sh --help)
+          grep -Fq -- '--gates preset' <<< "$POSTRUN_HELP"
+          grep -Fq 'scripts/run_stage2.py --exp' scripts/postrun_alpha.sh
+          grep -Fq 'scripts/run_stage3.py --exp' scripts/postrun_alpha.sh
+          grep -Fq 'scripts/stage_finale.py' scripts/postrun_alpha.sh
+
+      - name: Книга оценки по умолчанию top-10 / drop-1 / 3bp
+        run: |
+          grep -q 'ALPHA_TK_TOPK", "10"' src/alpha_factors/validate.py
+          grep -q 'ALPHA_TK_NDROP", "1"' src/alpha_factors/validate.py
+          grep -q 'ALPHA_TK_FEE_BPS", "3"' src/alpha_factors/validate.py
+          grep -q 'ALPHA_TK_TOPK", "10"' src/factor_portfolio/stage2_book.py
+          grep -q 'ALPHA_TK_NDROP", "1"' src/factor_portfolio/stage2_book.py
