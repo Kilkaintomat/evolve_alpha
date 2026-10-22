@@ -16,15 +16,10 @@
 #   ALPHA_LLM_MODEL=google/gemini-3.1-flash-lite python run.py ... llm=openrouter
 
 llm:
-  _target_: gigaevo.llm.models.MultiModelRouter
+  _target_: alpha_runtime.llm.create_llm
   _convert_: all
-  models:
-    - _target_: langchain_openai.ChatOpenAI
-      model: ${oc.env:ALPHA_LLM_MODEL}
-      api_key: ${oc.env:OPENAI_API_KEY}
-      temperature: ${temperature}
-      max_tokens: ${max_tokens}
-      base_url: https://openrouter.ai/api/v1
-      request_timeout: ${request_timeout}
-  probabilities: [1.0]
+  model: ${oc.env:ALPHA_LLM_MODEL}
+  temperature: ${oc.env:ALPHA_LLM_TEMPERATURE,${temperature}}
+  max_tokens: ${oc.env:ALPHA_LLM_MAX_TOKENS,${max_tokens}}
+  request_timeout: ${oc.env:ALPHA_LLM_TIMEOUT,${request_timeout}}
   writer: ${writer}

@@ -1,14 +1,14 @@
-# Лёгкая проверка на каждый push и запрос на слияние.
-#
-# Полный набор тестов здесь не запускается сознательно: ему нужна панель data/panel/*.parquet,
-# которой нет в репозитории, и зависимости из requirements.lock.txt вместе с тяжёлым стеком
-# torch и transformers. Тесты запускает автор изменения командой `make test`, см. CONTRIBUTING.md.
+# Лёгкие проверки на каждый push в main и запрос на слияние.
+# Полный CPU-набор запускается автором через make test; порядок в CONTRIBUTING.md.
 name: checks
 
 on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   syntax:
@@ -20,25 +20,20 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Компиляция python-модулей
-        run: |
-          python -m compileall -q src/alpha_factors src/foundation src/factor_research \
-            src/factor_portfolio src/alpha_pipeline src/seed_pools scripts tests
+      - name: Синтаксис Python и shell
+        run: make lint PY=python
 
-      - name: Разбор shell-скриптов
+      - name: Контракты запуска и постобработки
         run: |
-          for f in scripts/*.sh; do bash -n "$f"; done
-
-      - name: Контракт лончера на месте
-        run: |
-          grep -q -- '--fitness metric' scripts/run_alpha.sh
-          # --block-consistency was removed with the obsolete gate in August.
+          grep -Fq -- '--objective metric' scripts/run_alpha.sh
+          grep -Fq -- '--fitness = --objective' scripts/run_alpha.sh
           POSTRUN_HELP=$(bash scripts/postrun_alpha.sh --help)
           grep -Fq -- '--gates preset' <<< "$POSTRUN_HELP"
           grep -Fq 'scripts/run_stage2.py --exp' scripts/postrun_alpha.sh
-          grep -Fq 'scripts/robust_postrun.py --exp' scripts/postrun_alpha.sh
+          grep -Fq 'scripts/run_stage3.py --exp' scripts/postrun_alpha.sh
+          grep -Fq 'scripts/stage_finale.py' scripts/postrun_alpha.sh
 
-      - name: Книга фитнеса осталась top-10 / drop-1 / 3bp
+      - name: Книга оценки по умолчанию top-10 / drop-1 / 3bp
         run: |
           grep -q 'ALPHA_TK_TOPK", "10"' src/alpha_factors/validate.py
           grep -q 'ALPHA_TK_NDROP", "1"' src/alpha_factors/validate.py

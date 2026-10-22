@@ -18,4 +18,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     v = panel["volume"].unstack("secid")  # объёмы в штуках
     rng = (TS_MAX(h, 12) - TS_MIN(lo, 12)).replace(0.0, np.nan)  # 12-дн. диапазон (защита от 0)
     pos = (c - TS_MIN(lo, 12)) / rng
-    return -1.0 * TS_CORR(RANK(pos), RANK(v), 6)  # минус корреляция позиции в 12-дн. канале и ранга объёма
+    return (-1.0 * TS_CORR(RANK(pos), RANK(v), 6)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

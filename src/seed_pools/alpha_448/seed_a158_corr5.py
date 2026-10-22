@@ -9,4 +9,4 @@ from helper import TS_CORR, LOG
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")   # цены закрытия
     v = panel["volume"].unstack("secid")  # объёмы в штуках
-    return TS_CORR(c, LOG(v + 1), 5)  # итоговый признак Alpha158 (wide begin x secid)
+    return (TS_CORR(c, LOG(v + 1), 5)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

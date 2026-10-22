@@ -1,0 +1,259 @@
+# Ось «data» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+data:
+  title: Данные
+  params:
+    panel:
+      about: Таблица цен, объёмов и дивидендов по дням
+      value: data/panel_iss_last
+      variants:
+        - {value: data/panel_iss_last, note: "цены и объёмы из ISS, close = последняя сделка дня с вечерней сессией (как у Иры); дивиденды и остальное из t1fix"}
+        - {value: data/panel_iss_legal, note: "то же, close = официальная цена закрытия основной сессии (LEGALCLOSEPRICE)"}
+        - {value: data/panel, note: "старая панель из git, умолчание кода и лончера до 20.10.2026; на ней эволюционировали фолды 909–916 (train совпадает с t1fix побитово)"}
+        - {value: data/panel_t1fix, note: "исправлены дивиденды после перехода на T+1 (31.07.2023); close из архива — смесь официальной цены и последней сделки по тикерам"}
+        - {value: data/panel_hourly, note: "только часовой контур"}
+        - {value: data/panel_holdout_202603_202607, note: "до 2026-07-31, без исправления t1fix"}
+      reason: >-
+        Павел 12.10: «давай последнюю сделку, как у Иры». Архив 1_day_ticker_data.zip берёт close
+        по-разному: у большинства бумаг официальную цену закрытия, у FEES, HYDR, MTLRP, MVID последнюю
+        сделку, у BANE, BANEP, MSNG смесь. В 2024 эти цены расходятся в 86 % дней (медиана 29 б.п.), и
+        medium53 в равновзвешенном лонг-шорт портфеле за 2024 меняется с 19.9 % (официальная) до 28.8 % (последняя сделка).
+        panel_iss_last берёт цены и объёмы из ISS единообразно, дивиденды и исправления t1fix
+        сохранены; тест 2025-01-03 – 2026-06-01 собран 12.10 вечером (оборот, объём и сплиты PLZL
+        27.03.2025 и T 17.04.2026 совпали с t1fix). На сервере панели нет: прогон там упадёт на
+        ALPHA_PANEL_DIR, пока панель не скопирована. Кэши значений альф (data.factor_cache,
+        cache_folds*) считаны на старой панели. Дубли дивидендов OGKB и MSNG в 2025–2026 не исправлены.
+      source: decision
+      status: decided
+      decided_at: 2026-10-12
+      decided_by: Павел
+      implemented: true
+      evidence: [.planning/canon_decisions.md, scripts/build_panel_iss.py, data/panel_iss_last/BUILD.json,
+                 notebooks/_make_16_b2_cap_and_dividend_fix.py]
+      env: ALPHA_PANEL_DIR
+      code_default: data/panel_iss_last   # с 20.10.2026 умолчание кода и лончера совпадает с каноном
+      effective: "foundation.panel_loader:_PANEL_DIR"
+    partition_warmup_bars:
+      about: Сколько баров предыдущей части панели подклеивается спереди при загрузке val или test
+      value: 300
+      variants: [{value: 300}]
+      reason: На train_val не действует; нужен, чтобы окна факторов на VAL и тесте были прогреты
+      source: code
+      status: as_built
+      env: ALPHA_WARMUP_DATES
+      code_default: 300
+      effective: "foundation.panel_loader:_WARMUP_DATES"
+      where: src/foundation/panel_loader.py:21
+    names_axis:
+      about: >-
+        Список бумаг-колонок в кэшах факторов. Торговая вселенная (до 50 ликвидных) выбирается
+        поверх него каждый день
+      value: 76
+      variants:
+        - {value: 74, note: "train_val; кэши фолдов exp_N/cutout_wf/wides"}
+        - {value: 76, note: "74 + RAGR и X5 из теста; нужен для сверки со старыми таблицами"}
+      reason: >-
+        На 74 бумагах часть старых рядов не воспроизводится: ничьи в equal_rank разбиваются по
+        номеру колонки. Для новых прогонов выбор не сделан.
+      source: mine
+      status: proposed
+    universe:
+      about: Режим торговой вселенной; listed — все бумаги с ценой, всё остальное — ликвидные
+      value: liquid
+      variants:
+        - {value: liquid, note: "ADV, история, доля дней с торгами, не больше MAX_NAMES"}
+        - {value: listed, note: "старое членство по наличию цены"}
+      reason: П-23
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md:54]
+      env: ALPHA_UNIVERSE
+      env_value: {not_in: [listed]}
+      code_default: liquid
+      effective: "foundation.universe:UNIVERSE_MODE"
+      where: src/foundation/universe.py:71
+    universe_max_names:
+      about: Сколько самых ликвидных бумаг берём во вселенную на каждый день
+      value: 50
+      variants: [{value: 50}]
+      reason: П-23, без добора с ISS (решение 28.07)
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md:54, docs/protocol/universe_width.md]
+      env: ALPHA_UNIVERSE_MAX_NAMES
+      code_default: 50
+      effective: "foundation.universe:MAX_NAMES"
+      where: src/foundation/universe.py:50
+    universe_min_adv:
+      about: Минимальный медианный дневной оборот бумаги за окно, руб.
+      value: 1.0e+6
+      variants: [{value: 1.0e+6}]
+      reason: П-23
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/universe_width.md]
+      env: ALPHA_UNIVERSE_MIN_ADV
+      code_default: 1.0e+6
+      effective: "foundation.universe:MIN_ADV_RUB"
+      where: src/foundation/universe.py:43
+    universe_adv_window:
+      about: За сколько дней считается медианный оборот для вселенной
+      value: 60
+      variants: [{value: 60}]
+      reason: П-23
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/universe_width.md]
+      env: ALPHA_UNIVERSE_ADV_WINDOW
+      code_default: 60
+      effective: "foundation.universe:ADV_WINDOW"
+      where: src/foundation/universe.py:38
+    universe_min_history:
+      about: Сколько дней истории нужно бумаге, чтобы войти во вселенную
+      value: 250
+      variants: [{value: 250}]
+      reason: П-23
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/universe_width.md]
+      env: ALPHA_UNIVERSE_MIN_HISTORY
+      code_default: 250
+      effective: "foundation.universe:MIN_HISTORY_BARS"
+      where: src/foundation/universe.py:44
+    universe_min_traded:
+      about: Доля дней с торгами за последние 60, нужная для входа во вселенную
+      value: 0.9
+      variants: [{value: 0.9}]
+      reason: П-23
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/universe_width.md]
+      env: ALPHA_UNIVERSE_MIN_TRADED
+      code_default: 0.9
+      effective: "foundation.universe:MIN_TRADED_FRAC"
+      where: src/foundation/universe.py:45
+    price_basis:
+      about: По какой цене считаем сделку
+      value: close
+      variants:
+        - {value: close}
+        - {value: vwap, note: "есть дыры, падает обратно на close; только tz_sim"}
+      reason: ТЗ, сделка по закрытию t+1
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md]
+      where: src/factor_portfolio/tz_sim.py:103
+    dividend_tax:
+      about: Какая часть дивиденда приходит в лонг (налог 13%)
+      value: 0.87
+      variants: [{value: 0.87}]
+      reason: Налог на дивиденды
+      source: code
+      status: as_built
+      where: scripts/build_panel.py:271
+    ret_cap:
+      about: Дневная доходность обрезается до этого модуля при сборке панели
+      value: 1.0
+      variants: [{value: 1.0}]
+      reason: Защита от сбоев данных; действует только при пересборке панели
+      source: code
+      status: as_built
+      env: ALPHA_RET_CAP
+      code_default: 1.0
+      where: scripts/build_panel.py:35
+    ref_ffill_days:
+      about: >-
+        На сколько дней при сборке панели протягиваются вперёд рыночные ряды (курс доллара,
+        индекс, нефть, RUONIA). Новогодние каникулы длиннее, отсюда дыра в курсе в январе
+      value: 3
+      variants: [{value: 3}]
+      reason: Действует только при пересборке панели
+      source: code
+      status: as_built
+      env: ALPHA_REF_FFILL
+      code_default: 3
+      where: scripts/build_panel.py:34
+    factor_cache:
+      about: Заранее посчитанные значения альф
+      value: t1fix_76_full
+      variants:
+        - {value: t1fix_76_full, note: "собрать: panel_t1fix, ось 76, до конца панели"}
+        - {value: experiments/pool_448/wides, note: "до 2024-12-30"}
+        - {value: experiments/exp33_feature_pruning/wides, note: "до 2024-12-30"}
+        - {value: wides_holdout}
+        - {value: experiments/holdout26_combiners/wides}
+        - {value: cutout_wf/wides, note: "кэши фолдов, ось 74"}
+        - {value: experiments/comparison_e3/wides_cache}
+        - {value: experiments/medium53_exp44/wides_t1fix}
+      reason: Семь кэшей на разных панелях и осях бумаг дают несравнимые числа; общего кэша пока нет
+      source: mine
+      status: proposed
+      implemented: false
+    liquidity_mask:
+      about: >-
+        Учитывать ли при подсчёте IC бумаги, которые сегодня не во вселенной. Это не то же, что
+        вселенная: она решает, чем торгуем, а маска — по каким бумагам меряем качество
+      value: true
+      variants:
+        - {value: true, note: "features_k, стадия 2, кэш фолдов, веса ic_blend этапа Б"}
+        - {value: false, note: "clasters_research, старый medium53_costs (все бумаги панели, пропуск альфы = 0)"}
+      reason: "IC на неторгуемых бумагах не превращается в деньги. Павел 06.10: RankIC для весов ic_blend и для оценки качества — с маской ликвидности"
+      source: decision
+      status: decided
+      decided_at: "2026-10-06"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/fold_selection/PREREG_AMENDMENT_5.md]
+    usdrub_gap:
+      about: Курс доллара пуст в первые дни года, 8 из топ-30 альф пустеют на 40–60 баров
+      value: ffill
+      variants:
+        - {value: leave_nan, note: "до 12.10.2026: build_panel протягивает только 3 дня"}
+        - {value: ffill, note: "заполнять после загрузки, panel_loader._fix_units"}
+      reason: >-
+        Павел 08.10: курс в каникулы не меняется, поэтому пустые дни заполняются последним
+        значением. С 12.10 заполняется при загрузке панели; кэши альф, посчитанные раньше,
+        несут старые пропуски, их надо пересчитывать
+      source: decision
+      status: decided
+      decided_at: "2026-10-08"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/claude_pool5/analysis/ANALYSIS.md]
+      implemented: true
+      env: ALPHA_USDRUB_GAP
+      where: src/foundation/panel_loader.py:129
+    price_units:
+      about: >-
+        В каких единицах альфа видит open/high/low/close/vwap. adj_close копит дивиденды с начала
+        ряда, сырые цены — нет; формулы вида adj_close − vwap несут «накопленные дивиденды»
+      value: raw
+      variants:
+        - {value: raw, note: "котировки как есть; так считались все пулы"}
+        - {value: adj, note: "× adj_close/close: цены в единицах полной доходности, смешение безвредно"}
+      reason: >-
+        Разбор claude_pool5 12.10: в согласованных ценах группа B падает с 1.8–2.7 до −1.8…+1.4,
+        смешение несут 33 из 301 альфы пулов, 30 из 35 в 918 BH. Выбор между raw и adj за Павлом
+      source: mine
+      status: proposed
+      implemented: true
+      env: ALPHA_PRICE_UNITS
+      where: src/foundation/panel_loader.py:129
+    new_listings:
+      about: >-
+        13 бумаг, вошедших во вселенную с 2023-01-01 (от VKCO и POSI в январе 2023 до RAGR в
+        феврале 2026). Их исключение меняет и VAL, и тест
+      value: include_report_separately
+      variants:
+        - {value: include_report_separately}
+        - {value: exclude}
+      reason: Без них Sharpe теста 0.83; торговать их было можно, но вклад надо видеть
+      source: measurement
+      status: proposed
+      evidence: [experiments/val_vs_test_investigation/agent_B/b5_checks.py]

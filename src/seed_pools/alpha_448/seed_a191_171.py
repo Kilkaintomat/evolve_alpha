@@ -10,4 +10,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     o = panel["open"].unstack("secid")
     h = panel["high"].unstack("secid")
     l = panel["low"].unstack("secid")
-    return -1 * (l - c) * o ** 5 / ((c - h) * c ** 5)
+    return (-1 * (l - c) * o ** 5 / ((c - h) * c ** 5)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

@@ -388,13 +388,41 @@ class DagRunner:
             logger.error("[DagScheduler] mget for launch failed: {}", e)
             return
 
-        launched: list[Program] = []
         allowed_ids = set(to_launch_ids)
-        candidates = [p for p in fresh if p is not None]
-        candidates = self._prioritizer.prioritize(candidates)
+        candidates = [
+            p
+            for p in self._prioritizer.prioritize([p for p in fresh if p is not None])
+            if p.id not in self._active and p.id in allowed_ids
+        ]
+        if not candidates:
+            return
+
+        # Write QUEUED -> RUNNING BEFORE any task exists. Creating the tasks first
+        # let a fast DAG finish and flush DONE while this transition was still in
+        # flight (it re-reads every blob; ~2.6 MB each on a grown archive, a 60 s
+        # read timeout and a retry on exp_923). The transition then skipped those
+        # ids, they stayed in status:queued with state=done and were relaunched
+        # forever while the epoch refresh waited for an empty queue. Only ids
+        # that are RUNNING afterwards get a task; skipped ids have their status
+        # sets reconciled inside batch_transition_by_ids.
+        try:
+            running_now = set(
+                await self._storage.batch_transition_by_ids(
+                    [p.id for p in candidates],
+                    ProgramState.QUEUED.value,
+                    ProgramState.RUNNING.value,
+                    return_ids=True,
+                )
+            )
+        except Exception as e:
+            logger.error("[DagScheduler] batch mark-started failed: {}", e)
+            return
+
+        launched: list[Program] = []
         for program in candidates:
-            if program.id in self._active or program.id not in allowed_ids:
+            if program.id not in running_now:
                 continue
+            program.state = ProgramState.RUNNING
 
             try:
                 dag: DAG = self._dag_blueprint.build(
@@ -431,28 +459,13 @@ class DagRunner:
             self._active[program.id] = TaskInfo(task, program.id, time.monotonic())
             launched.append(program)
 
-        # Batch transition QUEUED → RUNNING (3 RT instead of 2N RT)
         if launched:
-            launched_ids = [p.id for p in launched]
-            try:
-                count = await self._storage.batch_transition_by_ids(
-                    launched_ids,
-                    ProgramState.QUEUED.value,
-                    ProgramState.RUNNING.value,
-                )
-                # Update in-memory state to match Redis so _execute_dag
-                # sees RUNNING (not stale QUEUED) when transitioning to DONE.
-                for prog in launched:
-                    prog.state = ProgramState.RUNNING
-                self._metrics.dag_runs_started += count
-                logger.info("[DagScheduler] launched {} programs", count)
-            except Exception as e:
-                logger.error("[DagScheduler] batch mark-started failed: {}", e)
-                # Cancel tasks whose state transition failed
-                for pid in launched_ids:
-                    info = self._active.pop(pid, None)
-                    if info and not info.task.done():
-                        info.task.cancel()
+            self._metrics.dag_runs_started += len(launched)
+            logger.info(
+                "[DagScheduler] launched {} programs ({} candidates)",
+                len(launched),
+                len(candidates),
+            )
 
     async def _execute_dag(self, dag: DAG, program: Program) -> None:
         ok = True

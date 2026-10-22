@@ -317,7 +317,7 @@ class EvolutionEngine:
     async def _await_idle(self) -> None:
         """Block until there are no programs in QUEUED or RUNNING."""
         t0 = time.monotonic()
-        ghost_checked = False
+        next_reconcile = 30.0
         while True:
             has_active = await self._has_active_dags()
             if not has_active:
@@ -330,45 +330,23 @@ class EvolutionEngine:
                     self.metrics.total_generations,
                     elapsed,
                 )
-            # Ghost safety: after 30s, verify counts with full fetch (once)
-            if elapsed > 30 and not ghost_checked:
-                ghost_checked = True
-                real_q = len(
-                    await self.storage.get_all_by_status(
-                        ProgramState.QUEUED.value,
-                        exclude=EXCLUDE_STAGE_RESULTS,
-                    )
+            # Ghost safety, repeated every 60 s (it used to run once at 30 s, while
+            # real work was still queued, and never again: exp_923 waited 4 h on 32
+            # ids that sat in status:queued with state=done). Only ids whose blob
+            # state disagrees with the set are moved; real work is never touched.
+            if elapsed > next_reconcile:
+                next_reconcile = elapsed + 60.0
+                moved = await self.storage.reconcile_status_sets(
+                    (ProgramState.QUEUED.value, ProgramState.RUNNING.value)
                 )
-                real_r = len(
-                    await self.storage.get_all_by_status(
-                        ProgramState.RUNNING.value,
-                        exclude=EXCLUDE_STAGE_RESULTS,
-                    )
-                )
-                if real_q == 0 and real_r == 0:
-                    # Clean up ghost IDs from status sets
-                    queued_ids = await self.storage.get_ids_by_status(
-                        ProgramState.QUEUED.value
-                    )
-                    running_ids = await self.storage.get_ids_by_status(
-                        ProgramState.RUNNING.value
-                    )
-                    if queued_ids:
-                        await self.storage.remove_ids_from_status_set(
-                            ProgramState.QUEUED.value, queued_ids
-                        )
-                    if running_ids:
-                        await self.storage.remove_ids_from_status_set(
-                            ProgramState.RUNNING.value, running_ids
-                        )
-                    ghost_count = len(queued_ids) + len(running_ids)
+                if any(moved.values()):
                     logger.warning(
-                        "[EvolutionEngine] Ghost IDs detected — SCARD says active "
-                        "but no real programs found. Cleaned {} ghost ID(s) from "
-                        "status sets. Breaking idle wait.",
-                        ghost_count,
+                        "[EvolutionEngine] gen={} status sets disagreed with program "
+                        "state, reconciled {}",
+                        self.metrics.total_generations,
+                        moved,
                     )
-                    break
+                    continue
             await asyncio.sleep(self.config.loop_interval)
 
     async def _select_elites_for_mutation(self) -> list[Program]:

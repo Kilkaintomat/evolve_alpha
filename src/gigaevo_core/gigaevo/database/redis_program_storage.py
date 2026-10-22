@@ -78,6 +78,8 @@ def _drop_oversized_stage_results(data: dict[str, Any]) -> dict[str, Any]:
 class RedisProgramStorage(ProgramStorage):
     """Redis-backed program storage with distributed locking and metrics."""
 
+    _state_values: frozenset[str] = frozenset(s.value for s in ProgramState)
+
     def __init__(
         self, config: RedisProgramStorageConfig, writer: LogWriter | None = None
     ):
@@ -643,7 +645,9 @@ class RedisProgramStorage(ProgramStorage):
         program_ids: list[str],
         old_state: str,
         new_state: str,
-    ) -> int:
+        *,
+        return_ids: bool = False,
+    ) -> int | list[str]:
         """Batch-transition programs by ID using raw JSON patching.
 
         Much faster than batch_transition_state for large batches because it
@@ -651,33 +655,73 @@ class RedisProgramStorage(ProgramStorage):
         blobs, patches the ``state`` field in-place, and writes back.
 
         Only transitions programs whose current state matches ``old_state``.
-        Returns the number of programs actually transitioned.
+        Returns the number of programs actually transitioned, or with
+        ``return_ids=True`` the ids that are in ``new_state`` afterwards (patched
+        now or already there, e.g. by a partial attempt before a retry).
+
+        A skipped id is not left behind in the old status set: its set membership
+        is reconciled with the state in its blob. Without this a program whose DAG
+        finished before QUEUED->RUNNING was written stayed in ``status:queued``
+        with ``state=done`` forever; the scheduler relaunched it every cycle and
+        ``_await_idle`` never saw an empty queue (exp_922 epoch 6, exp_923
+        epoch 14, 2026-10-12: 12 and 32 ids, epoch refresh wedged for hours).
         """
         self._check_write_allowed("batch_transition_by_ids")
         if not program_ids:
-            return 0
+            return [] if return_ids else 0
 
         validate_transition(ProgramState(old_state), ProgramState(new_state))
 
-        async def _batch_raw(r: aioredis.Redis) -> int:
+        async def _batch_raw(r: aioredis.Redis) -> int | list[str]:
             old_set_key = self._keys.status_set(old_state)
             new_set_key = self._keys.status_set(new_state)
             stream_key = self._keys.status_stream()
             ts_key = self._keys.timestamp()
 
             count = 0
+            in_new_state: list[str] = []
             for id_chunk in self._chunks(program_ids, MGET_CHUNK_SIZE):
                 keys = [self._keys.program(pid) for pid in id_chunk]
                 blobs = await r.mget(*keys)
 
-                # Filter: only patch programs that exist and are in old_state
+                # Filter: only patch programs that exist and are in old_state.
+                # Everything else is reconciled with the state in its blob.
                 to_patch: list[tuple[str, str, dict]] = []  # (key, pid, parsed)
+                stale: dict[str, list[str]] = {}  # actual state -> ids
+                gone: list[str] = []
                 for key, pid, raw in zip(keys, id_chunk, blobs):
                     if not raw:
+                        gone.append(pid)
                         continue
                     parsed = _loads(raw)
-                    if parsed.get("state") == old_state:
+                    actual = parsed.get("state")
+                    if actual == old_state:
                         to_patch.append((key, pid, parsed))
+                    elif actual in self._state_values:
+                        stale.setdefault(actual, []).append(pid)
+                        if actual == new_state:
+                            in_new_state.append(pid)
+
+                if stale or gone:
+                    pipe = r.pipeline(transaction=False)
+                    if gone:
+                        pipe.srem(old_set_key, *gone)
+                    for actual, ids in stale.items():
+                        for s in self._state_values:
+                            if s != actual:
+                                pipe.srem(self._keys.status_set(s), *ids)
+                        pipe.sadd(self._keys.status_set(actual), *ids)
+                    await pipe.execute()
+                    logger.warning(
+                        "[RedisProgramStorage] batch_transition_by_ids {}->{}: "
+                        "{} id(s) not in {}, status sets reconciled ({}), {} missing",
+                        old_state,
+                        new_state,
+                        sum(len(v) for v in stale.values()),
+                        old_state,
+                        {k: len(v) for k, v in stale.items()},
+                        len(gone),
+                    )
 
                 if not to_patch:
                     continue
@@ -705,10 +749,45 @@ class RedisProgramStorage(ProgramStorage):
                 )
                 await pipe.execute()
                 count += n
+                in_new_state.extend(patch_ids)
 
-            return count
+            return in_new_state if return_ids else count
 
         return await self._conn.execute("batch_transition_by_ids", _batch_raw)
+
+    async def reconcile_status_sets(self, statuses: Iterable[str]) -> dict[str, int]:
+        """Make the given status sets agree with the ``state`` in program blobs.
+
+        An id whose blob says another state is moved to that state's set; an id
+        without a blob is dropped. Reads only the ids in the given sets (raw
+        MGET, no Pydantic). Returns {set: ids moved out}. Safe to call while
+        work is running: an id whose blob matches its set is never touched.
+        """
+        self._check_write_allowed("reconcile_status_sets")
+        statuses = list(statuses)
+
+        async def _reconcile(r: aioredis.Redis) -> dict[str, int]:
+            moved: dict[str, int] = {}
+            for status in statuses:
+                set_key = self._keys.status_set(status)
+                ids = list(await r.smembers(set_key))
+                fixed = 0
+                for id_chunk in self._chunks(ids, MGET_CHUNK_SIZE):
+                    blobs = await r.mget(*[self._keys.program(pid) for pid in id_chunk])
+                    pipe = r.pipeline(transaction=False)
+                    for pid, raw in zip(id_chunk, blobs):
+                        actual = _loads(raw).get("state") if raw else None
+                        if actual == status:
+                            continue
+                        pipe.srem(set_key, pid)
+                        if actual in self._state_values:
+                            pipe.sadd(self._keys.status_set(actual), pid)
+                        fixed += 1
+                    await pipe.execute()
+                moved[status] = fixed
+            return moved
+
+        return await self._conn.execute("reconcile_status_sets", _reconcile)
 
     async def remove_ids_from_status_set(self, status: str, ids: list[str]) -> None:
         """Remove specific IDs from a status set using SREM."""

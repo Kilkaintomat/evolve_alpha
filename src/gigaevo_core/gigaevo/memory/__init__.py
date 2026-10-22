@@ -23,7 +23,6 @@ from __future__ import annotations
 
 from gigaevo.memory.shared_memory.base import GigaEvoMemoryBase
 from gigaevo.memory.shared_memory.card_conversion import normalize_memory_card
-from gigaevo.memory.shared_memory.memory import AmemGamMemory
 from gigaevo.memory.shared_memory.memory_config import (
     ApiConfig,
     GamConfig,
@@ -54,3 +53,12 @@ __all__ = [
     "Strategy",
     "normalize_memory_card",
 ]
+
+
+def __getattr__(name):
+    # The default alpha pipeline uses NullMemoryProvider; importing it must not load
+    # optional embedding models, torch or a local vector database.
+    if name == "AmemGamMemory":
+        from gigaevo.memory.shared_memory.memory import AmemGamMemory
+        return AmemGamMemory
+    raise AttributeError(name)

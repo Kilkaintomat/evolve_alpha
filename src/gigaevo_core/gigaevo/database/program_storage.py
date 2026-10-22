@@ -304,19 +304,30 @@ class ProgramStorage(ABC):
         program_ids: list[str],
         old_state: str,
         new_state: str,
-    ) -> int:
+        *,
+        return_ids: bool = False,
+    ) -> int | list[str]:
         """Batch-transition programs by ID.
 
         Default implementation falls back to mget + batch_transition_state.
         Subclasses may override with optimized raw-blob patching.
+        With ``return_ids=True`` returns the ids in ``new_state`` afterwards.
         """
         if not program_ids:
-            return 0
-        programs = await self.mget(program_ids)
+            return [] if return_ids else 0
+        programs = [p for p in await self.mget(program_ids) if p is not None]
         matching = [p for p in programs if p.state.value == old_state]
-        if not matching:
-            return 0
-        return await self.batch_transition_state(matching, old_state, new_state)
+        already = [p.id for p in programs if p.state.value == new_state]
+        count = (
+            await self.batch_transition_state(matching, old_state, new_state)
+            if matching
+            else 0
+        )
+        return already + [p.id for p in matching] if return_ids else count
+
+    async def reconcile_status_sets(self, statuses) -> dict[str, int]:
+        """Align status sets with program state. No-op by default."""
+        return {}
 
     async def remove_ids_from_status_set(self, status: str, ids: list[str]) -> None:
         """Remove specific IDs from a status set. No-op by default."""

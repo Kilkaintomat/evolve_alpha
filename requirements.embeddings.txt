@@ -1,0 +1,5 @@
+# Optional local retrieval/embedding backends; ordinary alpha evolution does not use them.
+# Install through make install-embeddings (CPU torch by default).
+chromadb>=0.4.22
+sentence-transformers>=2.2.2
+torch>=2.2

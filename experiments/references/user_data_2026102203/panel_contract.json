@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "contour": "daily",
+  "timezone": "Europe/Moscow",
+  "price_units": "continuous; prices/dividends share a basis; reciprocal volume",
+  "parts": {
+    "train": "711275e8e93dae07590ec07ab4a3b50241373a18cbe483d6fb67767320bfeddf",
+    "val": "95f6c2b6ebbacd7d704944748539053181515a90e4966e976b8eabaf2d626c66",
+    "test": "30fafec96e99fa302ddc264182646de365b5aa08f880922f6d7885d99eab0f1a"
+  }
+}

@@ -18,4 +18,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     s5 = TS_SUM(c, 5)
     s20 = TS_SUM(c, 20)
     ccorr2 = s5.rolling(2, min_periods=2).corr(s20, pairwise=False)  # 2-дн. корр. сумм (окно<5)
-    return -1.0 * (p1 * cv2 * RANK(ccorr2))  # связь уровня цены, корреляций цена/объём и краткосрочных сумм
+    return (-1.0 * (p1 * cv2 * RANK(ccorr2))).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

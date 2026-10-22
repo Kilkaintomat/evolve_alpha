@@ -1,4 +1,0 @@
-# Factor `756995e6` — how the LLM arrived at it
-
-**Seed factor** (`seed_a158_open0`) from the published-alpha pool that bootstraps the archive. Hand-written, not LLM-evolved.
-

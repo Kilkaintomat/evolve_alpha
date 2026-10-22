@@ -1,0 +1,251 @@
+# Ось «costs» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+costs:
+  title: Издержки и деньги
+  params:
+    fee_bps:
+      about: Комиссия за сделку, базисные пункты с оборота каждой стороны
+      value: 3
+      variants: [{value: 3}, {value: 10}, {value: 25}, {value: 50}]
+      reason: >-
+        П-5, ТЗ п.14, отчёт Яны 14.08; с 11.09 в отчётах только 3 бп, остальное — чувствительность
+        П-19. tz_sim держит 3 бп литералом и переменную не читает.
+      source: decision
+      status: decided
+      decided_at: "2026-09-11"
+      evidence: [docs/protocol/INDEX.md:36, docs/protocol/INDEX.md:50]
+      env: ALPHA_TK_FEE_BPS
+      code_default: 3
+      effective: "factor_portfolio.beta_neutral:FEE*10000"
+      where: [src/factor_portfolio/beta_neutral.py:56, src/alpha_factors/validate.py:102, src/factor_portfolio/tz_sim.py:37]
+    spread:
+      about: Половина разницы между ценой покупки и продажи, которую платим на каждой сделке
+      value: per_stock_estimate
+      variants:
+        - {value: none, note: "так сейчас"}
+        - {value: fixed_2bps, note: "ДГР 25.09: добавить два бп; Павел 04.10 вечером отклонил"}
+        - {value: estimated_from_high_low, note: "оценка спреда по high/low (seed_17_spread_cs)"}
+        - {value: per_stock_estimate, note: "полуспред по бумаге и дню; источник не выбран: high/low по дневным барам или order_log NHFData"}
+      reason: >-
+        Павел 09.10: спред включаем, «это важно, это надо учитывать»; модель и источник спреда по
+        бумагам ещё не выбраны. Решение Павла 04.10 — издержки настраиваются по частям; ДГР 25.09
+        и 02.10 просили учесть спред. Вечером 04.10 Павел отклонил плоские 2 бп (fixed_2bps): их не показываем. Спред
+        показываем безубыточным полуспредом (evaluation.pnl_per_turnover) и, когда появятся
+        данные, модельным полуспредом по бумагам. Источник спреда по бумагам не выбран.
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      implemented: false
+    capital_grid_rub:
+      about: Капиталы, руб., на которых считаются издержки исполнения и ёмкость книги
+      value: [1000000, 3000000, 10000000, 30000000, 50000000, 100000000, 300000000]
+      variants:
+        - {value: [1000000, 3000000, 10000000, 30000000, 50000000, 100000000, 300000000], note: "1, 3, 10, 30, 50, 100, 300 млн"}
+        - {value: [1000000, 10000000, 100000000, 1000000000, 10000000000], note: "medium53_volumes, диагностика объёмов"}
+      reason: Павел 04.10 вечером — сетка 1, 3, 10, 30, 50, 100, 300 млн руб.
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      implemented: false
+    capital_mode:
+      about: Как ведёт себя капитал книги при расчёте издержек
+      value: constant_withdraw
+      variants:
+        - {value: constant_withdraw, note: "капитал постоянный, прибыль изымается, как в medium53_volumes"}
+        - {value: compounding, note: "растущий капитал: занижает участие в начале окна и завышает в конце"}
+      reason: Павел 04.10 вечером — капитал постоянный, прибыль изымается
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      where: scripts/medium53_costs.py:147
+      implemented: false
+    participation_cap:
+      about: >-
+        Лимит участия — какую долю ADV20 бумаги может занять позиция книги при данном капитале.
+        По нему работает допуск book.admission
+      value: 0.05
+      variants:
+        - {value: 0.01, note: "только чувствительность"}
+        - {value: 0.05, note: "основной"}
+        - {value: 0.10, note: "только чувствительность"}
+      reason: "Павел 04.10 вечером — 5% ADV20 основной, 1% и 10% только для чувствительности. Александр Лыков 07.10: держаться participation rate не более 5–10% (Павел 09.10: ориентируемся на него)"
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      where: scripts/medium53_costs.py:202
+      implemented: false
+    adv_window:
+      about: >-
+        ADV — средний дневной оборот бумаги в рублях: медиана колонки value панели за столько дней
+        по день решения t включительно, не меньше 10 наблюдений. Сделка идёт на t+1
+      value: 20
+      variants:
+        - {value: 20, note: "ADV20; так же считал medium53_volumes"}
+      reason: Павел 04.10 вечером — медиана value за 20 дней по день решения t, минимум 10 наблюдений, сделка на t+1
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      where: scripts/medium53_costs.py:55
+      implemented: false
+    impact:
+      about: >-
+        Насколько наша сделка сдвигает цену. Растёт с долей сделки в обороте бумаги и с её
+        волатильностью. π = капитал · |сделка| / ADV20
+      value: none
+      variants:
+        - {value: none, note: "без impact; так считались книги и отчёты до 04.10"}
+        - {value: sqrt_y05_sigma20_adv20, note: "основной: 0.5 · σ20 · √π, σ20 — std дневной доходности за 20 дней до дня сделки"}
+        - {value: sqrt_y1_sigma20_adv20, note: "верх полосы, Y = 1; medium53_volumes считал так диагностику ёмкости"}
+        - {value: power_zarinelli_srange20, note: "полоса: 0.15 · σ_range · π^0.47, 1412.2152 разд. 4.1"}
+        - {value: log_zarinelli_srange20, note: "полоса: 0.028 · σ_range · log10(1 + 465π), там же"}
+      reason: >-
+        Павел 09.10: по impact ориентируемся на Александра Лыкова (чат 07.10, 16:46–17:00): «давайте
+        пока исходить из того, что мы рынок не будем двигать и держаться participation rate не
+        более 5-10%», «market impact будет небольшой в первом приближении». Основной контур без
+        impact, ограничение — лимит участия costs.participation_cap. Корень 0.5 · σ20 · √π
+        (решение 04.10) и полоса costs.impact_band остаются чувствительностью.
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, knowledge/papers/zarinelli-treccani-farmer-lillo-log-impact-1412.2152.md, scripts/medium53_volumes.py:36]
+      where: [scripts/medium53_costs.py:82, scripts/medium53_costs.py:63]
+    impact_band:
+      about: >-
+        Полоса неопределённости impact рядом с основным законом. σ_range — средний
+        (high − low) / open за 20 дней до дня сделки
+      value: zarinelli_to_sqrt_y1
+      variants:
+        - {value: zarinelli_to_sqrt_y1, note: "от степенного и логарифмического законов Заринелли до корня с Y = 1"}
+        - {value: none, note: "только основной закон"}
+      reason: >-
+        Павел 04.10 вечером: полоса от законов Заринелли (0.15 · σ_range · π^0.47 и
+        0.028 · σ_range · log10(1 + 465π)) до корня с Y = 1
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, knowledge/papers/zarinelli-treccani-farmer-lillo-log-impact-1412.2152.md]
+      where: [scripts/medium53_costs.py:68, scripts/medium53_costs.py:82]
+      implemented: false
+    impact_execution:
+      about: Какую долю пикового impact платит сделка
+      value: uniform
+      variants:
+        - {value: uniform, note: "равномерное исполнение: пик / (1 + δ), у корня 2/3 пика"}
+        - {value: peak, note: "полный пик, консервативный вариант"}
+      reason: Павел 04.10 вечером — равномерное исполнение основное, полный пик только консервативным вариантом
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      where: scripts/medium53_costs.py:103
+      implemented: false
+    missing_adv:
+      about: Что делать со сделкой, у которой нет ADV20 или σ
+      value: skip_and_count
+      variants:
+        - {value: skip_and_count, note: "сделка не платит impact, число таких сделок показываем"}
+        - {value: error, note: "остановить расчёт"}
+        - {value: skip_median_sigma, note: "medium53_volumes: без ADV пропуск, пустая σ = медиана"}
+      reason: Павел 04.10 вечером — такие сделки пропускать и считать
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      where: scripts/medium53_costs.py:139
+      implemented: false
+    borrow_fee:
+      about: Годовая плата брокеру за взятые в долг акции (шорт)
+      value: 0.02
+      variants:
+        - {value: none, note: "так считает B2 (решение 29.07)"}
+        - {value: 0.02, note: "Яна 02.10: заём по 2%"}
+        - {value: per_stock, note: "своя ставка на бумагу; данных нет"}
+      reason: >-
+        Павел 09.10: «надо поставить 2%». Яна 02.10: заём считаем по 2%. Сама книга B2 вычитает
+        только комиссию; 2% с шорт-ноги начисляет ls_frictions.short_carry_cost в контурах
+        honest и ruonia. Полная ли это ставка или надбавка к ключевой, у Яны не уточнено.
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      evidence: [knowledge/chats/decisions.md:41, src/factor_portfolio/beta_neutral.py:26]
+      env: ALPHA_BORROW_SPREAD
+      env_value: null
+      where: [src/factor_portfolio/beta_neutral.py:26, src/factor_portfolio/ls_frictions.py:31]
+      implemented: false
+    short_rebate:
+      about: Получаем ли проценты на деньги от продажи в шорт
+      value: none
+      variants:
+        - {value: none}
+        - {value: ruonia_lost, note: "run_stage3: из шорта вычитается RUONIA (rebate_proceeds=False)"}
+      reason: «Честный» контур 14.08 RUONIA на шорт не вычитает
+      source: code
+      status: as_built
+      where: src/factor_portfolio/ls_frictions.py:56
+    short_dividend:
+      about: >-
+        Шортист платит владельцу полный дивиденд, а лонг получает 87% (налог). Разница 13% —
+        издержка шорта
+      value: gap_013
+      variants:
+        - {value: none, note: "B2"}
+        - {value: gap_013, note: "ls_frictions, честный контур"}
+      reason: "Павел 09.10: «надо учитывать». Шорт доплачивает 13% дивиденда в экс-дату (ls_frictions.short_div_penalty)"
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      evidence: [.planning/canon_decisions.md, src/factor_portfolio/ls_frictions.py:33]
+    shortable:
+      about: Какие бумаги вообще можно продать в шорт (брокеры дают шорт не по всем; весной 2022 ЦБ ограничивал короткие продажи)
+      value: all
+      variants:
+        - {value: all, note: "так сейчас"}
+        - {value: broker_list, note: "нужен список бумаг; данных нет"}
+      reason: "Решение Павла 04.10 — симулировать рынок как можно точнее. Павел 09.10: пока все бумаги, но это надо как-то проверить"
+      source: decision
+      status: open
+      decided_at: "2026-10-04"
+      evidence: [.planning/canon_decisions.md]
+      implemented: false
+    cash_yield:
+      about: Что зарабатывают деньги, не вложенные в акции
+      value: cash_minus_long_leg
+      variants:
+        - {value: none, note: "B1, B2 как есть"}
+        - {value: overlay_full_capital, note: "ruonia_overlay, ноутбук 13 §13"}
+        - {value: cash_minus_long_leg, note: "medium53_icblend «ruonia», ноутбук 17"}
+        - {value: tz_idle_cash, note: "tz_sim: RUONIA минус скидка"}
+      reason: >-
+        Павел 09.10: «сделай как в коде» — RUONIA на 1 − лонг-нога (medium53_icblend.contour_series);
+        при гроссе 1 это половина капитала, как «50% свободного» у Яны 14.08. Синк 29.09: показывать
+        оба варианта, без RUONIA и с ней.
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      evidence: [.planning/streams/daily-alphas.md]
+    ruonia_haircut:
+      about: Скидка к RUONIA на свободные деньги в симуляторе ТЗ
+      value: 0
+      variants: [{value: 0}]
+      reason: Только tz_sim
+      source: code
+      status: as_built
+      applies_to: tz_sim
+      env: ALPHA_RUONIA_HAIRCUT
+      code_default: 0
+      where: src/factor_portfolio/tz_sim.py:116

@@ -1,7 +1,5 @@
-# Диапазоны версий для резолвера uv (dev-установка: uv sync). Для побитового
-# воспроизведения расчётов ставить НЕ отсюда, а точным срезом:
-#     uv pip install -r requirements.lock.txt
-# (см. README «Установка» и launch_instructions.pdf).
+# Основная CPU-установка: make install (requirements.runtime.lock.txt).
+# uv sync разрешает зависимости полного движка и не является минимальной установкой.
 [project]
 name = "evolve-alpha"
 version = "0.1.0"

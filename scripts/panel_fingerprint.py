@@ -55,7 +55,9 @@ def panel_fingerprint(panel_dir: Path | str, parts: tuple[str, ...] = PARTS) -> 
     for part in parts:
         if part in out:
             joint.update(f"{part}:{out[part]['sha256']}".encode())
-    return {"dir": str(panel_dir), "parts": out, "digest": joint.hexdigest()}
+    from foundation.panel_contract import verify_certificate
+    contract = verify_certificate(panel_dir)
+    return {"dir": str(panel_dir), "parts": out, "digest": joint.hexdigest(), "unit_contract": contract}
 
 
 def _git(root: Path, *args: str) -> str:
@@ -72,6 +74,16 @@ def repo_state(root: Path | str) -> dict:
     root = Path(root)
     commit = _git(root, "rev-parse", "HEAD")
     status = _git(root, "status", "--porcelain")
+    manifest = root / "SOURCE_MANIFEST.json"
+    if not commit and manifest.is_file():
+        source = json.loads(manifest.read_text())
+        declared = source.get("commit", "")
+        changed = [p for p, digest in source.get("files", {}).items()
+                   if not (root / p).is_file() or file_sha256(root / p) != digest]
+        return {"commit": declared, "branch": source.get("branch", ""),
+                "dirty": bool(changed) or not bool(declared), "dirty_files": len(changed),
+                "source": "verified archive manifest"}
+
     return {
         "commit": commit,
         "branch": _git(root, "rev-parse", "--abbrev-ref", "HEAD"),
@@ -81,7 +93,33 @@ def repo_state(root: Path | str) -> dict:
 
 
 def run_stamp(root: Path | str, panel_dir: Path | str) -> dict:
-    return {"repo": repo_state(root), "panel": panel_fingerprint(panel_dir)}
+    return {"repo": repo_state(root), "panel": panel_fingerprint(panel_dir),
+            "evaluation_contract": evaluation_contract(root)}
+
+
+def evaluation_contract(root):
+    # Prevent a resumed archive from mixing old glued calendars with corrected scoring.
+    modules = ("alpha_factors/context.py", "alpha_factors/validate.py", "alpha_factors/helper.py", "foundation/splits.py",
+               "foundation/eval_protocol.py", "foundation/data_schema.py", "foundation/panel_contract.py",
+               "foundation/panel_loader.py", "factor_research/ic_metrics.py",
+               "factor_portfolio/topk_sim.py", "factor_portfolio/beta_neutral.py")
+    from foundation.objective import objective_fingerprint
+    from foundation.costs import evaluation_costs
+    from foundation.eval_protocol import EVAL_PROTOCOL
+    from foundation.annualization import ANNUAL_BARS
+    from factor_portfolio import beta_neutral as b2
+    import os
+    from foundation.trading_calendar import policy
+    modules += ("foundation/objective.py", "foundation/costs.py", "foundation/trading_calendar.py", "foundation/behavior_axes.py")
+    from foundation.seed_grid import fingerprint
+    grid = os.environ.get("ALPHA_BEHAVIOR_KNOTS")
+    return {"version": 5, "grid": fingerprint(grid) if grid else None,
+            "calendar": policy(), "custom_objective": objective_fingerprint(),
+            "costs": evaluation_costs(),
+            "protocol": EVAL_PROTOCOL.fingerprint(), "annual_bars": ANNUAL_BARS,
+            "extra_columns": os.getenv("ALPHA_PANEL_EXTRA_PREFIX", ""),
+            "b2": {key: getattr(b2, key) for key in ("TOP_K", "N_DROP", "CAP", "MAX_PASSES", "TOL", "MIN_BETA_BARS")},
+            "sources": {name: file_sha256(Path(root) / "src" / name) for name in modules}}
 
 
 def main() -> None:

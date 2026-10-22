@@ -1,0 +1,87 @@
+# Конфиг одного прогона эволюции. Читается лончером: scripts/run_alpha.sh --config configs/run.yaml
+#
+# Приоритет значений: ключ командной строки > этот файл > умолчания лончера (DEF_* в run_alpha.sh).
+# Пустая строка "" значит «не задавать»: действует умолчание кода или лончера.
+# Умолчания здесь повторяют канон (configs/canon/04_evolution.yaml, 02_data.yaml).
+# Копия файла кладётся в experiments/exp_<N>/run_config.yaml, путь пишется в паспорт run_meta.json.
+# Все флаги запуска и их соответствие YAML: docs/configuration.md, раздел «Все флаги запуска».
+
+evolution:
+  grid_mode: fixed             # seeds: fit and freeze the grid on the initial training pool
+  cell_capacity: 1            # >1: keep several distinct train signals in each cell
+  cell_max_corr: 0.95          # absolute rank-signal correlation threshold
+  random_seed: 42
+  checkpoint_seconds: 60
+  model: google/gemini-3.1-flash-lite   # id модели OpenRouter
+  epochs: 50                            # поколений (max_generations)
+  candidates: 40                        # порог обработанных программ для синхронизации steady-state (не API-лимит)
+  parallel: 25                          # мутаций одновременно в работе
+  dags: 24                              # графов оценки одновременно (56 ядер: 24; на маке меньше)
+  objective: f2_ic                        # формула оценки, набор в src/alpha_factors/validate.py
+  evaluation_book: b1                      # b1 long-only top-k/drop-n; b2 бета-нейтральная (только f1/f5)
+  seeds: alpha_448                      # стартовый пул: каталог src/seed_pools/<pool>/
+  turnover_penalty: ""                  # штраф за оборот; "" = значение кода 0.0025 (канон П-16).
+                                        # Непустое значение пишется в паспорт как объявленное отступление.
+  init_from: ""                         # дообучение: номер прошлого прогона, из его альф собирается пул;
+                                        # "" = обычный старт с пула seeds. Вырез окон должен совпасть с родителем
+  init_top: 50                          # сколько лучших альф родителя взять
+  init_by: objective                      # objective = лучшие по оценке; stage2 = допущенные стадией 2 родителя
+  dag_timeout: 600                      # лимит оценки одного кандидата, секунды
+  archive_grid: [8, 10, 6]              # разрешения осей MAP-Elites; ёмкость = произведение
+
+data:
+  contour: daily
+  panel_dir: data/panel_ready_v2        # панель train/val/test.parquet; согласованные единицы, версия 2
+  fit_exclude: experiments/cutout/draws_cv2022/draw_002_glued.json
+                                        # вырез окон из трейна: путь к манифесту розыгрыша или
+                                        # строка "2014-04:2014-06,..."; "" = без выреза (отступление от канона)
+  fit_exclude_embargo: 2                # баров эмбарго с каждой стороны каждой дыры
+  evaluation_end: ""                       # правый край окна обучения; "" = 2022-12-31 (П-7); none = вся панель
+  sim_start: "2014-01-01"               # начало торговли; более ранние бары — прогрев
+  train_end: "2022-12-31"
+  val_start: "2023-01-01"
+  val_end: "2024-12-31"
+  test_start: "2025-01-01"
+  test_end: "2026-12-31"
+
+llm:                                   # секретов здесь нет; доступ: docs/llm.md
+  base_url: https://openrouter.ai/api/v1
+  transport: ""                         # package.module:create_transport; обычные dict, см. docs/llm.md
+  factory: ""                           # package.module:create_llm для собственного доступа
+  api_key_env: OPENAI_API_KEY
+  temperature: 0.85
+  max_tokens: 12000
+  request_timeout: 120
+
+evaluation_book:                           # книга, по которой считается оценка одной альфы (B1)
+  tk_topk: 10                           # имён в книге
+  tk_ndrop: 1                           # замен за бар
+  fee_bps: 3                            # комиссия, базисных пунктов за сторону
+
+universe:                               # ликвидная вселенная оценивания (src/foundation/universe.py, П-23)
+  min_adv_rub: 1000000                   # порог медианного дневного оборота, руб
+  adv_window: 60                        # окно медианы оборота, баров
+  min_history_bars: 250                 # минимум истории бумаги
+  min_traded_frac: 0.9                  # доля торговых дней
+  max_names: 50                         # ширина вселенной на баре (0 = без ограничения)
+  participation: 0.05                   # доля дневного оборота на позицию
+  max_weight: 0.20                      # потолок веса одной бумаги
+  book_capital_rub: 1000000              # капитал книги оценки, руб (задаёт силу потолка по обороту)
+
+postrun:
+  gates: ensemble                       # набор порогов допуска стадии 2 (П-8); другой набор = предупреждение
+  no_postrun: false                     # true = после эволюции только снимок архива, стадии не запускать
+  strategy_config: configs/variants/finale.yaml
+
+redis:
+  keep_after_run: false                 # true = не гасить redis после постобработки (архив остаётся в памяти)
+
+# Оценка и итоговые графики настраиваются независимо.
+costs:
+  evaluation: net                     # net | gross
+  reporting: both                     # net | gross | both
+
+# Воскресенье определяется по Europe/Moscow. Календарь данных не сокращается.
+calendar:
+  trade_sunday: false                  # нет новых сделок; открытые позиции сохраняются
+  sunday_metrics: true                # false исключает воскресные наблюдения из статистик, но не PnL

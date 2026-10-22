@@ -89,16 +89,27 @@ class Combiner:
     """Fixed interface from a factor matrix to a per-stock score.
 
     Supported modes: rolling_linear / ic_blend, ridge, elasticnet, lightgbm,
-    lambdarank, xgboost, logreg. Mode defaults to EVAL_PROTOCOL.combiner.
+    lambdarank, yetirank, yetirank_pairwise, catboost, xgboost, logreg.
+    Mode defaults to EVAL_PROTOCOL.combiner.
 
     Args:
         mode: combination mode; defaults to EVAL_PROTOCOL.combiner.
         params: optional override dict passed to the underlying model.
+        seed: when set, pins every RNG the boosted modes touch AND switches LightGBM into
+            its deterministic single-thread path. Left at None the modes behave exactly as
+            before this argument existed, so archived runs stay reproducible.
+        feature_norm: cross-sectional normalization of the features, "zscore" (default,
+            unchanged) or "rank". Ignored by the ic_blend modes, which normalize internally.
     """
 
-    def __init__(self, mode: str | None = None, *, params: dict | None = None) -> None:
+    def __init__(self, mode: str | None = None, *, params: dict | None = None,
+                 seed: int | None = None, feature_norm: str = "zscore") -> None:
         self.mode = mode or EVAL_PROTOCOL.combiner
         self.params = params or {}
+        self.seed = seed
+        if feature_norm not in ("zscore", "rank"):
+            raise ValueError(f"unknown feature_norm {feature_norm!r}")
+        self.feature_norm = feature_norm
         self._model = None
         self._icir_by_factor: dict[str, float] = {}
         self._sample_weight = None
@@ -143,6 +154,12 @@ class Combiner:
             self._fit_lightgbm(aligned_f, aligned_t)
         elif self.mode == "lambdarank":
             self._fit_lambdarank(aligned_f, aligned_t)
+        elif self.mode == "yetirank":
+            self._fit_catboost_rank(aligned_f, aligned_t, "YetiRank")
+        elif self.mode == "yetirank_pairwise":
+            self._fit_catboost_rank(aligned_f, aligned_t, "YetiRankPairwise")
+        elif self.mode == "catboost":
+            self._fit_catboost(aligned_f, aligned_t)
         elif self.mode == "xgboost":
             self._fit_xgboost(aligned_f, aligned_t)
         elif self.mode == "logreg":
@@ -174,6 +191,8 @@ class Combiner:
             return self._predict_lightgbm(factors)
         elif self.mode == "lambdarank":
             return self._predict_lambdarank(factors)
+        elif self.mode in ("yetirank", "yetirank_pairwise", "catboost"):
+            return self._predict_catboost_rank(factors)
         elif self.mode == "xgboost":
             return self._predict_xgboost(factors)
         elif self.mode == "logreg":
@@ -267,6 +286,7 @@ class Combiner:
         )
         params.update({k: v for k, v in self.params.items()
                        if k not in params and k != "num_leaves"})
+        params.update(self._lgb_determinism())
         mdl = lgb.LGBMRegressor(**params)
         mdl.fit(X, y, sample_weight=self._sample_weight)
         self._model = mdl
@@ -312,6 +332,7 @@ class Combiner:
         )
         params.update({k: v for k, v in self.params.items()
                        if k not in params and k != "num_leaves"})
+        params.update(self._lgb_determinism())
         mdl = lgb.LGBMRanker(**params)
         mdl.fit(X, labels, group=groups)
         self._model = mdl
@@ -320,6 +341,109 @@ class Combiner:
         X = self._to_X(factors)
         scores = self._model.predict(X)
         return pd.Series(scores, index=factors.index, name="composite")
+
+    # ------------------------------------------------------------------
+    # CatBoost ranking losses (YetiRank / YetiRankPairwise)
+    # ------------------------------------------------------------------
+
+    def _fit_catboost_rank(self, factors: pd.DataFrame, target: pd.Series,
+                           loss_function: str) -> None:
+        """Fit a CatBoostRanker with one group per bar.
+
+        Two deliberate differences from `_fit_lambdarank`, and they are the whole point of
+        having this mode at all:
+
+        * relevance stays CONTINUOUS. LightGBM forces the within-bar percentile into 5
+          grades because its default `label_gain` table stops at 31 and raw ranks on a ~49
+          name universe run past it; CatBoost takes float relevance, so the fine ordering
+          that carries the signal at RankIC ~0.03-0.05 survives.
+        * YetiRank samples pairs stochastically under an explicit noise model on the
+          labels, instead of weighting positions by a deterministic NDCG discount.
+
+        Sample weights are ignored here on purpose: `_fit_lambdarank` ignores them too, and
+        the arms are only comparable if they see the same training signal.
+        """
+        from catboost import CatBoostRanker, Pool  # type: ignore[import-untyped]
+
+        if len(factors) < _MIN_TRAIN_ROWS:
+            log.warning("Combiner(%s): only %d rows; falling back to ic_blend",
+                        loss_function, len(factors))
+            self.mode = "ic_blend"
+            self._fit_ic_blend(factors, target)
+            return
+
+        # CatBoost requires every row of a group to be contiguous. `_train_xy` already
+        # yields a bar-major index, but sorting explicitly turns a silent CatBoostError on
+        # some other caller's ordering into a no-op here.
+        begins = factors.index.get_level_values("begin")
+        order = np.argsort(begins.values, kind="stable")
+
+        X = self._to_X(factors)[order]
+        pct = target.groupby(level="begin").rank(pct=True, method="first")
+        labels = np.nan_to_num(pct.values.astype(float), nan=0.5)[order]
+        group_id = pd.factorize(begins[order], sort=False)[0]
+
+        params = dict(
+            loss_function=loss_function,
+            iterations=int(self.params.get("n_estimators", 100)),
+            learning_rate=float(self.params.get("learning_rate", 0.05)),
+            # depth 4 -> 16 leaves, the closest match to the LightGBM arms' num_leaves=15.
+            # Exact parity is unreachable: CatBoost grows symmetric trees, LightGBM grows
+            # leaf-wise. The gap is a documented limit of the comparison, not a bug.
+            depth=int(self.params.get("depth", 4)),
+            l2_leaf_reg=float(self.params.get("l2_leaf_reg", 5.0)),
+            min_data_in_leaf=int(self.params.get("min_child_samples", 30)),
+            random_seed=int(self.seed) if self.seed is not None else 0,
+            thread_count=1,
+            verbose=False,
+            allow_writing_files=False,
+        )
+        params.update({k: v for k, v in self.params.items() if k not in params
+                       and k not in ("n_estimators", "num_leaves", "min_child_samples")})
+
+        mdl = CatBoostRanker(**params)
+        mdl.fit(Pool(data=X, label=labels, group_id=group_id))
+        self._model = mdl
+
+    def _predict_catboost_rank(self, factors: pd.DataFrame) -> pd.Series:
+        scores = self._model.predict(self._to_X(factors))
+        return pd.Series(scores, index=factors.index, name="composite")
+
+    def _fit_catboost(self, factors: pd.DataFrame, target: pd.Series) -> None:
+        """Plain CatBoost regression — the control that separates loss from framework.
+
+        Without it, "YetiRank beats LambdaRank" is confounded: CatBoost and LightGBM differ
+        in tree shape, ordered boosting and regularization defaults, so a gap between the
+        two ranking arms could be the engine rather than the objective. This arm shares the
+        engine with the YetiRank arms and the objective family with `lightgbm`.
+        """
+        from catboost import CatBoostRegressor  # type: ignore[import-untyped]
+
+        X = self._to_X(factors)
+        y = target.values.astype(float)
+        if len(X) < _MIN_TRAIN_ROWS:
+            log.warning("Combiner(catboost): only %d rows; falling back to ic_blend", len(X))
+            self.mode = "ic_blend"
+            self._fit_ic_blend(factors, target)
+            return
+
+        params = dict(
+            loss_function="RMSE",
+            iterations=int(self.params.get("n_estimators", 100)),
+            learning_rate=float(self.params.get("learning_rate", 0.05)),
+            depth=int(self.params.get("depth", 4)),
+            l2_leaf_reg=float(self.params.get("l2_leaf_reg", 5.0)),
+            min_data_in_leaf=int(self.params.get("min_child_samples", 30)),
+            random_seed=int(self.seed) if self.seed is not None else 0,
+            thread_count=1,
+            verbose=False,
+            allow_writing_files=False,
+        )
+        params.update({k: v for k, v in self.params.items() if k not in params
+                       and k not in ("n_estimators", "num_leaves", "min_child_samples")})
+        mdl = CatBoostRegressor(**params)
+        mdl.fit(X, y, sample_weight=self._sample_weight)
+        self._model = mdl
 
     # ------------------------------------------------------------------
     # XGBoost regression
@@ -400,17 +524,55 @@ class Combiner:
     # Helpers
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _to_X(factors: pd.DataFrame) -> np.ndarray:
-        """Long factor DataFrame to 2-D feature array (cross-sectional z-scored per bar)."""
+    def _lgb_determinism(self) -> dict:
+        """LightGBM knobs that make a run reproducible; empty when no seed was given.
+
+        A seed alone is not enough: LightGBM's default multi-threaded histogram build
+        reduces partial sums in completion order, so two runs with the same seed can still
+        differ in the last bits. `deterministic` + `force_row_wise` + a single thread close
+        that path. Applied last so it cannot be silently overridden by caller params.
+        """
+        if self.seed is None:
+            return {}
+        return dict(
+            random_state=int(self.seed),
+            bagging_seed=int(self.seed),
+            feature_fraction_seed=int(self.seed),
+            data_random_seed=int(self.seed),
+            deterministic=True,
+            force_row_wise=True,
+            num_threads=1,
+        )
+
+    def _to_X(self, factors: pd.DataFrame) -> np.ndarray:
+        """Long factor DataFrame to 2-D feature array, normalized cross-sectionally per bar.
+
+        Two normalizations, selected by `feature_norm`:
+
+        * "zscore" (default, unchanged behaviour) — winsorize at median +- 3 MAD, then
+          z-score. Keeps the SPACING between values, so a bar whose cross-section is
+          unusually dispersed still looks unusually dispersed to the model.
+        * "rank" — the transform `equal_rank` uses: within-bar percentile rank, centered.
+          Forces every bar to the same uniform marginal, so one global split threshold means
+          the same thing on a calm bar and a turbulent one.
+
+        The distinction matters even though trees are usually called invariant to monotone
+        feature transforms: that invariance is about a GLOBAL transform, and this one is
+        applied per bar while the model pools all bars. Two bars therefore get two different
+        mappings, and the achievable splits genuinely differ.
+        """
         wide = factors.unstack("secid")  # MultiIndex columns: (factor, secid)
-        zscored_parts = []
+        parts = []
         for col in factors.columns:
             block = wide[col]   # DataFrame: begin x secid
-            z = _xs_zscore(block)
-            long = z.stack(future_stack=True).reindex(factors.index).fillna(0.0)
-            zscored_parts.append(long)
+            if self.feature_norm == "rank":
+                r = block.rank(axis=1, pct=True)
+                norm = r.sub(r.mean(axis=1), axis=0)
+            else:
+                norm = _xs_zscore(block)
+            long = norm.stack(future_stack=True).reindex(factors.index).fillna(0.0)
+            parts.append(long)
 
-        zf = pd.concat(zscored_parts, axis=1)
+        zf = pd.concat(parts, axis=1)
         zf.columns = factors.columns
         return zf.values.astype(float)

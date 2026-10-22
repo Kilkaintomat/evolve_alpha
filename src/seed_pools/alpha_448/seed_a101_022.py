@@ -14,4 +14,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")  # цены закрытия
     h = panel["high"].unstack("secid")  # внутридневные максимумы
     v = panel["volume"].unstack("secid")  # объёмы в штуках
-    return -1.0 * (DELTA(TS_CORR(h, v, 5), 5) * RANK(TS_STD(c, 20)))  # минус изменение корреляции high/volume × ранг волатильности
+    return (-1.0 * (DELTA(TS_CORR(h, v, 5), 5) * RANK(TS_STD(c, 20)))).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

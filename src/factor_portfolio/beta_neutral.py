@@ -62,10 +62,6 @@ MIN_BETA_BARS = int(os.environ.get("ALPHA_B2_MIN_BETA_BARS", "125"))
 # короткой ногой и нейтрализацией. Значения объявлены до прогонов и пишутся в паспорт.
 TOP_K = int(os.environ.get("ALPHA_B2_TOPK", "10"))
 N_DROP = int(os.environ.get("ALPHA_B2_NDROP", "1"))
-# Каденция пересмотра состава в барах (2026-09-03), та же величина и тот же смысл, что у
-# книги B1 (factor_portfolio.topk_sim.REBALANCE_EVERY): 1 это прежнее поведение (состав
-# проверяется каждый бар), на часовом контуре лончер ставит 10 = горизонт удержания.
-REBALANCE_EVERY = max(int(os.environ.get("ALPHA_TK_REBALANCE", "1")), 1)
 
 
 @dataclass
@@ -139,12 +135,20 @@ def target_weights(factor_row: np.ndarray, beta_row: np.ndarray) -> tuple[np.nda
     return w, ok
 
 
+CAP_MODES = ("scale", "legacy")
+
+
 def membership_weights(longs, shorts, beta_row: np.ndarray,
-                       n_names: int) -> tuple[np.ndarray, bool, float]:
+                       n_names: int, *, cap_mode: str = "scale",
+                       cap=None) -> tuple[np.ndarray, bool, float]:
     """Веса ВНУТРИ выбранного состава: (веса, сошлось ли, доля выжившего сигнала).
 
     Состав уже отобран хвостами ранжирования, поэтому мнение выражается знаком: +1 у
     длинных, -1 у коротких. Дальше те же шаги 2-6 приложения А.3, что и у полного ранга.
+
+    cap — потолок веса: None — CAP на каждую бумагу (путь до 08.10.2026 без изменений);
+    массив длины n_names — свой потолок у каждой бумаги (лимит по обороту, 08.10.2026).
+    В режиме scale книга уменьшается в max(|w_i| / cap_i) раз, если хоть один потолок нарушен.
 
     Доля выжившего сигнала это отношение нормы вектора после проекции к норме до неё.
     Величина нужна отдельным полем: книга нормируется на гросс 1 независимо от того,
@@ -170,12 +174,23 @@ def membership_weights(longs, shorts, beta_row: np.ndarray,
     # завершающая проекция ставит нейтральность точно; потолок при 20 именах и гроссе 1
     # (средний вес 0.05 против потолка 0.20) связывает редко, а его остаточное нарушение
     # записывается полем cap_violation.
+    #
+    # При 3 именах в ноге средний вес 1/6 = 0.167, и после завершающей проекции потолок
+    # нарушался в 78% ребалансов (медиана наибольшего веса 0.216, максимум 0.31, замер
+    # 29.09.2026 на случайном факторе 2013-2024). Режим cap_mode="scale" (по умолчанию)
+    # после нормировки уменьшает всю книгу в 0.20 / max|w| раз, если потолок нарушен:
+    # масштаб не трогает ни долларовую, ни бета-нейтральность, а гросс становится меньше
+    # единицы. Так же потолок держит книга B2 эксперимента 44. Режим "legacy" оставляет
+    # прежнее поведение для воспроизведения чисел до 29.09.2026.
+    if cap_mode not in CAP_MODES:
+        raise ValueError(f"cap_mode={cap_mode!r}: допустимы {CAP_MODES}")
+    capv = CAP if cap is None else np.asarray(cap, dtype=float)[idx]
     x = s
     for _ in range(MAX_PASSES):
         x = _project(x, b)
         if np.abs(x).sum() < 1e-12:
             break
-        capped = np.clip(x, -CAP * np.abs(x).sum(), CAP * np.abs(x).sum())
+        capped = np.clip(x, -capv * np.abs(x).sum(), capv * np.abs(x).sum())
         if np.allclose(capped, x, atol=1e-15):
             break
         x = capped
@@ -184,8 +199,15 @@ def membership_weights(longs, shorts, beta_row: np.ndarray,
     if gross < 1e-12:
         return w, False, retention
     x = x / gross
-    if np.abs(x).max() > CAP:
-        x *= CAP / np.abs(x).max()
+    if cap_mode == "scale":
+        if cap is None:
+            top = float(np.abs(x).max())
+            if top > CAP:
+                x = x * (CAP / top)
+        else:
+            top = float((np.abs(x) / capv).max())
+            if top > 1.0:
+                x = x / top
     ok = abs(float(b @ x)) < TOL and abs(float(x.sum())) < TOL
     w[idx] = x
     return w, ok, retention
@@ -194,8 +216,8 @@ def membership_weights(longs, shorts, beta_row: np.ndarray,
 def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
                           sim_start=None, sim_stop=None,
                           top_k: int = TOP_K, n_drop: int = N_DROP,
-                          fee: float = FEE,
-                          rebalance_every: int | None = None) -> BetaNeutralResult:
+                          fee: float = FEE, cap_mode: str = "scale",
+                          cost_mode: str | None = None) -> BetaNeutralResult:
     """Книга B2: хвосты top-k/bottom-k с drop-n, ребаланс только при смене состава.
 
     До 2026-07-29 книга решала веса заново КАЖДЫЙ бар из полного вектора центрированных
@@ -222,6 +244,8 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     Лаг тот же, что у B1: решение принимается по закрытию бара t, сделка проходит по
     закрытию t+1, первая заработанная доходность приходится на t+2.
     """
+    from foundation.costs import effective_fee
+    fee = effective_fee(fee, cost_mode)
     ret = panel["ret"].unstack("secid")
     mkt = market_return(panel).reindex(ret.index).fillna(0.0)
     universe = liquid_mask(panel).reindex(index=ret.index, columns=ret.columns,
@@ -233,10 +257,17 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     b_a = beta.to_numpy(dtype=float)
     r_a = np.nan_to_num(ret.to_numpy(dtype=float), nan=0.0)
     n_bars, n_names = ret.shape
+    from foundation.splits import evaluation_mask
+    active = evaluation_mask(panel).reindex(ret.index, fill_value=False).to_numpy()
+    from foundation.trading_calendar import trading_mask, block_exits, metric_observations
+    permitted = trading_mask(ret.index)
+    exit_block = block_exits(active, ret.index)
+    tradeable = ret.notna().to_numpy()
+    if "value" in panel:
+        tradeable &= panel.value.unstack("secid").reindex_like(ret).gt(0).to_numpy()
     # Счёт бара t торгуется на баре t+1: тот же сдвиг, что score_wide = factor.shift(1)
     # в книге B1. Первая заработанная доходность приходится на t+2.
     lag = max(EVAL_PROTOCOL.exec_lag_bars - 1, 1)
-    step = max(int(rebalance_every if rebalance_every is not None else REBALANCE_EVERY), 1)
 
     held_l: set[int] = set()
     held_s: set[int] = set()
@@ -257,11 +288,12 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     unconverged = 0
     n_rebalances = 0
     cap_hit = 0
+    scaled = 0
     purged = 0
 
     for i in range(n_bars):
-        in_scope = ((sim_start is None or ret.index[i] >= pd.Timestamp(sim_start))
-                    and (sim_stop is None or ret.index[i] <= pd.Timestamp(sim_stop)))
+        if not active[i]:
+            continue
         if i:
             # дрейф: позиции едут вместе с ценами, капитал меняется на PnL книги
             w_long = np.where(cur > 0.0, cur, 0.0)
@@ -275,11 +307,19 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
             equity = 1.0 + pnl
             cur = (cur * (1.0 + r_a[i]) / equity) if abs(equity) > 1e-9 else cur
 
+        if not permitted[i]:
+            rows[i] = cur
+            continue
+        if exit_block[i]:
+            if ((np.abs(cur) > 1e-12) & ~tradeable[i]).any():
+                raise ValueError(f"cannot liquidate an untradeable position at reserved block boundary {ret.index[i]}")
+            turn_path[i] = float(np.abs(cur).sum())
+            cur = np.zeros(n_names)
+            held_l.clear()
+            held_s.clear()
+            continue
         j = i - lag
-        # Каденция: вне её бар состав не пересматривается вовсе, книга дрейфует. Принуди-
-        # тельный выход по потере беты тоже ждёт своего бара — закрыть позицию значит
-        # торговать, а торговля вне каденции и есть то, что каденция запрещает.
-        if j >= 0 and i % step == 0:
+        if j >= 0:
             s = f_a[j]
             live = np.isfinite(s) & np.isfinite(b_a[i])
             # Шаг 0 приложения А.3: имя остаётся в книге, только пока у него ЕСТЬ оценка
@@ -292,7 +332,7 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
             if forced:
                 held_l.difference_update(forced)
                 held_s.difference_update(forced)
-                purged += len(forced) if in_scope else 0
+                purged += len(forced)
             cand = np.flatnonzero(live)
             if cand.size >= 2 * top_k + 2:
                 order = cand[np.argsort(-s[cand])]
@@ -318,7 +358,8 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
                 changed = (bool(out_l or out_s) or bool(forced)
                            or (len(held_l), len(held_s)) != before)
                 if changed and held_l and held_s:
-                    tgt, ok, retention = membership_weights(held_l, held_s, b_a[i], n_names)
+                    tgt, ok, retention = membership_weights(held_l, held_s, b_a[i], n_names,
+                                                            cap_mode=cap_mode)
                     if np.abs(tgt).sum() > 1e-12:
                         # Ребаланс применяется всегда: состав уже обновлён, и пропуск
                         # перестановки оставил бы позиции не соответствующими составу.
@@ -326,11 +367,11 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
                         # нейтральность проверяется постфактум шагом 7.
                         turn_path[i] = float(np.abs(tgt - cur).sum())
                         cur = tgt
-                        if in_scope:
-                            retentions.append(retention)
-                            n_rebalances += 1
-                            cap_hit += int(np.abs(tgt).max() > CAP + 1e-9)
-                    if not ok and in_scope:
+                        retentions.append(retention)
+                        n_rebalances += 1
+                        cap_hit += int(np.abs(tgt).max() > CAP + 1e-9)
+                        scaled += int(np.abs(tgt).sum() < 1.0 - 1e-9)
+                    if not ok:
                         unconverged += 1
         rows[i] = cur
 
@@ -351,6 +392,7 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     # книги B1 это полная доходность. Сравнение двух книг шло между разными величинами.
     # Теперь обе книги отчитываются полной доходностью за вычетом одной и той же комиссии.
     net = gross_ret - fee * dw
+    net, dw, weights, leg = net.loc[active], dw.loc[active], weights.loc[active], leg.loc[active]
     net_rebate = net
     if sim_start is not None:
         keep = net.index >= pd.Timestamp(sim_start)
@@ -365,15 +407,16 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
 
     # шаг 7: реализованная бета книги, проверка постфактум
     m = mkt.reindex(net.index).fillna(0.0)
-    realized_beta, tstat = _realized_beta(net, m)
+    observed_net = metric_observations(net)
+    realized_beta, tstat = _realized_beta(observed_net, m.reindex(observed_net.index))
 
     path = (1.0 + net).cumprod()
-    peak = path.cummax()
+    peak = path.cummax().clip(lower=1.0)
     metrics = {
         "net_pnl": float(path.iloc[-1] - 1.0) if len(path) else 0.0,
         "max_drawdown": float((1.0 - path / peak).max()) if len(path) else 0.0,
-        "sharpe": float(net.mean() / net.std(ddof=1) * np.sqrt(ANNUAL_BARS))
-        if len(net) > 2 and float(net.std(ddof=1)) > 1e-12 else float("nan"),
+        "sharpe": float(observed_net.mean() / observed_net.std(ddof=1) * np.sqrt(ANNUAL_BARS))
+        if len(observed_net) > 2 and float(observed_net.std(ddof=1)) > 1e-12 else float("nan"),
         "net_pnl_rebate": float((1.0 + net_rebate).prod() - 1.0) if len(net_rebate) else 0.0,
         "gross_mean": float(weights_w.abs().sum(axis=1).mean()) if len(weights_w) else 0.0,
         "turnover_ann": float(dw.mean() * ANNUAL_BARS) if len(dw) else 0.0,
@@ -382,6 +425,9 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
         "unconverged_bars": int(unconverged),
         "n_rebalances": float(n_rebalances),
         "cap_violation_frac": float(cap_hit / n_rebalances) if n_rebalances else 0.0,
+        # доля ребалансов, где книга уменьшена ради потолка (cap_mode="scale")
+        "cap_scaled_frac": float(scaled / n_rebalances) if n_rebalances else 0.0,
+        "cap_scale": 1.0 if cap_mode == "scale" else 0.0,
         "forced_exits": float(purged),
         # доля мнения, пережившего нейтрализацию: см. membership_weights
         "signal_retention": float(np.mean(retentions)) if retentions else 0.0,

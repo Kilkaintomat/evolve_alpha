@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -36,15 +37,16 @@ import tk_postproc as tk  # noqa: E402
 from factor_portfolio.topk_sim import simulate_topk_dropout  # noqa: E402
 from foundation.market_series import ruonia_daily_rate  # noqa: E402
 
-FEE = 3e-4
+FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000
 SPANS: dict[str, tuple[pd.Timestamp, pd.Timestamp]] = {}
 
 
-TEST_START = pd.Timestamp("2024-01-01")
+from foundation.splits import TEST_START
 
 
 def build_spans(include_holdout: bool = False,
                 panel_end: pd.Timestamp | None = None) -> None:
+    SPANS.clear()
     SPANS.update({"fit": tk.FIT_SPAN, "select": tk.SELECT_SPAN,
                   "full": (tk.FIT_SPAN[0], tk.SELECT_SPAN[1])})
     if include_holdout:
@@ -73,14 +75,15 @@ def rank_blend(wides: list[pd.DataFrame]) -> pd.DataFrame:
 
 
 def sim_wide(F: pd.DataFrame, panel: pd.DataFrame,
-             span: tuple[pd.Timestamp, pd.Timestamp]) -> dict:
+             span: tuple[pd.Timestamp, pd.Timestamp], *, cost_mode=None) -> dict:
     # simulate_topk_dropout bounds only the left edge (sim_start); cut the right
     # edge here so per-span metrics stop at the span end, not at the panel end
     dates = panel.index.get_level_values("begin")
     panel_cut = panel[dates <= span[1]]
     F_cut = F[F.index <= span[1]]
-    return simulate_topk_dropout(F_cut, panel_cut, k=10, n_drop=1, fee=FEE,
-                                 sim_start=span[0])
+    return simulate_topk_dropout(F_cut, panel_cut, k=int(os.environ.get("ALPHA_TK_TOPK", "10")),
+                                 n_drop=int(os.environ.get("ALPHA_TK_NDROP", "1")), fee=FEE,
+                                 sim_start=span[0], cost_mode=cost_mode)
 
 
 def row(sim: dict) -> dict:

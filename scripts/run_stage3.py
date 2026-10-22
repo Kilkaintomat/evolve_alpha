@@ -73,6 +73,13 @@ def _entrypoint(code: str):
 def _factor_wide(code: str, panel: pd.DataFrame) -> pd.DataFrame:
     F = _entrypoint(code)(panel)
     F = F.unstack("secid") if isinstance(F, pd.Series) else F
+    # A factor that returns a Series gets "secid" from the unstack; one that returns a wide
+    # frame directly may leave the column axis unnamed (2 of exp_14's 36 admitted do). Mixing
+    # both in one design matrix drops the level name, and every ladder arm then dies in
+    # Combiner._to_X on unstack("secid"). Naming it here cannot change any number: it only
+    # labels an axis that already held secids.
+    if F.columns.name is None:
+        F = F.rename_axis(columns="secid")
     return F.astype(float)
 
 
@@ -139,12 +146,15 @@ def _composite_on_panel(mode: str, panel: pd.DataFrame, code_by_id: dict[str, st
         # factor on the gate window, so its magnitude never enters. Ranks put factors of
         # different scales on one axis; centering keeps the composite cross-sectionally
         # neutral, exactly as the rank of a sum of ranks requires.
+        # A missing factor value counts as the neutral 0, the same NaN policy as ic_blend
+        # (`_xs_zscore(...).fillna(0.0)`). Summing raw NaN dropped a name from the composite
+        # whenever ANY factor lacked it: 9.5 of 67 live names per day on a 239-factor library.
         out = None
         n = max(len(wides), 1)
         for fid, F in wides.items():
             sign = 1.0 if float(weights.get(fid, 1.0)) >= 0 else -1.0
             r = F.rank(axis=1, pct=True)
-            term = (r.sub(r.mean(axis=1), axis=0)) * (sign / n)
+            term = (r.sub(r.mean(axis=1), axis=0)).fillna(0.0) * (sign / n)
             out = term if out is None else out + term
         assert out is not None
         return out
@@ -311,7 +321,7 @@ def _capacity(panel: pd.DataFrame, schedule: pd.DataFrame, equity: pd.Series,
 #     Calmar книги ТЗ описывает не ту книгу, на которой шла эволюция (см. resolve_criterion).
 _CRIT_ALIASES = {"ricir": "rank_icir", "tk_pnl_ulcer": "wf_fitness", "tk_martin": "wf_fitness",
                  "f1_net_pnl": "calmar", "f2_ic": "rank_ic", "f3_icir": "rank_icir",
-                 "f4_ricir": "rank_icir", "f5_martin": "calmar"}
+                 "f4_ricir": "rank_icir", "f5_martin": "calmar", "custom": "rank_ic"}
 _CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic", "wf_fitness", "stability",
                  "b2_net_pnl", "b2_sharpe")
 # Критерии, которые читаются из карты книги B2 в отчёте стадии 2, а не считаются здесь
@@ -322,7 +332,7 @@ _B2_CRITS = ("b2_net_pnl", "b2_sharpe")
 def resolve_criterion(raw: str, book: str) -> str:
     """Критерий упорядочивания библиотеки для пары (значение --criterion, книга прогона).
 
-    Книга перекрывает псевдоним только у книжных вариантов приспособленности. Явно
+    Книга перекрывает псевдоним только у книжных вариантов оценки. Явно
     названный критерий (`--criterion rank_icir`) книгой не трогается: он уже конкретен.
     """
     scoped = book_scoped_criterion(raw, book)
@@ -367,7 +377,7 @@ def main() -> None:
     ap.add_argument("--book", choices=["long_only", "long_short"], default="long_only",
                     help="ТЗ п.10 book for the champion: 'лонги' (default) or 'шорты' "
                          "(top-K long + bottom-K short, dollar-neutral, RUONIA+spread carry)")
-    ap.add_argument("--fitness-book", choices=["b1", "b2"], default=fitness_book(),
+    ap.add_argument("--evaluation-book", "--fitness-book", dest="fitness_book", choices=["b1", "b2"], default=fitness_book(),
                     help="книга, на которой шла ЭВОЛЮЦИЯ (ALPHA_FITNESS_BOOK). Под b2 "
                          "библиотека упорядочивается величинами бета-нейтральной книги, а "
                          "карта чемпиона получает её же заголовочной: иначе отбор шёл бы "
@@ -389,8 +399,8 @@ def main() -> None:
         raise SystemExit(
             f"--criterion={args.criterion!r} не является критерием stage-3. "
             f"Допустимо: {', '.join(_CRIT_CHOICES)}; "
-            f"псевдонимы фитнесов: {', '.join(sorted(_CRIT_ALIASES))}")
-    print(f"книга приспособленности прогона: {fit_book} ({BOOK_LABELS[fit_book]}); "
+            f"псевдонимы оценок: {', '.join(sorted(_CRIT_ALIASES))}")
+    print(f"книга оценки прогона: {fit_book} ({BOOK_LABELS[fit_book]}); "
           f"критерий библиотеки: {crit}")
     # walk-forward book metrics carry no rank_icir key: the descriptive comparison and the
     # metric-card fallbacks always read a book metric
@@ -450,7 +460,7 @@ def main() -> None:
     stab, pnl_ulcer = {}, {}   # stability primary + net_pnl - lambda*Ulcer tie-break (V1)
     for fid in cand_ids:
         try:
-            # П-23: та же вселенная оценивания, что в приспособленности и в гейтах
+            # П-23: та же вселенная оценивания, что в оценке и в гейтах
             F_val = apply_universe(_factor_wide(facs[fid]["code"], val_panel), val_panel)
             rec = s2f.get(fid, {})
             wf = run_walkforward(val_panel, F_val, sim_start=GATE_START, sim_stop=GATE_END)
@@ -618,9 +628,10 @@ def main() -> None:
         beta = float(np.cov(net.values, mkt.values, ddof=1)[0, 1] / mkt.values.var()) \
             if len(net) > 5 and mkt.values.var() > 0 else float("nan")
         path = (1.0 + net).cumprod()
-        card = {"sharpe": float(sharpe_from_returns(net.values)),
-                "sharpe_vs_cash": float(sharpe_from_returns(net_cash.values)),
-                "sharpe_gross_resid": float(sharpe_from_returns(net_resid.values)),
+        from foundation.trading_calendar import metric_observations
+        card = {"sharpe": float(sharpe_from_returns(metric_observations(net).values)),
+                "sharpe_vs_cash": float(sharpe_from_returns(metric_observations(net_cash).values)),
+                "sharpe_gross_resid": float(sharpe_from_returns(metric_observations(net_resid).values)),
                 "calmar": float(calmar_from_path(path.values)),
                 "max_drawdown": float((1 - path / path.cummax()).max()),
                 "net_pnl": float(path.iloc[-1] - 1.0),

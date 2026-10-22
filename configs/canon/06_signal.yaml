@@ -1,0 +1,90 @@
+# Ось «signal» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+signal:
+  title: Сигнал перед сложением
+  params:
+    normalization:
+      about: >-
+        Приведение оценок альф к одной шкале перед сложением, каждый день внутри каждой альфы.
+        z-score: ±inf → NaN, выбросы обрезаются до медианы ± 3 MAD, затем вычитается среднее за
+        день и делится на std (ddof=1), пропуск после этого = 0
+      value: winsor3mad_zscore
+      variants:
+        - {value: centered_rank, note: "место в списке в долях минус середина дня (blend.centered_rank); так Денис считал 32 альфы, exp 39; канон с 03.10 до вечера 04.10"}
+        - {value: winsor3mad_zscore, note: "combiner._xs_winsorize + _xs_zscore, куб wf_rankers; так считались отчёты medium53"}
+        - {value: center_meanabsdev, note: "Денис, exp 44: центрировать за день и разделить на среднее абсолютное отклонение"}
+      reason: >-
+        Павел 04.10 вечером: «Предлагаю это в конфиг внести. Пусть мы будем считать через z score,
+        но хочется иметь возможность по-другому в ранги переводить». Считаем через z-score, как в
+        отчётах medium53; переключатель на ранги должен быть. Решение 03.10 (centered_rank)
+        заменено. Замер 03.10: по RankIC ранги и z-score одинаковы, книги в пределах шума.
+        Как переключать: blend.normalize, blend.equal_rank, feature_cube.build_feature_cube_norm
+        и medium53_exp44.setup принимают аргумент normalization. None берёт значение отсюда,
+        имя варианта задаёт метод на один вызов. medium53_costs и medium53_wf_full строят куб
+        через setup без аргумента, то есть по канону; сменить умолчание для всех — поменять
+        value здесь. Переменной ALPHA_* нет. Скрипты medium53 пишут в run.json метод, которым
+        реально построен куб.
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/blend_variants/report.md, experiments/norm_switch_check/run.json]
+      where: [src/factor_portfolio/blend.py:62, src/factor_portfolio/feature_cube.py:21, src/factor_portfolio/combiner.py:39]
+      implemented: true
+    missing:
+      about: Что делать, если у альфы нет оценки для акции в этот день (акция при этом торговалась)
+      value: zero_after_centering
+      variants:
+        - {value: zero_after_centering, note: "середина: альфа не голосует, решают остальные"}
+        - {value: past_ewma_trading_gaps, note: "только дыры от дней без торгов; не посчитано"}
+        - {value: drop_name, note: "ltr_ab_experiment; запрещено"}
+        - {value: nanmean_present, note: "_make_15/16"}
+        - {value: zero_before_zscore, note: "ML-комбайнер; ошибка"}
+      reason: >-
+        79% пропусков — альфа молчит по своей формуле, 14% — новые акции без истории; приписывать
+        им прошлое мнение нельзя. drop_name портит сигнал: RankIC 0.050 против 0.062.
+      source: decision
+      status: decided
+      decided_at: "2026-10-03"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/missing_values_audit/medium53/report.md, experiments/blend_variants/report.md]
+      where: src/factor_portfolio/blend.py
+    factor_sign:
+      about: >-
+        Переворачивать ли альфу (высокая оценка значит падение). Решается по знаку среднего
+        дневного RankIC альфы на днях обучения той схемы, которая считается
+      value: training_window
+      variants:
+        - {value: val, note: "run_stage3 (П-21), ltr_ab; подглядывание"}
+        - {value: training_window, note: "обычная 2014–2022; вырезанные окна — без дыр; walk-forward — окно шага"}
+        - {value: none, note: "_make_15/16"}
+      reason: >-
+        Никогда не по дням проверки. Отменяет пункт П-21 «знак с окна допуска». Функция знака
+        требует явные дни обучения и проверки и падает при пересечении. Замер 03.10: знак по VAL
+        совпал со знаком по обучению у 53/53 и 236/237, старые числа не завышены.
+      source: decision
+      status: decided
+      decided_at: "2026-10-03"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/blend_variants/union4_strong/report.md]
+      where: src/factor_portfolio/blend.py
+    smoothing:
+      about: >-
+        Сглаживание общей оценки во времени: сегодняшняя оценка смешивается со вчерашними с
+        убывающими весами. Снижает оборот. К walk-forward отношения не имеет
+      value: none
+      variants:
+        - {value: none, note: "все отчёты"}
+        - {value: ema_raw_7, note: "exp31/exp32: обучаемые руки"}
+        - {value: ema_raw_2, note: "правило exp31 для необучаемых, к ним относится equal_rank"}
+        - {value: ema_rank_7}
+      reason: >-
+        Решение Павла 04.10: сделать переключатель, по умолчанию выключено. exp31 гипотезу не
+        подтвердил; август «EMA 7» касался только обучаемых рук.
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, docs/protocol/exp31_score_smoothing.md]
+      where: src/factor_portfolio/blend.py

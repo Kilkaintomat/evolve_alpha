@@ -13,4 +13,4 @@ from helper import RANK, TS_CORR
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     o = panel["open"].unstack("secid")  # цены открытия
     v = panel["volume"].unstack("secid")  # объёмы в штуках
-    return -1.0 * TS_CORR(RANK(o), RANK(v), 10)  # минус 10-дн. корреляция рангов открытия и объёма
+    return (-1.0 * TS_CORR(RANK(o), RANK(v), 10)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain
