@@ -88,11 +88,11 @@ def test_dry_reselection_restores_passport_not_shell(saved_run):
 
 def test_failed_stage2_stops_dependent_stages(saved_run):
     root, exp = saved_run
-    (root / ".venv").unlink()
-    (root / ".venv/bin").mkdir(parents=True)
-    fake = root / ".venv/bin/python"
-    fake.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> calls.log\nexit 7\n')
-    fake.chmod(0o755)
+    # /tmp may be mounted noexec. Keep the real interpreter and replace its input.
+    fake = root / "scripts/run_stage2.py"
+    fake.unlink()
+    fake.write_text('import sys\nfrom pathlib import Path\n'
+                    'Path("calls.log").write_text(" ".join(sys.argv)+"\\n")\nsys.exit(7)\n')
     result = subprocess.run([
         "bash", "scripts/postrun_alpha.sh", "--exp", "1001", "--objective", "f2_ic",
         "--contract-dir", str(root / "contract"), "--no-redis", "--force"],
@@ -111,8 +111,12 @@ def test_environment_finds_venv_redis(tmp_path, monkeypatch, override, executabl
     spec.loader.exec_module(module)
     redis = tmp_path / ".venv/bin/redis-server"
     redis.parent.mkdir(parents=True)
-    redis.write_text("#!/bin/sh\nexit 0\n")
-    redis.chmod(0o755 if executable else 0o644)
+    if executable:
+        # Use an executable on its original mount, including with noexec /tmp.
+        redis.symlink_to(sys.executable)
+    else:
+        redis.write_text("not executable")
+        redis.chmod(0o644)
     monkeypatch.setattr(module, "ROOT", tmp_path)
     monkeypatch.setattr(module.shutil, "which", lambda name: None)
     monkeypatch.setattr(sys, "argv", ["check_environment.py", "--evolution"])
