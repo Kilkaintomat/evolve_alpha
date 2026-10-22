@@ -1,6 +1,8 @@
 # Real small sample for plumbing checks; no independent research holdout.
 evolution:
   grid_mode: fixed             # seeds: fit and freeze the grid on the initial training pool
+  cell_capacity: 1            # >1: keep several distinct train signals in each cell
+  cell_max_corr: 0.95          # absolute rank-signal correlation threshold
   random_seed: 42
   checkpoint_seconds: 60
   model: google/gemini-3.1-flash-lite

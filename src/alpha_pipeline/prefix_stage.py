@@ -58,6 +58,11 @@ class PrefixConsistencyStage(Stage):
                 "is_valid": 0.0, "fitness": SENTINEL})
 
         rep = compare_prefix_frames(full, prefix)
+        # Reuse the already computed training signal; no extra sandbox/backtest.
+        import os
+        if rep["ok"] and int(os.getenv("ALPHA_CELL_CAPACITY", "1")) > 1:
+            from alpha_runtime.cell_archive import SIGNATURE_KEY, signal_signature
+            program.metadata[SIGNATURE_KEY] = signal_signature(full)
         out: dict[str, float] = {
             "prefix_ok": 1.0 if rep["ok"] else 0.0,
             "prefix_max_abs_diff": float(rep["max_abs_diff"])

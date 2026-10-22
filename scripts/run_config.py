@@ -29,6 +29,7 @@ MAPPING: dict[str, dict[str, str]] = {
         "dag_timeout": "ALPHA_DAG_TIMEOUT", "archive_grid": "ALPHA_ARCHIVE_GRID",
         "objective_file": "OBJECTIVE_FILE", "cpus": "CPUS",
         "grid_mode": "GRID_MODE", "random_seed": "RANDOM_SEED", "checkpoint_seconds": "CHECKPOINT_SECONDS",
+        "cell_capacity": "CELL_CAPACITY", "cell_max_corr": "CELL_MAX_CORR",
     },
     "data": {
         "contour": "CONTOUR",
@@ -59,6 +60,8 @@ MAPPING: dict[str, dict[str, str]] = {
 # Bounds apply to YAML values before any shell command or long computation.
 # None means no upper bound. bool is deliberately not accepted as int.
 NUMBERS = {
+    "evolution.cell_capacity": (int, 1, 32),
+    "evolution.cell_max_corr": (float, 0, 1),
     "evolution.random_seed": (int, 0, 2**32 - 1),
     "evolution.checkpoint_seconds": (int, 10, 3600),
     "evolution.cpus": (int, 1, None),
@@ -129,6 +132,8 @@ def validate_value(key: str, value) -> None:
         bad("ожидалась строка (даты пишите в кавычках)")
     if key in CHOICES and value not in CHOICES[key]:
         bad("допустимы: " + ", ".join(sorted(CHOICES[key])))
+    if key == "evolution.cell_max_corr" and value == 0:
+        bad("порог должен быть > 0")
     if key.startswith("data.") and key.split(".")[1] in {"fitness_end", "train_end", "val_start", "val_end", "test_start", "test_end", "sim_start"}:
         if key == "data.fitness_end" and value.lower() == "none":
             return
@@ -156,6 +161,8 @@ def validate_relations(config: dict) -> None:
     if llm.get("factory") and llm.get("transport"):
         raise SystemExit("run_config: choose llm.factory or llm.transport")
     e = config.get("evolution") or {}
+    if math.prod(e.get("archive_grid") or [8, 10, 6]) * (e.get("cell_capacity") or 1) > 100000:
+        raise SystemExit("run_config: archive_grid × cell_capacity must be <= 100000 slots")
     if e.get("fitness_book") == "b2" and e.get("fitness", "f2_ic") not in {"f1_net_pnl", "f5_martin", "custom"}:
         raise SystemExit("run_config: fitness_book=b2 применяется только к f1_net_pnl, f5_martin и custom")
     d = config.get("data") or {}
@@ -228,7 +235,8 @@ def apply_environment(config: dict) -> None:
                "TRADE_SUNDAY": "ALPHA_TRADE_SUNDAY", "SUNDAY_METRICS": "ALPHA_SUNDAY_METRICS",
                "MODEL": "ALPHA_LLM_MODEL", "OBJECTIVE_FILE": "ALPHA_OBJECTIVE_FILE",
                "EVALUATION_COSTS": "ALPHA_EVALUATION_COSTS", "REPORT_COSTS": "ALPHA_REPORT_COSTS",
-               "EXTRA_COLUMNS": "ALPHA_PANEL_EXTRA_PREFIX"}
+               "EXTRA_COLUMNS": "ALPHA_PANEL_EXTRA_PREFIX",
+               "CELL_CAPACITY": "ALPHA_CELL_CAPACITY", "CELL_MAX_CORR": "ALPHA_CELL_MAX_CORR"}
     for line in render(config):
         k, _, v = line.partition("=")
         env = k if k.startswith("ALPHA_") else aliases.get(k)

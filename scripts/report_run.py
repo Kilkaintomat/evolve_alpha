@@ -19,6 +19,8 @@ def report(directory: Path) -> Path:
              f"Панель: `{meta.get('panel_dir')}`; отпечаток: `{meta.get('panel', {}).get('digest', 'не записан')}`.",
              f"Коммит: `{meta.get('repo', {}).get('commit', 'не записан')}`.", "",
              f"Random seed: `{meta.get('random_seed', 'не записан')}`; сетка: `{meta.get('grid', {}).get('resolutions', 'историческая')}`.", "",
+             f"Кандидатов на ячейку: {meta.get('cell_archive', {}).get('capacity', 1)}; "
+             f"порог |corr|: {meta.get('cell_archive', {}).get('max_abs_corr', 'не применяется')}.", "",
              "## Результат отбора", "",
              (f"Допущено альф: **{len(ids)}**." if s2path.exists() else "Статистический отбор ещё не выполнен."),
              ""]

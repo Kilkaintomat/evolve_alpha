@@ -63,6 +63,10 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --trade-sunday BOOL   true/false: разрешить сделки в воскресенье (по умолчанию false)
   --sunday-metrics BOOL true/false: включать воскресные наблюдения в статистики (по умолчанию true)
                     полный PnL и просадка учитываются каждый бар в обоих режимах
+  --cell-capacity N число разных кандидатов в одной ячейке, 1…32 (по умолчанию 1);
+                    при N>1 включается внешний адаптер архива; см. docs/grid.md
+  --cell-max-corr X порог сходства: |corr| рангов train-сигналов >= X означает клон;
+                    число (0,1], по умолчанию 0.95; действует при --cell-capacity > 1
   --config FILE     конфиг прогона (образец configs/run.yaml): значения подставляются только
                     туда, где их не задал ключ (ключ > конфиг > умолчания). Секции
                     evaluation_book и universe уходят переменными ALPHA_* в эволюцию, контракт
@@ -189,6 +193,7 @@ FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=""; FITNESS_END_ARG=""
 TURNOVER_PENALTY_ARG=""; PANEL_DIR_ARG=""; EXTRA_COLUMNS_ARG=""
 USE_TMUX=0; CPUS=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
 GRID_MODE=""; GRID_ARG=""; RANDOM_SEED=""; CHECKPOINT_SECONDS=""
+CELL_CAPACITY=""; CELL_MAX_CORR=""
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
 # Конфиг прогона (--config): путь, переменные ALPHA_* из него для RUN_ENV, набор порогов
 # стадии 2, признак «--no-postrun задан ключом» (ключ сильнее конфига), --keep-redis.
@@ -201,6 +206,8 @@ while [ $# -gt 0 ]; do
     --*) [ $# -ge 2 ] && [[ "$2" != --* ]] || die "$1: требуется значение (см. --help)" ;;
   esac
   case "$1" in
+    --cell-capacity) CELL_CAPACITY="$2"; shift 2 ;;
+    --cell-max-corr) CELL_MAX_CORR="$2"; shift 2 ;;
     --grid-mode) GRID_MODE="$2"; shift 2 ;;
     --archive-grid) GRID_ARG="$2"; shift 2 ;;
     --random-seed) RANDOM_SEED="$2"; shift 2 ;;
@@ -280,7 +287,7 @@ if [ -n "$CONFIG_ARG" ]; then
   while IFS='=' read -r k v; do
     [ -n "$k" ] || continue
     case "$k" in
-      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS)
+      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS|CELL_CAPACITY|CELL_MAX_CORR)
         [ -n "${!k}" ] || printf -v "$k" '%s' "$v" ;;
       TURNOVER_PENALTY) [ -n "$TURNOVER_PENALTY_ARG" ] || TURNOVER_PENALTY_ARG="$v" ;;
       PANEL_DIR)        [ -n "$PANEL_DIR_ARG" ]        || PANEL_DIR_ARG="$v" ;;
@@ -300,11 +307,17 @@ fi
 
 # Effective public settings; copied into tmux, the run passport and resume checks.
 GRID_MODE=${GRID_MODE:-fixed}; RANDOM_SEED=${RANDOM_SEED:-42}; CHECKPOINT_SECONDS=${CHECKPOINT_SECONDS:-60}
+CELL_CAPACITY=${CELL_CAPACITY:-1}; CELL_MAX_CORR=${CELL_MAX_CORR:-0.95}
+[[ "$CELL_CAPACITY" =~ ^[0-9]+$ ]] || die "--cell-capacity: целое число 1…32"
+export ALPHA_CELL_CAPACITY="$CELL_CAPACITY" ALPHA_CELL_MAX_CORR="$CELL_MAX_CORR"
+PYTHONPATH=src "$PYBIN" -c 'from alpha_runtime.cell_archive import policy; policy()' || die "неверные --cell-capacity/--cell-max-corr"
+CELL_CAPACITY=$((10#$CELL_CAPACITY))
 case "$GRID_MODE" in fixed|seeds) : ;; *) die "--grid-mode: fixed или seeds" ;; esac
 is_nonneg_int "$RANDOM_SEED" && [ "$RANDOM_SEED" -le 4294967295 ] || die "--random-seed: целое 0..4294967295"
 is_pos_int "$CHECKPOINT_SECONDS" && [ "$CHECKPOINT_SECONDS" -ge 10 ] && [ "$CHECKPOINT_SECONDS" -le 3600 ] || die "--checkpoint-seconds: целое 10..3600"
 GRID_LIMITS=$(PYTHONPATH=src "$PYBIN" -c 'import json,sys; from foundation.seed_grid import grid_limits; v=sys.argv[1].strip(); print(json.dumps(grid_limits(json.loads(v if v.startswith("[") else "["+v+"]"))))' "${GRID_ARG:-${ALPHA_ARCHIVE_GRID:-[8,10,6]}}") || die "--archive-grid: нужны три целых числа, например 8,10,6"
 export ALPHA_ARCHIVE_GRID="$GRID_LIMITS" ALPHA_RANDOM_SEED="$RANDOM_SEED" PYTHONHASHSEED="$RANDOM_SEED"
+"$PYBIN" -c 'import json,math,os; n=math.prod(json.loads(os.environ["ALPHA_ARCHIVE_GRID"]))*int(os.environ["ALPHA_CELL_CAPACITY"]); raise SystemExit(0 if n<=100000 else "сетка × cell-capacity: максимум 100000 мест")' || die "уменьшите сетку или вместимость ячейки"
 
 # Bind before preflight so validation, engine workers and postrun share the same limit.
 if [ -n "$CPUS" ]; then
@@ -679,6 +692,7 @@ fi
 [ -n "$INIT_FROM" ] && FINAL_ARGS+=(--init-from "$INIT_FROM" --init-top "$INIT_TOP" --init-by "$INIT_BY")
 [ -n "$CPUS" ] && FINAL_ARGS+=(--cpus "$CPUS")
 FINAL_ARGS+=(--trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
+FINAL_ARGS+=(--cell-capacity "$CELL_CAPACITY" --cell-max-corr "$CELL_MAX_CORR")
 FINAL_ARGS+=(--grid-mode "$GRID_MODE" --archive-grid "$GRID_LIMITS" --random-seed "$RANDOM_SEED" --checkpoint-seconds "$CHECKPOINT_SECONDS")
 FINAL_ARGS+=(--evaluation-costs "$ALPHA_EVALUATION_COSTS" --report-costs "$ALPHA_REPORT_COSTS")
 [ "$FIT" = custom ] && FINAL_ARGS+=(--objective-file "$OBJECTIVE_FILE")
@@ -763,6 +777,7 @@ if [ "$DRY" = 1 ]; then
   echo "[dry-run] tmux=$USE_TMUX cpus=${CPUS:-unrestricted} trade_sunday=$TRADE_SUNDAY sunday_metrics=$SUNDAY_METRICS"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
   echo "[dry-run] grid_mode=$GRID_MODE grid_limits=$GRID_LIMITS random_seed=$RANDOM_SEED checkpoint_seconds=$CHECKPOINT_SECONDS"
+  echo "[dry-run] cell_capacity=$CELL_CAPACITY cell_max_corr=$CELL_MAX_CORR"
   [ "$GRID_MODE" = seeds ] && echo "[dry-run] фактическая сетка будет рассчитана на train перед запуском; сейчас сиды не оцениваются"
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена"
   echo "[dry-run] config=${CONFIG_ARG:-<нет>} keep_redis=${KEEP_REDIS:-0} gates=${GATES_CFG:-ensemble} env: ${CFG_ENV[*]:-<нет>}"
@@ -913,6 +928,7 @@ RUN_ENV=(
 # в строке запуска они стоят явно, чтобы dry-run и лог были самодостаточны (как у контура).
 RUN_ENV+=(${CFG_ENV[@]+"${CFG_ENV[@]}"})
 RUN_ENV+=("ALPHA_TRADE_SUNDAY=$TRADE_SUNDAY" "ALPHA_SUNDAY_METRICS=$SUNDAY_METRICS")
+RUN_ENV+=("ALPHA_CELL_CAPACITY=$CELL_CAPACITY" "ALPHA_CELL_MAX_CORR=$CELL_MAX_CORR")
 RUN_ENV+=("ALPHA_RANDOM_SEED=$RANDOM_SEED" "PYTHONHASHSEED=$RANDOM_SEED"
           "ALPHA_RANDOM_STATE=$RUNTIME/random_state.json" "ALPHA_RESUME=$RESUME")
 RUN_ENV+=("ALPHA_EVALUATION_COSTS=$ALPHA_EVALUATION_COSTS" "ALPHA_REPORT_COSTS=$ALPHA_REPORT_COSTS")
@@ -978,10 +994,13 @@ RUN_ARGV=(
   "+metrics_tracker.interval=$METRICS_INTERVAL"
   "logging.level=$LOG_LEVEL"
 )
+if [ "$CELL_CAPACITY" -gt 1 ]; then
+  RUN_ARGV+=("evolution_strategy._target_=alpha_runtime.cell_archive.DiverseMapElites")
+fi
 if [ -n "${ALPHA_ARCHIVE_GRID:-}" ]; then
   RUN_ARGV+=("behavior_space.resolutions=$ALPHA_ARCHIVE_GRID")
   GRID_SIZE=$("$PYBIN" -c 'import json,math,os; print(math.prod(json.loads(os.environ["ALPHA_ARCHIVE_GRID"])))') || die "неверная archive_grid"
-  RUN_ARGV+=("island_max_size=$GRID_SIZE")
+  RUN_ARGV+=("island_max_size=$((GRID_SIZE * CELL_CAPACITY))")
   export ALPHA_MAP_RESOLUTIONS=$("$PYBIN" -c 'import json,os; print(",".join(map(str,json.loads(os.environ["ALPHA_ARCHIVE_GRID"]))))')
   RUN_ENV+=("ALPHA_MAP_RESOLUTIONS=$ALPHA_MAP_RESOLUTIONS")
 fi
@@ -1091,7 +1110,7 @@ GRID_SIZE=$("$PYBIN" -c 'import json,math,sys; print(math.prod(json.load(open(sy
 for i in "${!RUN_ARGV[@]}"; do
   case "${RUN_ARGV[$i]}" in
     behavior_space.resolutions=*) RUN_ARGV[$i]="behavior_space.resolutions=$ALPHA_ARCHIVE_GRID" ;;
-    island_max_size=*) RUN_ARGV[$i]="island_max_size=$GRID_SIZE" ;;
+    island_max_size=*) RUN_ARGV[$i]="island_max_size=$((GRID_SIZE * CELL_CAPACITY))" ;;
   esac
 done
 RUN_ENV+=("ALPHA_BEHAVIOR_KNOTS=$ALPHA_BEHAVIOR_KNOTS" "ALPHA_ARCHIVE_GRID=$ALPHA_ARCHIVE_GRID" "ALPHA_MAP_RESOLUTIONS=$ALPHA_MAP_RESOLUTIONS")
@@ -1233,7 +1252,9 @@ else:
 import alpha_factors.context as ctx
 fitness_end = os.environ.get("ALPHA_FITNESS_END", ctx.FITNESS_END)
 
+from alpha_runtime.cell_archive import policy as cell_policy
 meta = {
+    "cell_archive": cell_policy(),
     "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "fitness_book": "$FITBOOK",
     "contour": "$CONTOUR", "panel_dir": "$PANEL_DIR",
     "seed_pool": "$SEEDS",
@@ -1289,6 +1310,7 @@ meta = {
     "run_config": os.environ.get("ALPHA_RUN_CONFIG") or None,
     "runtime_env": {k: val for k, val in os.environ.items() if k in {
         "ALPHA_TRAIN_END", "ALPHA_VAL_START", "ALPHA_VAL_END", "ALPHA_TEST_START", "ALPHA_TEST_END",
+        "ALPHA_CELL_CAPACITY", "ALPHA_CELL_MAX_CORR",
         "ALPHA_SIM_START", "ALPHA_ARCHIVE_GRID", "ALPHA_MAP_RESOLUTIONS", "ALPHA_DAG_TIMEOUT",
         "ALPHA_RANDOM_SEED", "ALPHA_BEHAVIOR_KNOTS",
         "ALPHA_TRADE_SUNDAY", "ALPHA_SUNDAY_METRICS",

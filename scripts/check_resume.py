@@ -17,6 +17,9 @@ def check(meta_path, panel_dir, pool):
     from foundation import splits
     meta = json.loads(Path(meta_path).read_text())
     errors = []
+    from alpha_runtime.cell_archive import policy
+    if meta.get('cell_archive', {"capacity": 1}) != policy():
+        errors.append('cell capacity, similarity threshold or archive implementation changed')
     if meta.get('random_seed') != int(os.getenv('ALPHA_RANDOM_SEED', '42')):
         errors.append('random seed changed or missing in legacy run')
     stamp = run_stamp(ROOT, panel_dir)

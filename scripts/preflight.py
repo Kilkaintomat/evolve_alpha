@@ -66,6 +66,11 @@ def check_seeds(panel, files: list[Path], *, fitness: bool = False, calibration=
             if not output.notna().any().any():
                 raise ValueError("alpha returned no finite values; check history length and required columns")
             record = {"seed": path.name, "ok": True}
+            if int(os.getenv("ALPHA_CELL_CAPACITY", "1")) > 1:
+                from alpha_runtime.cell_archive import signal_signature, usable
+                if not usable(signal_signature(output)):
+                    raise ValueError("cell archive needs >=64 finite, nonconstant sampled train ranks; "
+                                     "check history/universe or use --cell-capacity 1")
             if fitness or calibration is not None:
                 record["metrics"] = validate(panel, output, strict=True)
                 if calibration is not None:

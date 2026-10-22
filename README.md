@@ -47,6 +47,7 @@ scripts/run_alpha.sh --config configs/runtime_smoke.yaml --name 1001 --epochs 2 
 | `--dry-run` | показать команды без выполнения расчёта |
 | `--tmux` | фоновая сессия; по умолчанию запуск в текущем терминале |
 | `--grid-mode seeds` | адаптировать и заморозить сетку по исходным сидам |
+| `--cell-capacity 3` | хранить до трёх разных сигналов в ячейке; [правила сходства](docs/grid.md#несколько-кандидатов-в-ячейке) |
 
 На Linux один CPU: `--cpus 1 --dags 1 --parallel 1`; несколько: `--cpus 4 --dags 2 --parallel 2`.
 [Все флаги](docs/configuration.md#launch-flags) · `scripts/run_alpha.sh --help`.
