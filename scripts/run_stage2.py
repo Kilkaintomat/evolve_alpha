@@ -18,16 +18,15 @@ evolution fitness never saw:
     наборе порогов (П-6).
 
 Диагностика, выведенная из конъюнкции (П-9, маржинальный отсев ноль на трёх архивах):
-Deflated Sharpe, rank autocorrelation, ADF, style-overlap. Гейты по блочной устойчивости,
+Deflated Sharpe, ADF, style-overlap; rank autocorrelation входит в допуск только strong. Гейты по блочной устойчивости,
 Calmar окна обучения, ICIR-растяжке и потолку просадки окна обучения удалены из кода
 совсем (2026-08-13) вместе с пресетом wf_relaxed и ключом --block-consistency.
 
 Pool-level PBO считается по рядам IC, то есть по величине, по которой идёт отбор (П-12);
 значение на доходностях книги остаётся полем отчёта.
 
-The report's literal thresholds are strict enough that a short run may admit nothing, so the
-default mode falls back to the leak-clean candidates ranked by NW t-stat (loud warning);
---strict enforces the hard gates verbatim. Writes experiments/exp_<N>/stage2_report.{json,md}
+A short run may admit nothing. Fallback to leak-clean candidates ranked by NW t-stat
+requires explicit --allow-fallback; --strict disables it. Writes experiments/exp_<N>/stage2_report.{json,md}
 and the admitted id list consumed by run_stage3.py; --gates strong writes
 stage2_report_strong.{json,md} instead and leaves the canonical report untouched.
 """
@@ -287,6 +286,8 @@ _CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic")
 def main() -> None:
     ap = argparse.ArgumentParser(description="Stage-2 statistical filters (report Table 4).")
     ap.add_argument("--exp", type=int, required=True)
+    ap.add_argument("--check-args-only", action="store_true",
+                    help="validate thresholds and print effective parameters without reading data or writing reports")
     ap.add_argument("--top", type=int, default=0, help="cap candidates by archive fitness; 0 = all")
     _crit_env = os.environ.get("ALPHA_FITNESS_METRIC", "calmar").strip().lower()
     ap.add_argument("--criterion", choices=list(_CRIT_CHOICES),
@@ -323,11 +324,11 @@ def main() -> None:
                     help="NW t-stat admission level (relaxed 2.0 / strict 3.0)")
     ap.add_argument("--adf-alpha", type=float, default=0.05)
     ap.add_argument("--adf-pass-frac", type=float, default=None,
-                    help="share of per-stock ADF passes required (relaxed 0.25 / strict 0.5)")
+                    help="diagnostic share of per-stock ADF passes (relaxed 0.25 / strict 0.5)")
     ap.add_argument("--dsr-gate", type=float, default=None,
-                    help="Deflated Sharpe floor (relaxed 0.5 / strict 0.95)")
+                    help="diagnostic Deflated Sharpe floor; not an admission gate (relaxed 0.5 / strict 0.95)")
     ap.add_argument("--autocorr-gate", type=float, default=None,
-                    help="rank-autocorr floor (relaxed 0.7 / strict 0.8)")
+                    help="rank-autocorr floor; admission gate only in strong (default 0.7 / strict 0.8)")
     ap.add_argument("--fdr-q", type=float, default=None,
                     help="Benjamini-Hochberg FDR level for the relaxed-mode IC gate "
                          "(relaxed 0.10 / ensemble 0.25 / strong 0.15)")
@@ -335,14 +336,12 @@ def main() -> None:
                     help="floor on the share of rolling-63 mean ICs carrying the "
                          "majority sign within V1 (0.55 everywhere / strong 0.6)")
     ap.add_argument("--hole-sign-alpha", type=float, default=None,
-                    help="вырез (ALPHA_FIT_EXCLUDE): объявленный уровень гейта «знак по "
-                         "блокам»; порог s(K, alpha) = min s с P(>=s из K | p=1/2) <= alpha "
-                         "(0.30 -> 6 из 9, 7 из 11, 12 из 20; gate_registry.sign_threshold). "
-                         "Заменяет скользящее окно 63 в допуске (exp907 §4.2, поправка §4.5)")
+                    help="вырез: двусторонний уровень знака по блокам; "
+                         "2*P(Bin(K, 1/2)>=s)<=alpha; alpha=0.30 требует 7 из 9 блоков. "
+                         "Заменяет скользящее окно 63 в допуске; gate_registry.sign_threshold")
     ap.add_argument("--full-span-year-frac", type=float, default=0.6,
-                    help="deviation #10 level 2: share of fit+V1 years whose mean IC "
-                         "must carry the V1 sign (hard gate in paper_strict, "
-                         "diagnostic in research_relaxed)")
+                    help="required share of years with the admission-window IC sign; "
+                         "mandatory in every preset; strong uses fit years, others fit+VAL")
     ap.add_argument("--style-flag", type=float, default=0.6)
     ap.add_argument("--book", choices=["long_only", "long_short"], default=None,
                     help="selection book; default follows ALPHA_BOOK so gates can't "
@@ -354,7 +353,7 @@ def main() -> None:
                     help="soft mode: leak-clean candidates kept when hard gates admit nothing")
     ap.add_argument("--dedup-threshold", type=float, default=DEFAULT_THRESHOLD,
                     help="AST structural-similarity cut for near-clones (0 disables)")
-    ap.add_argument("--strict", action="store_true", help="hard Table-4 gates, no fallback")
+    ap.add_argument("--strict", action="store_true", help="disable soft fallback; does not change the preset")
     ap.add_argument("--market", choices=["resid", "noresid"],
                     default=os.environ.get("ALPHA_MARKET_CLEAN", "resid"))
     args = ap.parse_args()
@@ -391,6 +390,13 @@ def main() -> None:
         print("hint: the IC-fitness contour usually pairs with --gates ensemble")
     if args.gates == "paper_strict":
         args.strict = True          # verbatim mode never soft-falls-back
+    try:
+        gate_registry.validate_parameters(vars(args))
+    except ValueError as exc:
+        ap.error(str(exc))
+    if args.check_args_only:
+        print(json.dumps(vars(args), ensure_ascii=False, sort_keys=True))
+        return
     if args.book:
         os.environ["ALPHA_BOOK"] = "long_short" if args.book == "long_short" else "long"
     book = book_side()
@@ -909,8 +915,8 @@ def main() -> None:
             # experiments' gates on overlapping years (task_description DEPRECATED/
             # EVIDENCE), and this multiplicity is invisible to the FDR/DSR counts here.
             # The only claim-bearing evidentiary window is the locked 2024+ holdout.
-            "selection_span_status": "development window (prompt carries prior-run "
-                                     "meta-knowledge); evidentiary window = holdout 2024+",
+            "selection_span_status": "development window (prompt may carry prior-run "
+                                     "meta-knowledge); final check uses the configured locked test period",
             "n_trials_archive": n_trials, "n_eff": n_eff, "n_trials_dsr": n_trials_dsr,
             "sr_var_trials": sr_var_trials,
             "market_clean": "resid" if clean else "noresid",

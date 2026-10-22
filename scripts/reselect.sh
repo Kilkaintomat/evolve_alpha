@@ -43,6 +43,10 @@ EOF
 EXP=""; GATES="ensemble"; STAGE2_ARGS=""; LABEL=""; DRY=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --dry-run|-h|--help) ;;
+    --*) [ $# -ge 2 ] || die "$1: требуется значение (см. --help)" ;;
+  esac
+  case "$1" in
     --exp)         EXP="${2:-}"; shift 2 ;;
     --gates)       GATES="${2:-}"; shift 2 ;;
     --stage2-args) STAGE2_ARGS="${2:-}"; shift 2 ;;
@@ -130,12 +134,30 @@ if [ -n "$POSTRUN_FIT_EXCLUDE" ]; then
 fi
 [ -n "$STAGE2_ARGS" ] && POSTRUN_ARGV+=(--stage2-args "$STAGE2_ARGS")
 
+# Reject bad thresholds before archiving/removing any previous result.
+S2_CHECK=()
+[ -z "$STAGE2_ARGS" ] || read -r -a S2_CHECK <<< "$STAGE2_ARGS"
+for arg in ${S2_CHECK[@]+"${S2_CHECK[@]}"}; do
+  case "$arg" in --exp|--exp=*|--gates|--gates=*|--book|--book=*|--market|--market=*|--check-args-only|--help|-h)
+    die "--stage2-args: $arg меняет контекст; здесь задаются пороги" ;;
+  esac
+done
+# Only the passport defines ALPHA_*; an unrelated shell session must not change the test.
+for k in ${!ALPHA_@}; do unset "$k"; done
+env ${PASS_ENV[@]+"${PASS_ENV[@]}"} "ALPHA_FITNESS_METRIC=$POSTRUN_FIT" PYTHONPATH=src:src/gigaevo_core \
+  "$PY" scripts/run_stage2.py --exp "$EXP" --gates "$GATES" \
+  ${S2_CHECK[@]+"${S2_CHECK[@]}"} --check-args-only >/dev/null || die "неверные параметры стадии 2; прежние результаты сохранены"
+
 # --- попытки ------------------------------------------------------------------------
 RUNS="$D/selection_runs"
 LEDGER="$RUNS/attempts.jsonl"
 # Выходы отбора, которые меняются от порогов. Графики эволюции, архив и паспорт не трогаются.
 OUTPUTS=(stage2_report.json stage2_report.md stage2_report_strong.json stage2_report_strong.md
-         selection_no_cluster.json champion selected backtest finale
+         selection_no_cluster.json champion selected backtest finale REPORT.md
+         plots/initial_pool_comparison.csv plots/curve_checks.json plots/plot_status.json
+         plots/fig_growth_compare_full_gross.pdf plots/fig_growth_compare_full_gross.png
+         plots/fig_growth_compare_val_gross.pdf plots/fig_growth_compare_val_gross.png
+         plots/fig_growth_compare_test_gross.pdf plots/fig_growth_compare_test_gross.png
          plots/fig_growth_compare_full.pdf plots/fig_growth_compare_full.png
          plots/fig_growth_compare_val.pdf plots/fig_growth_compare_val.png
          plots/fig_growth_compare_test.pdf plots/fig_growth_compare_test.png)

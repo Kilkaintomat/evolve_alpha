@@ -39,10 +39,11 @@ def main():
         except Exception as exc:
             errors.append(f"{name}: {type(exc).__name__}: {exc}")
     if a.evolution or a.tmux:
-        import os
         redis = os.environ.get("ALPHA_REDIS_SERVER") or shutil.which("redis-server")
+        if not redis and (ROOT / ".venv/bin/redis-server").is_file():
+            redis = str(ROOT / ".venv/bin/redis-server")
         tmux = shutil.which("tmux") or (str(Path.home() / "miniforge3/bin/tmux") if (Path.home() / "miniforge3/bin/tmux").is_file() else None)
-        if not redis or not Path(redis).is_file():
+        if not redis or not Path(redis).is_file() or not os.access(redis, os.X_OK):
             errors.append("redis-server missing; install it or set ALPHA_REDIS_SERVER")
         if a.tmux and not tmux:
             errors.append("tmux missing; install it for detached evolution runs")

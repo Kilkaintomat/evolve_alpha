@@ -1,29 +1,12 @@
 #!/usr/bin/env bash
-# Постран ОДНОГО эксперимента: параметризованная версия scripts/postrun_auto_171819.sh
-# без зашитой тройки 17/18/19. Вызывается из scripts/run_alpha.sh сразу после выхода
-# процесса эволюции; руками запускается для любого уже досчитанного эксперимента.
-#
-# Цепочка (порядок обязателен, каждый шаг пишет в experiments/logs/postrun_<N>.log):
-#   build_experiment   redis :PORT db0 -> experiments/exp_N/all_elites/ (+ insights.md)
-#   plot_evo_children  графики эволюции из живого redis (evo_children, metrics_children)
-#   run_stage2         статистические гейты на НЕВИДАННОМ окне допуска 2023-2024 (leak HARD)
-#   run_stage3         комбайнер зафиксирован (П-21); холдаут 2025+ ЗАКРЫТ без --open-holdout
-#   selection_no_cluster.json   допущенные факторы, иначе фолбэк по топу архива
-#   plot_growth_selected        fig_growth_compare_{full,val[,test]}.pdf
-#
-# ХОЛДАУТ. По умолчанию ЗАКРЫТ: run_stage3 идёт с --skip-holdout, графики строятся без
-# тестовой панели, ALPHA_HOLDOUT_OK и ALPHA_PARTITION не выставляются, поэтому
-# holdout_lock.sanction_holdout_open не срабатывает. Ключ --open-holdout вскрывает выборку
-# 2025+ ОДИН раз на номер эксперимента: маркер experiments/exp_<N>/test/UNLOCKED_ONCE.flag,
-# повторное вскрытие того же номера обрывает stage 3. Замок привязан к НОМЕРУ, а не к
-# формуле: 2026-07-24 отложенную выборку вскрыли шесть раз, потому что каждый переименованный
-# вариант получал свежий маркер. Поэтому номер эксперимента переиспользовать нельзя.
-#
-# Запуск руками (в tmux, см. /home/kulichenko/trading/CLAUDE.md):
-#   tmux new-session -d -s postrun_exp20 \
-#     'cd /home/kulichenko/trading/evolve_alpha && bash scripts/postrun_alpha.sh \
-#        --exp 20 --objective rank_ic --redis-port 6400 \
-#        --contract-dir src/alpha_factors_run/exp20 2>&1 | tee experiments/logs/postrun_20.log'
+# Постобработка одного прогона: экспорт → статистический допуск → портфель → графики.
+# Обычно вызывается run_alpha.sh; повторный отбор готовых результатов — reselect.sh.
+# Периоды берутся из сохранённого окружения прогона; test закрыт без --open-holdout.
+# Открытие test допускается один раз для номера эксперимента.
+# Пороги, роли проверок и изменение тестов: docs/statistical_tests.md.
+# Все команды основного пути можно запускать в текущем терминале:
+#   bash scripts/postrun_alpha.sh --exp 1001 --objective f2_ic --no-redis \
+#     --contract-dir src/alpha_factors_run/exp1001
 set -u
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
@@ -81,6 +64,10 @@ EXP=""; FIT=""; PORT=""; CONTRACT=""; RUN_LOG=""; OPEN_HOLDOUT=0; DRY=0; FITBOOK
 WF_LOOKBACK=""; WF_TEST=""; GATES="ensemble"; ALLOW_FALLBACK=0; CONTOUR=""
 FIT_EXCLUDE=""; FIT_EXCLUDE_EMBARGO=0; NO_REDIS=0; FORCE=0; STAGE2_ARGS=""
 while [ $# -gt 0 ]; do
+  case "$1" in
+    --allow-fallback|--open-holdout|--no-redis|--force|--dry-run|-h|--help) ;;
+    --*) [ $# -ge 2 ] || { echo "$1: требуется значение (см. --help)" >&2; exit 2; } ;;
+  esac
   case "$1" in
     --exp)           EXP="${2:-}"; shift 2 ;;
     --objective|--fitness)       FIT="${2:-}"; shift 2 ;;
@@ -240,17 +227,9 @@ postrun_one(){
     || log "exp_$EXP: plot_epoch_metrics WARN (продолжаю)"
   fi
 
-  # П-8: набор порогов выбран ДО прогонов и одинаков для всех вариантов оценки.
-  # Взят ensemble (t>=2.0, DSR>=0.1, FDR q=0.25): research_relaxed (t>=2.0, DSR>=0.5) на
-  # exp_20 допустил ноль, а набор порогов, выбираемый по тому, допустил он кого-нибудь или
-  # нет, превращает решение в подгонку. Набор ensemble написан ровно для членов ансамбля,
-  # а не для одиночного использования фактора, и в этом контуре библиотека собирается
-  # именно как ансамбль. Порог переопределяется ключом --gates, и тогда он обязан быть
-  # одним и тем же во всех сравниваемых прогонах.
-  #
-  # Запасное правило (--allow-fallback) с автозапуска снято: сравнительные прогоны идут
-  # без него. Оно сортирует по модулю t, а не по знаковой величине, и любой вариант с
-  # пометкой mode="soft-fallback" в отчёте из сравнения исключается. Ключ остаётся ручным.
+  # Набор допуска выбирается до поиска. DSR/ADF остаются диагностикой во всех
+  # пресетах; фактические роли и пороги описаны в gate_registry и записываются в отчёт.
+  # Запасное правило включается только явно и помечает результат soft-fallback.
   STAGE2_EXTRA=()
   [ "$ALLOW_FALLBACK" = 1 ] && STAGE2_EXTRA+=(--allow-fallback --fallback-top 15)
   # Ручные пороги поверх набора (scripts/reselect.sh --stage2-args). Строка режется по
@@ -263,13 +242,13 @@ postrun_one(){
   if [ -n "$FIT_EXCLUDE" ]; then
     STAGE2_WINDOW="окне допуска из вырезанных окон (В-1.5/В-1.6)"
   else
-    STAGE2_WINDOW="невиданном окне допуска 2023-2024"
+    STAGE2_WINDOW="окне допуска из настроек прогона"
   fi
   logt "exp_$EXP: run_stage2 — гейты на $STAGE2_WINDOW (leak HARD; набор порогов $GATES, зафиксирован до прогонов; допуск по |t_NW| с поправкой на множественность по числу программ)$STAGE2_NOTE"
   run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" ALPHA_STAGE2_BOOK=topk \
       "$PY" scripts/run_stage2.py --exp "$EXP" --gates "$GATES" --book long_only \
       ${STAGE2_EXTRA[@]+"${STAGE2_EXTRA[@]}"} \
-    || log "exp_$EXP: stage2 WARN (продолжаю)"
+    || { log "exp_$EXP: stage2 FAILED; зависимые стадии не запускаются (см. $LOG)"; return 1; }
   # Набор strong пишет отчёт под своим именем (run_stage2.py: report_stem), а шаг отбора и
   # стадия 3 читают stage2_report.json. Если канонического отчёта нет, им становится этот.
   if [ "$DRY" != 1 ] && [ ! -f "experiments/exp_${EXP}/stage2_report.json" ] \
@@ -296,13 +275,13 @@ postrun_one(){
   fi
 
   if [ "$OPEN_HOLDOUT" = 1 ]; then
-    logt "exp_$EXP: run_stage3 — фиксированный комбайнер + ОДНОКРАТНОЕ вскрытие TEST 2025+"
+    logt "exp_$EXP: run_stage3 — фиксированный комбайнер + ОДНОКРАТНОЕ вскрытие настроенного TEST"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
         "$PY" scripts/run_stage3.py --exp "$EXP" --library all --combiner equal_rank --book long_only \
         --evaluation-book "$FITBOOK" \
       || log "exp_$EXP: stage3 WARN (продолжаю)"
   else
-    logt "exp_$EXP: run_stage3 — фиксированный комбайнер, холдаут 2025+ закрыт (--skip-holdout)"
+    logt "exp_$EXP: run_stage3 — фиксированный комбайнер, настроенный холдаут закрыт (--skip-holdout)"
     run env "${COMMON_ENV[@]}" "ALPHA_FITNESS_METRIC=$FIT" \
         "$PY" scripts/run_stage3.py --exp "$EXP" --library all --combiner equal_rank --book long_only \
         --evaluation-book "$FITBOOK" --skip-holdout \

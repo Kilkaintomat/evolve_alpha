@@ -11,7 +11,7 @@ run_stage2.py (списки diagnostic_only, баннер md) и в постан
 число блоков K и минимальная длина блока в барах, ниже которых тест не считается:
   * HAC внутри блока: nw_lags_for отдаёт 0 лагов при блоке короче 10 баров, то есть
     дисперсия внутри блока становится iid и зависимость не учитывается;
-  * знак по блокам: порог s должен существовать (0.5^K <= alpha) и K >= 2;
+  * знак по блокам: двусторонний порог s должен существовать (2*0.5^K <= alpha) и K >= 2;
   * бутстрап по блокам: число различных ресэмплов C(2K-1, K) — 35 при K=4 и 126 при
     K=5; ниже пяти квантили 2.5/97.5% не разрешаются и ширина интервала задаётся K;
   * leave-one-block-out при K < 3 оставляет один блок, «без блока» теряет смысл;
@@ -41,6 +41,22 @@ MIN_BLOCKS_BOOT = 5
 MIN_BLOCKS_LOO = 3
 MIN_BLOCKS_PBO = 4
 MIN_BLOCK_BARS_PBO = 10
+
+
+def validate_parameters(params: dict) -> None:
+    """Reject invalid overrides before reading data or replacing selection outputs."""
+    ranges = {"tstat_gate": (0, math.inf), "autocorr_gate": (-1, 1),
+              **{k: (0, 1) for k in ("adf_alpha", "adf_pass_frac", "dsr_gate", "fdr_q",
+                                    "stability_roll_frac", "hole_sign_alpha",
+                                    "full_span_year_frac", "style_flag", "dedup_threshold")},
+              "top": (0, math.inf), "fallback_top": (1, math.inf)}
+    for key, (lo, hi) in ranges.items():
+        value = params.get(key)
+        if value is not None and (not math.isfinite(value) or not lo <= value <= hi):
+            raise ValueError(f"--{key.replace('_', '-')}: expected finite value in [{lo}, {hi}]")
+    for key in ("adf_alpha", "fdr_q", "hole_sign_alpha"):
+        if params.get(key) == 0:
+            raise ValueError(f"--{key.replace('_', '-')}: probability must be > 0")
 
 
 # --- биномиальный порог -------------------------------------------------------------

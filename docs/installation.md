@@ -35,6 +35,9 @@ make env
 
 
 Для эволюции нужен Redis Server и доступ к LLM. `tmux` нужен только для флага `--tmux`.
+Лончер и `make env-evolution` ищут Redis в `ALPHA_REDIS_SERVER`, затем в PATH и
+`.venv/bin/redis-server` (бинарник поставляется с `redislite` из runtime lock на
+поддерживаемых платформах). Если бинарника нет, установите Redis отдельно.
 На Linux ограничение CPU: `--cpus N`; BLAS работает в один поток. Демо не использует
 Redis/LLM. На практике начните с 2–4 CPU, 8 ГБ RAM и 3 ГБ свободного диска; большой
 пул/параллелизм требуют больше. [Проверка ресурсов и ошибки](troubleshooting.md).

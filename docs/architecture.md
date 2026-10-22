@@ -8,6 +8,7 @@
 |---|---|---|
 | Настройки | `scripts/run_config.py`, `configs/run.yaml` | типы, диапазоны, периоды; отображение YAML в эффективные параметры |
 | Сетка | `foundation/seed_grid.py`, `behavior_axes.py` | калибровка по train, группировка похожих сидов, неизменный grid.json |
+| Несколько кандидатов в ячейке | `alpha_runtime/cell_archive.py` | отбор различных train-сигналов, хранение всех мест и контроль продолжения |
 | Воспроизводимость | `alpha_runtime/reproducibility.py`, `scripts/run_engine.py` | версии окружения, random seed/state, паспорт контрольной точки |
 | Доступ к модели | `src/alpha_runtime/llm.py`, `scripts/check_llm.py` | адаптер LLM и отдельная проверка доступа |
 | Загрузка | `foundation/panel_loader.py`, `data_schema.py`, `splits.py` | контракт данных, границы, защита holdout |

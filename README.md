@@ -69,6 +69,7 @@ scripts/run_alpha.sh --config configs/runtime_smoke.yaml --name 1001 --epochs 4 
 | Заменить сиды | [Создать отдельный пул → проверить → выбрать в запуске](docs/seeds.md#как-заменить-стартовые-сиды-своими) |
 | Подключить CSV/Parquet | [Импорт в новый каталог с готовым run.yaml](docs/data.md#user-data-import) |
 | Написать свою оценку | [Python-функция и --objective-file](docs/objectives.md) |
+| Изменить статтесты или пороги допуска | [Проверки, пресеты и повторный отбор](docs/statistical_tests.md) |
 | Изменить эволюцию / сетку | [Параметры](docs/configuration.md), [адаптация сетки](docs/grid.md) |
 | Подключить свой API модели | [Контракт заменяемого LLM-транспорта](docs/llm.md) |
 | Часовые данные / NHF | [Готовые конфиги и make hourly-demo](docs/hourly.md) |
