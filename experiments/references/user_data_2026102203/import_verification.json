@@ -1,0 +1,13 @@
+{
+  "code": {
+    "commit": "0e330c2401fd8b929900fd86591b1972bb0c3617",
+    "branch": "codex/standalone-readiness-20261022",
+    "dirty": false,
+    "dirty_files": 0,
+    "source": "verified archive manifest"
+  },
+  "import_seconds": 2.1055524218827486,
+  "roundtrip_exact": true,
+  "rows": 198522,
+  "seeds": 3
+}

@@ -38,7 +38,7 @@ def cal_day_frac(index: pd.Index) -> pd.Series:
 
     Mirrors tz_sim.build_tz_data: accrual covers weekends/holidays via the calendar gap.
     """
-    days = (pd.Series(index, index=index).diff().dt.total_seconds() / 86400.0).fillna(0.0)
+    days = pd.Series(index, index=index).diff().dt.days.clip(lower=1.0).fillna(0.0)
     return days / DAYS_IN_YEAR
 
 

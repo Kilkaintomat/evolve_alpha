@@ -1,0 +1,137 @@
+# Ось «combining» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+combining:
+  title: Сложение
+  params:
+    method:
+      about: Как из многих альф сделать одну оценку на акцию
+      value: equal_rank
+      variants:
+        - {value: equal_rank, note: "простое среднее; П-21, боевой до 25.09"}
+        - {value: ic_blend, note: "веса по прошлому качеству; протокол М-2 25.09, отчёт Q3"}
+        - {value: markowitz}
+        - {value: catboost}
+        - {value: yetirank}
+        - {value: elasticnet}
+        - {value: lightgbm}
+      reason: >-
+        Павел 09.10: «Фиксируем equal_rank»; другие методы сравниваются с ним как улучшения.
+        Денис за Марковица, Ира за равные веса. Отчёты с 30.09, включая таблицу ДГР 09.10,
+        посчитаны на ic_blend.
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, .planning/streams/blending.md, .planning/streams/daily-alphas.md]
+    ic_blend_formula:
+      about: Вес альфы по её прошлому качеству
+      value: icir_train_window
+      variants:
+        - {value: icir_train_window}
+        - {value: icir_val, note: "run_stage3 ic_blend; подглядывание"}
+        - {value: rolling_250, note: "run_stage3 ic_blend_rolling"}
+        - {value: rolling_500_step_30, note: "wf_rankers, dd_lab, medium53_icblend"}
+        - {value: horizon_5}
+      reason: Замер 03.10 — пять формул дают RankIC 0.062–0.065; ICIR на VAL — подглядывание
+      source: measurement
+      status: proposed
+      evidence: [experiments/blend_variants/report.md]
+    refit:
+      about: Как часто переучиваем веса
+      value: fit_once
+      variants:
+        - {value: fit_once, note: "полный фит на 2013–2022, так считаются отчёты medium53"}
+        - {value: rolling_500_step_30, note: "dd_lab, так считали M-1/M-2"}
+        - {value: wf_100_30_30}
+        - {value: wf_all_quarterly, note: "старый сайт medium53; проверка вне выборки в отчётах"}
+        - {value: wf_3y_quarterly}
+        - {value: wf_1y_quarterly}
+        - {value: wf_hl1y_quarterly, note: "вся история, вес дня вдвое меньше за год давности"}
+        - {value: roll_6m_monthly, note: "сетка Exp44"}
+        - {value: roll_12m_monthly}
+        - {value: roll_24m_monthly}
+        - {value: roll_6m_quarterly}
+        - {value: roll_12m_quarterly}
+        - {value: roll_24m_quarterly}
+      reason: >-
+        Павел 04.10: «оставь вопрос открытым». Расчёт всех схем и полного фита
+        (experiments/medium53_wf_full) преимущества ни одной не показал: на 2014–2022 RankIC схем
+        равен полному фиту в пределах шума, выигрыш коротких окон на VAL держится только на 2023.
+        В отчётах полный фит основной, wf_all_quarterly — проверка вне выборки. Павел 09.10:
+        пока фиксируем полный фит, переобучение исследовать отдельно (правило Иры 08.10:
+        каждый месяц топ-10 альф по ICIR).
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/medium53_wf_full/report.md]
+    markowitz:
+      about: Какой вариант Марковица — веса альф с учётом их корреляций
+      value: not_used
+      variants:
+        - {value: not_used}
+        - {value: m1_inv_vol}
+        - {value: m2_mv_diag}
+        - {value: m3_min_var}
+        - {value: m4_mv_full}
+        - {value: m5_erc}
+        - {value: m6_hrp}
+        - {value: m7_bl_k5}
+        - {value: m8_bl_diag_k5}
+        - {value: m9_mv_full_pa}
+        - {value: book_minvar_lw, note: "medium53_exp44: на доходностях книг, только лонг, окна 6/12/24 мес"}
+      reason: Победителя нет (М-1/М-2, 25.09)
+      source: measurement
+      status: open
+      evidence: [scripts/markowitz_2526.py:30, experiments/markowitz_2526/RULE.md]
+    markowitz_embargo:
+      about: Зазор между обучением и применением весов Марковица
+      value: 2
+      variants: [{value: 2}, {value: 6, note: medium53_exp44}]
+      reason: Лаг исполнения
+      source: mine
+      status: proposed
+    elasticnet_alpha:
+      about: Сила зануления весов ElasticNet
+      value: 0.001
+      variants:
+        - {value: 0.001, note: "series_combiners, combiners_b2_k3n2, factor_lab"}
+        - {value: 0.5, note: "run_stage3"}
+        - {value: 1.0, note: "умолчание Combiner; зануляет все коэффициенты"}
+      reason: При 1.0 штраф обнуляет коэффициенты (arms.py)
+      source: code
+      status: proposed
+      where: [src/factor_portfolio/combiner.py:240, src/factor_lab/arms.py:53]
+    recency_halflife:
+      about: Вес строк обучения ML-комбайнеров по давности (полураспад в днях)
+      value: 252
+      variants: [{value: 252}, {value: 0, note: "без веса"}]
+      reason: Только ML-комбайнеры; equal_rank и ic_blend не затрагивает
+      source: code
+      status: as_built
+      env: ALPHA_RECENCY_HALFLIFE
+      code_default: 252
+      where: scripts/run_stage3.py:59
+    ml_tuning:
+      about: Как выбираются гиперпараметры ML-комбайнеров
+      value: default
+      variants:
+        - {value: default, note: "литералы combiner.py"}
+        - {value: cv_on_train}
+        - {value: cv_on_val_quarters, note: "yetirank_val catboost_cv"}
+        - {value: hindsight, note: "подглядывание, только описательно"}
+      reason: Только ML-комбайнеры
+      source: code
+      status: as_built
+      where: src/factor_portfolio/combiner.py:277
+    ml_fallback:
+      about: Что делать, если данных для ML мало
+      value: error
+      variants:
+        - {value: error}
+        - {value: silent_ic_blend, note: "combiner.py:22, меньше 50 строк"}
+      reason: Тихая подмена метода портит сравнения
+      source: mine
+      status: proposed
+      implemented: false

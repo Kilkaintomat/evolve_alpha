@@ -1,0 +1,243 @@
+# Ось «book» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+book:
+  title: Книга
+  params:
+    side:
+      about: Сторона книги — только покупки или покупки и продажи (лонг-шорт)
+      value: long_short_b2
+      variants:
+        - {value: long_only}
+        - {value: long_short_b2, note: "рыночно-нейтральная, ориентир Яны 10.08"}
+        - {value: long_hedge_futures, note: "ноутбук 13_v2: Sharpe на 2015–2022 вдвое выше B2, на VAL чуть ниже"}
+      reason: >-
+        Павел 08.10: «Книга B2 это надо запомнить». Лонг + хедж фьючерсом Павел отклонил 06.10.
+      source: decision
+      status: decided
+      decided_at: "2026-10-08"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, knowledge/chats/decisions.md:30]
+    width:
+      about: Ширина книги B2 — сколько бумаг в каждой ноге. «3/3» в ноутбуках 13–18 значит 3 бумаги при n_drop 2
+      value: 5
+      variants:
+        - {value: 3, note: "Яна 10.08, отчёты"}
+        - {value: 5, note: "синк 01.10, презентация"}
+        - {value: 7}
+        - {value: 10, note: "умолчание beta_neutral и лаунчера; ноутбук 15; П-23 для B1"}
+      reason: >-
+        Одной ширины по умолчанию нет. Павел 04.10 вечером: для отчёта ДГР считать все четыре
+        ширины 3/3, 5/5, 7/7 и 10/10 при n_drop 2. Значение 3 — то, на чём считались прежние
+        отчёты. Замер 03.10: книга 3/2 скачет от деталей реализации (Sharpe 0.84–1.94), 10/2 почти нет.
+        Павел 08.10: «С шириной сложнее, надо тюнить». Павел 09.10: «Давай расширим до 5/5» —
+        основная ширина 5/5 (Яна 01.10 тоже просила 5/5 в презентации); 3/3, 7/7 и 10/10 считаются
+        для сравнения.
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, knowledge/chats/decisions.md:30, experiments/blend_variants/report.md]
+      env: ALPHA_B2_TOPK
+      code_default: 10
+      effective: "factor_portfolio.beta_neutral:TOP_K"
+      where: src/factor_portfolio/beta_neutral.py:63
+    n_drop:
+      about: Замены в книге B2 — сколько бумаг меняется за раз
+      value: 2
+      variants: [{value: 1, note: "умолчание кода и лаунчера"}, {value: 2}]
+      reason: "Ориентир Яны 10.08 (exp22, k=3, drop=2). Павел 09.10 подтвердил: «Фиксируем 2»"
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      evidence: [knowledge/chats/decisions.md:30]
+      env: ALPHA_B2_NDROP
+      code_default: 1
+      effective: "factor_portfolio.beta_neutral:N_DROP"
+      where: src/factor_portfolio/beta_neutral.py:64
+    weight_scheme:
+      about: Веса в книге — как делить деньги между бумагами
+      value: b2_projection
+      variants:
+        - {value: b2_projection, note: "B2: ±1 проецируются так, чтобы сумма и бета были нулевыми"}
+        - {value: topk_equal, note: "B1, tz_sim, лонг + хедж"}
+        - {value: signal, note: tz_sim}
+      reason: Определяется книгой
+      source: code
+      status: as_built
+      where: src/factor_portfolio/beta_neutral.py:141
+    cap:
+      about: >-
+        Потолок веса одной бумаги в книге B2. Регулируется от 5% до 100% (100% — без потолка)
+      value: 1.0
+      kind: range
+      min: 0.05
+      max: 1.0
+      variants:
+        - {value: 0.20, note: "ТЗ п.10; основной вариант"}
+        - {value: 0.30, note: "упомянут Яной 01.10"}
+        - {value: 1.0, note: "без потолка, справочно: колода 02.10, medium53_*_nocap"}
+      reason: >-
+        Павел 09.10: потолок убираем (100%), неликвид режет лимит участия costs.participation_cap.
+        ДГР 08.10 [23:17–24:50]: претензия была не к весу, а к неликвиду; потолок 20% пришёл из
+        парной стратегии, «это можно убрать». Без потолка w_nom отсева V1 растёт (0.41 у 5/5), V1
+        режет сильнее — числа с потолком 20% (таблица ДГР 09.10) пересчитать.
+      source: decision
+      status: decided
+      decided_at: "2026-10-09"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      env: ALPHA_B2_CAP
+      code_default: 0.20
+      effective: "factor_portfolio.beta_neutral:CAP"
+      where: src/factor_portfolio/beta_neutral.py:55
+    cap_mode:
+      about: Способ применения потолка веса в книге B2
+      value: scale
+      variants:
+        - {value: scale, note: "исправление 29.09"}
+        - {value: legacy, note: "до 29.09: на 3/3 потолок не соблюдался"}
+      reason: Исправление ошибки 29.09
+      source: measurement
+      status: decided
+      evidence: [notebooks/_make_16_b2_cap_and_dividend_fix.py]
+      where: src/factor_portfolio/beta_neutral.py:138
+    admission:
+      about: >-
+        Допуск бумаги в книгу по ликвидности при данном капитале. V1: скор дня t = NaN, если
+        капитал · w_nom > costs.participation_cap · ADV20 дня t; книга берёт следующую по скору бумагу
+      value: v1_drop_next
+      variants:
+        - {value: none, note: "без отсева; так считались все отчёты до 04.10"}
+        - {value: v1_drop_next, note: "основной; бумага без ADV не отсекается, вселенную решает liquid_mask"}
+        - {value: v2_similar_replacement, note: "замена похожей бумагой; без отдельного решения не делается"}
+        - {value: v3_adv_cap_in_book, note: "потолок веса по ADV внутри книги, правка beta_neutral.py; без отдельного решения не делается"}
+      reason: >-
+        Павел 04.10 вечером: отсев V1, книга берёт следующую бумагу; V2 и V3 без отдельного
+        решения не делать. w_nom — параметр book.admission_w_nom (пункт 7 того же решения).
+        Код: подкоманда v1 в scripts/medium53_costs.py по поправкам PREREG_AMENDMENT_V1*.md.
+        Нулевой ADV20 (VKCO, 20.10–01.11.2023) — известный нулевой оборот, такая бумага
+        отсекается при любом капитале; считать ли его отсутствующим, Павел не решал (поправка 2)
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/medium53_costs/PREREG_AMENDMENT_V1.md, experiments/medium53_costs/PREREG_AMENDMENT_V1_2.md]
+      where: [scripts/medium53_costs.py:207, scripts/medium53_costs.py:1057]
+      implemented: true
+    admission_w_nom:
+      about: >-
+        w_nom в допуске V1 (book.admission) — номинальный вес бумаги, с которым капитал
+        сравнивается с лимитом участия: капитал · w_nom > costs.participation_cap · ADV20
+      value: max_weight_train
+      variants:
+        - {value: max_weight_train, note: "наибольший |вес|, который книга без отсева ставила при ребалансе на трейне 2013–2022; свой для ширины и потолка; дрейф между ребалансами не входит"}
+        - {value: p95_max_weight_train, note: "95-й процентиль наибольшего веса, черновик предрегистрации; Павел 04.10 отклонил"}
+        - {value: cap, note: "w_nom = book.cap (0.20); предлагался в паузе 04.10"}
+      reason: >-
+        Павел 04.10 вечером, пункт 7: строгий вариант. Для каждой книги и варианта потолка
+        w_nom — наибольший вес бумаги, который эта книга без отсева давала на трейне 2013–2022,
+        так лимит участия не нарушается ни в один день трейна. 95-й процентиль отклонён: в
+        одном дне из двадцати позиция выходила бы за лимит. Для варианта без потолка правило то
+        же. Вес берётся на ребалансе: с дрейфом у 3/3 с потолком вышло бы 0.27, а в решении у
+        книг с потолком не больше 0.20. Замер: 0.20 у 3/3, 5/5, 7/7 и 0.175 у 10/10 с потолком;
+        0.50, 0.41, 0.26 и 0.175 без потолка
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/medium53_costs/PREREG_AMENDMENT_V1.md]
+      where: scripts/medium53_costs.py:1022
+      implemented: true
+    untradable:
+      about: >-
+        Бумага без торгов в день сделки (в строке панели volume = 0, value = 0 или NaN, строки нет
+        вовсе). Что книга B2 делает с позицией в такой бумаге
+      value: freeze
+      variants:
+        - {value: freeze, note: "позиция стоит по последней цене до возобновления торгов, новая не открывается; остальная книга решается при закреплённой замороженной части"}
+        - {value: exit_at_close, note: "прежнее поведение beta_neutral: бумага выпадает из вселенной, книга продаёт её по замороженной цене (фиктивная сделка); так считались все отчёты до 04.10"}
+      reason: >-
+        Павел 04.10 вечером, пункт 9: «Нет, это надо учитывать. Как-то хочется следить за
+        поведением бумаг». В бэктесте позиция в бумаге без торгов замораживается: уже открытая
+        остаётся по последней цене до возобновления торгов, новая не открывается, фиктивной
+        продажи нет. Примеры: VKCO 19.09–19.10.2023 (редомициляция, нулевой оборот), закрытие
+        биржи 28.02–23.03.2022. В день возврата после пропуска строк замороженная позиция
+        получает ход adj_close за пропуск (ret панели там NaN). Отсев V1 и ёмкость пересчитаны
+        (experiments/medium53_costs/PREREG_AMENDMENT_FREEZE.md)
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md, experiments/medium53_costs/PREREG_AMENDMENT_FREEZE.md]
+      where: [src/factor_portfolio/beta_neutral_freeze.py:165, src/factor_portfolio/beta_neutral_freeze.py:70, scripts/medium53_costs.py:1562, scripts/medium53_costs.py:2252]
+      implemented: true
+    neutrality:
+      about: Нейтральность книги — от чего она защищена (от рынка по деньгам или по бете)
+      value: beta
+      variants:
+        - {value: dollar}
+        - {value: beta, note: "B2 проецирует веса так, что сумма и бета нулевые"}
+      reason: Павел 04.10 вечером — книга B2 бета-нейтральная. Код B2 так и делает
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      where: src/factor_portfolio/beta_neutral.py:91
+    hedge:
+      about: Чем закрываем рынок в книге «лонг + хедж» (есть только в ноутбуке 13_v2)
+      value: futures_mcftrr_minus_ruonia_beta_long
+      variants:
+        - {value: futures_mcftrr_minus_ruonia_beta_long, note: "размер хеджа = бета лонга, ролл в третий четверг квартала, комиссия 3 бп"}
+        - {value: futures_ratio_1}
+      reason: Лонг-нога там равновесная без потолка 20%
+      source: code
+      status: as_built
+      where: notebooks/_make_13_v2_kmeans_strong_union4.py:121
+    rebalance_step:
+      about: Изменения веса меньше этого порога не исполняются
+      value: 0.01
+      variants: [{value: 0.01}, {value: none, note: "B1 и B2: ребаланс только при смене состава"}]
+      reason: ТЗ п.9; действует только в tz_sim
+      source: code
+      status: as_built
+      applies_to: tz_sim
+      where: src/factor_portfolio/tz_sim.py:39
+    no_rebalance_bars:
+      about: >-
+        Бары, где годных кандидатов меньше 2k + 2: книга B2 не ребалансируется и держит старые
+        позиции, включая отсеянные
+      value: count_by_year
+      variants:
+        - {value: count_by_year, note: "не чинить, считать и показывать число таких баров по годам"}
+      reason: Павел 04.10 вечером — не чинить, считать и показывать по годам
+      source: decision
+      status: decided
+      decided_at: "2026-10-04"
+      decided_by: Павел
+      evidence: [.planning/canon_decisions.md]
+      where: src/factor_portfolio/beta_neutral.py:302
+      implemented: false
+    capital_tz:
+      about: Капитал симулятора ТЗ, руб. Лотов и импакта там нет, на доходность не влияет
+      value: 1.0e+9
+      variants: [{value: 1.0e+9, note: "ТЗ п.10"}]
+      reason: Константа; капитал книги B1 — evolution.b1_capital
+      source: code
+      status: as_built
+      applies_to: tz_sim
+      where: src/factor_portfolio/tz_sim.py:40
+    overlays:
+      about: Стопы, таргет волатильности, тормоз по просадке, доля в деньгах
+      value: none
+      variants:
+        - {value: none}
+        - {value: vol_target_s010_w60, note: dd_lab}
+        - {value: dd_brake_t010_f03, note: dd_lab}
+        - {value: trend_w252, note: dd_lab}
+        - {value: stops, note: "medium53_exp44: fixed/trailing, 3%/5%, 1d/10d"}
+        - {value: cash_reserve_20, note: medium53_exp44}
+      reason: Лишние ручки без доказанной пользы
+      source: mine
+      status: proposed

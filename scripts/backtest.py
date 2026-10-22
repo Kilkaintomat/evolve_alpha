@@ -21,7 +21,7 @@ w202501 / w202601 / w202603 от своей даты до конца панел�
 VAL требуют партиции test и вскрытого холдаута (foundation.holdout_lock).
 
 Окружение прогона восстанавливается из experiments/exp_<N>/run_meta.json (константы
-ALPHA_*, книга фитнеса, контракт), панель берётся из --panel.
+ALPHA_*, книга оценки, контракт), панель берётся из --panel.
 
 Выход (--out, по умолчанию experiments/exp_<N>/backtest). Кэш сигнала общий для
 обеих книг и лежит в корне --out, результаты книги в подкаталоге b1/ или b2/:
@@ -46,7 +46,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FEE_BPS = 3.0
 DEF_EXP = 22
-DEF_PANEL = "data/panel_holdout_202603_202607"
+DEF_PANEL = "data/panel_ready_v2"
 DEF_WINDOWS = "full,val,w202501,w202601,w202603"
 
 
@@ -70,6 +70,7 @@ def _bootstrap_env(exp: int | None, panel_dir: str) -> dict:
                 contract = str(fallback) if fallback.is_dir() else None
             if contract:
                 os.environ["ALPHA_HELPER_DIR"] = contract
+    os.environ.update({k: str(v) for k, v in meta.get("runtime_env", {}).items()})
     os.environ["ALPHA_PANEL_DIR"] = str(panel_dir)
     return meta
 
@@ -101,16 +102,6 @@ def main() -> None:
     ap.add_argument("--n-drop", type=int, default=2, help="замен за бар")
     ap.add_argument("--fee-bps", type=float, default=FEE_BPS,
                     help="комиссия, базисные пункты за сторону")
-    # Устойчивость к издержкам (2026-09-03). Комиссия 3 б.п. это ДОПУЩЕНИЕ, а не
-    # измеренная величина: реальный сбор зависит от тарифа, проскальзывания и глубины
-    # стакана, а на часовом контуре книга торгует в десять раз чаще, поэтому чувствитель-
-    # ность к этому числу там качественно выше. Прогон exp_30 разбился ровно об издержки:
-    # медианный годовой оборот B2 1240 при 3 б.п. с каждой стороны съедал около 37%
-    # капитала в год. Свип пересчитывает ТУ ЖЕ книгу на нескольких уровнях комиссии и
-    # пишет отдельную таблицу; основной результат считается на --fee-bps, как и раньше.
-    ap.add_argument("--fee-sweep", default="",
-                    help="уровни комиссии в б.п. через запятую (например 3,5,10): книга "
-                         "пересчитывается на каждом, результат в fee_sweep.{json,csv}")
     ap.add_argument("--windows", default=DEF_WINDOWS,
                     help="окна через запятую; только val не требует холдаута")
     ap.add_argument("--signs", choices=("fit", "val"), default="fit",
@@ -305,7 +296,8 @@ def main() -> None:
             ruo_cagr = float(np.prod(1.0 + ruo_win.to_numpy())
                              ** (ANNUAL_BARS / n_days) - 1.0)
             ulcer = float(_ulcer_index(path))
-            raw = net.to_numpy()
+            from foundation.trading_calendar import metric_observations
+            raw = metric_observations(net).to_numpy()
             downside = raw[raw < 0]
             sortino = (float(raw.mean() / downside.std(ddof=1) * np.sqrt(ANNUAL_BARS))
                        if downside.size > 2
@@ -332,7 +324,7 @@ def main() -> None:
             divpen = short_div_penalty(w_exec, panel_win).fillna(0.0)
             net_honest = net - carry - divpen
             hp = (1.0 + net_honest).cumprod()
-            hraw = net_honest.to_numpy()
+            hraw = metric_observations(net_honest).to_numpy()
             hpath = hp.to_numpy()
             hpeak = hp.cummax()
             hdown = hraw[hraw < 0]
@@ -370,7 +362,7 @@ def main() -> None:
                 ruo_gain = (ruonia_daily(panel_win, net.index) * cash_frac).fillna(0.0)
                 net_ruo = net_honest + ruo_gain
                 rp = (1.0 + net_ruo).cumprod()
-                rraw = net_ruo.to_numpy()
+                rraw = metric_observations(net_ruo).to_numpy()
                 rpath = rp.to_numpy()
                 rpeak = rp.cummax()
                 rdown = rraw[rraw < 0]
@@ -514,53 +506,6 @@ def main() -> None:
     }
     (out_dir / "metrics.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=1))
-
-    # --- свип по комиссии ------------------------------------------------------------
-    if args.fee_sweep.strip():
-        try:
-            levels = [float(x) for x in args.fee_sweep.split(",") if x.strip()]
-        except ValueError:
-            raise SystemExit(f"--fee-sweep {args.fee_sweep!r}: нужны числа через запятую")
-        sweep: dict[str, dict] = {}
-        for bps in levels:
-            f = bps * 1e-4
-            for win, (start, stop) in windows.items():
-                panel_win = panel if stop >= sim_stop else panel[begin_lv <= stop]
-                if args.book == "b1":
-                    sim = simulate_topk_dropout(comp, panel_win, sim_start=start,
-                                                k=args.k, n_drop=args.n_drop, fee=f)
-                    net = sim["net"]
-                    turn = float(sim.get("turnover_ann", float("nan")))
-                else:
-                    from factor_portfolio.beta_neutral import simulate_beta_neutral
-                    res = simulate_beta_neutral(comp, panel_win, sim_start=start,
-                                                sim_stop=stop, top_k=args.k,
-                                                n_drop=args.n_drop, fee=f)
-                    net = res.net
-                    turn = float(res.metrics.get("turnover_ann", float("nan")))
-                path = (1.0 + net).cumprod().to_numpy()
-                n_days = max(len(path), 1)
-                peak = np.maximum.accumulate(path) if len(path) else np.array([1.0])
-                sweep[f"{win}@{bps:g}bp"] = {
-                    "window": win, "fee_bps": bps,
-                    "net_pnl": float(path[-1] - 1.0) if len(path) else float("nan"),
-                    "cagr": float(path[-1] ** (ANNUAL_BARS / n_days) - 1.0) if len(path) else float("nan"),
-                    "sharpe": (float(net.mean() / net.std(ddof=1) * np.sqrt(ANNUAL_BARS))
-                               if float(net.std(ddof=1)) > 0 else float("nan")),
-                    "max_drawdown": float((1.0 - path / peak).max()) if len(path) else float("nan"),
-                    "turnover_ann": turn,
-                }
-        (out_dir / "fee_sweep.json").write_text(
-            json.dumps({"book": args.book, "k": args.k, "n_drop": args.n_drop,
-                        "levels_bps": levels, "rows": sweep},
-                       ensure_ascii=False, indent=1))
-        sw = pd.DataFrame.from_dict(sweep, orient="index")
-        sw.index.name = "window@fee"
-        sw.to_csv(out_dir / "fee_sweep.csv", float_format="%.6g")
-        print("свип по комиссии:")
-        for key, row in sweep.items():
-            print(f"  {key:28s} pnl={row['net_pnl']:+8.2%} sharpe={row['sharpe']:+6.2f} "
-                  f"mdd={row['max_drawdown']:6.2%} оборот={row['turnover_ann']:8.1f}")
     cols = ["start", "stop", "n_days", "net_pnl", "net_pnl_honest",
             "net_pnl_ruonia", "cagr", "cagr_honest", "cagr_ruonia",
             "sharpe", "sharpe_honest", "sharpe_ruonia",

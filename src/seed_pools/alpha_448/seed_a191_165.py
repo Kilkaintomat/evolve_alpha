@@ -8,4 +8,4 @@ from helper import TS_MEAN, TS_STD, TS_MAX, TS_MIN
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
-    return (TS_MAX((c - TS_MEAN(c, 48)).cumsum(), 48) - TS_MIN((c - TS_MEAN(c, 48)).cumsum(), 48)) / TS_STD(c, 48)
+    return ((TS_MAX((c - TS_MEAN(c, 48)).cumsum(), 48) - TS_MIN((c - TS_MEAN(c, 48)).cumsum(), 48)) / TS_STD(c, 48)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

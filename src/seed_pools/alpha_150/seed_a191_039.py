@@ -1,1 +1,14 @@
-../alpha_448/seed_a191_039.py
+"""GTJA #39: Guotai-Junan Alpha191 factor. Data: c vw o v."""
+from __future__ import annotations
+
+import pandas as pd
+
+from helper import RANK, TS_MEAN, TS_SUM, DELTA, DECAYLINEAR, TS_CORR
+
+
+def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+    c = panel["close"].unstack("secid")
+    o = panel["open"].unstack("secid")
+    v = panel["volume"].unstack("secid")
+    vw = panel["vwap"].unstack("secid")
+    return -1 * (RANK(DECAYLINEAR(DELTA(c, 2), 8)) - RANK(DECAYLINEAR(TS_CORR(vw * 0.3 + o * 0.7, TS_SUM(TS_MEAN(v, 180), 37), 14), 12)))

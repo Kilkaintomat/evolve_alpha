@@ -5,12 +5,10 @@ columns) frame. A candidate unstacks a panel column to that shape, composes thes
 into one continuous factor, and returns the resulting (begin, secid) matrix. The harness owns
 time stepping and look-ahead protection, so operators only describe the transform. Cross-
 sectional operators act per bar (axis=1); time-series operators roll strictly into the past.
-Window arguments count bars of the working horizon (daily or hourly). All operators are NaN-safe and
+Window arguments count bars of the working horizon (daily). All operators are NaN-safe and
 never read the future.
 """
 from __future__ import annotations
-
-import builtins
 
 import numpy as np
 import pandas as pd
@@ -20,7 +18,7 @@ __all__ = [
     "TS_MEAN", "TS_STD", "TS_SKEW", "TS_MAX", "TS_MIN", "TS_SUM", "TS_RANK",
     "TS_ARGMAX", "TS_ARGMIN", "EMA",
     "DELTA", "SHIFT", "DECAYLINEAR", "REGBETA", "CORR", "TS_CORR",
-    "SIGN", "LOG", "ABS", "abs",
+    "SIGN", "LOG",
 ]
 
 
@@ -165,25 +163,17 @@ def REGBETA(y, x, window: int):
 
 def CORR(y, x, window: int):
     """Trailing rolling Pearson correlation of *y* and a market Series *x* over *window* bars."""
-    return y.rolling(window, min_periods=max(5, _mp(window))).corr(x)
+    return y.rolling(window, min_periods=max(5, _mp(window))).corr(x).replace([np.inf, -np.inf], np.nan)
 
 
 def TS_CORR(a, b, window: int):
     """Elementwise trailing rolling correlation of two aligned wide frames (per secid column)."""
-    return a.rolling(window, min_periods=max(5, _mp(window))).corr(b, pairwise=False)
+    # Zero variance can leave a tiny covariance after rolling arithmetic and yield
+    # +/-inf. Correlation is undefined there: abstain, never invent a signal.
+    return a.rolling(window, min_periods=max(5, _mp(window))).corr(b, pairwise=False).replace([np.inf, -np.inf], np.nan)
 
 
 # --- elementwise ---------------------------------------------------------------
-
-def ABS(x):
-    """Absolute value; preserve pandas labels and the semantics of Python's abs."""
-    return builtins.abs(x)
-
-
-# Explicitly exported for candidates using `from helper import abs`. Delegating to
-# the builtin also keeps existing `abs(x)` calls identical after a wildcard import.
-abs = ABS
-
 
 def SIGN(x):
     """Elementwise sign."""

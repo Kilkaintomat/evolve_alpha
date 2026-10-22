@@ -1,1 +1,12 @@
-../alpha_448/seed_a191_026.py
+"""GTJA #26: Guotai-Junan Alpha191 factor. Data: c vw."""
+from __future__ import annotations
+
+import pandas as pd
+
+from helper import TS_SUM, SHIFT, TS_CORR
+
+
+def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
+    c = panel["close"].unstack("secid")
+    vw = panel["vwap"].unstack("secid")
+    return TS_SUM(c, 7) / 7 - c + TS_CORR(vw, SHIFT(c, 5), 230)

@@ -10,4 +10,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     c = panel["close"].unstack("secid")
     v = panel["volume"].unstack("secid")
     pc = c.shift(1)
-    return TS_SUM(v.where(c > pc, 0.0), 26) / TS_SUM(v.where(c <= pc, 0.0), 26) * 100
+    return (TS_SUM(v.where(c > pc, 0.0), 26) / TS_SUM(v.where(c <= pc, 0.0), 26) * 100).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

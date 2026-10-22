@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "publication_lag_minutes": 30,
+  "availability": "candle_start + 30min + publication lag <= hourly bar close",
+  "aggregation": "sum for trade_count/notional_turnover/volume_check; mean of available 30min windows otherwise; no ffill",
+  "excluded": {
+    "trades/sweep_slippage": "requires the last execution in the full day's file"
+  },
+  "source_sha256": {
+    "nhf_trades_flow_imbalance": "beb8f57337a8221757907a333435405bcfe7ffc06e3d4a00fff23cb02e138498",
+    "nhf_order_log_obi_mean": "8f4646b6cf55bd8f7caecaa4c398c640e5801a620accff642ba57d72c5d669d1",
+    "nhf_order_log_spread_mean": "fbb80c50693c4fcf6f96c4a627bc7e774eb59f1fcf9e96506a761e688e8c8676"
+  },
+  "columns": [
+    "nhf_trades_flow_imbalance",
+    "nhf_order_log_obi_mean",
+    "nhf_order_log_spread_mean"
+  ],
+  "coverage": {
+    "nhf_trades_flow_imbalance": {
+      "start": "2013-01-08 10:00:00",
+      "end": "2025-12-31 00:00:00"
+    },
+    "nhf_order_log_obi_mean": {
+      "start": "2013-01-08 10:00:00",
+      "end": "2024-12-30 23:00:00"
+    },
+    "nhf_order_log_spread_mean": {
+      "start": "2013-01-08 11:00:00",
+      "end": "2024-12-30 23:00:00"
+    }
+  },
+  "descriptions": {
+    "nhf_trades_flow_imbalance": "Signed notional / total notional; [-1,1].",
+    "nhf_order_log_obi_mean": "$\\langle I\\rangle$; Безразмерный, [−1, 1]",
+    "nhf_order_log_spread_mean": "$\\langle S\\rangle$; bp"
+  },
+  "panel_source": "data/panel_hourly_ready",
+  "archive_sha256": "3e7d12393da605575994babc956dd9125a49cbfd6efbc3ab464df4d86bdb75e5",
+  "joined_coverage": {
+    "train": {
+      "nhf_trades_flow_imbalance": 0.9,
+      "nhf_order_log_obi_mean": 0.9,
+      "nhf_order_log_spread_mean": 0.8
+    },
+    "val": {
+      "nhf_trades_flow_imbalance": 0.0,
+      "nhf_order_log_obi_mean": 0.9,
+      "nhf_order_log_spread_mean": 0.8
+    },
+    "test": {
+      "nhf_trades_flow_imbalance": 0.9,
+      "nhf_order_log_obi_mean": 0.9,
+      "nhf_order_log_spread_mean": 0.8
+    }
+  },
+  "sample_note": "Real 2023 excerpt for interface/installation checks; not an independent holdout or research admission. Source partition: val.",
+  "parent_panel_contract": {
+    "version": 1,
+    "contour": "intraday_hour",
+    "timezone": "Europe/Moscow",
+    "price_units": "continuous; prices/dividends share a basis; reciprocal volume",
+    "parts": {
+      "train": "0373c179643ecdb9954a22490fb5543c9dc4a4e665616eedd073b1da46fb1b7d",
+      "val": "fd0de400509aa7670c434c096b4a3339afc88f1e82fc61e615b1b6890859c7a3",
+      "test": "7ee7122822d15d502fb410f044af0a38384a78b4575b17a2e5d0291ec0bdaea4"
+    },
+    "nhf_metadata_sha256": "f1256ba72508dff3ab064084b86d37f0ee070f9fa351916edf1dbe556599660f"
+  }
+}

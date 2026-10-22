@@ -1,0 +1,30 @@
+# Именованные наборы альф. Имя набора идёт в параметр selection.library.
+sets:
+  medium53:
+    about: 53 альфы, прошедшие отбор ensemble в фолде 909; на нём отчёт начальству (Q3)
+    members: experiments/contourB_exp_909/set_members.json
+    key: sets.medium53
+  medium150:
+    about: 150 альф, прошедших отбор ensemble в фолде 910
+    members: experiments/contourB_exp_910/set_members.json
+    key: sets.medium150
+  strong27:
+    about: 27 strong-альф фолда 909
+    members: experiments/contourB_exp_909/set_members.json
+    key: sets.strong27
+  base118:
+    about: 118 альф фолда 909 без поправки BH (ensemble_nobh, патч вне репозитория)
+    members: experiments/contourB_exp_909/set_members.json
+    key: sets.base118
+  union4_strong_237:
+    about: strong-альфы фолдов 909, 910, 914, 916 (915 исключён, у него 2 strong)
+    members: experiments/cv_pooled_strong_k8_ward/clusters.csv
+    key: "строки с exp не равным 915"
+  union4_339:
+    about: 909 strong + 910 medium + 914 strong + 916 strong одним композитом; так считали union4_2526
+    members: experiments/union4_2526/RULE.md
+    key: "таблица правила, строка 1"
+  mix4:
+    about: не набор альф, а среднее готовых книг фолдов 909, 910, 914, 916
+    members: experiments/union4_2526/RULE.md
+    key: "правило mix4"

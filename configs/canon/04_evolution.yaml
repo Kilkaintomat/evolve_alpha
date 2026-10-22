@@ -1,0 +1,338 @@
+# Ось «evolution» канона экспериментов. Схема полей — в начале src/foundation/canon.py,
+# легенда статусов — в configs/canon/meta.yaml.
+
+evolution:
+  title: Эволюция
+  params:
+    problem_contract:
+      about: Каталог задачи, из которого собирается копия для прогона (промпт, оценка, сиды)
+      value: src/alpha_factors
+      variants:
+        - {value: src/alpha_factors}
+        - {value: src/alpha_factors_exp13}
+        - {value: src/alpha_factors_exp14}
+        - {value: src/alpha_factors_exp17_19, note: "exp17, exp18, exp19"}
+        - {value: src/alpha_factors_tk, note: "tk_martin, tk_ulcer"}
+      reason: Копия кладётся в src/alpha_factors_run/expN; хеш task_description.txt в BUILD_INFO не пишется
+      source: code
+      status: as_built
+      where: scripts/build_run_contract.py
+    seed_pool:
+      about: С каких альф начинает эволюция
+      value: alpha_448
+      variants: [{value: alpha_448}, {value: alpha101}, {value: alpha150}, {value: alpha158}, {value: alpha191}]
+      reason: Все фолды CV на нём
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [.planning/streams/evolution-cv.md:121]
+      where: scripts/run_alpha.sh:141
+    reproducibility:
+      about: >-
+        Эволюция не повторяется: выбор родителей идёт через random без сида, LLM отвечает
+        случайно. Воспроизводится только сохранённый архив
+      value: archive_snapshot
+      variants:
+        - {value: archive_snapshot, note: "experiments/exp_N/all_elites + дамп redis + BUILD_INFO"}
+      reason: Повторный прогон с теми же настройками даст другой архив
+      source: code
+      status: as_built
+      where: src/gigaevo_core/gigaevo/evolution/mutation/parent_selector.py:47
+    draw_pool:
+      about: Пул розыгрышей вырезанных окон
+      value: draws_cv2022
+      variants:
+        - {value: draws, note: "seed 20260908, 11 дыр, заходят в 2023–24, эмбарго 0"}
+        - {value: draws_cv2022, note: "seed 20260909, 9 дыр по ~48 баров, только 2014–2022, эмбарго 2"}
+      reason: VAL остаётся чистой
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [docs/protocol/exp907_cv_cutout_evolution.md:41]
+      env: ALPHA_FIT_EXCLUDE_MANIFEST
+      env_value: null
+    draw_index:
+      about: Какой розыгрыш из пула берёт какой фолд
+      value: next_unused_in_order
+      variants:
+        - {value: next_unused_in_order, note: "000/001 — exp907/908 (выброшены), 002 — 909, 003 — 910, 004–006 — 914–916; следующий 007"}
+      reason: Почему 909 и 910 взяли 002 и 003, не записано; дальше брать по порядку
+      source: mine
+      status: proposed
+    hole_length:
+      about: Размер одной вырезанной дыры
+      value: 10_weeks
+      variants: [{value: 3_months, note: "Яна 07.09"}, {value: 2.5_months, note: "Денис 08.09"}, {value: 10_weeks}]
+      reason: Решение 09.09
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [knowledge/chats/decisions.md, docs/protocol/exp907_cv_cutout_evolution.md:41]
+    hole_placement:
+      about: Как дыры раскладываются по годам
+      value: glued_one_block_per_year
+      variants:
+        - {value: glued_one_block_per_year, note: "фолды 909–916: один склеенный блок в год, 9 дыр за 2014–2022"}
+        - {value: separate, note: "флаг cutout_draws --variant separate"}
+        - {value: regime_balanced, note: "просьба ДГР 02.10: окна сбалансированно по режимам рынка; не сделано"}
+      reason: Так сделаны фолды; на 02.10 ДГР просил режимную раскладку
+      source: decision
+      status: open
+      decided_at: "2026-09-09"
+      evidence: [docs/protocol/exp907_cv_cutout_evolution.md:41, scripts/cutout_draws.py:173]
+    embargo_bars:
+      about: Зазор вокруг дыры, который не видят ни обучение, ни проверка
+      value: 2
+      variants: [{value: 0, note: "умолчание кода и лаунчера"}, {value: 2}]
+      reason: Совпадает с лагом исполнения; решение 09.09
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [docs/protocol/exp907_cv_cutout_evolution.md:45]
+      env: ALPHA_FIT_EXCLUDE_EMBARGO
+      active_if_env: [ALPHA_FIT_EXCLUDE, ALPHA_FIT_EXCLUDE_MANIFEST]
+      how_to_set: "в run_alpha.sh флагом --fit-exclude-embargo 2 вместе с --fit-exclude"
+      code_default: 0
+      effective: "foundation.splits:exclude_embargo_from_env()"
+      where: src/foundation/splits.py:176
+    fitness_metric:
+      about: Что эволюция максимизирует
+      value: f2_ic
+      variants:
+        - {value: f1_net_pnl}
+        - {value: f2_ic, note: "лаунчер run_alpha.sh"}
+        - {value: f3_icir}
+        - {value: f4_ricir, note: "умолчание validate.py при прямом запуске"}
+        - {value: f5_martin}
+      reason: >-
+        Фолды 909–916 на f2_ic. Запускать только через run_alpha.sh: без переменной validate.py
+        берёт f4_ricir, а стадии 2 и 3 — calmar. Написания ic, rankic, f2 понимает validate.py,
+        но не run_stage2/3.
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [.planning/streams/evolution-cv.md:121]
+      env: ALPHA_FITNESS_METRIC
+      env_value: [f2_ic, rank_ic]
+      how_to_set: "в run_alpha.sh флагом --fitness ic (лаунчер сам запишет f2_ic); при ручном запуске export ALPHA_FITNESS_METRIC=f2_ic"
+      code_default: f4_ricir
+      effective: "alpha_factors.validate:FITNESS_METRIC"
+      where: src/alpha_factors/validate.py:80
+    turnover_penalty:
+      about: Наказание за частую смену сигнала внутри оценки
+      value: 0.0025
+      variants: [{value: 0.0025}]
+      reason: П-16, калибровка
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md:47, docs/protocol/p16_calibration.json]
+      env: ALPHA_TURNOVER_PENALTY
+      code_default: 0.0025
+      effective: "alpha_factors.validate:TURNOVER_PENALTY"
+      where: src/alpha_factors/validate.py:134
+    fitness_end:
+      about: >-
+        Правая граница окна оценки. Пустая переменная снимает обрезку, и эволюция видит VAL
+      value: "2022-12-31"
+      variants:
+        - {value: "2022-12-31"}
+        - {value: "", note: "без обрезки: оценка на 2014–2024, видит VAL"}
+      reason: Совпадает с train_end; в кампаниях вырезанных окон они читаются из разных переменных
+      source: code
+      status: as_built
+      env: ALPHA_FITNESS_END
+      env_empty: value
+      code_default: "2022-12-31"
+      effective: "alpha_factors.context:FITNESS_END"
+      where: src/alpha_factors/context.py:23
+    fitness_book:
+      about: Какая книга входит в оценку. Меняет только f1 и f5; карта метрик считает обе книги всегда
+      value: b1
+      variants:
+        - {value: b1, note: "фолды 909–916"}
+        - {value: b2, note: "только с f1_net_pnl и f5_martin; с f2_ic лаунчер откажет"}
+      reason: Решение 09.09; при f2_ic ключ ни на что не влияет
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [.planning/streams/evolution-cv.md:121, scripts/run_alpha.sh:329]
+      env: ALPHA_FITNESS_BOOK
+      code_default: b1
+      effective: "alpha_factors.validate:FITNESS_BOOK"
+      where: src/foundation/fitness_book.py:44
+    b1_topk:
+      about: Ширина книги B1 внутри оценки (карта метрик, f1, f5, мягкий гейт is_valid)
+      value: 10
+      variants: [{value: 10}]
+      reason: Так считались exp_22 и фолды 909–916; лаунчер предупреждает не трогать
+      source: code
+      status: as_built
+      env: ALPHA_TK_TOPK
+      code_default: 10
+      effective: "alpha_factors.validate:TK_TOPK"
+      where: src/alpha_factors/validate.py:100
+    b1_ndrop:
+      about: Сколько бумаг книга B1 внутри оценки меняет за раз
+      value: 1
+      variants: [{value: 1}]
+      reason: Так считались exp_22 и фолды 909–916
+      source: code
+      status: as_built
+      env: ALPHA_TK_NDROP
+      code_default: 1
+      effective: "alpha_factors.validate:TK_NDROP"
+      where: src/alpha_factors/validate.py:101
+    b1_capital:
+      about: >-
+        Капитал книги B1 внутри оценки, руб. Через потолок min(20%, 5% оборота бумаги / капитал)
+        он меняет B1: при 50 млн доходность за обучение +1.94 против +2.68
+      value: 1.0e+6
+      variants: [{value: 1.0e+6}, {value: 5.0e+7, note: "замер в universe.py"}]
+      reason: Решение 29.07, на нём шли фолды; при f2_ic саму оценку не меняет
+      source: decision
+      status: decided
+      decided_at: "2026-07-29"
+      evidence: [src/foundation/universe.py:52]
+      env: ALPHA_BOOK_CAPITAL
+      code_default: 1.0e+6
+      effective: "foundation.universe:BOOK_CAPITAL_RUB"
+      where: src/foundation/universe.py:67
+    b1_adv_participation:
+      about: Какую долю дневного оборота бумаги книга B1 может занять одной позицией
+      value: 0.05
+      variants: [{value: 0.05}]
+      reason: П-23
+      source: decision
+      status: decided
+      decided_at: "2026-07-29"
+      evidence: [docs/protocol/INDEX.md:54, src/foundation/universe.py:58]
+      env: ALPHA_ADV_PARTICIPATION
+      code_default: 0.05
+      effective: "foundation.universe:PARTICIPATION"
+      where: src/foundation/universe.py:66
+    b1_max_weight:
+      about: Потолок веса бумаги в книге B1
+      value: 0.20
+      variants: [{value: 0.20}]
+      reason: ТЗ п.10, П-23
+      source: decision
+      status: decided
+      decided_at: "2026-07-29"
+      evidence: [docs/protocol/INDEX.md:54]
+      env: ALPHA_MAX_WEIGHT
+      code_default: 0.20
+      effective: "foundation.universe:MAX_WEIGHT"
+      where: src/foundation/universe.py:65
+    coverage_min:
+      about: Какая доля вселенной должна получать оценку, чтобы кандидат считался годным
+      value: 0.5
+      variants: [{value: 0.5}]
+      reason: Единственное значение в ходу
+      source: code
+      status: as_built
+      env: ALPHA_COVERAGE_MIN
+      code_default: 0.5
+      effective: "alpha_factors.validate:COVERAGE_MIN"
+      where: src/alpha_factors/validate.py:51
+    signal_tail:
+      about: Какой хвост сигнала берётся при подсчёте оборота для штрафа
+      value: 1.0
+      variants: [{value: 1.0}]
+      reason: Единственное значение в ходу
+      source: code
+      status: as_built
+      env: ALPHA_SIGNAL_TAIL
+      code_default: 1.0
+      effective: "alpha_factors.validate:SIGNAL_TAIL"
+      where: src/alpha_factors/validate.py:135
+    clone_filter:
+      about: Отсев кандидатов, почти повторяющих уже имеющиеся (корреляция выше 0.95)
+      value: "off"
+      variants:
+        - {value: "off", note: "кэш не задан, лаунчер не включает"}
+        - {value: corr_095_sig252}
+      reason: В фолдах выключен
+      source: code
+      status: as_built
+      env: ALPHA_CLONE_CACHE
+      env_value: ""
+      code_default: ""
+      where: src/alpha_factors/validate.py:117
+    fitness_subparams:
+      about: Внутренние ручки f4 и f5 (полураспад, блоки Мартина); при f2_ic не действуют
+      value: halflife252_martin126_2_1.5
+      variants: [{value: halflife252_martin126_2_1.5}]
+      reason: Коэффициент Мартина 1.5 из p16_calibration.json; строка П-16 в INDEX.md с 1.0 устарела
+      source: code
+      status: as_built
+      where: [src/alpha_factors/validate.py:110, src/alpha_factors/validate.py:157]
+    pipeline:
+      about: Конвейер проверки кандидата; с префиксом отбраковывает тех, кто не повторяется на 80% панели
+      value: with_context_prefix
+      variants: [{value: with_context_prefix, note: "П-14, ALPHA_PREFIX_CUT_FRAC=0.8"}]
+      reason: П-14
+      source: decision
+      status: decided
+      decided_at: "2026-07-28"
+      evidence: [docs/protocol/INDEX.md:45]
+      where: src/alpha_factors/context.py:73
+    llm:
+      about: Модель, которая переписывает код альф
+      value: google/gemini-3.1-flash-lite
+      variants: [{value: google/gemini-3.1-flash-lite}, {value: google/gemini-2.5-flash, note: "умолчание прямого run.py"}]
+      reason: Единственная модель в фолдах
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [docs/protocol/exp907_cv_cutout_evolution.md]
+      env: ALPHA_LLM_MODEL
+      where: scripts/run_alpha.sh:119
+    epochs:
+      about: Сколько кругов эволюции
+      value: 50
+      variants:
+        - {value: 20, note: "907/908"}
+        - {value: 50, note: "фолды CV"}
+        - {value: 100, note: "умолчание лаунчера; плато нет до 100"}
+      reason: Решение 10.09; 100 только для финального прогона
+      source: decision
+      status: decided
+      decided_at: "2026-09-10"
+      evidence: [.planning/streams/evolution-cv.md:122]
+      code_default: 100
+      where: scripts/run_alpha.sh:122
+    candidates_per_epoch:
+      about: >-
+        Кандидатов за эпоху. Вместе с эпохами задаёт число программ, а от него зависит поправка
+        на множественность в отборе (П-9, П-11)
+      value: 40
+      variants: [{value: 40}, {value: 8, note: "умолчание прямого run.py"}]
+      reason: Решение 09.09
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [.planning/streams/evolution-cv.md:121]
+      where: scripts/run_alpha.sh:123
+    execution:
+      about: Параллельность и таймаут; кандидат, не уложившийся в таймаут, выбрасывается без повтора
+      value: in_flight25_dags24_timeout600
+      variants:
+        - {value: in_flight25_dags24_timeout600, note: "фолды 909–916"}
+        - {value: in_flight25_dags12_timeout600, note: "умолчание run_alpha.sh"}
+      reason: Решение 09.09
+      source: decision
+      status: decided
+      decided_at: "2026-09-09"
+      evidence: [.planning/streams/evolution-cv.md:121]
+      where: [scripts/run_alpha.sh:124, scripts/run_alpha.sh:126]
+    engine:
+      about: Температура LLM, размер архива, селекторы родителей
+      value: factor_3d_roles_wide_t085
+      variants:
+        - {value: factor_3d_roles_wide_t085, note: "temperature 0.85, max_tokens 12000, архив 8×10×6, роли"}
+        - {value: factor_3d, note: "умолчание прямого run.py: архив 5×4×3"}
+      reason: Единственный вариант в ходу
+      source: code
+      status: as_built
+      where: [src/gigaevo_core/config/experiment/alpha_factors.yaml:35, src/gigaevo_core/config/algorithm/factor_3d_roles_wide.yaml:41]

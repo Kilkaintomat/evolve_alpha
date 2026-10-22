@@ -1,70 +1,54 @@
-# Частые команды проекта. Полный список: make help
-#
-# Все цели рассчитаны на окружение репозитория: интерпретатор .venv/bin/python и
-# PYTHONPATH=src. Длительные вещи (прогон эволюции) запускаются через scripts/run_alpha.sh,
-# который сам создаёт сессию tmux, поэтому make их не блокирует.
-
-PY := .venv/bin/python
-PYTEST := TMPDIR=$(CURDIR)/.tmp PYTHONPATH=src:src/gigaevo_core $(PY) -m pytest
-
+# All commands run from the repository root. Override PY for an existing Python 3.12 env.
+PY ?= .venv/bin/python
+TORCH_BACKEND ?= cpu
+CONFIG ?= configs/run.yaml
+export PYTHONPATH := src:src/gigaevo_core:scripts
+export MPLCONFIGDIR := $(CURDIR)/.cache/matplotlib
+export XDG_CACHE_HOME := $(CURDIR)/.cache
+export PYTHONDONTWRITEBYTECODE := 1
 .DEFAULT_GOAL := help
-.PHONY: help env test test-fast test-file lint smoke run stop panel audit-fitness clean
+.PHONY: help install install-embeddings hourly-demo env env-evolution prepare-data demo smoke preflight run stop plots report test test-fast test-file lint
 
-help: ## показать список целей
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
-		| awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
-
-env: ## проверить окружение: интерпретатор, зависимости, ключ, панель
-	@$(PY) --version
-	@PYTHONPATH=src $(PY) -c "import gigaevo, pandas, redis; print('зависимости на месте')"
-	@$(PY) -c "import sys, numpy, pandas; \
-		ok = numpy.__version__ == '2.5.1' and pandas.__version__ == '2.2.2'; \
-		print(('версии для побитового повторения: numpy %s, pandas %s' % (numpy.__version__, pandas.__version__)) \
-			if ok else ('ВНИМАНИЕ: numpy %s / pandas %s, эталон считался на 2.5.1 / 2.2.2, побитовое совпадение не гарантируется' % (numpy.__version__, pandas.__version__)))"
-	@$(PY) -c "\
-	import importlib.util as u; \
-	bad = [m for m in ('bottleneck', 'numexpr') if u.find_spec(m)]; \
-	print('ВНИМАНИЕ: установлены %s, pandas считает через них и числа уплывают в последнем бите; удалить: .venv/bin/pip uninstall -y %s' % (', '.join(bad), ' '.join(bad)) if bad else 'bottleneck/numexpr отсутствуют (так и нужно)')"
-	@grep -q OPENAI_API_KEY .env && echo ".env: ключ OpenRouter найден" || echo ".env: ключа нет"
-	@ls data/panel/*.parquet >/dev/null 2>&1 && echo "панель на месте" || echo "панели нет, см. make panel"
-
-test: ## весь набор тестов
-	@mkdir -p .tmp
-	$(PYTEST) tests/ -q
-
-test-fast: ## тесты до первого падения, начиная с упавших в прошлый раз
-	@mkdir -p .tmp
-	$(PYTEST) tests/ -q -x --last-failed --last-failed-no-failures all
-
-test-file: ## один файл: make test-file FILE=tests/test_tz_sim.py
-	@mkdir -p .tmp
-	$(PYTEST) $(FILE) -q
-
-lint: ## синтаксис python-модулей и shell-скриптов
-	$(PY) -m compileall -q src/alpha_factors src/foundation src/factor_research \
-		src/factor_portfolio src/alpha_pipeline scripts
+help: ## показать команды
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+install: ## установить CPU-окружение Python 3.12 (нужен uv)
+	uv venv .venv --python 3.12
+	uv pip install --python .venv/bin/python --no-deps -r requirements.runtime.lock.txt
+install-embeddings: ## отдельно установить локальные embedding/RAG зависимости; по умолчанию CPU
+	$(PY) scripts/install_embeddings.py --python $(PY) --torch-backend $(TORCH_BACKEND)
+env: ## проверить Python и импорты без LLM и внешних сервисов
+	$(PY) scripts/check_environment.py
+env-evolution: ## дополнительно проверить Redis и настройки доступа к LLM
+	$(PY) scripts/check_environment.py --evolution
+prepare-data: ## подготовить согласованную панель из поставляемых данных, без сети
+	$(PY) scripts/prepare_data.py
+demo: ## короткий бэктест трёх сидов на синтетических данных, без LLM и Redis
+	$(PY) scripts/make_demo_data.py
+	$(PY) scripts/run_demo.py --config configs/demo.yaml
+hourly-demo: ## короткий пример на поставляемых часовых данных и NHF, без LLM
+	$(PY) scripts/run_demo.py --config configs/hourly_demo.yaml --out experiments/hourly_demo
+preflight: ## проверить конфиг, данные и причинность всех выбранных сидов
+	$(PY) scripts/preflight.py --config $(CONFIG)
+smoke: ## те же сиды плюс полный расчёт оценки (448 сидов — длительная проверка)
+	$(PY) scripts/smoke_eval.py --config $(CONFIG)
+run: ## запустить эволюцию: make run NAME=1001 CONFIG=configs/run.yaml
+	@test -n "$(NAME)" || { echo 'Нужен NAME=<свободный номер>'; exit 2; }
+	ALPHA_PYTHON=$(PY) bash scripts/run_alpha.sh --config $(CONFIG) --name $(NAME)
+stop: ## штатно остановить и сохранить прогон: make stop NAME=1001
+	@test -n "$(NAME)" || { echo 'Нужен NAME=<номер>'; exit 2; }
+	bash scripts/stop_alpha.sh --name $(NAME)
+plots: ## обновить графики: make plots EXP=1001 FORCE=1 (FORCE необязателен)
+	@test -n "$(EXP)" || { echo 'Нужен EXP=<номер>'; exit 2; }
+	$(PY) scripts/refresh_plots.py --exp $(EXP) $(if $(FORCE),--force,)
+report: ## обновить отчёт из готовых артефактов: make report EXP=1001
+	@test -n "$(EXP)" || { echo 'Нужен EXP=<номер>'; exit 2; }
+	$(PY) scripts/report_run.py --exp $(EXP)
+test: ## тесты
+	$(PY) -m pytest tests/ -q
+test-fast: ## остановиться на первом упавшем тесте
+	$(PY) -m pytest tests/ -q -x
+test-file: ## один файл: make test-file FILE=tests/test_handover_readiness.py
+	$(PY) -m pytest $(FILE) -q
+lint: ## проверить синтаксис без записи bytecode
+	$(PY) -c 'import ast,pathlib; paths=[p for root in ("scripts","src","tests") for p in pathlib.Path(root).rglob("*.py")]; [ast.parse(p.read_text(),filename=str(p)) for p in paths]; print("Python syntax OK")'
 	@for f in scripts/*.sh; do bash -n "$$f" || exit 1; done
-	@echo "синтаксис в порядке"
-
-smoke: ## прогон исходных альфа-факторов через фитнес без обращений к LLM
-	PYTHONPATH=src $(PY) scripts/smoke_eval.py
-
-run: ## запустить прогон (диалог спросит параметры): make run
-	scripts/run_alpha.sh
-
-stop: ## остановить прогон: make stop NAME=exp21
-	scripts/stop_alpha.sh --name $(NAME)
-
-panel: ## собрать панель из исходных данных
-	PYTHONPATH=src $(PY) scripts/fetch_ohlcv.py
-	PYTHONPATH=src $(PY) scripts/fetch_market_indices.py
-	PYTHONPATH=src $(PY) scripts/build_panel.py
-
-audit-fitness: ## замеры по книге и окнам walk-forward на архиве exp_20
-	PYTHONPATH=src $(PY) scripts/audit_wf_vs_continuous.py 8
-	PYTHONPATH=src $(PY) scripts/audit_walkforward.py 12
-	PYTHONPATH=src $(PY) scripts/audit_wf_geometry.py 15
-
-clean: ## удалить кэши python и pytest
-	find . -name __pycache__ -type d -prune -exec rm -rf {} +
-	rm -rf .pytest_cache

@@ -5,7 +5,7 @@ validate(panel, F). The candidate is scored on the DELIVERED book: one pass of
 simulate_topk_dropout(k=10, n_drop=1, fee=3bp) over the fit window (П-4, П-5), with the IC
 family measured against beta-residual forward returns (П-3).
 
-Пять объявленных функций приспособленности (Э-3 отчёта об аудите), выстроенных лестницей:
+Пять объявленных функций оценки (Э-3 отчёта об аудите), выстроенных лестницей:
 каждая соседняя пара различается ровно одним решением, поэтому разницу между ними есть к
 чему отнести.
 
@@ -40,13 +40,13 @@ from foundation.market_series import market_return, market_clean_enabled, ic_tar
 from foundation.splits import SIM_START
 from foundation.universe import liquid_mask
 from foundation.behavior_axes import to_uniform
-# run_walkforward больше не участвует в приспособленности (П-4/П-5 отчёта об аудите):
+# run_walkforward больше не участвует в оценке (П-4/П-5 отчёта об аудите):
 # книга кандидата считается одним проходом simulate_topk_dropout.
 # from foundation.tz_walkforward import run_walkforward
 from factor_portfolio.topk_sim import simulate_topk_dropout
 from factor_portfolio.beta_neutral import simulate_beta_neutral
 from factor_research.ic_metrics import (residualize_returns, ic_report, ic_series, _xs_corr,
-                                        forward_return, shrunk_beta as _shrunk_beta)
+                                        shrunk_beta as _shrunk_beta)
 
 COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
 # Point-in-time universe (2026-07-24 leak fix). A causal factor ABSTAINS (NaN) on a name
@@ -63,8 +63,8 @@ COVERAGE_MIN = float(os.environ.get("ALPHA_COVERAGE_MIN", "0.5"))
 # dominant unstack(...).fillna(const) idiom at evolution time (constants.DANGEROUS_PATTERNS,
 # absent from all 448 seeds); (3) the stage-2 prefix-replay is the authoritative hard gate.
 # pit_fill_frac (share of non-live cells the raw factor painted) is reported, not gated.
-# Пять объявленных вариантов приспособленности (Э-3). Старые ключи (calmar, sharpe,
-# sortino, tk_martin, tk_pnl_ulcer) выбираемыми фитнесами больше не являются: член Ulcer
+# Пять объявленных вариантов оценки (Э-3). Старые ключи (calmar, sharpe,
+# sortino, tk_martin, tk_pnl_ulcer) больше не задают функцию оценки: член Ulcer
 # убран (П-1), а calmar/sharpe/sortino остались полями карты метрик. Решение пользователя
 # от 2026-07-28: пять канонических формул, старые прогоны не воспроизводим.
 _VALID_FITNESS = {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin"}
@@ -79,7 +79,7 @@ _FITNESS_ALIASES = {
 }
 FITNESS_METRIC = os.environ.get("ALPHA_FITNESS_METRIC", "f4_ricir").strip().lower() or "f4_ricir"
 FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)
-# Книга, с которой приспособленность берёт числа (Э-4, второй вопрос: дала бы эволюция,
+# Книга, с которой оценка берёт числа (Э-4, второй вопрос: дала бы эволюция,
 # оптимизирующая на бета-нейтральной книге, лучшие факторы). Меняет ровно два варианта:
 # f1 берёт накопленную доходность выбранной книги, f5 берёт Martin её дневного ряда.
 # f2, f3 и f4 книжной величины не содержат вовсе, поэтому для них ключ бессмысленен и
@@ -87,7 +87,7 @@ FITNESS_METRIC = _FITNESS_ALIASES.get(FITNESS_METRIC, FITNESS_METRIC)
 # «F2 на B1» и засорял бы сравнение.
 #
 # У B1 ряд для f5 это СЕЛЕКЦИОННЫЙ ряд, то есть путь книги за вычетом рыночной части
-# (П-2): книга инвестирована почти всё время, и без вычитания в приспособленности
+# (П-2): книга инвестирована почти всё время, и без вычитания в оценке
 # доминировала бы общая для всех кандидатов бета. У B2 вычитать нечего, она нейтральна по
 # построению, поэтому берётся её собственный дневной ряд в консервативной конвенции
 # (выручка от продажи в короткую не возвращается).
@@ -100,16 +100,14 @@ FITNESS_BOOK = fitness_book()
 TK_TOPK = int(os.environ.get("ALPHA_TK_TOPK", "10"))
 TK_NDROP = int(os.environ.get("ALPHA_TK_NDROP", "1"))
 TK_FEE = float(os.environ.get("ALPHA_TK_FEE_BPS", "3")) / 10000.0
-# Каденция ребаланса обеих книг (одна величина на весь контур, см. topk_sim.REBALANCE_EVERY).
-# Здесь она нужна ровно для того, чтобы регуляризатор оборота считал ту же книгу, которую
-# симуляторы торгуют.
-TK_REBALANCE = max(int(os.environ.get("ALPHA_TK_REBALANCE", "1")), 1)
 # Fail loud at import if the fitness key is unknown: a silent fallback would optimize a
 # different objective than the one the run is labelled with.
-if FITNESS_METRIC not in _VALID_FITNESS:
+if FITNESS_METRIC not in _VALID_FITNESS and FITNESS_METRIC != "custom":
     raise ValueError(
         f"ALPHA_FITNESS_METRIC={FITNESS_METRIC!r} is not a recognized fitness metric; "
         f"valid: {sorted(_VALID_FITNESS)} (плюс псевдонимы {sorted(_FITNESS_ALIASES)})")
+from foundation.objective import load_objective, evaluate_objective
+CUSTOM_OBJECTIVE = load_objective()[0] if FITNESS_METRIC == "custom" else None
 # Recency half-life (trading days) for the "ricir" fitness: a bar HL days old weighs 0.5.
 FITNESS_HALFLIFE = float(os.environ.get("ALPHA_FITNESS_HALFLIFE", "252"))
 # Pre-backtest clone gate (2026-07-09, exp_11; QuantaAlpha-style reject-and-rewrite):
@@ -324,7 +322,7 @@ def _block_upis(net: pd.Series) -> np.ndarray:
             upis.append(-10.0)
             continue
         ann = path[-1] ** (ANNUAL_BARS / MARTIN_BLOCK) - 1.0
-        peak = np.maximum.accumulate(path)
+        peak = np.maximum.accumulate(np.r_[1.0, path])[1:]
         ulcer = float(np.sqrt(np.mean(((path - peak) / peak) ** 2)))
         upis.append(float(np.clip(ann / ulcer, -10.0, 10.0)) if ulcer > 1e-6 else 0.0)
     return np.asarray(upis)
@@ -343,13 +341,7 @@ def _recency_martin(net: pd.Series) -> float:
 
 
 def _recency_icir(ics: pd.Series, halflife: float) -> float:
-    """Annualized RankICIR with exponential recency weights (bar HL days old weighs 0.5).
-
-    Аннуализация идёт по ANNUAL_BARS, а не по зашитой 252 (правка 2026-09-03): на часовом
-    контуре в году 2458 баров, и прежняя константа занижала f4_ricir в sqrt(2458/252) ≈ 3.1
-    раза. Число сравнимо между прогонами одного контура и несравнимо между контурами —
-    ровно так же, как остальные аннуализированные величины карты.
-    """
+    """Annualized RankICIR with exponential recency weights (bar HL days old weighs 0.5)."""
     v = ics.dropna().values
     if len(v) < 20:
         return SENTINEL
@@ -360,7 +352,7 @@ def _recency_icir(ics: pd.Series, halflife: float) -> float:
     return float(mu / sd * np.sqrt(ANNUAL_BARS)) if sd > 1e-12 else SENTINEL
 
 
-def _sortino(net: np.ndarray, annual_days: float = ANNUAL_BARS) -> float:
+def _sortino(net: np.ndarray, annual_days: int = ANNUAL_BARS) -> float:
     r = net[np.isfinite(net)]
     if r.size < 2:
         return SENTINEL
@@ -369,7 +361,7 @@ def _sortino(net: np.ndarray, annual_days: float = ANNUAL_BARS) -> float:
     return float(r.mean() / ds * np.sqrt(annual_days)) if ds > 1e-12 else SENTINEL
 
 
-def validate(context, result=_MISSING) -> dict[str, float]:
+def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, float]:
     """Score one candidate factor. Accepts validate(panel, F) or validate(F) (loads the panel)."""
     try:
         if result is _MISSING:  # non-contextual fallback: only the factor was passed
@@ -379,29 +371,21 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                                  include_warmup=True)
             fitness_end = os.environ.get("ALPHA_FITNESS_END", "").strip()
             if fitness_end:  # keep the manual-harness path on the fitness span too
-                context = context[context.index.get_level_values("begin")
+                context = context[context.index.get_level_values("begin").normalize()
                                   <= pd.Timestamp(fitness_end)]
+            # тот же вырез, что и в build_context: ручной прогон обязан видеть ровно
+            # то же окно обучения, иначе числа с эволюционными несопоставимы
+            from foundation.splits import (mask_exclude_windows, exclude_embargo_from_env,
+                                           exclude_windows_from_env)
+            context = mask_exclude_windows(context, exclude_windows_from_env(),
+                                           embargo_bars=exclude_embargo_from_env())
 
         panel = context
+        from foundation.splits import evaluation_mask
+        eligible = evaluation_mask(panel)
         ret_wide = panel["ret"].unstack("secid")
-        factor = _to_wide(result).astype(float).reindex(columns=ret_wide.columns)
-
-        if os.environ.get("ALPHA_ROBUST_PROTOCOL") == "1":
-            from foundation.robust_evaluation import score_factor
-            robust_out = score_factor(panel, factor, _sentinels())
-            if CLONE_CACHE and robust_out.get("is_valid") == 1:
-                from foundation.development_protocol import load_manifest, role_mask
-                fit_rows = role_mask(factor.index, load_manifest(), "evolution")
-                fit_factor = factor.loc[fit_rows]
-                fit_listed = liquid_mask(panel).reindex(index=fit_factor.index, columns=fit_factor.columns, fill_value=False)
-                sig = _clone_signature(fit_factor, fit_listed)
-                corr, cached_fit = _clone_scan(sig)
-                if corr >= CLONE_CORR and robust_out["fitness"] <= cached_fit + 1e-6:
-                    rejected = _sentinels()
-                    rejected.update(clone_rejected=1.0, coverage=robust_out["coverage"])
-                    return rejected
-                _clone_save(sig, robust_out["fitness"])
-            return robust_out
+        from foundation.data_schema import factor_frame
+        factor = factor_frame(panel, result)
 
         # IC target under the configured mode: beta-residual vs the market (default),
         # raw, or excess over the RUONIA cash rate (ALPHA_TARGET_MODE=ruonia_excess).
@@ -422,7 +406,9 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         listed = liquid_mask(panel)
         factor = factor.where(listed)
 
+        from foundation.trading_calendar import metric_observations
         cov = (factor.notna() & listed).sum(axis=1) / listed.sum(axis=1).replace(0, np.nan)
+        cov = metric_observations(cov)
         coverage = float(cov.dropna().mean()) if cov.notna().any() else 0.0
 
         # Scheme step 4 before step 5: cheap read-outs first, the expensive walk-forward
@@ -432,27 +418,26 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             out["coverage"] = coverage
             return out
 
-        rep = ic_report(factor, target)
+        rep = ic_report(factor, target, eligible=eligible)
 
-        # Компоненты IC-семейства: ряд RankIC, его recency-взвешенный ICIR и годовой оборот
-        # книги сигнала. Оборот считается одинаково для всех пяти вариантов (П-18), поэтому
-        # регуляризатор R не создаёт между ними различий.
-        #
-        # Цель это накопленная остаточная доходность горизонта удержания (forward_return):
-        # при horizon_bars=1 величина побитово совпадает с прежним target.shift(-skip).
-        ics = ic_series(factor, forward_return(target), method="spearman")
+        # Компоненты IC-семейства: дневной ряд RankIC, его recency-взвешенный ICIR и
+        # годовой оборот книги сигнала. Оборот считается одинаково для всех пяти вариантов
+        # (П-18), поэтому регуляризатор R не создаёт между ними различий.
+        skip = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
+        from foundation.eval_protocol import calendar_target
+        ics = ic_series(factor, calendar_target(target, skip, eligible=eligible), method="spearman")
         rank_icir_recency = _recency_icir(ics, FITNESS_HALFLIFE)
-        # Оборот книги сигнала считается на той же каденции, на которой торгует книга: вне
-        # каденции веса не пересматриваются, значит и оборота в эти бары нет. Без
-        # прореживания регуляризатор мерил бы перестановку рангов, которой книга не следует.
         w_sig = _signal_weights_wide(factor, listed, SIGNAL_TAIL)
-        if TK_REBALANCE > 1:
-            w_sig = w_sig.iloc[::TK_REBALANCE].reindex(w_sig.index).ffill()
+        from foundation.trading_calendar import trading_mask, metric_mask, metric_observations
+        # Signal turnover is a proxy book: weights cannot change on a closed Sunday.
+        allowed = trading_mask(w_sig.index)
+        w_sig = w_sig.where(pd.Series(allowed, index=w_sig.index), axis=0).ffill().fillna(0.0)
+        adjacent = eligible & eligible.shift(1, fill_value=False) & metric_mask(eligible.index)
         signal_turnover_ann = float(
-            w_sig.diff().abs().sum(axis=1).iloc[1:].mean() * ANNUAL_BARS)
+            w_sig.diff().abs().sum(axis=1).loc[adjacent].mean() * ANNUAL_BARS)
         turnover_reg = TURNOVER_PENALTY * signal_turnover_ann
 
-        # Клон-гейт до бэктеста работает только для вариантов, чья приспособленность
+        # Клон-гейт до бэктеста работает только для вариантов, чья оценка
         # известна ДО симуляции книги, то есть для IC-семейства (f2, f3, f4). У f1 и f5
         # величина берётся из книги, поэтому отсекать клона раньше симуляции нечем.
         clone_sig = None
@@ -472,12 +457,12 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                 })
                 return out
 
-        # Приспособленность считается на ПОСТАВЛЯЕМОЙ книге: long-only top-k/drop-n
+        # Оценка считается на ПОСТАВЛЯЕМОЙ книге: long-only top-k/drop-n
         # (механика qlib TopkDropoutStrategy), k=10, n_drop=1, комиссия 3bp, один проход с
         # SIM_START (2014-01-01). Так предписывают П-4 и П-5 отчёта об аудите
         # (docs/fitness_and_selection_audit.pdf).
         #
-        # П-4: walk-forward в приспособленности не давал out-of-sample. Скользящее окно
+        # П-4: walk-forward в оценке не давал out-of-sample. Скользящее окно
         # даёт его только тогда, когда в окне обучения что-то оценивается и применяется
         # вперёд; формула фактора фиксирована до контакта с данными, оценивался только
         # top_k, а он на 30-барном блоке не разрешается. Замер: run_walkforward с сеткой из
@@ -486,7 +471,7 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # П-5: до этой правки кандидат ранжировался по книге tz_sim (top_k из сетки, порог
         # ребалансировки 1%), а поставлялся в книге top-10/drop-1 из simulate_topk_dropout,
         # и расхождение нигде не контролировалось. Критерий приёмки из отчёта: метрики
-        # приспособленности и финальной таблицы метрик на одном факторе совпадают до
+        # оценки и финальной таблицы метрик на одном факторе совпадают до
         # машинной точности, что и даёт общий вызов одной функции.
         m = simulate_topk_dropout(factor, panel, k=TK_TOPK, n_drop=TK_NDROP,
                                   fee=TK_FEE, sim_start=SIM_START)
@@ -498,7 +483,7 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # части. Книга инвестирована 99% времени, и 96% ранжируемой величины у всех
         # кандидатов общие: на research-спане книга без коротких позиций дала +1253%,
         # дельта-нейтральная составляющая того же сигнала +47%, вклад отбора 3.8%. Пока
-        # приспособленность считалась на сыром пути, различия между факторами тонули в
+        # оценка считалась на сыром пути, различия между факторами тонули в
         # шуме одного источника. Селекционный ряд это надстройка над той же книгой B1, а
         # не другая книга: invested это доля капитала в бумагах на баре.
         try:
@@ -513,21 +498,22 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # f5 меряет риск-скорректированную доходность именно вклада отбора; f1 намеренно
         # остаётся на сыром пути B1 как контрольный вариант, иначе сравнение теряет точку
         # отсчёта (П-2, область действия правки).
-        martin_recency = float(_recency_martin(selection_net))
+        martin_recency = float(_recency_martin(metric_observations(selection_net)))
         selection_pnl = float((1.0 + selection_net).prod() - 1.0)
 
         # П-13: карта метрик считается на ОБЕИХ книгах одним и тем же кодом по одному и
-        # тому же сигналу. Приспособленность остаётся на B1 и объявлена до запуска, но
+        # тому же сигналу. Оценка остаётся на B1 и объявлена до запуска, но
         # фактор, выигравший на B1, мог выиграть бетой, и без B2 это неразличимо.
         # Стоимость: около 0.5 с на кандидата против 0.3 с у B1.
         b2_martin = SENTINEL
+        b2 = None
         try:
             b2 = simulate_beta_neutral(factor, panel, sim_start=SIM_START)
             # Martin дневного ряда B2 в консервативной конвенции. Вычитать рыночную часть
             # не нужно: книга нейтральна по построению, поэтому её путь это уже вклад
-            # отбора. Число нужно и карте метрик, и приспособленности при
+            # отбора. Число нужно и карте метрик, и оценке при
             # ALPHA_FITNESS_BOOK=b2.
-            b2_martin = float(_recency_martin(b2.net))
+            b2_martin = float(_recency_martin(metric_observations(b2.net)))
             b2_card = {
                 "b2_net_pnl": float(b2.metrics["net_pnl"]),
                 "b2_sharpe": float(b2.metrics["sharpe"]),
@@ -556,9 +542,9 @@ def validate(context, result=_MISSING) -> dict[str, float]:
                        "b2_turnover_ann": 0.0, "b2_martin_recency": SENTINEL,
                        "b2_long_excess": SENTINEL, "b2_short_excess": SENTINEL,
                        "b2_signal_retention": 0.0, "b2_ok": 0.0}
-            # Если приспособленность берёт числа именно из этой книги, посчитать её нечем.
+            # Если оценка берёт числа именно из этой книги, посчитать её нечем.
             # Возвращать заглушку по одному полю и валидную оценку по остальным значило бы
-            # пустить кандидата в архив с приспособленностью, которой не существует.
+            # пустить кандидата в архив с оценкой, которой не существует.
             if FITNESS_BOOK == "b2":
                 out = _sentinels()
                 out.update({"coverage": coverage, "rank_ic": float(rep["rank_ic"]),
@@ -568,7 +554,7 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # PnL (net_pnl), Sharpe over RUONIA, Calmar (primary by default), MDD, Sortino.
         sortino = float(m.get("sortino", float("nan")))
         if not np.isfinite(sortino):
-            sortino = _sortino(net.values)
+            sortino = _sortino(metric_observations(net).values)
         out = {
             "sharpe": sharpe,
             "calmar": calmar,
@@ -611,12 +597,9 @@ def validate(context, result=_MISSING) -> dict[str, float]:
         # rank_ic умножается на 100 (единицы: процентные пункты RankIC): сырые дневные
         # RankIC лежат в 0.01-0.04, и на таком плоском ландшафте эволюция голодала
         # (exp_4: 8750 осиротевших мутаций к пятому поколению).
-        # f3 берётся АННУАЛИЗИРОВАННЫМ (x sqrt(ANNUAL_BARS)), как и f4: иначе соседние
-        # ступеньки лестницы различались бы двумя решениями сразу, взвешиванием по свежести
-        # и масштабом, и разницу между ними не к чему было бы отнести. До 2026-09-03 здесь
-        # стояла зашитая 252: на часовом контуре f3 и f4 аннуализировались дневной
-        # константой при 2458 барах в году, то есть занижались втрое, а f1 и f5 брались из
-        # книги, где ANNUAL_BARS учтён. Лестница переставала быть лестницей.
+        # f3 берётся АННУАЛИЗИРОВАННЫМ (x sqrt(252)), как и f4: иначе соседние ступеньки
+        # лестницы различались бы двумя решениями сразу, взвешиванием по свежести и
+        # масштабом, и разницу между ними не к чему было бы отнести.
         # Книжные величины берутся из той книги, которая объявлена до запуска
         # (ALPHA_FITNESS_BOOK). У B1 для f5 берётся селекционный ряд, у B2 её собственный:
         # она нейтральна по построению, вычитать рыночную часть не из чего.
@@ -632,8 +615,12 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             "f3_icir": float(rep["rank_icir"]) * np.sqrt(ANNUAL_BARS),
             "f4_ricir": float(rank_icir_recency),
             "f5_martin": book_martin,
-        }[FITNESS_METRIC]
-        out["fitness"] = float(fitness_core - turnover_reg)
+        }.get(FITNESS_METRIC)
+        if CUSTOM_OBJECTIVE is not None:
+            fitness_core = evaluate_objective(
+                CUSTOM_OBJECTIVE, metrics={**out, "turnover_reg": float(turnover_reg)},
+                factor=factor, panel=panel, returns={"b1": net, "b2": b2.net if b2 is not None else None})
+        out["fitness"] = float(fitness_core if CUSTOM_OBJECTIVE is not None else fitness_core - turnover_reg)
         # Из какой книги взято число: 1 это B1, 2 это B2. Пишется в карту, чтобы архив сам
         # себя описывал и прогоны Э-4 нельзя было спутать с прогонами Э-3.
         out["fitness_book"] = 2.0 if FITNESS_BOOK == "b2" else 1.0
@@ -656,5 +643,9 @@ def validate(context, result=_MISSING) -> dict[str, float]:
             if v is None or (isinstance(v, float) and not np.isfinite(v)):
                 out[k] = SENTINEL if k in _RATIO_KEYS else 0.0
         return out
-    except Exception:
+    except Exception as exc:
+        if strict:
+            raise
+        import warnings
+        warnings.warn(f"alpha validation failed: {type(exc).__name__}: {exc}", RuntimeWarning, stacklevel=2)
         return _sentinels()

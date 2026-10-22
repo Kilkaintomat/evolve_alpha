@@ -1,0 +1,25 @@
+# Канон экспериментов: как считаем по умолчанию. Канон — это вся папка configs/canon/:
+# meta.yaml (версия), sets.yaml (именованные наборы альф) и по файлу на ось NN_<ось>.yaml.
+#
+# Скрипты читают значения через foundation.canon.load_canon() и пишут run.json через
+# foundation.run_record.record_run(). Отступление от канона нужно объявить в deviations,
+# иначе record_run падает. Таблица для чтения генерируется: scripts/canon_render.py -> configs/canon.md.
+# Схема полей описана в начале src/foundation/canon.py.
+#
+# status:  decided  — решено людьми; обязательны evidence (ссылка) и decided_at
+#          as_built — так написано в коде, никто не обсуждал; обязателен where
+#          proposed — предложение без решения, ждёт подтверждения
+#          open     — вопрос не решён; value = то, на чём сейчас считаются отчёты
+# source:  decision (люди) | code (код) | measurement (замер, evidence ведёт на отчёт) | mine (мнение Claude)
+# implemented: false — решение есть, а код его ещё не выполняет
+# env:     переменная ALPHA_*, которая задаёт параметр; env_value — её значение по канону
+#          (по умолчанию str(value); список — допустимые написания; {not_in: [...]} — всё,
+#          кроме перечисленного; null — не сверять); code_default — что берёт код, если
+#          переменная не задана; env_empty: value — пустая строка тоже значение, а не «не задано»
+# effective: где код держит значение, которое реально применил (сверяется в run.json)
+# Решения Павла из сессий с Claude: .planning/canon_decisions.md
+# Опись с путями к коду: .planning/experiment_axes_inventory.md; аудит: .planning/canon_audit_2026-10-04.md
+
+version: 3
+updated: "2026-10-04"
+

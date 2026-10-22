@@ -37,6 +37,30 @@ RET_CAP = float(os.environ.get("ALPHA_RET_CAP", "1.0"))  # clip |daily return| t
 REFERENCE_TICKERS = {"USD", "BRENT", "RUONIA"}
 DIV_YIELD_WINDOW = 252
 
+# Первая дата закрытия реестра, к которой акции MOEX уже рассчитывались по T+1. Биржа
+# перешла на T+1 31.07.2023: сделка этого дня рассчитывается 01.08, поэтому с реестра
+# 01.08.2023 экс-днём становится сам день реестра, а до него (T+2) экс-день на торговый
+# день раньше.
+T1_REGISTRY_START = pd.Timestamp("2023-08-01")
+
+
+def ex_dividend_day(calendar: pd.DatetimeIndex, registry_date) -> pd.Timestamp | None:
+    """Экс-дивидендный день бумаги по дате закрытия реестра, на её собственном календаре.
+
+    Доходность дня t строится как (P_t + 0.87 * div_t) / P_{t-1} - 1, поэтому дивиденд
+    обязан лежать в первом дне без права на выплату, иначе в ряду появляется ложная пара:
+    плюс дивиденд накануне и падение цены на следующий день. При T+2 экс-день это торговый
+    день перед реестром, при T+1 это сам день реестра (или ближайший торговый день до него,
+    если в день реестра бумага не торговалась). До 29.09.2026 правило T+2 применялось и
+    после перехода, и дивиденды бумаг с ISS с августа 2023 года стояли на день раньше.
+    """
+    reg = pd.Timestamp(registry_date)
+    if reg >= T1_REGISTRY_START:
+        prior = calendar[calendar <= reg]
+    else:
+        prior = calendar[calendar < reg]
+    return prior[-1] if len(prior) else None
+
 # Колонки, которые пересчитываются в непрерывные единицы через shares_factor
 # (см. _to_continuous_units). Всё, что измеряется в рублях оборота, штуках акций или долях
 # (value, turnover, cap, num_trades), остаётся в своих единицах.
@@ -228,9 +252,9 @@ def load_stocks(zf: zipfile.ZipFile) -> dict[str, pd.DataFrame]:
                 for _, r in d.iterrows():
                     if str(r.get("currency", "RUB")).upper() not in ("RUB", "SUR", "NAN", ""):
                         continue
-                    prior = early_cal[early_cal < r["registry_date"]]
-                    if len(prior):
-                        div.loc[prior[-1]] += float(r["value"])
+                    day = ex_dividend_day(early_cal, r["registry_date"])
+                    if day is not None:
+                        div.loc[day] += float(r["value"])
                 # Ранние бары входят во вселенную оценивания только там, где дивидендный ряд
                 # источника их покрывает. Непокрытые бары из панели не выбрасываются: они
                 # набирают требуемые 250 баров истории, а в ранжировании не участвуют.
@@ -457,8 +481,10 @@ def load_extra_stocks() -> dict[str, pd.DataFrame]:
 
     Отличий от курированного архива три, и все три обрабатываются здесь:
 
-      * дивиденды приходят датой закрытия реестра, а архив ставит их торговым днём ранее
-        (проверено на GAZP и LKOH), поэтому дата сдвигается по календарю самой бумаги;
+      * дивиденды приходят датой закрытия реестра, а архив ставит их в экс-день: при T+2
+        торговым днём ранее (проверено на GAZP и LKOH), с реестра 01.08.2023 (T+1) в сам
+        день реестра (проверено на SBER, ROSN, TATN 2024). Дата переводится в экс-день по
+        календарю самой бумаги функцией ex_dividend_day;
       * коэффициента сплита в выгрузке нет, он определяется по цене и объёму;
       * глубина дивидендного ряда у ISS разная, поэтому рядом пишется дата, с которой
         полная доходность бумаги вообще восстановима: до неё имя не входит во вселенную
@@ -486,9 +512,9 @@ def load_extra_stocks() -> dict[str, pd.DataFrame]:
             cur = str(r.get("currency", "RUB")).upper()
             if cur not in ("RUB", "SUR", "NAN", ""):
                 continue                       # пересчёт валюты внёс бы свою ошибку
-            prior = cal[cal < r["registry_date"]]
-            if len(prior):
-                div.loc[prior[-1]] += float(r["value"])
+            day = ex_dividend_day(cal, r["registry_date"])
+            if day is not None:
+                div.loc[day] += float(r["value"])
         # Покрытие полной доходности: с начала года САМОЙ РАННЕЙ записи источника
         # (load_dividends, depth), а не с первой выплаты, попавшей на календарь бумаги.
         # Пауза в выплатах это решение эмитента, а не дыра в данных: Распадская платила до
@@ -844,10 +870,17 @@ def _slice(panel: pd.DataFrame, part: str) -> pd.DataFrame:
 
 def main() -> None:
     PANEL_DIR.mkdir(parents=True, exist_ok=True)
+    # Какие части писать. По умолчанию все три; "train,val" собирает панель, не создавая
+    # файла теста, когда холдаут ещё не открыт.
+    parts = [p.strip() for p in os.environ.get("ALPHA_PANEL_PARTS", "train,val,test").split(",")
+             if p.strip()]
+    unknown = sorted(set(parts) - set(_RANGES))
+    if unknown:
+        raise ValueError(f"ALPHA_PANEL_PARTS: неизвестные части {unknown}")
     panel = assemble_panel()
     print(f"panel: {len(panel):,} rows, {panel.index.get_level_values('secid').nunique()} names, "
           f"{panel.index.get_level_values('begin').min().date()}..{panel.index.get_level_values('begin').max().date()}")
-    for part in ("train", "val", "test"):
+    for part in parts:
         sub = _slice(panel, part)
         sub.to_parquet(PANEL_DIR / f"{part}.parquet")
         dates = sub.index.get_level_values("begin")

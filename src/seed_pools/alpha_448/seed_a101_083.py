@@ -20,4 +20,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     hl = (h - lo) / (TS_SUM(c, 5) / 5)  # относительный диапазон
     num = RANK(SHIFT(hl, 2)) * RANK(RANK(v))
     den = hl / (vw - c).replace(0.0, np.nan)  # защита от 0
-    return num / den  # относительный диапазон и объём против внутридневного спреда
+    return (num / den).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

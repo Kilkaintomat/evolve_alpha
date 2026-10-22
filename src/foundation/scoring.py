@@ -157,7 +157,7 @@ def calmar_from_path(path: Iterable[float], *, annual_days: int = ANNUAL_DAYS) -
     if final <= 0.0:
         return -10.0
     cagr = final ** (float(annual_days) / float(arr.size)) - 1.0
-    peak = np.maximum.accumulate(arr)
+    peak = np.maximum.accumulate(np.r_[1.0, arr])[1:]
     drawdown = (arr - peak) / peak
     max_drawdown = float(drawdown.min())
     # A sub-1% max drawdown is a near-cash / quasi-monotone path; the old 1e-9 guard

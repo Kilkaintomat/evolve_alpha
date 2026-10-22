@@ -16,10 +16,12 @@
 
 pool.gate_regime_admit(rep, gates=...) is the single function that folds the
 unconditional hard gates (leak_ok, stab9y) on top of factor_gate_report's
-preset-independent base battery (|t_NW| и внутриоконная IC-стабильность,
-already in rep["admissible"]). run_stage2.py's per-candidate loop calls this
-same function, so production and this test share one admission decision
-instead of two independently maintained copies of the conjunction.
+preset-independent base battery (|t_NW| и внутриоконная IC-стабильность —
+атомарные поля ic_tstat_pass / stability_pass). С 10.09.2026 множество полей
+берётся из factor_research.gate_registry, того же реестра, из которого отчёт
+печатает роли. run_stage2.py's per-candidate loop calls this same function, so
+production and this test share one admission decision instead of two
+independently maintained copies of the conjunction.
 """
 from __future__ import annotations
 
@@ -43,7 +45,11 @@ def _rep(*, stab9y_pass: bool = True, admissible: bool = True,
     hands to gate_regime_admit: factor_gate_report's output plus
     cross_span_ic_stability's stability_full_pass merged in by the caller.
     hlz/autocorr/sign_agreement are hard under strong only."""
-    return {"admissible": admissible, "leak_ok": leak_ok,
+    # С 10.09.2026 конъюнкция читает атомарные поля из реестра
+    # (factor_research.gate_registry), а не составное admissible: базовая батарея
+    # = ic_tstat_pass ∧ stability_pass (плоско). admissible остаётся полем отчёта.
+    return {"admissible": admissible, "ic_tstat_pass": admissible,
+            "stability_pass": admissible, "leak_ok": leak_ok,
             "stability_full_pass": stab9y_pass, "hlz_pass": hlz_pass,
             "autocorr_pass": autocorr_pass,
             "sign_agreement_pass": sign_agreement_pass}

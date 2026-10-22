@@ -109,7 +109,7 @@ def build_tz_data(panel: pd.DataFrame, *, price_basis: str = "close",
         raise ValueError(f"unknown price basis {price_basis!r} (want close or vwap)")
 
     ruonia = panel["ruonia"].groupby(level="begin").first().reindex(dates).ffill()
-    cal_days = (pd.Series(dates, index=dates).diff().dt.total_seconds() / 86400.0).fillna(0.0)
+    cal_days = pd.Series(dates, index=dates).diff().dt.days.clip(lower=1.0).fillna(0.0)
     # ALPHA_RUONIA_HAIRCUT (annual pp, default 0): evolve_strategies pair-book convention —
     # capital engaged in positions accrues RUONIA minus a haircut instead of paying an
     # explicit stock-borrow rate (pair with ALPHA_BORROW_SPREAD=0 to reproduce it fully).
@@ -305,6 +305,8 @@ class TZPortfolioSim:
         """
         d = self.data
         rows = []
+        from foundation.trading_calendar import trading_mask
+        permitted = trading_mask(d.dates)
         for i in range(i_start, i_stop):
             # 1) п.12: splits scale the share count on the price-rebase day
             step = d.split_step[i]
@@ -342,7 +344,9 @@ class TZPortfolioSim:
             # 4) п.9: fill yesterday's decision at today's prices
             self._traded_notional = 0.0
             cash_pre_trade = self.cash
-            fee = self._execute(i, p) if self.pending is not None else 0.0
+            fee = self._execute(i, p) if self.pending is not None and permitted[i] else 0.0
+            if not permitted[i]:
+                self.pending = None  # expired order; the current bar decides anew below
             trade_cash = self.cash - cash_pre_trade
             # 5) decide for tomorrow. п.8: top-K книги ордерят только при смене состава;
             # непрерывная signal-схема пересматривает ВЕСА на каждом ребалансе (отчёт _2:

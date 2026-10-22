@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from gigaevo.database.program_storage import ProgramStorage
-from gigaevo.llm.models import MultiModelRouter
+from langchain_core.runnables import Runnable
 from gigaevo.memory.provider import MemoryProvider, NullMemoryProvider
 from gigaevo.problems.context import ProblemContext
 
@@ -20,7 +20,7 @@ class EvolutionContext(BaseModel):
     problem_ctx: ProblemContext = Field(
         ..., description="Problem description with all related files"
     )
-    llm_wrapper: MultiModelRouter = Field(
+    llm_wrapper: Runnable = Field(
         ..., description="LLM wrapper to use for LLM calls"
     )
     storage: ProgramStorage = Field(

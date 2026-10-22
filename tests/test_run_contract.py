@@ -34,7 +34,7 @@ import build_run_contract as brc  # noqa: E402
 
 SRC = REPO / "src" / "alpha_factors"
 POOLS = REPO / "src" / "seed_pools"
-FITNESS_RE = re.compile(r"(?ms)^FITNESS\n(.*?)(?=^Selection later applies)")
+FITNESS_RE = re.compile(r"(?ms)^OBJECTIVE SCORE\n(.*?)(?=^Selection later applies)")
 
 
 def _build(tmp_path: Path, fitness: str = "f2_ic", pool: str = "alpha101",
@@ -72,13 +72,10 @@ class TestFitnessProse:
     def test_tables_carry_exactly_the_valid_fitness_keys(self):
         """Drift in either direction between validate.py and the prose tables fails."""
         valid = brc._valid_fitness(SRC / "validate.py")
-        assert set(brc._fitness_texts(SRC, "daily")) == valid
-        assert set(brc._metrics_fit(SRC, "daily")) == valid
-        # тот же набор ключей обязан быть и у часового контура
-        assert set(brc._fitness_texts(SRC, "intraday_hour")) == valid
-        assert set(brc._metrics_fit(SRC, "intraday_hour")) == valid
+        assert set(brc.FITNESS_TEXT) == valid
+        assert set(brc.METRICS_FIT) == valid
 
-    @pytest.mark.parametrize("fitness", sorted(brc._fitness_texts(SRC, "daily")))
+    @pytest.mark.parametrize("fitness", sorted(brc.FITNESS_TEXT))
     def test_every_fitness_builds(self, tmp_path, fitness):
         out = _build(tmp_path, fitness=fitness, name=f"c_{fitness}")
         body = _fitness_body(out / "task_description.txt")
@@ -91,13 +88,10 @@ class TestFitnessProse:
         assert "You start from a pool of 101 published factors (alpha101)." in head[2]
 
     def test_helpers_line_documents_the_pool_ops(self, tmp_path):
-        # С 2026-09-04 блок HELPERS собирается из настоящих сигнатур, поэтому проверяем
-        # не формулировку строки, а то, что оператор задокументирован С ЧИСЛОМ АРГУМЕНТОВ:
-        # 45% падений exp31 пришлось на вызовы с неверным их количеством.
         out = _build(tmp_path)
         t = (out / "task_description.txt").read_text()
-        assert "pool operators (same import, re-exported by helper):" in t
-        assert "RSQUARE_T(x, d)" in t
+        assert "pool ops (same import):" in t
+        assert "RSQUARE_T" in t
 
 
 class TestAssembly:
@@ -152,24 +146,8 @@ class TestAssembly:
             for op in brc.POOL_OPS:
                 assert callable(getattr(helper, op)), op
                 assert op in helper.__all__, op
-            for op in ("RANK", "TS_MEAN", "ABS", "abs"):
+            for op in ("RANK", "TS_MEAN"):
                 assert callable(getattr(helper, op)), op
-            # Both explicit and wildcard imports must work in the actual sandbox
-            # contract; the alias must not change pre-existing builtin abs calls.
-            import builtins
-            import numpy as np
-            import pandas as pd
-            ns = {}
-            exec("from helper import *\nfrom helper import ABS, abs", ns)
-            frame = pd.DataFrame({"a": [-2.0, np.nan], "b": [0.0, 3.0]},
-                                 index=pd.Index(["t0", "t1"], name="begin"))
-            for op in (ns["ABS"], ns["abs"]):
-                pd.testing.assert_frame_equal(op(frame), builtins.abs(frame))
-                pd.testing.assert_series_equal(op(frame["a"]), builtins.abs(frame["a"]))
-                np.testing.assert_equal(op(frame.to_numpy()), builtins.abs(frame.to_numpy()))
-                assert op(-3) == 3
-                assert op(3 + 4j) == 5
-                assert op(True) == builtins.abs(True)
         finally:
             for mod in names:
                 sys.modules.pop(mod, None)
@@ -184,7 +162,7 @@ class TestAssembly:
 class TestMetricsCard:
     def test_no_tk_specs_survive(self, tmp_path):
         """П-1: контур tk удалён вместе с членом Ulcer, его специй в карте быть не может."""
-        for fitness in sorted(brc._fitness_texts(SRC, "daily")):
+        for fitness in sorted(brc.FITNESS_TEXT):
             y = (_build(tmp_path, fitness=fitness, name=f"m_{fitness}")
                  / "metrics.yaml").read_text()
             assert "tk_" not in y and "ulcer_lambda" not in y
@@ -196,7 +174,7 @@ class TestMetricsCard:
 
     def test_every_variant_states_the_shared_regularizer(self, tmp_path):
         """П-18: регуляризатор оборота назван во всех пяти текстах одинаково."""
-        for fitness in sorted(brc._fitness_texts(SRC, "daily")):
+        for fitness in sorted(brc.FITNESS_TEXT):
             body = _fitness_body(_build(tmp_path, fitness=fitness, name=f"r_{fitness}")
                                  / "task_description.txt")
             assert "turnover regularizer" in body
@@ -227,6 +205,22 @@ class TestMetricsCard:
         min_adv = brc._module_const(brc.UNIVERSE_PY, "MIN_ADV_RUB")
         assert f"at least {brc._rubles(min_adv)} rubles" in body
 
+    def test_prose_numbers_follow_the_run_environment(self, monkeypatch):
+        """Числа книги и вселенной из окружения прогона (run_alpha.sh --config) попадают в текст.
+
+        Модули читают ALPHA_* при импорте, и прогон с ALPHA_TK_TOPK=7 считает книгу из семи
+        имён; текст для LLM обязан называть семь, а не десять из исходника.
+        """
+        monkeypatch.setenv("ALPHA_TK_TOPK", "7")
+        monkeypatch.setenv("ALPHA_UNIVERSE_MAX_NAMES", "30")
+        monkeypatch.setenv("ALPHA_TK_FEE_BPS", "5")
+        body = brc._book_text()
+        assert "holds the 7 top-ranked names" in body
+        assert "the 30 names with the highest turnover" in body
+        assert "pays 5 basis" in body
+        monkeypatch.delenv("ALPHA_TK_TOPK")
+        assert "holds the 10 top-ranked names" in brc._book_text()
+
     def test_module_const_rejects_a_missing_constant(self):
         """Переименованная константа это отказ сборки, а не текст со старым числом."""
         with pytest.raises(SystemExit):
@@ -234,7 +228,7 @@ class TestMetricsCard:
 
     def test_prose_carries_no_gate_window_measurement(self, tmp_path):
         """П-15: в описании задачи нет ничего, измеренного на окне допуска и позже."""
-        for fitness in sorted(brc._fitness_texts(SRC, "daily")):
+        for fitness in sorted(brc.FITNESS_TEXT):
             t = (_build(tmp_path, fitness=fitness, name=f"p_{fitness}")
                  / "task_description.txt").read_text()
             for banned in ("2022", "2023", "2024", "UNSEEN", "rho +0.59", "EVIDENCE"):
@@ -281,15 +275,15 @@ class TestDriftDetection:
         v.write_text(v.read_text().replace("_VALID_FITNESS = {", "_FITNESS_SET = {", 1))
         with pytest.raises(SystemExit) as e:
             brc.build_contract(fitness="f4_ricir", pool="alpha101", out=tmp_path / "c", src=src)
-        assert "_VALID_FITNESS anchor missing" in str(e.value)
+        assert "_VALID_OBJECTIVE SCORE anchor missing" in str(e.value)
 
     def test_missing_fitness_section_anchor(self, tmp_path):
         src = _src_copy(tmp_path)
         td = src / "task_description.txt"
-        td.write_text(td.read_text().replace("\nFITNESS\n", "\nSCORING\n", 1))
+        td.write_text(td.read_text().replace("\nOBJECTIVE SCORE\n", "\nSCORING\n", 1))
         with pytest.raises(SystemExit) as e:
             brc.build_contract(fitness="f4_ricir", pool="alpha101", out=tmp_path / "c", src=src)
-        assert "FITNESS anchor missing" in str(e.value)
+        assert "OBJECTIVE SCORE anchor missing" in str(e.value)
 
     def test_missing_helpers_anchor(self, tmp_path):
         src = _src_copy(tmp_path)

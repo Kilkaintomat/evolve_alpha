@@ -239,16 +239,12 @@ class Program(BaseModel):
     @classmethod
     def from_mutation_spec(cls, spec: MutationSpec) -> Program:
         name = " -> ".join(p.id for p in spec.parents) + f" (mutation: {spec.name})"
-        if not spec.parents and spec.metadata.get("generation_kind") == "fresh_mechanism":
-            program = cls(code=spec.code, name=spec.name,
-                          lineage=Lineage(parents=[], mutation=spec.name, generation=1))
-        else:
-            program = cls.create_child(
-                parents=spec.parents,
-                code=spec.code,
-                mutation=spec.name,
-                name=name,
-            )
+        program = cls.create_child(
+            parents=spec.parents,
+            code=spec.code,
+            mutation=spec.name,
+            name=name,
+        )
         # Store mutation metadata (structured output) if available
         if spec.metadata:
             for key, value in spec.metadata.items():

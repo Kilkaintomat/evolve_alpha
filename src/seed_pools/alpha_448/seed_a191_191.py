@@ -11,4 +11,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     h = panel["high"].unstack("secid")
     l = panel["low"].unstack("secid")
     v = panel["volume"].unstack("secid")
-    return TS_CORR(TS_MEAN(v, 20), l, 5) + (h + l) / 2 - c
+    return (TS_CORR(TS_MEAN(v, 20), l, 5) + (h + l) / 2 - c).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

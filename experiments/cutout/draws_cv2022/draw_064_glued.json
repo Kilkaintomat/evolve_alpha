@@ -1,0 +1,139 @@
+{
+ "schema_version": "1.0.0",
+ "task": "В-1",
+ "seed": 839634914,
+ "variant": "glued",
+ "years": [
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022
+ ],
+ "weeks_per_year": 10,
+ "cross_year": false,
+ "embargo_bars": 2,
+ "alpha_fit_exclude": "2014-08-11:2014-10-19,2015-07-13:2015-09-20,2016-08-22:2016-10-30,2017-07-17:2017-09-24,2018-02-19:2018-04-29,2019-08-12:2019-10-20,2020-06-29:2020-09-06,2021-07-19:2021-09-26,2022-03-21:2022-05-29",
+ "holes_drawn": 9,
+ "holes_after_merge": 9,
+ "gate_bars_total": 441,
+ "gate_bars_trimmed_total": 423,
+ "panel_first_bar": "2013-01-08",
+ "panel_last_bar": "2024-12-30",
+ "panel_bars": 3009,
+ "panel_dates_sha256": "d77c9590426f5aa55a42072bc6353b93db72cf38a2bdc178a2a23c148946a219",
+ "holes": [
+  {
+   "hole_id": "H00000",
+   "range": [
+    "2014-08-11",
+    "2014-10-19"
+   ],
+   "bars": 50,
+   "bars_trimmed": 48,
+   "first_bar": "2014-08-11",
+   "last_bar": "2014-10-17",
+   "dates_sha256": "cb768485a893babfce91398573713bff241d488e0a1bac8ca79a1967a9f5af67"
+  },
+  {
+   "hole_id": "H00001",
+   "range": [
+    "2015-07-13",
+    "2015-09-20"
+   ],
+   "bars": 50,
+   "bars_trimmed": 48,
+   "first_bar": "2015-07-13",
+   "last_bar": "2015-09-18",
+   "dates_sha256": "8ef74c7a627b642648480cd6a528ce263e614f49baec025036ab9a5b96be6d5d"
+  },
+  {
+   "hole_id": "H00002",
+   "range": [
+    "2016-08-22",
+    "2016-10-30"
+   ],
+   "bars": 50,
+   "bars_trimmed": 48,
+   "first_bar": "2016-08-22",
+   "last_bar": "2016-10-28",
+   "dates_sha256": "1b2720dcfe63ab81015eca025d2b09f952ea2dd35786c54cacec05d3405b04ef"
+  },
+  {
+   "hole_id": "H00003",
+   "range": [
+    "2017-07-17",
+    "2017-09-24"
+   ],
+   "bars": 50,
+   "bars_trimmed": 48,
+   "first_bar": "2017-07-17",
+   "last_bar": "2017-09-22",
+   "dates_sha256": "dee2a0f5a49cc93d1ca91d1afad982d6c407e0609c489f41bf5970827b12c7c7"
+  },
+  {
+   "hole_id": "H00004",
+   "range": [
+    "2018-02-19",
+    "2018-04-29"
+   ],
+   "bars": 49,
+   "bars_trimmed": 47,
+   "first_bar": "2018-02-19",
+   "last_bar": "2018-04-28",
+   "dates_sha256": "68c2071f7f21c41de2931f8162e623496afc040e1c05545a81ffb22526369752"
+  },
+  {
+   "hole_id": "H00005",
+   "range": [
+    "2019-08-12",
+    "2019-10-20"
+   ],
+   "bars": 50,
+   "bars_trimmed": 48,
+   "first_bar": "2019-08-12",
+   "last_bar": "2019-10-18",
+   "dates_sha256": "914296a42ad77ff952a85772d084a4bc229a0b83bd16cd6b63d4ad144b162e97"
+  },
+  {
+   "hole_id": "H00006",
+   "range": [
+    "2020-06-29",
+    "2020-09-06"
+   ],
+   "bars": 49,
+   "bars_trimmed": 47,
+   "first_bar": "2020-06-29",
+   "last_bar": "2020-09-04",
+   "dates_sha256": "83ffb2caf0551b492a54ff1d4675ae164e2c64c0de2cd2674cffc066071331b4"
+  },
+  {
+   "hole_id": "H00007",
+   "range": [
+    "2021-07-19",
+    "2021-09-26"
+   ],
+   "bars": 50,
+   "bars_trimmed": 48,
+   "first_bar": "2021-07-19",
+   "last_bar": "2021-09-24",
+   "dates_sha256": "edc16e7731ad1195ee247b3250ecc31d457067bc69457ef07d0d2b3cf14ca4f6"
+  },
+  {
+   "hole_id": "H00008",
+   "range": [
+    "2022-03-21",
+    "2022-05-29"
+   ],
+   "bars": 43,
+   "bars_trimmed": 41,
+   "first_bar": "2022-03-24",
+   "last_bar": "2022-05-27",
+   "dates_sha256": "df0389f21cf2d97e5938a38c5d0aba82470e32b68702dcf5ea4525f778e0a91d"
+  }
+ ]
+}

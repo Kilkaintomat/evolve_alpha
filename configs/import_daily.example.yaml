@@ -1,0 +1,18 @@
+# Paths are relative to the current working directory; run from repository root.
+source: data/user/source.csv
+contour: daily
+timezone: Europe/Moscow       # timezone of naive timestamps; aware timestamps retain their zone
+price_units: continuous       # prices/dividends adjusted on the SAME basis, reciprocal volume
+ruonia_units: percent         # units AFTER multipliers below; 10 means 10% annual
+returns: derive_close_to_close  # daily ret/adj_close/div_yield are recomputed causally
+columns:                     # source column -> project column; unchanged names need no mapping
+  timestamp: begin
+  ticker: secid
+multipliers: {}               # e.g. {ruonia: 100} if the source stores 0.10 for 10%
+periods:                     # no source rows may fall between/outside these periods
+  sim_start: '2014-01-01'     # earlier train rows are kept for window warmup
+  train_end: '2022-12-31'
+  val_start: '2023-01-01'
+  val_end: '2024-12-31'
+  test_start: '2025-01-01'
+  test_end: '2026-12-31'

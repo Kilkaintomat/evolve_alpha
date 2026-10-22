@@ -1,7 +1,7 @@
 """Общие помощники пост-обработки контура top-k (exp_15 / exp_16, план 05-07).
 
 Используется скриптами plot_ic_decay.py и plot_tk_backtest.py: выбор факторов
-из selection_no_cluster.json (или фолбэк — топ архива по фитнесу с пометкой
+из selection_no_cluster.json (или фолбэк — топ архива по оценке с пометкой
 research-only), исполнение архивного кода фактора (паттерн run_stage2:
 exec + entrypoint(panel)), карточка stage-2, границы выборок и оформление
 фигур по образцу docs/report_src2/make_figs_results.py (шрифты PT Serif,
@@ -138,7 +138,7 @@ def load_selected_factors(exp_dir: Path | str, *, top_fallback: int = 5,
 
     Основной источник — selection_no_cluster.json (library, затем admitted).
     Если списка нет или он пуст — фолбэк по решению 05-06: топ архива
-    all_elites по фитнесу с пометкой research-only (гейты не пройдены).
+    all_elites по оценке с пометкой research-only (гейты не пройдены).
     Каждый элемент: {"short_id", "code", "metrics"}.
     """
     exp_dir = Path(exp_dir)

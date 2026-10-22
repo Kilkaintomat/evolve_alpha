@@ -8,4 +8,4 @@ from helper import SHIFT
 
 def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     v = panel["volume"].unstack("secid")
-    return (v - SHIFT(v, 5)) / SHIFT(v, 5) * 100
+    return ((v - SHIFT(v, 5)) / SHIFT(v, 5) * 100).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

@@ -98,3 +98,48 @@ def require_unlocked(exp) -> None:
             f"holdout not yet unlocked for exp_{exp}; run the stage-3 champion pass "
             f"(without --skip-holdout) once before reading the 2025+ sample."
         )
+
+
+# --- тестовое окно кампании (2023-2024 в кампании розыгрышей выреза) --------------------
+#
+# В кампании розыгрышей окном допуска стали вырезанные блоки 2014-2022, а прежнее окно
+# допуска 2023-2024 стало ТЕСТОМ кампании (exp907_cv_cutout_evolution.md §3.1). Замок
+# ALPHA_PARTITION при этом защищает только 2025+. Здесь та же дисциплина, что у холдаута:
+# явное намерение (ALPHA_CAMPAIGN_TEST_OK) плюс одноразовая метка на прогон; сам замок в
+# точке загрузки стоит в foundation.panel_loader (окно объявляется ALPHA_CAMPAIGN_TEST).
+CAMPAIGN_TEST_OK_ENV = "ALPHA_CAMPAIGN_TEST_OK"
+
+
+def campaign_test_flag_path(exp) -> Path:
+    return _EXPERIMENTS / f"exp_{exp}" / "campaign_test" / "OPENED_ONCE.flag"
+
+
+def is_campaign_test_opened(exp) -> bool:
+    return campaign_test_flag_path(exp).exists()
+
+
+def sanction_campaign_test_open(context: str) -> None:
+    """Fail-closed: чтение объявленного тестового окна кампании требует явного флага."""
+    ack = os.environ.get(CAMPAIGN_TEST_OK_ENV, "").strip().lower()
+    if ack not in ("1", "true", "yes"):
+        raise SystemExit(
+            f"{context}: чтение тестового окна кампании (ALPHA_CAMPAIGN_TEST) требует "
+            f"явного намерения. Повторите с {CAMPAIGN_TEST_OK_ENV}=1 — это разовое "
+            f"санкционированное чтение, а не режим.")
+    print(f"[campaign_test] {context}: тестовое окно кампании открыто намеренно "
+          f"({CAMPAIGN_TEST_OK_ENV} задан).")
+
+
+def mark_campaign_test_opened(exp, note: str = "") -> Path:
+    """Атомарно занять одноразовую метку теста кампании (O_CREAT|O_EXCL)."""
+    flag = campaign_test_flag_path(exp)
+    flag.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(flag, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+    except FileExistsError:
+        raise SystemExit(
+            f"тест кампании для exp_{exp} уже открывался ({flag}); окно 2023-2024 "
+            f"читается один раз на розыгрыш. Удалите метку намеренно, чтобы открыть заново.")
+    with os.fdopen(fd, "w") as fh:
+        fh.write(note or f"exp_{exp} campaign test window opened once\n")
+    return flag

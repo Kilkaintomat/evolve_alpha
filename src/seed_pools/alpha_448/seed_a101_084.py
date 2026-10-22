@@ -16,4 +16,4 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
     vw = panel["vwap"].unstack("secid")  # средневзвешенная цена дня (vwap)
     base = TS_RANK(vw - TS_MAX(vw, 15), 20)  # floor(15.32)=15, floor(20.71)=20
     expo = DELTA(c, 4)  # floor(4.97)=4
-    return SIGNEDPOWER(base, expo)  # знак-степень позиции vwap с показателем из 4-дн. изменения close
+    return (SIGNEDPOWER(base, expo)).replace([float("inf"), float("-inf")], float("nan"))  # undefined ratios abstain

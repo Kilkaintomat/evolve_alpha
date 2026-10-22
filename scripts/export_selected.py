@@ -160,7 +160,7 @@ def _diff(parent_code: str, child_code: str, parent_id: str, child_id: str) -> s
 # Метрики, которые выносятся в таблицу досье и в INDEX.md: отбор идёт по ним, остальные
 # 130+ полей остаются в metrics.json.
 HEADLINE = [
-    ("fitness", "приспособленность (с вычетом штрафа за оборот)"),
+    ("fitness", "оценка (с вычетом штрафа за оборот)"),
     ("fitness_core", "она же до штрафа за оборот"),
     ("rank_ic", "средний ранговый IC на бета-резидуальной доходности"),
     ("ic_tstat_nw", "t-статистика IC с поправкой Ньюи-Уэста (окно допуска)"),
@@ -210,7 +210,7 @@ def _dossier_md(fid: str, arc: Archive, merged: dict, s2: dict, chain: list[dict
     meta = arc.metadata(fid)
     is_seed = meta.get("source") == "initial_program"
     L = [f"# Фактор `{fid}` — эксперимент exp_{exp_id}", ""]
-    L += [f"- прогон: приспособленность `{run.get('fitness_metric', '?')}` на книге "
+    L += [f"- прогон: оценка `{run.get('fitness_metric', '?')}` на книге "
           f"`{run.get('fitness_book') or 'не записана'}`, книга чемпиона "
           f"`{run.get('book', '?')}`, пороги допуска `{run.get('stage2_gates', '?')}`",
           f"- происхождение: {'сид пула опубликованных альф' if is_seed else 'выведен LLM'}"
@@ -247,7 +247,7 @@ def _dossier_md(fid: str, arc: Archive, merged: dict, s2: dict, chain: list[dict
     if len(chain) <= 1 and is_seed:
         L += ["Сид: предков нет.", ""]
     else:
-        L += ["| шаг | id | поколение | источник | приспособленность | мутация |",
+        L += ["| шаг | id | поколение | источник | оценка | мутация |",
               "|---|---|---|---|---|---|"]
         for i, node in enumerate(chain):
             L.append(f"| {i} | `{node['id']}` | {node.get('generation', '—')} | "
@@ -303,10 +303,10 @@ def export(exp_id: int | str, *, redis_port: int | None = None, redis_db: int = 
             child.unlink() if child.is_file() else child.rmdir()
     out.mkdir(parents=True, exist_ok=True)
 
-    # Книга приспособленности появилась в подписи прогона 2026-07-29. У прогонов до неё
+    # Книга оценки появилась в подписи прогона 2026-07-29. У прогонов до неё
     # поля нет, и подставлять b1 молча нельзя: досье утверждало бы книгу, которой в
     # метаданных не было. Отсутствие показывается отсутствием.
-    # Приспособленность/книга/цель — свойства прогона, одинаковые для любой вариации
+    # Оценка/книга/цель — свойства прогона, одинаковые для любой вариации
     # отбора, поэтому берутся из selection_no_cluster.json. Набор порогов у вариации
     # свой: он читается из её же отчёта.
     run = {"fitness_metric": sel.get("fitness_metric"),
@@ -386,13 +386,13 @@ def export(exp_id: int | str, *, redis_port: int | None = None, redis_db: int = 
          "library": sorted(library), "factors": machine}, indent=2, ensure_ascii=False))
 
     L = [f"# exp_{exp_id}: отобранные факторы ({len(machine)})", "",
-         f"Приспособленность прогона: `{run.get('fitness_metric')}` на книге "
+         f"Оценка прогона: `{run.get('fitness_metric')}` на книге "
          f"`{run.get('fitness_book') or 'не записана'}`, книга чемпиона "
          f"`{run.get('book')}`, пороги допуска `{run.get('stage2_gates')}`.", "",
          "На каждый фактор папка с кодом (`factor.py`), досье (`dossier.md`), полной "
          "картой метрик (`metrics.json`), цепочкой предков (`lineage.json`, "
          "`ancestry/`) и дифом от родителя (`diff_from_parent.diff`).", "",
-         "| фактор | источник | поколение | приспособленность | RankIC | t(NW) | DSR | "
+         "| фактор | источник | поколение | оценка | RankIC | t(NW) | DSR | "
          "Sharpe B2 | в библиотеке |", "|---|---|---|---|---|---|---|---|---|"]
     for r in index_rows:
         L.append(f"| [`{r['id']}`]({r['id']}/dossier.md) | {r['source']}"

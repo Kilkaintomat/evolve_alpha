@@ -1,0 +1,14 @@
+{
+  "source": "/home/pam-rakhmankin/evolve_alpha_runtime_20261022/data/panel_ready_v2",
+  "certificate": {
+    "version": 1,
+    "contour": "daily",
+    "timezone": "Europe/Moscow",
+    "price_units": "continuous; prices/dividends share a basis; reciprocal volume",
+    "parts": {
+      "train": "1e17fd311b303dd5e3021d620a19b9d3629be78a0db7e50971cc4b3e3834564d",
+      "val": "25848944c1300306fa7bc7e83311064a01fb2dbaaf5540d3d94fab4ecb83ddd1",
+      "test": "232efe0d452d9c67b5992c6887953cab7b819f504a995f554ef00bab294a451c"
+    }
+  }
+}

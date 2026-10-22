@@ -1,0 +1,66 @@
+# Real small sample for plumbing checks; no independent research holdout.
+evolution:
+  grid_mode: fixed             # seeds: fit and freeze the grid on the initial training pool
+  cell_capacity: 1            # >1: keep several distinct train signals in each cell
+  cell_max_corr: 0.95          # absolute rank-signal correlation threshold
+  random_seed: 42
+  checkpoint_seconds: 60
+  model: google/gemini-3.1-flash-lite
+  epochs: 1
+  candidates: 2
+  parallel: 1
+  dags: 1
+  objective: f2_ic
+  evaluation_book: b1
+  seeds: hourly_nhf
+  turnover_penalty: ''
+  init_from: ''
+  init_top: 50
+  init_by: objective
+  dag_timeout: 600
+  archive_grid:
+  - 8
+  - 10
+  - 6
+data:
+  contour: intraday_hour
+  panel_dir: data/hourly_sample
+  fit_exclude: ''
+  fit_exclude_embargo: 0
+  evaluation_end: ''
+  sim_start: '2023-01-01'
+  train_end: '2023-02-28'
+  val_start: '2023-03-01'
+  val_end: '2023-03-31'
+  test_start: '2023-04-01'
+  test_end: '2023-04-30'
+  extra_columns: nhf_
+llm:
+  base_url: https://openrouter.ai/api/v1
+  factory: ''
+  api_key_env: OPENAI_API_KEY
+  temperature: 0.85
+  max_tokens: 12000
+  request_timeout: 120
+evaluation_book:
+  tk_topk: 3
+  tk_ndrop: 1
+  fee_bps: 3
+universe:
+  min_adv_rub: 100000
+  adv_window: 60
+  min_history_bars: 125
+  min_traded_frac: 0.5
+  max_names: 24
+  participation: 0.05
+  max_weight: 0.2
+  book_capital_rub: 1000000
+postrun:
+  gates: ensemble
+  no_postrun: false
+  strategy_config: configs/variants/finale.yaml
+redis:
+  keep_after_run: false
+costs:
+  evaluation: net
+  reporting: both

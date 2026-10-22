@@ -55,9 +55,11 @@ def champion_report(
 
     ret = ls_returns.fillna(0.0)
     equity = (1.0 + ret).cumprod()
+    from foundation.trading_calendar import metric_observations
+    observed = metric_observations(ret)
 
     report: dict[str, float] = {
-        "sharpe": sharpe_from_returns(ret.values, annual_days=annual_days),
+        "sharpe": sharpe_from_returns(observed.values, annual_days=annual_days),
         "calmar": calmar_from_path(equity.values, annual_days=annual_days),
     }
 
@@ -75,15 +77,15 @@ def champion_report(
     report["net_pnl"] = float(final - 1.0) if len(equity) else float("nan")
 
     # Sortino
-    downside = ret[ret < 0.0]
+    downside = observed[observed < 0.0]
     if len(downside) >= 2 and float(downside.std(ddof=1)) > 1e-12:
         downside_std = float(downside.std(ddof=1))
-        report["sortino"] = float(ret.mean() / downside_std * np.sqrt(annual_days))
+        report["sortino"] = float(observed.mean() / downside_std * np.sqrt(annual_days))
     else:
         report["sortino"] = float("nan")
 
     # Hit rate: fraction of active bars (|ret| > 0) where ret > 0
-    active = ret[ret != 0.0]
+    active = observed[observed != 0.0]
     report["hit_rate"] = float((active > 0.0).mean()) if len(active) else float("nan")
 
     # Turnover mean
@@ -95,7 +97,7 @@ def champion_report(
     # Realized beta (OLS slope of ls_returns on market)
     mkt = _resolve_market(market, panel)
     if mkt is not None:
-        report["realized_beta"] = _ols_beta(ret, mkt)
+        report["realized_beta"] = _ols_beta(observed, mkt)
     else:
         report["realized_beta"] = float("nan")
 
@@ -112,7 +114,7 @@ def champion_report(
         report["return_vs_benchmark"] = float("nan")
 
     # Deflated Sharpe
-    report["deflated_sharpe"] = _dsr(ret.values, n_trials=n_trials, annual_days=annual_days)
+    report["deflated_sharpe"] = _dsr(observed.values, n_trials=n_trials, annual_days=annual_days)
 
     # PBO pass-through
     report["pbo"] = float(pbo) if pbo is not None else float("nan")
