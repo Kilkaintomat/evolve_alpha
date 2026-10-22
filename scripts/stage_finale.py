@@ -156,11 +156,15 @@ def main(argv: list[str] | None = None) -> int:
         code_p = exp_dir / "all_elites" / fid / "strategy.py"
         try:
             raw[fid] = factor_wide(code_p.read_text(), panel).reindex(index=dates, columns=secids).where(listed)
-        except Exception as e:  # noqa: BLE001 - альфа, упавшая на панели, просто не участвует
+        except Exception as e:  # noqa: BLE001 - ошибки архивных альф входят в статус стадии
             failed.append((fid, f"{type(e).__name__}: {e}"[:120]))
     FIDS = list(raw)
-    if failed and SEL["mode"] == "all_admitted":
-        return skipped(f"Равновзвес требует все допущенные сигналы; ошибки расчёта: {failed[:3]}")
+    if failed:
+        reason = f"Не удалось рассчитать все допущенные сигналы: {failed[:3]}"
+        (out / "status.json").write_text(json.dumps({"status": "failed", "reason": reason,
+                                                     "failed": failed}, ensure_ascii=False, indent=2) + "\n")
+        print("finale: " + reason, file=sys.stderr)
+        return 1
     if not FIDS:
         print(f"finale: ни одна из {len(ids)} допущенных альф не посчиталась на панели: {failed[:3]}")
         return 1

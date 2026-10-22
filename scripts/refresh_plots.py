@@ -32,6 +32,7 @@ def run_env(directory: Path) -> dict:
     contract = ROOT / "src/alpha_factors_run" / f"exp{meta['exp_id']}"
     if contract.is_dir():
         env["ALPHA_HELPER_DIR"] = str(contract)
+        env["PYTHONPATH"] = f"{contract}:{env['PYTHONPATH']}"
         if meta["fitness"] == "custom":
             env["ALPHA_OBJECTIVE_FILE"] = str(contract / "custom_objective.py")
     return env

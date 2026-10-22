@@ -211,5 +211,25 @@ def test_all_admitted_uses_eleven_signals_without_monthly_warmup(tmp_path, monke
     assert selection.iloc[0]["выбрано"] == 11
     assert set(selection.iloc[0]["список"].split()) == set(ids)
     (exp / "all_elites/0/strategy.py").write_text("raise ValueError('broken')")
-    stage.main(["--exp", "1"])
+    assert stage.main(["--exp", "1"]) == 1
     assert "все допущенные" in json.loads((exp / "finale/status.json").read_text())["reason"]
+    st["selection"]["mode"] = "monthly_top"
+    (exp / "finale_config.yaml").write_text(yaml.safe_dump(config))
+    assert stage.main(["--exp", "1"]) == 1
+    assert json.loads((exp / "finale/status.json").read_text())["status"] == "failed"
+
+
+def test_refresh_exports_archived_helper_to_all_plot_subprocesses(tmp_path, monkeypatch):
+    import subprocess
+    import refresh_plots
+    monkeypatch.setattr(refresh_plots, "ROOT", tmp_path)
+    contract = tmp_path / "src/alpha_factors_run/exp7"
+    contract.mkdir(parents=True)
+    (contract / "helper.py").write_text("ARCHIVED_VALUE = 73\n")
+    experiment = tmp_path / "experiments/exp_7"
+    experiment.mkdir(parents=True)
+    (experiment / "run_meta.json").write_text(json.dumps({"panel_dir": "unused", "fitness": "f2_ic", "exp_id": 7}))
+    env = refresh_plots.run_env(experiment)
+    result = subprocess.run([sys.executable, "-c", "from helper import ARCHIVED_VALUE; assert ARCHIVED_VALUE == 73"],
+                            env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
