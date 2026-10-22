@@ -1,6 +1,14 @@
 # Установка и ресурсы
 
-Проверяемая платформа: Python 3.12, macOS/Linux, CPU. Установка из корня проекта:
+Проверяемая платформа: Python 3.12, macOS/Linux, CPU. Проверенная поставка сейчас
+находится в отдельной ветке; для доступа к приватному репозиторию нужна авторизация GitHub:
+
+```bash
+git clone --depth 1 --branch codex/standalone-readiness-20261022 https://github.com/iani-kuli/evolve_alpha.git
+cd evolve_alpha
+```
+
+Установка из корня проекта:
 
 ```bash
 make install
