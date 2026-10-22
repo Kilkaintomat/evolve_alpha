@@ -110,8 +110,11 @@ def evaluation_contract(root):
     from factor_portfolio import beta_neutral as b2
     import os
     from foundation.trading_calendar import policy
-    modules += ("foundation/objective.py", "foundation/costs.py", "foundation/trading_calendar.py")
-    return {"version": 4, "calendar": policy(), "custom_objective": objective_fingerprint(),
+    modules += ("foundation/objective.py", "foundation/costs.py", "foundation/trading_calendar.py", "foundation/behavior_axes.py")
+    from foundation.seed_grid import fingerprint
+    grid = os.environ.get("ALPHA_BEHAVIOR_KNOTS")
+    return {"version": 5, "grid": fingerprint(grid) if grid else None,
+            "calendar": policy(), "custom_objective": objective_fingerprint(),
             "costs": evaluation_costs(),
             "protocol": EVAL_PROTOCOL.fingerprint(), "annual_bars": ANNUAL_BARS,
             "extra_columns": os.getenv("ALPHA_PANEL_EXTRA_PREFIX", ""),

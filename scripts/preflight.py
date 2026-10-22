@@ -51,7 +51,7 @@ def entrypoint(path: Path):
     return module.entrypoint
 
 
-def check_seeds(panel, files: list[Path], *, fitness: bool = False) -> tuple[list[dict], list[str]]:
+def check_seeds(panel, files: list[Path], *, fitness: bool = False, calibration=None) -> tuple[list[dict], list[str]]:
     from foundation.data_schema import factor_frame
     from factor_research.leakcheck import prefix_consistency
     from alpha_factors.validate import validate
@@ -66,9 +66,12 @@ def check_seeds(panel, files: list[Path], *, fitness: bool = False) -> tuple[lis
             if not output.notna().any().any():
                 raise ValueError("alpha returned no finite values; check history length and required columns")
             record = {"seed": path.name, "ok": True}
-            if fitness:
+            if fitness or calibration is not None:
                 record["metrics"] = validate(panel, output, strict=True)
-                if not record["metrics"]["is_valid"]:
+                if calibration is not None:
+                    from foundation.seed_grid import measurement
+                    calibration.append(measurement(path.name, record["metrics"], output))
+                if fitness and not record["metrics"]["is_valid"]:
                     raise ValueError(f"objective evaluation rejected seed (coverage={record['metrics'].get('coverage')}); check liquid universe and history")
             records.append(record)
             print(f"OK {path.name}", flush=True)
@@ -89,6 +92,8 @@ def main():
     ap.add_argument("--evaluate", "--fitness", dest="fitness", action="store_true", help="also compute each seed's objective score")
     ap.add_argument("--data-only", action="store_true")
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--calibrate-grid", type=Path, help="save a frozen seed grid using only the training context")
+    ap.add_argument("--grid-limits", default="[8,10,6]", help="maximum adaptive resolutions, JSON list")
     a = ap.parse_args()
     from run_config import read_config, apply_environment
     config = read_config(a.config) if a.config else {}
@@ -136,7 +141,21 @@ def main():
         if panel.empty:
             raise ValueError("evaluation panel is empty after applying dates and excluded windows")
         print(f"panel OK: {panel.shape}, {panel.index.get_level_values('secid').nunique()} securities; holdout not evaluated")
-        records, failures = ([], []) if a.data_only else check_seeds(panel, pool_files(pool), fitness=a.fitness)
+        if a.data_only and a.calibrate_grid:
+            raise ValueError("--data-only and --calibrate-grid are incompatible")
+        calibration = [] if a.calibrate_grid else None
+        files = [] if a.data_only else pool_files(pool)
+        records, failures = check_seeds(panel, files, fitness=a.fitness, calibration=calibration)
+        if a.calibrate_grid and not failures:
+            from foundation.seed_grid import calibrate, save_grid
+            from foundation.panel_contract import sha256
+            grid = calibrate(calibration, a.grid_limits, source={
+                "pool": pool, "seeds_sha256": {p.name: sha256(p) for p in files},
+                "partition": "train", "first_bar": str(panel.index.get_level_values('begin').min()),
+                "last_bar": str(panel.index.get_level_values('begin').max())})
+            save_grid(a.calibrate_grid, grid)
+            print(f"grid: {grid['resolutions']}; distinct seeds={grid['effective_seeds']}; "
+                  f"occupied={grid['occupied_seed_cells']}; fallback={grid['fallback']}")
     except (ValueError, OSError, ImportError, KeyError) as exc:
         print(f"preflight failed: {exc}", file=sys.stderr)
         return 1
@@ -144,7 +163,7 @@ def main():
         a.json.parent.mkdir(parents=True, exist_ok=True)
         a.json.write_text(json.dumps({"pool": pool, "panel": str(_PANEL_DIR), "seeds": records,
                                      "ok": not failures}, indent=2, ensure_ascii=False) + "\n")
-    print(f"preflight: {len(records)-len(failures)}/{len(records)} seeds OK; objective_evaluation={'on' if a.fitness else 'off'}")
+    print(f"preflight: {len(records)-len(failures)}/{len(records)} seeds OK; objective_evaluation={'on' if a.fitness or a.calibrate_grid else 'off'}")
     return 1 if failures else 0
 
 

@@ -26,6 +26,9 @@
 | `evolution.parallel` | int; 25 | ≥1; кандидаты одновременно в работе, влияет на нагрузку API |
 | `evolution.dags` | int; 24 | ≥1; параллельные графы оценки, увеличивает CPU/RAM; для ноутбука начните с 1–2 |
 | `evolution.seeds` | str; `alpha_448` | каталог пула, буквы/цифры/_/-; `examples`, `user` или свой |
+| `evolution.grid_mode` | enum; `fixed` | `fixed`: опорное преобразование; `seeds`: один раз адаптировать сетку по train; [алгоритм](grid.md) |
+| `evolution.random_seed` | int; 42 | 0…4294967295; Python/NumPy/hash seed, не гарантирует одинаковый ответ LLM |
+| `evolution.checkpoint_seconds` | int; 60 | 10…3600 с; период Redis-снимков при изменениях |
 | `evolution.objective` | enum; `f2_ic` | `f1_net_pnl`, `f2_ic`, `f3_icir`, `f4_ricir`, `f5_martin`, `custom`; меняет цель поиска |
 | `evolution.evaluation_book` | enum; `b1` | `b1`, `b2`; B2 как источник встроенной оценки для f1/f5; custom получает обе книги |
 | `evolution.objective_file` | path; не задан | Python-файл с DESCRIPTION и evaluate для custom; [интерфейс](objectives.md) |
@@ -50,7 +53,7 @@
 | `evolution.init_top` | int; 50 | ≥1; максимум родителей для нового пула |
 | `evolution.init_by` | enum; `objective` | `objective`, `stage2`; критерий выбора родителей |
 | `evolution.dag_timeout` | int; 600 | ≥1 сек.; лимит одной оценки, слишком малый теряет медленные альфы |
-| `evolution.archive_grid` | list[int]; `[8,10,6]` | три числа ≥1; разбиение поведения, произведение = максимальная ёмкость острова |
+| `evolution.archive_grid` | list[int]; `[8,10,6]` | три числа 1…100, произведение ≤100000; точный размер fixed или верхние пределы seeds |
 | `data.fit_exclude` | str; путь к draw_002_glued.json | манифест либо `YYYY-MM:YYYY-MM,…`; пусто — без выреза |
 | `data.fit_exclude_embargo` | int; 2 | ≥0 баров по обе стороны дыр; без дыр автоматически 0 |
 | `data.evaluation_end` | str; `""` | ISO-дата, `none` или пусто; пусто → train_end, none снимает дополнительное ограничение |
@@ -173,6 +176,12 @@ CLI-ключи принимаются как совместимые псевдо
 <a id="launch-flags"></a>
 
 ## Все флаги запуска
+
+Новые флаги соответствуют YAML напрямую: `--grid-mode fixed|seeds`, `--random-seed N`,
+`--checkpoint-seconds N`. `--archive-grid A,B,C` соответствует `evolution.archive_grid`:
+точные размеры для fixed, верхние пределы для seeds. Каждый размер 1…100, произведение
+не более 100 000. Эффективная сетка сохраняется в `grid.json` и проверяется при продолжении.
+Полная схема контрольных точек — [reproducibility.md](reproducibility.md).
 
 Справочник для `scripts/run_alpha.sh`. Флаг со значением пишется как `--флаг значение`;
 переключатели `--resume`, `--dry-run` и подобные значения не принимают. Пути с пробелами

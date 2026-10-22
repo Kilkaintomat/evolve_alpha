@@ -26,19 +26,9 @@ B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо о
 cd "$B"
 PYBIN="${ALPHA_PYTHON:-.venv/bin/python}"
 PREFLIGHT_CHECKED=0
-# redis-server: сначала соседний репозиторий (так он лежит на машине, где считались
-# exp_22..exp_30), затем ALPHA_REDIS_SERVER, затем PATH. Раньше путь был единственным, и
-# на любой другой машине лончер падал с «redis-server нет» на пути к чужому дереву, хотя
-# бинарник стоял системно. Порядок именно такой: если соседний репозиторий на месте,
-# берётся ровно тот же бинарник, что и в прежних прогонах, и сравнимость не теряется.
-RS="$B/../evolve_strategies/gigaevo_env/bin/redis-server"
-if [ ! -x "$RS" ]; then
-  if [ -n "${ALPHA_REDIS_SERVER:-}" ]; then
-    RS="$ALPHA_REDIS_SERVER"
-  elif command -v redis-server >/dev/null 2>&1; then
-    RS="$(command -v redis-server)"
-  fi
-fi
+# Redis: явный путь, системный PATH, затем локальное окружение.
+RS="${ALPHA_REDIS_SERVER:-$(command -v redis-server || true)}"
+if [ -z "$RS" ] && [ -x "$B/.venv/bin/redis-server" ]; then RS="$B/.venv/bin/redis-server"; fi
 # Панель, на которой будет считаться оценка: то же значение по умолчанию, что и в
 # src/foundation/panel_loader.py. Нужно паспорту прогона, чтобы отпечаток брался с тех
 # самых файлов, которые прочитает симуляция.
@@ -64,6 +54,12 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --tmux            запуск в фоновой tmux-сессии alpha_expN; без флага — текущий терминал
   --cpus N          Linux: ограничить весь прогон N доступными логическими CPU (не физическими
                     ядрами); без флага affinity ОС не меняется; BLAS всегда в один поток
+  --grid-mode MODE  fixed (по умолчанию) или seeds: адаптировать MAP-Elites по train-оценкам
+                    сидов один раз, затем заморозить. docs/grid.md
+  --archive-grid A,B,C  ручное число ячеек по трём осям; в seeds — верхние пределы
+                    (по умолчанию 8,10,6; числа 1..100, всего не более 100000 ячеек)
+  --random-seed N   seed Python/NumPy, 0..4294967295, по умолчанию 42; LLM не детерминирован
+  --checkpoint-seconds N  период Redis-снимков при изменениях, 10..3600 с; по умолчанию 60
   --trade-sunday BOOL   true/false: разрешить сделки в воскресенье (по умолчанию false)
   --sunday-metrics BOOL true/false: включать воскресные наблюдения в статистики (по умолчанию true)
                     полный PnL и просадка учитываются каждый бар в обоих режимах
@@ -191,6 +187,7 @@ CONTOUR=""     # daily или intraday_hour (часовая панель, тай
 FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=""; FITNESS_END_ARG=""
 TURNOVER_PENALTY_ARG=""; PANEL_DIR_ARG=""; EXTRA_COLUMNS_ARG=""
 USE_TMUX=0; CPUS=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
+GRID_MODE=""; GRID_ARG=""; RANDOM_SEED=""; CHECKPOINT_SECONDS=""
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
 # Конфиг прогона (--config): путь, переменные ALPHA_* из него для RUN_ENV, набор порогов
 # стадии 2, признак «--no-postrun задан ключом» (ключ сильнее конфига), --keep-redis.
@@ -199,6 +196,14 @@ CONFIG_ARG=""; CFG_ENV=(); GATES_CFG=""; NO_POSTRUN_CLI=""; KEEP_REDIS=""
 INIT_FROM=""; INIT_TOP=""; INIT_BY=""
 while [ $# -gt 0 ]; do
   case "$1" in
+    --tmux|--keep-redis|--open-holdout|--resume|--no-postrun|--dry-run|-h|--help) ;;
+    --*) [ $# -ge 2 ] && [[ "$2" != --* ]] || die "$1: требуется значение (см. --help)" ;;
+  esac
+  case "$1" in
+    --grid-mode) GRID_MODE="$2"; shift 2 ;;
+    --archive-grid) GRID_ARG="$2"; shift 2 ;;
+    --random-seed) RANDOM_SEED="$2"; shift 2 ;;
+    --checkpoint-seconds) CHECKPOINT_SECONDS="$2"; shift 2 ;;
     --tmux) USE_TMUX=1; shift ;;
     --cpus) CPUS="${2:-}"; shift 2 ;;
     --trade-sunday) TRADE_SUNDAY="${2:-}"; shift 2 ;;
@@ -274,7 +279,7 @@ if [ -n "$CONFIG_ARG" ]; then
   while IFS='=' read -r k v; do
     [ -n "$k" ] || continue
     case "$k" in
-      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS)
+      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS)
         [ -n "${!k}" ] || printf -v "$k" '%s' "$v" ;;
       TURNOVER_PENALTY) [ -n "$TURNOVER_PENALTY_ARG" ] || TURNOVER_PENALTY_ARG="$v" ;;
       PANEL_DIR)        [ -n "$PANEL_DIR_ARG" ]        || PANEL_DIR_ARG="$v" ;;
@@ -291,6 +296,14 @@ if [ -n "$CONFIG_ARG" ]; then
   done <<< "$CFG"
   log "конфиг прогона: $CONFIG_ARG"
 fi
+
+# Effective public settings; copied into tmux, the run passport and resume checks.
+GRID_MODE=${GRID_MODE:-fixed}; RANDOM_SEED=${RANDOM_SEED:-42}; CHECKPOINT_SECONDS=${CHECKPOINT_SECONDS:-60}
+case "$GRID_MODE" in fixed|seeds) : ;; *) die "--grid-mode: fixed или seeds" ;; esac
+is_nonneg_int "$RANDOM_SEED" && [ "$RANDOM_SEED" -le 4294967295 ] || die "--random-seed: целое 0..4294967295"
+is_pos_int "$CHECKPOINT_SECONDS" && [ "$CHECKPOINT_SECONDS" -ge 10 ] && [ "$CHECKPOINT_SECONDS" -le 3600 ] || die "--checkpoint-seconds: целое 10..3600"
+GRID_LIMITS=$(PYTHONPATH=src "$PYBIN" -c 'import json,sys; from foundation.seed_grid import grid_limits; v=sys.argv[1].strip(); print(json.dumps(grid_limits(json.loads(v if v.startswith("[") else "["+v+"]"))))' "${GRID_ARG:-${ALPHA_ARCHIVE_GRID:-[8,10,6]}}") || die "--archive-grid: нужны три целых числа, например 8,10,6"
+export ALPHA_ARCHIVE_GRID="$GRID_LIMITS" ALPHA_RANDOM_SEED="$RANDOM_SEED" PYTHONHASHSEED="$RANDOM_SEED"
 
 # Bind before preflight so validation, engine workers and postrun share the same limit.
 if [ -n "$CPUS" ]; then
@@ -629,30 +642,7 @@ if was != now:
 fi
 export ALPHA_INIT_MODE="$INIT_MODE"
 
-# Настраиваемая геометрия walk-forward отключена 2026-07-28. Замеры на архиве exp_20
-# (13 факторов, полный период с 2014 года, scratchpad/audit_wf_geometry.py):
-#   1. смена геометрии со 100/30/30 на 250/60/60 почти не меняет порядок кандидатов
-#      (Spearman по calmar +0.918, по net_pnl +0.824, по pnl_ulcer +0.813, совпадение
-#      топ-4 три из четырёх), но поднимает уровень метрик (средний calmar +0.790 -> +0.904),
-#      то есть прогоны с разной геометрией становятся несопоставимы, а отбирается то же;
-#   2. в окне 30 дней подбирается только размер книги top_k из трёх значений, сам фактор
-#      свободных параметров не имеет (TUNE_GRID в src/foundation/tz_walkforward.py);
-#   3. гейт устойчивости по тест-окнам на отборе 2022-2023 определяется одним окном
-#      2022-01-03..2022-03-29: у всех 194 кандидатов exp_20 самая глубокая просадка именно
-#      там, доля прошедших порог worst_block_mdd идёт 0% при 0.30, 2% при 0.35 (значение по
-#      умолчанию) и 100% при 0.55, оба условия вместе проходит 1 кандидат из 194.
-# Геометрия зафиксирована значениями по умолчанию tz_walkforward (100/30/30). Сам гейт по
-# тест-окнам удалён из кода совсем 2026-08-13.
-# if [ "$WF" = 1 ]; then
-#   [ -n "$WF_LOOKBACK" ] || WF_LOOKBACK=100
-#   [ -n "$WF_TEST" ] || WF_TEST=30
-#   is_pos_int "$WF_LOOKBACK" || die "--wf-lookback '$WF_LOOKBACK': нужно целое >= 1"
-#   is_pos_int "$WF_TEST" || die "--wf-test '$WF_TEST': нужно целое >= 1"
-#   [ "$WF_LOOKBACK" -gt 30 ] || die "ALPHA_WF_LOOKBACK=$WF_LOOKBACK: lookback должен быть строго больше 30 (VAL_LEN=30 в src/foundation/tz_walkforward.py:29, MINI_TRAIN = lookback - 30)"
-#   export ALPHA_WF_LOOKBACK="$WF_LOOKBACK"
-#   export ALPHA_WF_TEST="$WF_TEST"
-#   export ALPHA_WF_STEP="$WF_TEST"
-# fi
+# Геометрия walk-forward фиксирована: 100/30/30; см. docs/trading.md.
 
 # Полный набор ключей прогона после диалога и подстановки значений по умолчанию. Именно
 # он уходит во вложенный запуск внутри tmux, поэтому там ничего спрашивать не нужно, а в
@@ -688,6 +678,7 @@ fi
 [ -n "$INIT_FROM" ] && FINAL_ARGS+=(--init-from "$INIT_FROM" --init-top "$INIT_TOP" --init-by "$INIT_BY")
 [ -n "$CPUS" ] && FINAL_ARGS+=(--cpus "$CPUS")
 FINAL_ARGS+=(--trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
+FINAL_ARGS+=(--grid-mode "$GRID_MODE" --archive-grid "$GRID_LIMITS" --random-seed "$RANDOM_SEED" --checkpoint-seconds "$CHECKPOINT_SECONDS")
 FINAL_ARGS+=(--evaluation-costs "$ALPHA_EVALUATION_COSTS" --report-costs "$ALPHA_REPORT_COSTS")
 [ "$FIT" = custom ] && FINAL_ARGS+=(--objective-file "$OBJECTIVE_FILE")
 # --config дописывается ниже, после брони порта: внутрь tmux уходит копия файла из
@@ -714,16 +705,21 @@ if [ -n "$CONFIG_ARG" ] && [ -z "$PORT_ARG" ]; then
 fi
 
 preflight(){
+  PYTHONPATH=src "$PYBIN" scripts/check_environment.py --resources-only || die "недостаточно ресурсов; см. docs/troubleshooting.md"
   PYTHONPATH=src:src/gigaevo_core "$PYBIN" scripts/check_llm.py --model "$MODEL" \
     || die "не настроен доступ к LLM: см. docs/llm.md"
   if [ "$PREFLIGHT_CHECKED" != 1 ]; then
+    GRID_CHECK=()
+    if [ "$GRID_MODE" = seeds ] && [ "$RESUME" != 1 ] && { [ "$USE_TMUX" != 1 ] || [ -n "${ALPHA_RUN_IN_TMUX:-}" ]; }; then
+      GRID_CHECK=(--calibrate-grid "$RUNTIME/grid.json" --grid-limits "$GRID_LIMITS")
+    fi
     env PYTHONPATH=src:src/gigaevo_core ALPHA_FITNESS_METRIC="$FIT" ALPHA_FITNESS_BOOK="$FITBOOK" \
       ALPHA_FIT_EXCLUDE="$FIT_EXCLUDE" ALPHA_FIT_EXCLUDE_EMBARGO="$FIT_EXCLUDE_EMBARGO" \
-      "$PYBIN" scripts/preflight.py --seeds "$SEEDS" --panel-dir "$PANEL_DIR" \
+      "$PYBIN" scripts/preflight.py --seeds "$SEEDS" --panel-dir "$PANEL_DIR" ${GRID_CHECK[@]+"${GRID_CHECK[@]}"} \
       || die "проверка данных/сидов не пройдена; исправьте указанные ошибки"
     PREFLIGHT_CHECKED=1
   fi
-  [ -x "$RS" ] || die "redis-server нет: ни $B/../evolve_strategies/gigaevo_env/bin/redis-server, ни ALPHA_REDIS_SERVER, ни в PATH"
+  [ -x "$RS" ] || die "redis-server не найден: установите Redis или задайте ALPHA_REDIS_SERVER"
   [ -x "$PYBIN" ] || die "нет интерпретатора $PYBIN"
   # Константы П-16 обязаны совпадать с зарегистрированными в протоколе. Расхождение уже
   # случалось: калибровка переписала docs/protocol/p16_calibration.json, а константа в
@@ -765,6 +761,8 @@ if [ "$DRY" = 1 ]; then
   echo "[dry-run] fit_exclude=${FIT_EXCLUDE:-<нет>} embargo=$FIT_EXCLUDE_EMBARGO manifest=${FIT_EXCLUDE_SRC:-<нет>} evaluation_end=${FITNESS_END_ARG:-<дефолт П-7>}"
   echo "[dry-run] tmux=$USE_TMUX cpus=${CPUS:-unrestricted} trade_sunday=$TRADE_SUNDAY sunday_metrics=$SUNDAY_METRICS"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
+  echo "[dry-run] grid_mode=$GRID_MODE grid_limits=$GRID_LIMITS random_seed=$RANDOM_SEED checkpoint_seconds=$CHECKPOINT_SECONDS"
+  [ "$GRID_MODE" = seeds ] && echo "[dry-run] фактическая сетка будет рассчитана на train перед запуском; сейчас сиды не оцениваются"
   echo "[dry-run] walk-forward: 100/30/30 из tz_walkforward, настройка геометрии отключена"
   echo "[dry-run] config=${CONFIG_ARG:-<нет>} keep_redis=${KEEP_REDIS:-0} gates=${GATES_CFG:-ensemble} env: ${CFG_ENV[*]:-<нет>}"
   [ -e "$EXP_DIR" ] && [ "$RESUME" != 1 ] && echo "[dry-run] ВНИМАНИЕ: $EXP_DIR уже существует, настоящий запуск будет отклонён"
@@ -809,13 +807,8 @@ port $1
 bind 127.0.0.1
 dir $RUNTIME
 dbfilename $NAME.rdb
-# Периодические снимки. С save "" архив жил только в памяти: падение узла или kill -9
-# уносило прогон целиком, и --resume было нечего поднимать. Файлы .rdb в
-# .redis_runtime_exp1* датированы 23 июля, то есть архивы прогонов 24 июля на диск не
-# попали ни разу. 300/100 и 60/10000 дают снимок раз в несколько минут под нагрузкой;
-# программа после обрезки весит ~0.9 МБ, поэтому форк BGSAVE недорогой.
-save 300 100
-save 60 10000
+# Периодический атомарный RDB при любом изменении; контрольная точка для --resume.
+save $CHECKPOINT_SECONDS 1
 rdbcompression yes
 rdbchecksum yes
 # Иначе первая же неудачная фоновая запись переводит redis в режим отказа от записей и
@@ -919,6 +912,8 @@ RUN_ENV=(
 # в строке запуска они стоят явно, чтобы dry-run и лог были самодостаточны (как у контура).
 RUN_ENV+=(${CFG_ENV[@]+"${CFG_ENV[@]}"})
 RUN_ENV+=("ALPHA_TRADE_SUNDAY=$TRADE_SUNDAY" "ALPHA_SUNDAY_METRICS=$SUNDAY_METRICS")
+RUN_ENV+=("ALPHA_RANDOM_SEED=$RANDOM_SEED" "PYTHONHASHSEED=$RANDOM_SEED"
+          "ALPHA_RANDOM_STATE=$RUNTIME/random_state.json" "ALPHA_RESUME=$RESUME")
 RUN_ENV+=("ALPHA_EVALUATION_COSTS=$ALPHA_EVALUATION_COSTS" "ALPHA_REPORT_COSTS=$ALPHA_REPORT_COSTS")
 [ "$FIT" = custom ] && RUN_ENV+=("ALPHA_OBJECTIVE_FILE=$OBJECTIVE_FILE")
 [ -n "$CONFIG_ARG" ] && RUN_ENV+=("ALPHA_RUN_CONFIG=$EXP_DIR/run_config.yaml")
@@ -971,7 +966,7 @@ if [ -n "${ALPHA_PROFILER:-}" ]; then
 fi
 RUN_ARGV=(
   ${PROFILER_ARGV[@]+"${PROFILER_ARGV[@]}"}
-  "$PYBIN" src/gigaevo_core/run.py
+  "$PYBIN" scripts/run_engine.py
   problem.name=alpha_factors "problem.dir=$CONTRACT" experiment=alpha_factors
   algorithm=factor_3d_roles_wide llm=openrouter
   "max_generations=$EPOCHS" redis.host=127.0.0.1 "redis.port=$PORT" redis.db=0
@@ -1072,6 +1067,33 @@ fi
 
 # --- тело прогона (терминал или tmux) --------------------------------------------------
 preflight
+# Publish the effective grid once. Resume reads the immutable run copy, never refits.
+PYTHONPATH=src "$PYBIN" - "$GRID_MODE" "$GRID_LIMITS" "$RUNTIME" "$EXP_DIR" "$RESUME" <<'PY' || die "сетка не подготовлена; см. docs/grid.md"
+import json,sys
+from pathlib import Path
+from foundation.seed_grid import fixed_grid,save_grid
+mode,limits,runtime,experiment,resume=sys.argv[1:]
+limits=json.loads(limits);dest=Path(experiment)/'grid.json'
+if resume=='1':
+    grid=json.loads(dest.read_text())
+    if grid['mode']!=mode or grid['limits']!=limits:
+        raise ValueError('resume changes grid mode/limits; use the original settings')
+else:
+    grid=json.loads((Path(runtime)/'grid.json').read_text()) if mode=='seeds' else fixed_grid(limits)
+    save_grid(dest,grid)
+print(f"frozen grid: {grid['resolutions']}, mode={mode}; {dest}")
+PY
+export ALPHA_BEHAVIOR_KNOTS="$B/$EXP_DIR/grid.json"
+export ALPHA_ARCHIVE_GRID=$("$PYBIN" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["resolutions"]))' "$EXP_DIR/grid.json")
+export ALPHA_MAP_RESOLUTIONS=$("$PYBIN" -c 'import json,sys; print(",".join(map(str,json.load(open(sys.argv[1]))["resolutions"])))' "$EXP_DIR/grid.json")
+GRID_SIZE=$("$PYBIN" -c 'import json,math,sys; print(math.prod(json.load(open(sys.argv[1]))["resolutions"]))' "$EXP_DIR/grid.json")
+for i in "${!RUN_ARGV[@]}"; do
+  case "${RUN_ARGV[$i]}" in
+    behavior_space.resolutions=*) RUN_ARGV[$i]="behavior_space.resolutions=$ALPHA_ARCHIVE_GRID" ;;
+    island_max_size=*) RUN_ARGV[$i]="island_max_size=$GRID_SIZE" ;;
+  esac
+done
+RUN_ENV+=("ALPHA_BEHAVIOR_KNOTS=$ALPHA_BEHAVIOR_KNOTS" "ALPHA_ARCHIVE_GRID=$ALPHA_ARCHIVE_GRID" "ALPHA_MAP_RESOLUTIONS=$ALPHA_MAP_RESOLUTIONS")
 log "===== $NAME: objective=$FIT на книге $FITBOOK, seeds=$SEEDS, model=$MODEL, epochs=$EPOCHS, candidates=$CANDIDATES, parallel=$PARALLEL, dags=$DAGS ====="
 log "окружение прогона: ALPHA_B2_TOPK=${ALPHA_B2_TOPK:-10} ALPHA_B2_NDROP=${ALPHA_B2_NDROP:-1} профайлер=${ALPHA_PROFILER:+задан} ALL_PROXY=${ALL_PROXY:+задан}"
 for v in HTTPS_PROXY HTTP_PROXY; do
@@ -1143,6 +1165,11 @@ fi
 # не было ни одного места, где видно, чем этот номер занят и с какими параметрами
 # считается. Паспорт пишется до запуска, значит его нельзя подогнать под результат.
 mkdir -p "$EXP_DIR"
+PYTHONPATH=src "$PYBIN" - "$EXP_DIR/environment.json" <<'PY' || die "не удалось сохранить версии окружения"
+import sys
+from alpha_runtime.reproducibility import environment,write_json
+write_json(sys.argv[1],environment('.'))
+PY
 # Копия конфига прогона рядом с паспортом: по ней прогон повторяется той же командой.
 if [ -n "$CONFIG_ARG" ]; then
   cp "$CONFIG_ARG" "$EXP_DIR/run_config.yaml" || die "не смог скопировать конфиг в $EXP_DIR"
@@ -1217,6 +1244,8 @@ meta = {
     "algorithm": "factor_3d_roles_wide", "pipeline": "with_context_prefix",
     "market_provider": "imoex", "target_mode": "market", "book": "long",
     "resume": bool($RESUME), "open_holdout": bool($OPEN_HOLDOUT),
+    "random_seed": $RANDOM_SEED, "checkpoint_seconds": $CHECKPOINT_SECONDS,
+    "grid": stamp["evaluation_contract"]["grid"],
     # Происхождение стартового пула: scratch (готовый пул), resume (продолжение номера),
     # warm_start (дообучение от альф прошлого прогона, --init-from).
     "init": _init_block(),
@@ -1260,6 +1289,7 @@ meta = {
     "runtime_env": {k: val for k, val in os.environ.items() if k in {
         "ALPHA_TRAIN_END", "ALPHA_VAL_START", "ALPHA_VAL_END", "ALPHA_TEST_START", "ALPHA_TEST_END",
         "ALPHA_SIM_START", "ALPHA_ARCHIVE_GRID", "ALPHA_MAP_RESOLUTIONS", "ALPHA_DAG_TIMEOUT",
+        "ALPHA_RANDOM_SEED", "ALPHA_BEHAVIOR_KNOTS",
         "ALPHA_TRADE_SUNDAY", "ALPHA_SUNDAY_METRICS",
         "ALPHA_EVALUATION_COSTS", "ALPHA_REPORT_COSTS", "ALPHA_OBJECTIVE_FILE",
         "ALPHA_PANEL_EXTRA_PREFIX", "ALPHA_EVAL_RESAMPLE", "ALPHA_EVAL_LAG", "ALPHA_ANNUAL_BARS",
@@ -1309,7 +1339,12 @@ mkdir -p "$RUNTIME"
 [ -f "$RUNTIME/redis.conf" ] || write_redis_conf "$PORT"
 CONF_PORT=$(awk '$1=="port"{print $2; exit}' "$RUNTIME/redis.conf")
 [ "$CONF_PORT" = "$PORT" ] || die "$RUNTIME/redis.conf: порт $CONF_PORT, а прогон идёт на $PORT"
+write_redis_conf "$PORT"  # apply the requested checkpoint interval also on resume
 start_redis "$PORT" "$RUNTIME" || die "redis :$PORT не поднялся"
+"$PYBIN" - "$PORT" "$CHECKPOINT_SECONDS" <<'PY' || die "не удалось настроить период контрольных точек"
+import sys, redis
+redis.Redis(port=int(sys.argv[1]), socket_timeout=5).config_set('save', f'{sys.argv[2]} 1')
+PY
 
 if [ "$RESUME" != 1 ]; then
   n=$("$PYBIN" -c "import redis;print(redis.Redis(port=$PORT,db=0).dbsize())" 2>/dev/null)
@@ -1327,6 +1362,9 @@ if [ "$RESUME" != 1 ] && [ -s "$RUN_LOG" ]; then
   mv "$RUN_LOG" "$ARCHIVED" && log "прошлый лог отодвинут: $ARCHIVED"
 fi
 log "эволюция: лог $RUN_LOG"
+rm -f "$RUNTIME/STOP_REQUESTED"
+echo "$$" > "experiments/logs/${NAME}_launcher.pid"
+trap 'rm -f "experiments/logs/${NAME}_launcher.pid" "experiments/logs/${NAME}_run.pid"' EXIT
 env "${RUN_ENV[@]}" "${RUN_ARGV[@]}" >> "$RUN_LOG" 2>&1 &
 PID=$!
 echo "$PID" > "experiments/logs/${NAME}_run.pid"
@@ -1360,6 +1398,7 @@ stop_engine(){
 }
 trap stop_engine INT TERM HUP
 wait "$PID"; RUN_RC=$?
+[ ! -f "$RUNTIME/STOP_REQUESTED" ] || INTERRUPTED=1
 if [ "$INTERRUPTED" = 1 ]; then
   wait "$PID"; RUN_RC=$?
   NO_POSTRUN=1
@@ -1370,6 +1409,7 @@ if [ "$RUN_RC" = 0 ]; then
   log "эволюция завершена штатно"
 else
   log "эволюция завершилась с кодом $RUN_RC, постобработку всё равно запускаю (архив уже есть)"
+  [ "$RUN_RC" != 137 ] || log "код 137: процесс убит извне, возможна нехватка RAM; уменьшите --dags/--parallel, проверьте системный журнал"
 fi
 
 # Final disk export must include the last completed generation, even with --no-postrun.
@@ -1388,7 +1428,7 @@ SNAP_OK=1
 import pathlib, sys, time, redis
 port, runtime = int(sys.argv[1]), pathlib.Path(sys.argv[2])
 r = redis.Redis(host="127.0.0.1", port=port, socket_connect_timeout=5, socket_timeout=900)
-# Периодический снимок (save 300 100 / 60 10000 в конфиге выше) мог начаться за секунды до
+# Периодический снимок мог начаться за секунды до
 # конца прогона, и тогда синхронный SAVE отвечает "Background save already in progress" и
 # не делает НИЧЕГО: на exp_106 (2026-07-29) архив так и остался только в памяти. Уцелел он
 # лишь потому, что постобработка читает живой redis; при падении процесса эволюции до
@@ -1403,6 +1443,9 @@ r.save()
 rdb = next(iter(runtime.glob("*.rdb")), None)
 size = f"{rdb.stat().st_size / 2**20:.0f} МБ" if rdb else "файл не найден"
 print(f"  ключей {r.dbsize()}, файл {rdb} ({size})")
+sys.path.insert(0,'src')
+from alpha_runtime.reproducibility import checkpoint_record
+checkpoint_record(runtime, pathlib.Path('experiments') / ('exp_' + runtime.name.removeprefix('.redis_runtime_exp')))
 PY
 
 if [ "$NO_POSTRUN" = 1 ]; then
@@ -1433,14 +1476,15 @@ else
   REDIS_NOTE="redis :$PORT оставлен (остановить: scripts/stop_alpha.sh --name $NAME --shutdown)"
 fi
 
-"$PYBIN" - "$EXP_DIR/run_status.json" "$RUN_RC" "$POST_RC" "$EXPORT_RC" <<'PY_STATUS'
+"$PYBIN" - "$EXP_DIR/run_status.json" "$RUN_RC" "$POST_RC" "$EXPORT_RC" "$((1-SNAP_OK))" <<'PY_STATUS'
 import json, sys
 from pathlib import Path
-Path(sys.argv[1]).write_text(json.dumps(dict(zip(("evolution_exit_code", "postrun_exit_code", "export_exit_code"), map(int, sys.argv[2:]))), indent=2) + "\n")
+Path(sys.argv[1]).write_text(json.dumps(dict(zip(("evolution_exit_code", "postrun_exit_code", "export_exit_code", "checkpoint_exit_code"), map(int, sys.argv[2:]))), indent=2) + "\n")
 PY_STATUS
 "$PYBIN" scripts/report_run.py --exp "$EXP_ID" || log "не удалось записать REPORT.md"
 log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, контракт $CONTRACT"
 log "$REDIS_NOTE"
 [ "$RUN_RC" = 0 ] || exit "$RUN_RC"
 [ "$EXPORT_RC" = 0 ] || exit "$EXPORT_RC"
+[ "$SNAP_OK" = 1 ] || exit 1
 exit "$POST_RC"

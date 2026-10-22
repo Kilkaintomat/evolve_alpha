@@ -2,8 +2,9 @@
 PY ?= .venv/bin/python
 TORCH_BACKEND ?= cpu
 CONFIG ?= configs/run.yaml
-export PYTHONPATH := src:src/gigaevo_core
+export PYTHONPATH := src:src/gigaevo_core:scripts
 export MPLCONFIGDIR := $(CURDIR)/.cache/matplotlib
+export XDG_CACHE_HOME := $(CURDIR)/.cache
 export PYTHONDONTWRITEBYTECODE := 1
 .DEFAULT_GOAL := help
 .PHONY: help install install-embeddings hourly-demo env env-evolution prepare-data demo smoke preflight run stop plots report test test-fast test-file lint

@@ -18,6 +18,7 @@ def report(directory: Path) -> Path:
              f"Поколений (потолок): {meta.get('epochs')}; кандидатов на поколение: {meta.get('candidates_per_generation')}.",
              f"Панель: `{meta.get('panel_dir')}`; отпечаток: `{meta.get('panel', {}).get('digest', 'не записан')}`.",
              f"Коммит: `{meta.get('repo', {}).get('commit', 'не записан')}`.", "",
+             f"Random seed: `{meta.get('random_seed', 'не записан')}`; сетка: `{meta.get('grid', {}).get('resolutions', 'историческая')}`.", "",
              "## Результат отбора", "",
              (f"Допущено альф: **{len(ids)}**." if s2path.exists() else "Статистический отбор ещё не выполнен."),
              ""]
@@ -56,6 +57,8 @@ def report(directory: Path) -> Path:
         relative = path.relative_to(directory)
         lines.append(f"- B1: [{path.name}]({relative}).")
     for label, path in (("Конфигурация эволюции", "run_config.yaml"), ("Паспорт", "run_meta.json"),
+                        ("Сетка и размещение сидов", "grid.json"), ("Версии окружения", "environment.json"),
+                        ("Контрольная точка", "checkpoint.json"),
                         ("Конфигурация итогового портфеля", "finale_config.yaml"),
                         ("Архив лучших альф", "SUMMARY.md"), ("Досье отобранных альф", "selected/INDEX.md"),
                         ("График итогового портфеля", "finale/finale.png"),

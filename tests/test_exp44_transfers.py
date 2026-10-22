@@ -179,6 +179,7 @@ def test_resume_refuses_legacy_or_different_evaluation_code(tmp_path):
     p.to_parquet(panel_dir / "train.parquet")
     write_certificate(panel_dir)
     stamp = run_stamp(ROOT, panel_dir)
+    stamp["random_seed"] = 42
     meta = tmp_path / "run_meta.json"
     meta.write_text(json.dumps(stamp))
     check(meta, panel_dir, "examples")

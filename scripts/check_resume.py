@@ -17,6 +17,8 @@ def check(meta_path, panel_dir, pool):
     from foundation import splits
     meta = json.loads(Path(meta_path).read_text())
     errors = []
+    if meta.get('random_seed') != int(os.getenv('ALPHA_RANDOM_SEED', '42')):
+        errors.append('random seed changed or missing in legacy run')
     stamp = run_stamp(ROOT, panel_dir)
     from foundation.panel_contract import verify_certificate
     verify_certificate(panel_dir, required=True)
@@ -54,7 +56,7 @@ def check(meta_path, panel_dir, pool):
             errors.append('initial seed source changed')
     if errors:
         raise ValueError('resume rejected: ' + '; '.join(errors) + '; use a new experiment number')
-    print('resume: data, scoring settings, periods and initial seeds match')
+    print('resume: data, scoring settings, periods, grid, random seed and initial seeds match')
 
 
 if __name__ == '__main__':

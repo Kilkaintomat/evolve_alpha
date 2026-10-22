@@ -18,6 +18,8 @@ def run_env(directory: Path) -> dict:
     # Archives predating the explicit calendar traded every observed session.
     env.setdefault("ALPHA_TRADE_SUNDAY", "true")
     env.setdefault("ALPHA_SUNDAY_METRICS", "true")
+    if (directory / "grid.json").exists():
+        env["ALPHA_BEHAVIOR_KNOTS"] = str((directory / "grid.json").resolve())
     for k, v in (meta.get("constants") or {}).items():
         if k.startswith("ALPHA_") and not isinstance(v, (dict, list)):
             env[k] = str(v)
@@ -45,7 +47,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     env = run_env(directory)
     signature = hashlib.sha256()
-    inputs = [directory / "run_meta.json", directory / "selection_no_cluster.json", directory / "finale_config.yaml"]
+    inputs = [directory / "run_meta.json", directory / "selection_no_cluster.json", directory / "finale_config.yaml", directory / "grid.json"]
     inputs += sorted((directory / "all_elites").glob("*/*.json")) + sorted((directory / "all_elites").glob("*/strategy.py"))
     inputs += sorted((directory / "initial_seeds").glob("*.py"))
     inputs += sorted((ROOT / "scripts").glob("plot_*.py")) + [ROOT / "scripts/stage_finale.py"]

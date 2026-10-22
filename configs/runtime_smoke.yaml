@@ -1,6 +1,9 @@
 # Two-epoch integration check on the full daily panel with three example seeds.
 # No external cutout manifest is required. Run ID and Linux CPU limit are supplied by CLI.
 evolution:
+  grid_mode: fixed             # seeds: fit and freeze the grid on the initial training pool
+  random_seed: 42
+  checkpoint_seconds: 60
   model: google/gemini-3.1-flash-lite
   epochs: 2
   candidates: 4

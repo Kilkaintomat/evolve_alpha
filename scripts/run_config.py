@@ -28,6 +28,7 @@ MAPPING: dict[str, dict[str, str]] = {
         "init_from": "INIT_FROM", "init_top": "INIT_TOP", "init_by": "INIT_BY",
         "dag_timeout": "ALPHA_DAG_TIMEOUT", "archive_grid": "ALPHA_ARCHIVE_GRID",
         "objective_file": "OBJECTIVE_FILE", "cpus": "CPUS",
+        "grid_mode": "GRID_MODE", "random_seed": "RANDOM_SEED", "checkpoint_seconds": "CHECKPOINT_SECONDS",
     },
     "data": {
         "contour": "CONTOUR",
@@ -58,6 +59,8 @@ MAPPING: dict[str, dict[str, str]] = {
 # Bounds apply to YAML values before any shell command or long computation.
 # None means no upper bound. bool is deliberately not accepted as int.
 NUMBERS = {
+    "evolution.random_seed": (int, 0, 2**32 - 1),
+    "evolution.checkpoint_seconds": (int, 10, 3600),
     "evolution.cpus": (int, 1, None),
     "evolution.epochs": (int, 1, None), "evolution.candidates": (int, 1, None),
     "evolution.parallel": (int, 1, None), "evolution.dags": (int, 1, None),
@@ -74,6 +77,7 @@ NUMBERS = {
     "llm.request_timeout": (float, 1, None),
 }
 CHOICES = {
+    "evolution.grid_mode": {"fixed", "seeds"},
     "data.contour": {"daily", "intraday_hour"},
     "evolution.fitness": {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin", "custom"},
     "costs.evaluation": {"net", "gross"}, "costs.reporting": {"net", "gross", "both"},
@@ -119,8 +123,8 @@ def validate_value(key: str, value) -> None:
         if not isinstance(value, bool):
             bad("ожидалось true или false без кавычек")
     elif key == "evolution.archive_grid":
-        if not isinstance(value, list) or len(value) != 3 or any(type(x) is not int or x < 1 for x in value):
-            bad("ожидался список из трёх целых >= 1")
+        if not isinstance(value, list) or len(value) != 3 or any(type(x) is not int or not 1 <= x <= 100 for x in value) or math.prod(value) > 100000:
+            bad("ожидались три целых [1,100], произведение <= 100000")
     elif not isinstance(value, str):
         bad("ожидалась строка (даты пишите в кавычках)")
     if key in CHOICES and value not in CHOICES[key]:

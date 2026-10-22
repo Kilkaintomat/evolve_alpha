@@ -7,6 +7,9 @@
 # Все флаги запуска и их соответствие YAML: docs/configuration.md, раздел «Все флаги запуска».
 
 evolution:
+  grid_mode: fixed             # seeds: fit and freeze the grid on the initial training pool
+  random_seed: 42
+  checkpoint_seconds: 60
   model: google/gemini-3.1-flash-lite   # id модели OpenRouter
   epochs: 50                            # поколений (max_generations)
   candidates: 40                        # порог обработанных программ для синхронизации steady-state (не API-лимит)

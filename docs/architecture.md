@@ -1,11 +1,14 @@
 # Карта модулей
 
 Основной вход — `scripts/run_alpha.sh --config …`. Он подготавливает контракт,
-создаёт Redis, запускает `src/gigaevo_core/run.py`, затем `scripts/postrun_alpha.sh`.
+создаёт Redis, запускает неизменённый `src/gigaevo_core/run.py` через обёртку
+`scripts/run_engine.py` (random state), затем `scripts/postrun_alpha.sh`.
 
 | Слой | Основные файлы | Ответственность |
 |---|---|---|
 | Настройки | `scripts/run_config.py`, `configs/run.yaml` | типы, диапазоны, периоды; отображение YAML в эффективные параметры |
+| Сетка | `foundation/seed_grid.py`, `behavior_axes.py` | калибровка по train, группировка похожих сидов, неизменный grid.json |
+| Воспроизводимость | `alpha_runtime/reproducibility.py`, `scripts/run_engine.py` | версии окружения, random seed/state, паспорт контрольной точки |
 | Доступ к модели | `src/alpha_runtime/llm.py`, `scripts/check_llm.py` | адаптер LLM и отдельная проверка доступа |
 | Загрузка | `foundation/panel_loader.py`, `data_schema.py`, `splits.py` | контракт данных, границы, защита holdout |
 | Универсум | `foundation/universe.py` | доступные бумаги и ограничения ликвидности |

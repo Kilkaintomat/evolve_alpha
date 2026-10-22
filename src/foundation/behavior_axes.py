@@ -15,10 +15,9 @@
 очищена от зависимости от u1, поэтому линейное разбиение [0, 1] на равные интервалы
 тождественно квантильному разбиению исходной метрики.
 
-Узлы функций распределения считаются ОДИН раз на опорной выборке из пула альфа-факторов
-(scripts/build_behavior_knots.py) и заморожены в behavior_knots.json. Пересчёт на каждом
-прогоне сделал бы клетки несопоставимыми между вариантами, а опорная выборка обязана не
-зависеть от оценки.
+По умолчанию используются исторические узлы behavior_knots.json. Режим --grid-mode seeds
+строит их по текущим сидам один раз и сохраняет grid.json; оба режима замораживают карту
+на весь прогон. Номера ячеек сопоставимы только при одинаковой карте (docs/grid.md).
 """
 from __future__ import annotations
 
@@ -41,10 +40,14 @@ def load_knots(path: str | None = None) -> dict:
     """Замороженные узлы. Отсутствие файла это не ошибка: оси остаются сырыми."""
     p = Path(path) if path else KNOTS_PATH
     if not p.is_file():
+        if path or os.environ.get("ALPHA_BEHAVIOR_KNOTS"):
+            raise ValueError(f"behavior grid file missing: {p}")
         return {}
     try:
         return json.loads(p.read_text())
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError) as exc:
+        if path or os.environ.get("ALPHA_BEHAVIOR_KNOTS"):
+            raise ValueError(f"invalid behavior grid: {p}") from exc
         return {}
 
 
@@ -99,6 +102,9 @@ def reachable_cells(resolutions=(8, 10, 6), knots: dict | None = None) -> int:
     считать её в знаменателе значит занижать покрытие любым способом.
     """
     k = knots if knots is not None else load_knots()
+    if k.get("mode") in {"fixed", "seeds"}:
+        # A future mutation can occupy a cell absent from the seed reference.
+        return int(np.prod(resolutions))
     sample = k.get("reference_u") or []
     if not sample:
         return int(np.prod(resolutions))

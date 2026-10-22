@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("MPLCONFIGDIR", str(ROOT / ".cache/matplotlib"))
+os.environ.setdefault("XDG_CACHE_HOME", str(ROOT / ".cache"))
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "src/gigaevo_core")]
 
 
@@ -16,8 +17,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--evolution", action="store_true", help="also require Redis and LLM credentials")
     ap.add_argument("--tmux", action="store_true", help="also require tmux for detached runs")
+    ap.add_argument("--resources-only", action="store_true", help="check available disk/RAM without requiring LLM/Redis")
     a = ap.parse_args()
     errors = []
+    from alpha_runtime.reproducibility import check_resources
+    try:
+        available = check_resources(ROOT)
+        print(f"resources: {available}")
+    except ValueError as exc:
+        errors.append(str(exc))
+    if a.resources_only:
+        for error in errors:
+            print("FAIL " + error, file=sys.stderr)
+        return int(bool(errors))
     if sys.version_info[:2] != (3, 12):
         errors.append(f"Python 3.12 required; found {sys.version.split()[0]}")
     for name in ("numpy", "pandas", "pyarrow", "scipy", "yaml", "redis", "hydra", "alpha_pipeline.builder", "alpha_runtime.llm"):
