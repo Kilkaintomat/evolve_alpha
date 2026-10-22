@@ -1,0 +1,64 @@
+evolution:
+  model: google/gemini-3.1-flash-lite
+  epochs: 2
+  candidates: 4
+  parallel: 2
+  dags: 2
+  objective: f2_ic
+  evaluation_book: b1
+  seeds: server_user
+  turnover_penalty: ''
+  init_from: ''
+  init_top: 50
+  init_by: objective
+  dag_timeout: 600
+  archive_grid:
+  - 8
+  - 10
+  - 6
+data:
+  contour: daily
+  panel_dir: /home/pam-rakhmankin/evolve_alpha_final_20261022/data/user/panel_v1
+  fit_exclude: ''
+  fit_exclude_embargo: 0
+  evaluation_end: ''
+  sim_start: '2014-01-01'
+  train_end: '2022-12-31'
+  val_start: '2023-01-01'
+  val_end: '2024-12-31'
+  test_start: '2025-01-01'
+  test_end: '2026-12-31'
+  extra_columns: ''
+llm:
+  base_url: https://openrouter.ai/api/v1
+  transport: ''
+  factory: ''
+  api_key_env: OPENAI_API_KEY
+  temperature: 0.85
+  max_tokens: 12000
+  request_timeout: 120
+evaluation_book:
+  tk_topk: 10
+  tk_ndrop: 1
+  fee_bps: 3
+universe:
+  min_adv_rub: 1000000
+  adv_window: 60
+  min_history_bars: 250
+  min_traded_frac: 0.9
+  max_names: 50
+  participation: 0.05
+  max_weight: 0.2
+  book_capital_rub: 1000000
+postrun:
+  gates: ensemble
+  no_postrun: false
+  strategy_config: configs/variants/finale.yaml
+redis:
+  keep_after_run: false
+costs:
+  evaluation: net
+  reporting: both
+calendar:
+  trade_sunday: false
+  sunday_metrics: true

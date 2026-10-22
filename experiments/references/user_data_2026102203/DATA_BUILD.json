@@ -1,0 +1,30 @@
+{
+  "builder": "scripts/import_data.py",
+  "builder_sha256": "006d29e4b06cd3ee3fcb23c1afd46f19043504c86a4a07e68eb2e96d72832e33",
+  "source_sha256": "47f1ed49debc857174b6eae61695cde96a398df3b10c1f771518df8e247e1c23",
+  "spec": {
+    "columns": {},
+    "contour": "daily",
+    "multipliers": {},
+    "periods": {
+      "sim_start": "2014-01-01",
+      "test_end": "2026-12-31",
+      "test_start": "2025-01-01",
+      "train_end": "2022-12-31",
+      "val_end": "2024-12-31",
+      "val_start": "2023-01-01"
+    },
+    "price_units": "continuous",
+    "returns": "derive_close_to_close",
+    "ruonia_units": "percent",
+    "source": "/home/pam-rakhmankin/evolve_alpha_final_20261022/data/user/source.parquet",
+    "timezone": "Europe/Moscow"
+  },
+  "rows": {
+    "train": 139834,
+    "val": 33374,
+    "test": 25314
+  },
+  "base_config_sha256": "02845e763f17721380e0e89a21c5f4ccb25d7e87c98f0d88c243375e901a4ee0",
+  "seeds": "server_user"
+}

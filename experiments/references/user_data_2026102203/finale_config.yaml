@@ -1,0 +1,31 @@
+# Равновзвешенный лонг-шорт портфель с ежемесячным отбором альф по ICIR.
+# Стадия finale берёт библиотеку из допуска stage 2 текущего прогона.
+# Все параметры: docs/configuration.md; торговая механика: docs/trading.md.
+strategy:
+  capital_rub: 100000000
+  sim_start: "2014-01-01"
+  selection:
+    mode: monthly_top                # all_admitted: все допущенные стадией 2, без месячного отбора
+    correlation: full                # tails: Pearson исходных сигналов на объединении хвостов
+    tail_k: 10                       # по k лучших и худших акций каждого сигнала на баре
+    train_months: 36
+    confirm_months: 6
+    block_months: 3
+    min_positive_blocks: 8
+    rank_by: icir
+    corr_max: 0.8
+    min_corr_names: 20
+    min_ic_names: 10
+    n_alphas: 10
+    refit: monthly_first_day
+  book:
+    k_per_side: 10
+    side_weight: 0.05
+    untradable: freeze
+  costs:
+    fee: 0.0005
+    participation: 0.05
+    adv_window: 20
+    short_div_tax_gap: 0.13
+    spread_bps: 0.0                   # дополнительная односторонняя стоимость исполнения
+    borrow_rate_annual: 0.0           # годовая ставка займа коротких позиций; 0 = не моделируется
