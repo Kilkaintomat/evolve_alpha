@@ -34,5 +34,6 @@ __pycache__/
 /data/panel_hourly_nhf/
 /data/panel_hourly_source/
 /data/nhf_source/
+/data/user/
 
 /experiments/hourly_demo/

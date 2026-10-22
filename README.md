@@ -91,6 +91,13 @@ scripts/run_alpha.sh --config configs/run.yaml --name 1001 --epochs 2 --dags 2 -
 
 ## Своя оценка, издержки и часовые данные
 
+**Свои сиды:** создайте отдельный пул, замените `evolution.seeds` и проверьте его через
+`preflight --evaluate`. [Готовые команды замены сидов](docs/seeds.md#как-заменить-стартовые-сиды-своими).
+
+**Свои данные:** `scripts/import_data.py --spec configs/import_my_data.yaml --out data/user/panel_v1`
+импортирует CSV/Parquet в новый каталог с сертификатом и готовым `run.yaml`.
+[Рецепт, все флаги и рабочий пример](docs/data.md#user-data-import).
+
 - [Своя функция оценки](docs/objectives.md): `--objective custom --objective-file src/objectives/example.py`.
 - Издержки: `--evaluation-costs net|gross` для поиска; `--report-costs net|gross|both` для итоговых графиков. По умолчанию поиск — `net`, графики — `both`.
 - Короткий реальный часовой пример: `make hourly-demo`; результаты в `experiments/hourly_demo/`.
@@ -123,7 +130,9 @@ scripts/run_alpha.sh --config configs/run.yaml --name 1001 --epochs 2 --dags 2 -
 | `src/seed_pools/examples/`, `src/seed_pools/user/` | примеры и место для своих сидов |
 | `src/seed_pools/alpha_448/` | стандартный стартовый пул |
 | `data/panel_iss_last/` → `data/panel_ready_v2/` | исторический источник → подготовленная рабочая панель |
-| `data/demo/`, `experiments/` | генерируемые данные и результаты, не входят в git |
+| `data/user/`, `data/demo/`, `experiments/exp_*/` | пользовательские/генерируемые данные и результаты, не входят в git |
+| `experiments/references/` | два компактных референса завершённых серверных прогонов |
+| `experiments/cutout/` | служебные разбиения train, необходимые стандартным конфигам |
 | `scripts/`, `docs/`, `tests/` | команды, руководство, проверки |
 
 ## Руководство

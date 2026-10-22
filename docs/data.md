@@ -80,7 +80,100 @@ PYTHONPATH=src ALPHA_PANEL_DIR=data/panel_ready_v2 .venv/bin/python scripts/audi
 Демо генерируется `scripts/make_demo_data.py`: 24 условные бумаги, 2018–2021, фиксированный
 random seed, полная схема. `data/demo/` служит образцом структуры, не рыночным датасетом.
 
-## Своя панель
+<a id="user-data-import"></a>
+
+## Свои данные из CSV или Parquet
+
+Для собственного источника используйте **`scripts/import_data.py`**. Он создаёт новую
+панель и её `run.yaml`, проверяет данные до публикации каталога и никогда не перезаписывает
+существующие панели. Движок, встроенные данные и конфиги менять не нужно.
+
+1. Подготовьте один CSV (UTF-8, запятая, десятичная точка) или Parquet со всей историей.
+   Одна строка — одна пара время/бумага. Колонки — поля из таблицы выше и `begin`, `secid`.
+   Для дневных данных `ret`, `adj_close`, `div_yield` можно не передавать: они пересчитываются.
+   Остальные 18 полей должны присутствовать; честные пропуски допустимы. Количество акций,
+   сплиты, дивиденды и макроряды импортёр не выдумывает и из сети не скачивает.
+2. Скопируйте `configs/import_daily.example.yaml` в `configs/import_my_data.yaml`.
+   Укажите `source`, соответствие имён `columns`, часовой пояс, единицы и свои периоды.
+   Пути считаются от текущего рабочего каталога; команды ниже запускайте из корня проекта.
+3. Выберите новый путь, например `data/user/panel_v1`, и существующий пул сидов.
+
+```bash
+.venv/bin/python scripts/import_data.py --spec configs/import_my_data.yaml \
+  --out data/user/panel_v1 --base-config configs/runtime_smoke.yaml --seeds examples
+.venv/bin/python scripts/preflight.py --config data/user/panel_v1/run.yaml --evaluate
+scripts/run_alpha.sh --config data/user/panel_v1/run.yaml --name 1008 --epochs 2 --dags 1 --parallel 1 --dry-run
+scripts/run_alpha.sh --config data/user/panel_v1/run.yaml --name 1008 --epochs 2 --dags 1 --parallel 1
+```
+
+Успех импорта: `panel imported; run config: ...`. В каталоге будут три Parquet-файла,
+`panel_contract.json` с хешами, `BUILD.json` с происхождением/преобразованиями и `run.yaml`.
+Для своих сидов замените `examples` на имя созданного пула. `--help` описывает все четыре флага:
+`--spec` — рецепт импорта; `--out` — новый каталог; `--base-config` — исходные настройки
+расчёта (по умолчанию `configs/runtime_smoke.yaml`); `--seeds` — пул (по умолчанию `examples`).
+
+Сгенерированный конфиг копирует модель, торговые настройки и пороги из базового,
+но подставляет новые даты/панель/сиды, очищает вырезы чужой истории, ограничение контекста
+`evaluation_end`, дополнительные признаки и подмешивание архива `init_from`.
+Число бумаг, ликвидность и длина прогрева должны подходить порогам базового конфига:
+проверка `--evaluate` выявляет несовместимость до обращения к LLM.
+Сертификат проверяет структуру, единицы и неизменность; он не удостоверяет истинность рынка
+или достаточность выборки для статистического допуска.
+
+Правила преобразования:
+
+- `columns` задаётся **имя источника → имя проекта**, например `ticker: secid`.
+  Идентификаторы в CSV читаются строками: ведущие нули сохраняются.
+- `multipliers` применяется после переименования. Например, `ruonia: 100` переводит
+  долю 0.10 в 10 процентов. Это постоянные множители единиц, не обработка корпоративных событий.
+- `price_units: continuous` означает, что цены, дивиденды и объём уже согласованы по сплитам.
+  Проверяются `value = vwap × volume` и `cap × turnover = close × volume`, включая нули.
+  Сырые цены со скачками от сплитов сначала должен привести к непрерывным единицам источник.
+- `begin` без timezone локализуется в указанной зоне; время с timezone переводится в Москву.
+  Дневная дата после перевода должна быть полночью, часовая — началом часа. Округления нет.
+  Не объявляйте московскую дату торговой сессии UTC: это изменит её смысл.
+- `div_covered` обязательно 0/1. При 1 укажите выплату или явный ноль на дате без выплаты;
+  неизвестную дивидендную историю отмечайте 0. Пропуски цен/объёма не заполняются.
+- Строки сортируются; дубликаты, бесконечности, будущие целевые поля, неверные единицы,
+  пустой период или строки между/после объявленных периодов вызывают ошибку. Ничего не
+  отбрасывается молча. Train включает историю до `sim_start` для прогрева окон.
+- Для часов задайте `contour: intraday_hour`, `returns: provided_open_to_open` и
+  `--base-config configs/hourly.yaml --seeds hourly`. Все 21 поля обязательны, готовые
+  `ret`/`adj_close`/`div_yield` сохраняются. Причинность и формулу open-to-open обеспечивает
+  поставщик данных; неизвестные часовые доходности импортёр не восстанавливает.
+  Признаки NHF подключайте отдельным [проверяемым процессом](hourly.md).
+
+`data/user/` исключён из Git. Для обновления истории используйте `panel_v2` и новый номер
+прогона; старый запуск сохраняет ссылку на `panel_v1`. Переносите каталог панели вместе с
+конфигом: `run.yaml` содержит абсолютный путь к данным, его нужно обновить на другой машине.
+Нет флага принудительного перезаписывания. Ошибка до публикации не оставляет полупанель.
+
+### Проверяемый пример без собственных файлов
+
+После `make demo` можно проверить импорт на поставляемом синтетическом образце:
+
+```bash
+mkdir -p data/user
+.venv/bin/python - <<'PY'
+from pathlib import Path
+import pandas as pd
+import yaml
+frame = pd.concat(pd.read_parquet(f'data/demo/{p}.parquet') for p in ('train', 'val', 'test'))
+frame['div_covered'] = frame.div_covered.astype(int)
+frame.reset_index().rename(columns={'begin': 'timestamp', 'secid': 'ticker'}).to_csv('data/user/source.csv', index=False)
+spec = yaml.safe_load(Path('configs/import_daily.example.yaml').read_text())
+spec['periods'] = dict(sim_start='2019-01-01', train_end='2020-12-31', val_start='2021-01-01',
+                       val_end='2021-06-30', test_start='2021-07-01', test_end='2021-12-31')
+Path('data/user/import_demo.yaml').write_text(yaml.safe_dump(spec))
+PY
+.venv/bin/python scripts/import_data.py --spec data/user/import_demo.yaml \
+  --out data/user/imported_demo --base-config configs/demo.yaml
+.venv/bin/python scripts/preflight.py --config data/user/imported_demo/run.yaml --evaluate
+```
+
+Это проверка интеграции, а не свидетельство торговой доходности.
+
+## Своя уже разделённая панель
 
 1. Приведите источник к описанным единицам, времени и индексам; согласуйте сплиты/дивиденды.
 2. Запишите три периода в `data/my_source/`. Не допускайте пересечений `(begin, secid)` между файлами.

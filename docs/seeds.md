@@ -62,7 +62,52 @@ def entrypoint(panel: pd.DataFrame) -> pd.DataFrame:
 Проверка на префиксе сравнивает прошлые значения при запуске на полной панели и на первых
 80% истории. Она ловит многие утечки, но не доказывает отсутствие всех возможных утечек.
 
-## Добавление и выбор
+## Как заменить стартовые сиды своими
+
+Все команды выполняются из корня проекта. Создайте **новый пул** и копию конфига:
+
+```bash
+mkdir src/seed_pools/my_pool
+cp src/seed_pools/examples/seed_*.py src/seed_pools/my_pool/
+cp configs/runtime_smoke.yaml configs/my_run.yaml
+```
+
+Отредактируйте формулы в `src/seed_pools/my_pool/`. Удалите из нового каталога примеры,
+которые не хотите запускать; каждый оставшийся `.py` — отдельный стартовый кандидат.
+Для одной своей альфы достаточно одного файла с `entrypoint(panel)` по шаблону выше.
+Пул `examples` и стандартный `alpha_448` при этом сохраняются.
+
+В `configs/my_run.yaml` замените `evolution.seeds: examples` на `evolution.seeds: my_pool`.
+Для поставляемых дневных данных сначала выполните `make prepare-data`. Для своих данных
+используйте `run.yaml`, созданный [импортом данных](data.md#user-data-import), и передайте
+импортёру `--seeds my_pool`.
+
+Проверка и первый запуск:
+
+```bash
+.venv/bin/python scripts/preflight.py --config configs/my_run.yaml --evaluate
+scripts/run_alpha.sh --config configs/my_run.yaml --name 1006 --epochs 2 --dags 1 --parallel 1 --dry-run
+scripts/run_alpha.sh --config configs/my_run.yaml --name 1006 --epochs 2 --dags 1 --parallel 1
+```
+
+Ожидается `OK seed_…` для каждого файла и `preflight: N/N seeds OK`.
+Номер `1006` замените свободным. Результаты — `experiments/exp_1006/`, точные копии
+исходных сидов — `initial_seeds/` внутри этого запуска. LLM нужен только последней команде.
+Если предварительная оценка отклоняет формулу, сначала устраните причину из `FAIL`;
+не ослабляйте статистический допуск только ради успешного старта.
+
+Без изменения YAML пул можно переопределить **в обеих командах**:
+
+```bash
+.venv/bin/python scripts/preflight.py --config configs/my_run.yaml --seeds my_pool --evaluate
+scripts/run_alpha.sh --config configs/my_run.yaml --seeds my_pool --name 1007 --epochs 2 --dags 1 --parallel 1
+```
+
+Не меняйте формулы для `--resume`: новый набор сидов требует нового номера эксперимента.
+Для часовых данных берите шаблоны из `src/seed_pools/hourly/`, базовый конфиг `configs/hourly.yaml`
+и проверяйте число баров в окнах; для NHF — `hourly_nhf` и `configs/hourly_nhf.yaml`.
+
+## Правила загрузки и проверки
 
 1. Положите `.py` в `src/seed_pools/user/` либо создайте `src/seed_pools/my_pool/`.
 2. Задайте `evolution.seeds: user` в копии конфига или передайте `--seeds user` лончеру.
