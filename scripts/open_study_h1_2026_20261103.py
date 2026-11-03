@@ -195,7 +195,7 @@ def books_for(key, D):
     return {'weekly':weekly, 'signal_trigger':triggered}, score, U
 
 
-def stable_weekly_book(score, universe, enforce_universe=False):
+def stable_weekly_book(score, universe, enforce_universe=False, rebalance_mask=None):
     """Original 30%/50% rule, resolving exact score ties by ticker explicitly.
 
     The source's unstable double argsort changes old ranks when an all-NaN
@@ -206,7 +206,9 @@ def stable_weekly_book(score, universe, enforce_universe=False):
     # columns change summation layout. Treat these numerical ties identically.
     values = score.where(universe).round(12).to_numpy(dtype=float)
     names = np.asarray([str(c) for c in score.columns])
-    rebal = source.weekly_rebal(score.index)
+    rebal = source.weekly_rebal(score.index) if rebalance_mask is None else np.asarray(rebalance_mask, dtype=bool)
+    if rebal.shape != (len(score),):
+        raise ValueError('Rebalance mask must align with score dates')
     weights = np.zeros_like(values)
     long = np.zeros(values.shape[1], dtype=bool)
     short = long.copy()

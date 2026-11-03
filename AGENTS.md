@@ -1,0 +1,20 @@
+# Open Study calculations
+
+For the user's nine Open Study alphas, use the shared top-90 universe and the
+weekly entrypoint `scripts.open_study_liq90_weekly_20261103.py` unless the user
+explicitly changes the protocol. Execute only on the first market session of
+each ISO week, using the preceding close. Pending orders also wait for that
+weekly session.
+
+Stock borrow is fixed at 2% per year, accrued over calendar days. Do not add
+the key rate or any spread to stock borrow, and do not increase that rate in
+stress scenarios. Stress applies only to trading costs.
+
+Submit calculations through `python -m alpha_view submit` so each request
+starts a viewer on the next available port. Preserve existing listeners and
+return the actual new URL. Report mean daily maximum absolute stock weight
+relative to NAV, including cash days and netting positions in the pool.
+
+When comparing returns, identify the alpha or pool, date interval, universe,
+execution model and cost assumptions. Preserve earlier runs and distinguish
+historical results using superseded assumptions from the current protocol.

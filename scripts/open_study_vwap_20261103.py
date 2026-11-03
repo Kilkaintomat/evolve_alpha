@@ -19,17 +19,18 @@ class Execution:
     impact_coefficient: float = 1.
     volatility_floor: float = .02
     cost_multiplier: float = 1.
-    borrow_spread: float = .05
+    borrow_rate: float = .02
     funding_spread: float = .05
     max_names: int = 90
     charge_carry: bool = True
     charge_spread: bool = True
     illiquid_turnover_rub: float = 20_000_000.
     illiquid_cost_floor_bps: float = 50.
+    weekly_only: bool = False
 
     def validate(self):
         for key, value in asdict(self).items():
-            if key in {'charge_carry','charge_spread'}:
+            if key in {'charge_carry','charge_spread','weekly_only'}:
                 if not isinstance(value, bool):
                     raise ValueError('Execution switch must be boolean: '+key)
                 continue
@@ -69,6 +70,16 @@ def trading_cost_bps(notional, adv, sigma, settings):
     return total*settings.cost_multiplier
 
 
+def weekly_trade_mask(index):
+    """First observed market session of each ISO week, on the full history.
+
+    Build before slicing the evaluation window so a midweek start cannot
+    introduce an extra trade. Individual missing quotes never move this day.
+    """
+    weeks = pd.DatetimeIndex(index).to_period('W-SUN')
+    return np.r_[True, weeks[1:] != weeks[:-1]] if len(weeks) else np.array([], dtype=bool)
+
+
 def replay(targets, D, start, end, settings=Execution()):
     """Start with cash; use prior-close decisions and sizes, trade next-day VWAP.
 
@@ -77,6 +88,9 @@ def replay(targets, D, start, end, settings=Execution()):
     rebalance. Unquoted positions remain held and marked at their last close.
     Existing positions/reductions get fills before new names, reserving room
     for frozen holdings under the maximum position count.
+    In weekly-only mode, all orders (including residuals and exits) wait for
+    the first session of the week. Resize once using the latest prior close;
+    dividends, price marks and carry still accrue every day.
     """
     settings.validate()
     index, columns = D['close'].index, D['close'].columns
@@ -93,6 +107,7 @@ def replay(targets, D, start, end, settings=Execution()):
     rates = D['key_rate'].reindex(index).ffill().shift(1).fillna(20.).to_numpy(float)/100
     dividends = D['div'].fillna(0.).to_numpy(float)
     eligible = D['U'].sum(axis=1).to_numpy(int)
+    scheduled = weekly_trade_mask(index) if settings.weekly_only else np.ones(len(index), dtype=bool)
     rows = np.flatnonzero((index >= start) & (index <= end))
     shares = np.zeros(len(columns)); desired = shares.copy()
     previous_target = None
@@ -107,18 +122,22 @@ def replay(targets, D, start, end, settings=Execution()):
         days = (index[t]-index[t-1]).days
         borrow = funding = 0.
         if settings.charge_carry:
-            borrow = np.maximum(-shares*previous_mark,0).sum()*(rates[t]+settings.borrow_spread)*days/365
+            # User's fixed stock-loan tariff: 2% p.a., independent of the key
+            # rate and the trading-cost stress multiplier.
+            borrow = np.maximum(-shares*previous_mark,0).sum()*settings.borrow_rate*days/365
             funding = max(-cash,0)*(rates[t]+settings.funding_spread)*days/365
         cash += np.dot(shares,dividends[t])-borrow-funding
         # Netting event hedges can leave machine-epsilon weights. Eligibility
         # and position counts use this same NAV-relative zero threshold.
         decision = np.where(abs(targets[t-1])>1e-12,targets[t-1],0.)
-        if previous_target is None or not np.allclose(decision,previous_target,atol=1e-12,rtol=0):
+        if scheduled[t] and (settings.weekly_only or previous_target is None or
+                             not np.allclose(decision,previous_target,atol=1e-12,rtol=0)):
             desired = np.divide(decision*previous_nav,previous_mark,
                                 out=np.zeros_like(shares),where=previous_mark>0)
             previous_target = decision.copy()
         requested = desired-shares
         tradable = np.isfinite(vwap[t]) & (vwap[t]>0) & np.isfinite(value[t]) & (value[t]>0) & np.isfinite(adv[t]) & (adv[t]>0)
+        tradable &= scheduled[t]
         capacity = settings.participation*np.minimum(np.nan_to_num(value[t]),np.nan_to_num(adv[t]))
         filled = np.zeros_like(shares)
         held = np.abs(shares)>1e-12

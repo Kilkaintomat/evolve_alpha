@@ -26,3 +26,4 @@ jobs:
           tests/test_open_study_h1_2026_20261103.py
           tests/test_open_study_strength_20261103.py
           tests/test_open_study_vwap_20261103.py
+          tests/test_open_study_weekly_20261103.py
