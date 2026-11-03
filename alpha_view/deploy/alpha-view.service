@@ -1,0 +1,18 @@
+[Unit]
+Description=Alpha View live experiment dashboard
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/evolve_alpha
+Environment=ALPHA_VIEW_BASE_URL=http://127.0.0.1:8766
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/evolve_alpha/.venv/bin/python -m alpha_view --root %h/evolve_alpha/.alpha_view serve --port 8766 --plugin alpha_view.example_plugin
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

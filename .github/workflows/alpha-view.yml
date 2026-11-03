@@ -1,0 +1,28 @@
+name: Alpha View and top-90 execution
+
+on:
+  push:
+    branches: [main]
+    paths: ['alpha_view/**', 'open_study/**', 'scripts/open_study*', 'tests/test_alpha_view*', 'tests/test_open_study*', '.github/workflows/alpha-view.yml']
+  pull_request:
+    paths: ['alpha_view/**', 'open_study/**', 'scripts/open_study*', 'tests/test_alpha_view*', 'tests/test_open_study*', '.github/workflows/alpha-view.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  execution:
+    runs-on: ubuntu-latest
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r open_study/requirements.txt
+      - run: >-
+          python -m pytest -q tests/test_alpha_view_*.py
+          tests/test_open_study_h1_2026_20261103.py
+          tests/test_open_study_strength_20261103.py
+          tests/test_open_study_vwap_20261103.py

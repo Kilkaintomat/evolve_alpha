@@ -37,3 +37,9 @@ __pycache__/
 /data/user/
 
 /experiments/hourly_demo/
+
+# Alpha View stores and source snapshots remain local.
+/.alpha_view/
+/data/open_study_sources_20261103/
+/reports/open_study*/
+

@@ -1,0 +1,16 @@
+{
+  "name": "Демо · три альфы и равновзвешенный пул",
+  "entrypoint": "alpha_view.demo:run",
+  "max_seconds": 300,
+  "config": {
+    "synthetic": true,
+    "bars": 504,
+    "seed": 7,
+    "batch_size": 20,
+    "delay": 0.2,
+    "initial_capital": 1000000,
+    "commission_bps": 5,
+    "periods_per_year": 252,
+    "currency": "RUB"
+  }
+}
