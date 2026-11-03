@@ -18,3 +18,8 @@ relative to NAV, including cash days and netting positions in the pool.
 When comparing returns, identify the alpha or pool, date interval, universe,
 execution model and cost assumptions. Preserve earlier runs and distinguish
 historical results using superseded assumptions from the current protocol.
+
+The additional monthly F20_SN comparison uses
+`scripts/open_study_f20_monthly_20261103.py`, without replacing the weekly run.
+Monthly orders execute only on the first market session of each calendar month,
+including residuals and exits. Compare monthly/weekly over matching dates.

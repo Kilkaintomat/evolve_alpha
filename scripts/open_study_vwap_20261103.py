@@ -27,10 +27,11 @@ class Execution:
     illiquid_turnover_rub: float = 20_000_000.
     illiquid_cost_floor_bps: float = 50.
     weekly_only: bool = False
+    monthly_only: bool = False
 
     def validate(self):
         for key, value in asdict(self).items():
-            if key in {'charge_carry','charge_spread','weekly_only'}:
+            if key in {'charge_carry','charge_spread','weekly_only','monthly_only'}:
                 if not isinstance(value, bool):
                     raise ValueError('Execution switch must be boolean: '+key)
                 continue
@@ -40,6 +41,8 @@ class Execution:
             raise ValueError('Capital, participation and max_names must be positive')
         if not isinstance(self.max_names, Integral):
             raise ValueError('max_names must be an integer')
+        if self.weekly_only and self.monthly_only:
+            raise ValueError('Choose either weekly or monthly execution')
 
 
 def add_execution_market(D, cutoff, h):
@@ -80,6 +83,12 @@ def weekly_trade_mask(index):
     return np.r_[True, weeks[1:] != weeks[:-1]] if len(weeks) else np.array([], dtype=bool)
 
 
+def monthly_trade_mask(index):
+    """First market session of each calendar month, before slicing the window."""
+    months = pd.DatetimeIndex(index).to_period('M')
+    return np.r_[True, months[1:] != months[:-1]] if len(months) else np.array([], dtype=bool)
+
+
 def replay(targets, D, start, end, settings=Execution()):
     """Start with cash; use prior-close decisions and sizes, trade next-day VWAP.
 
@@ -88,8 +97,8 @@ def replay(targets, D, start, end, settings=Execution()):
     rebalance. Unquoted positions remain held and marked at their last close.
     Existing positions/reductions get fills before new names, reserving room
     for frozen holdings under the maximum position count.
-    In weekly-only mode, all orders (including residuals and exits) wait for
-    the first session of the week. Resize once using the latest prior close;
+    In weekly/monthly mode, all orders (including residuals and exits) wait for
+    the first session of the week/month. Resize using the latest prior close;
     dividends, price marks and carry still accrue every day.
     """
     settings.validate()
@@ -107,7 +116,8 @@ def replay(targets, D, start, end, settings=Execution()):
     rates = D['key_rate'].reindex(index).ffill().shift(1).fillna(20.).to_numpy(float)/100
     dividends = D['div'].fillna(0.).to_numpy(float)
     eligible = D['U'].sum(axis=1).to_numpy(int)
-    scheduled = weekly_trade_mask(index) if settings.weekly_only else np.ones(len(index), dtype=bool)
+    scheduled = (monthly_trade_mask(index) if settings.monthly_only else
+                 weekly_trade_mask(index) if settings.weekly_only else np.ones(len(index), dtype=bool))
     rows = np.flatnonzero((index >= start) & (index <= end))
     shares = np.zeros(len(columns)); desired = shares.copy()
     previous_target = None
@@ -130,7 +140,7 @@ def replay(targets, D, start, end, settings=Execution()):
         # Netting event hedges can leave machine-epsilon weights. Eligibility
         # and position counts use this same NAV-relative zero threshold.
         decision = np.where(abs(targets[t-1])>1e-12,targets[t-1],0.)
-        if scheduled[t] and (settings.weekly_only or previous_target is None or
+        if scheduled[t] and (settings.weekly_only or settings.monthly_only or previous_target is None or
                              not np.allclose(decision,previous_target,atol=1e-12,rtol=0)):
             desired = np.divide(decision*previous_nav,previous_mark,
                                 out=np.zeros_like(shares),where=previous_mark>0)

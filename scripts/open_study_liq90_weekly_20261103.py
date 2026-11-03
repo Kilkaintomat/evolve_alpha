@@ -11,7 +11,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import open_study_liq90_vwap_20261103 as v
-from scripts.open_study_vwap_20261103 import Execution, replay, weekly_trade_mask
+from scripts.open_study_vwap_20261103 import Execution, replay, weekly_trade_mask, monthly_trade_mask
 from alpha_view.metrics import summarize
 from alpha_view.sdk import RunWriter
 import numpy as np
@@ -46,12 +46,16 @@ def weekly_targets(panel):
     return books
 
 
-def execution_checks(curve, held, fills, panel, settings):
+def execution_checks(curve, held, fills, panel, settings, frequency='W-SUN'):
     dates = curve.index
-    allowed = pd.Series(weekly_trade_mask(panel['close'].index), index=panel['close'].index).reindex(dates)
+    if frequency not in {'W-SUN', 'M'}:
+        raise ValueError('Unsupported execution frequency')
+    mask = monthly_trade_mask if frequency == 'M' else weekly_trade_mask
+    allowed = pd.Series(mask(panel['close'].index), index=panel['close'].index).reindex(dates)
     traded = pd.Series((abs(fills) > 1e-12).any(axis=1), index=dates)
     assert not traded[~allowed].any()
-    assert traded.groupby(dates.to_period('W-SUN')).sum().max() <= 1
+    maximum = int(traded.groupby(dates.to_period(frequency)).sum().max())
+    assert maximum <= 1
     prices = panel['execution_vwap'].reindex(dates).to_numpy()
     notional = abs(fills) * np.nan_to_num(prices)
     volume = panel['value'].reindex(dates).to_numpy()
@@ -67,7 +71,7 @@ def execution_checks(curve, held, fills, panel, settings):
     previous_shorts = np.r_[0., np.maximum(-held[:-1], 0).sum(axis=1)*curve.nav_rub.to_numpy()[:-1]]
     days = pd.Series(panel['close'].index, index=panel['close'].index).diff().dt.days.reindex(dates)
     np.testing.assert_allclose(curve.borrow_cost*previous_nav, previous_shorts*.02*days/365, atol=1e-8)
-    return {'trade_days': int(traded.sum()), 'max_trade_days_per_week': int(traded.groupby(dates.to_period('W-SUN')).sum().max()),
+    return {'trade_days': int(traded.sum()), 'max_trade_days_per_'+('month' if frequency == 'M' else 'week'): maximum,
             'borrow_rate': .02, 'passed': True}
 
 
