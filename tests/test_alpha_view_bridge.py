@@ -5,6 +5,8 @@ import json
 import shlex
 import sys
 import unittest
+import tempfile
+from pathlib import Path
 from unittest import mock
 from urllib.error import HTTPError
 
@@ -19,6 +21,30 @@ class Response(BytesIO):
 
 
 class BridgeBoundaryTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        setting = mock.patch.object(bridge, 'BRIDGE_TARGET', Path(temporary.name) / 'bridge_target.json')
+        setting.start()
+        self.addCleanup(setting.stop)
+
+    def test_local_backend_upgrade_preserves_client_port_and_deep_link(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / 'bridge_target.json'
+            with mock.patch.object(bridge, 'BRIDGE_TARGET', target):
+                self.assertEqual(bridge.preferred_port(8766), 8766)
+                for port in ['8779', -1, 65536, True]:
+                    target.write_text(json.dumps({'from_port': 8766, 'port': port}))
+                    self.assertEqual(bridge.preferred_port(8766), 8766)
+                target.write_text(json.dumps({'from_port': 8766, 'port': 8779}))
+                self.assertEqual(bridge.preferred_port(8766), 8779)
+                self.assertEqual(bridge.preferred_port(8768), 8768)
+                opener = mock.Mock()
+                opener.open.return_value = Response(b'{}')
+                bridge.worker_request({'id': 1, 'path': '/api/runs/original/entities/pool.u90.hard.A.B'}, 8766, opener)
+                self.assertEqual(opener.open.call_args.args[0].full_url,
+                                 'http://127.0.0.1:8779/api/runs/original/entities/pool.u90.hard.A.B')
+
     def test_known_assets_api_and_deep_links(self):
         for path in sorted(bridge.ASSETS) + [
             "/api/runs", "/api/runs/monthly-1", "/api/runs/monthly-1/entities/pool",

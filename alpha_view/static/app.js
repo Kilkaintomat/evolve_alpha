@@ -1,5 +1,59 @@
 "use strict";
 
+// Exact window accounting from unthinned daily observations. The trading path
+// is never rerun when the user changes dates: positions cross window boundaries.
+window.AlphaViewAnalysis = {
+  window(rows, capital, annual, from = "", to = "") {
+    const selected = rows.filter(r => (!from || r.time.slice(0, 10) >= from) && (!to || r.time.slice(0, 10) <= to));
+    let equity = capital, peak = capital, volume = 0, drawdown = 0, mean = 0, m2 = 0, count = 0;
+    const benchmarkStart = selected[0]?.ruonia_equity;
+    let benchmarkPeak = capital;
+    const series = selected.map(original => {
+      const row = { ...original }, turnover = equity * row.turnover;
+      equity *= 1 + row.net_return; volume += turnover; peak = Math.max(peak, equity);
+      count++; const delta = row.net_return - mean; mean += delta / count; m2 += delta * (row.net_return - mean);
+      Object.assign(row, { equity, pnl: equity - capital, total_return: equity / capital - 1,
+        drawdown: equity / peak - 1, turnover_cash: turnover, traded_volume: turnover,
+        cumulative_turnover: volume, pnl_per_turnover_bps: volume ? (equity - capital) / volume * 10000 : null });
+      drawdown = Math.min(drawdown, row.drawdown);
+      if (benchmarkStart > 0 && Number.isFinite(row.ruonia_equity)) {
+        row.ruonia_equity = capital * row.ruonia_equity / benchmarkStart;
+        benchmarkPeak = Math.max(benchmarkPeak, row.ruonia_equity);
+        row.ruonia_pnl = row.ruonia_equity - capital;
+        row.ruonia_total_return = row.ruonia_equity / capital - 1;
+        row.ruonia_drawdown = row.ruonia_equity / benchmarkPeak - 1;
+      }
+      return row;
+    });
+    const optional = (key, max = false) => !count || !selected.every(r => Number.isFinite(r[key])) ? null
+      : max ? Math.max(...selected.map(r => r[key])) : selected.reduce((n, r) => n + r[key], 0) / count;
+    const cagr = count ? Math.expm1(Math.log(equity / capital) * annual / count) : null;
+    return { series, metrics: { equity, pnl: equity - capital, total_return: equity / capital - 1,
+      turnover_total: volume, pnl_per_turnover_bps: volume ? (equity - capital) / volume * 10000 : null,
+      max_drawdown: drawdown, n_bars: count, cagr: Number.isFinite(cagr) ? cagr : null,
+      sharpe: count > 1 && m2 > 0 ? mean / Math.sqrt(m2 / (count - 1)) * Math.sqrt(annual) : null,
+      holdings_mean: optional('names'), universe_max: optional('universe_size', true), max_abs_weight_mean: optional('max_abs_weight') } };
+  },
+  holdings(data, from = "", to = "") {
+    if (!data?.available) return { available: false, rows: [], days: 0 };
+    let days = 0;
+    const totals = data.tickers.map(ticker => ({ ticker, held: 0, long: 0, short: 0, abs: 0, net: 0 }));
+    data.dates.forEach((date, day) => {
+      if ((from && date < from) || (to && date > to)) return;
+      days++;
+      for (const [i, w] of data.weights[day]) {
+        const t = totals[i];
+        if (Math.abs(w) > 1e-12) t.held++;
+        if (w > 1e-12) t.long++; if (w < -1e-12) t.short++;
+        t.abs += Math.abs(w); t.net += w;
+      }
+    });
+    return { available: true, days, rows: totals.filter(t => t.held).map(t => ({ ticker: t.ticker,
+      frequency: t.held / days, long: t.long / days, short: t.short / days, abs: t.abs / days, net: t.net / days }))
+      .sort((a, b) => b.abs - a.abs || a.ticker.localeCompare(b.ticker)) };
+  },
+};
+
 // The view consumes the public run contract only. Add metric descriptors or
 // series descriptors in a worker to expose new values without editing the UI.
 (() => {
@@ -10,6 +64,8 @@
     detail: null, entityData: null, paused: false, busy: false,
     generation: 0, controller: null, lastSuccess: null, equityField: "equity",
     extraField: null, currency: "ден. ед.", showRuonia: false,
+    from: "", to: "", universe: 90, scenario: "hard", selected: new Set(), explorerRun: null,
+    raw: new Map(), rawEntityData: null, comparisonMetrics: new Map(), dateRun: null,
   };
   try { state.showRuonia = localStorage.getItem("alpha-view-ruonia") === "true"; } catch (_) { /* Storage is optional. */ }
   const STATUS = {
@@ -93,6 +149,7 @@
     state.detail = null;
     state.entityData = null;
     state.extraField = null;
+    state.raw.clear(); state.comparisonMetrics.clear(); state.rawEntityData = null;
     $("entity-content").hidden = true;
     $("workspace").hidden = true;
     updateUrl();
@@ -130,7 +187,109 @@
     $("runs-list").replaceChildren(fragment);
   }
   function sortedEntities() {
-    return [...(state.detail?.entities || [])].sort((a, b) => (b.kind === "pool") - (a.kind === "pool"));
+    let entities = [...(state.detail?.entities || [])];
+    if (state.detail?.run.config.explorer) {
+      entities = entities.filter(e => e.metadata?.universe_limit === state.universe && e.metadata?.scenario === state.scenario && e.kind === 'alpha');
+      if (state.selected.size) {
+        const id = selectedPoolId();
+        const pool = state.detail.entities.find(e => e.id === id) || { id, label: 'Пул · ' + [...state.selected].sort().join(' + '), kind: 'pool', metrics: {} };
+        entities.push(pool);
+      }
+    }
+    return entities.map(e => ({ ...e, metrics: state.comparisonMetrics.get(e.id) || (state.from || state.to ? {} : e.metrics) }))
+      .sort((a, b) => (b.kind === "pool") - (a.kind === "pool"));
+  }
+  function selectedPoolId() { return ['pool', 'u' + state.universe, state.scenario, ...[...state.selected].sort()].join('.'); }
+  function controlError(message = '') { $('controls-error').textContent = message; $('controls-error').hidden = !message; }
+  function configureControls() {
+    const config = state.detail.run.config, explorer = config.explorer;
+    if (state.dateRun !== state.runId) {
+      state.dateRun = state.runId;
+      state.from = ''; state.to = '';
+      const start = config.start || config.start_date || config.period_bounds?.[0], end = config.end || config.end_date || config.period_bounds?.[1];
+      $('date-from').value = start || ''; $('date-to').value = end || '';
+      $('date-from').min = $('date-to').min = start || '';
+      $('date-from').max = $('date-to').max = end || '';
+      const options = [new Option('Вся история', 'all'), new Option('Свои даты', 'custom')];
+      if (start && end) for (let year = Number(end.slice(0, 4)); year >= Number(start.slice(0, 4)); year--) options.push(new Option(String(year), String(year)));
+      $('period-preset').replaceChildren(...options); $('period-preset').value = 'all';
+    }
+    $('method-controls').hidden = $('pool-controls').hidden = !explorer;
+    if (!explorer) { $('fixed-method').textContent = 'Метод зафиксирован в исходном расчёте.'; return; }
+    if (state.explorerRun !== state.runId) {
+      state.explorerRun = state.runId;
+      state.selected = new Set(explorer.signals); state.universe = explorer.universes[0]; state.scenario = explorer.scenarios[0];
+      if (state.methodView?.runId === state.runId) {
+        const saved = state.methodView;
+        state.selected = new Set(saved.selected); state.universe = saved.universe; state.scenario = saved.scenario;
+        state.from = saved.from; state.to = saved.to;
+        $('date-from').value = state.from || config.start; $('date-to').value = state.to || config.end;
+        $('period-preset').value = state.from || state.to ? 'custom' : 'all';
+        state.entityId = state.selected.size ? selectedPoolId() : null;
+        state.methodView = null;
+      }
+      $('cadence-select').value = config.cadence;
+      $('universe-select').value = state.universe; $('scenario-select').value = state.scenario;
+    }
+    const monthly = config.cadence === 'monthly';
+    $('fixed-method').textContent = `Зафиксировано: ${monthly ? 'раз в месяц, первая рыночная сессия месяца' : 'раз в неделю, первая рыночная сессия ISO-недели'}. Сигнал — предыдущее закрытие. Остатки и выходы ждут следующей такой сессии. Заём: 2% годовых.`;
+    const fragment = document.createDocumentFragment();
+    for (const signal of explorer.signals) {
+      const label = element('label', 'alpha-choice'); const box = element('input');
+      box.type = 'checkbox'; box.value = signal; box.checked = state.selected.has(signal);
+      box.setAttribute('aria-label', 'Включить ' + signal + ' в пул');
+      box.addEventListener('change', () => { if (box.checked) state.selected.add(signal); else state.selected.delete(signal); showSelectedPool(); });
+      label.append(box, document.createTextNode(signal)); fragment.append(label);
+    }
+    $('alpha-choices').replaceChildren(fragment);
+    $('show-selected-pool').disabled = !state.selected.size;
+    $('pool-selection-note').textContent = state.selected.size ? `Выбрано ${state.selected.size}. Равные доли сигналов; общий расчёт позиций и издержек.` : 'Выберите хотя бы одну альфу.';
+  }
+  function showSelectedPool() {
+    state.comparisonMetrics.clear(); state.entityData = null; state.rawEntityData = null;
+    state.entityId = state.selected.size ? selectedPoolId() : null;
+    configureControls(); renderEntities(); renderComparison(); refresh();
+  }
+  function filteredData(raw) {
+    if (!raw || raw.pending) return raw;
+    if (!state.from && !state.to) return raw;
+    if (raw.sampled) throw new Error('Выбор периода недоступен для прореженного ряда; используйте дневной расчёт полной истории.');
+    const config = state.detail.run.config;
+    const result = window.AlphaViewAnalysis.window(raw.series, config.initial_capital, config.periods_per_year, state.from, state.to);
+    const benchmark = raw.benchmarks?.ruonia;
+    return { ...raw, series: result.series, total_points: result.series.length, sampled: false,
+      entity: { ...raw.entity, metrics: result.metrics },
+      benchmarks: { ...raw.benchmarks, ruonia: { ...benchmark, total_return: result.series.at(-1)?.ruonia_total_return ?? null } } };
+  }
+  function applyPeriod() {
+    const from = $('date-from').value, to = $('date-to').value;
+    if (from && to && from > to) { controlError('Начало периода должно быть не позже конца.'); return; }
+    state.from = from; state.to = to; $('period-preset').value = 'custom';
+    controlError(); displayPeriod();
+  }
+  function displayPeriod() {
+    const visible = sortedEntities();
+    state.comparisonMetrics.clear();
+    if (!state.raw.has(state.entityId) || visible.some(e => !state.raw.has(e.id))) { refresh(); return; }
+    try {
+      for (const entity of visible) state.comparisonMetrics.set(entity.id, filteredData(state.raw.get(entity.id)).entity.metrics);
+      state.rawEntityData = state.raw.get(state.entityId);
+      state.entityData = filteredData(state.rawEntityData);
+      renderEntity(); renderComparison();
+    } catch (error) { controlError(error.message); }
+  }
+  function renderHoldings() {
+    if ($('holdings-content').hidden) return;
+    const result = window.AlphaViewAnalysis.holdings(state.rawEntityData?.holdings, state.from, state.to);
+    $('holdings-note').textContent = !result.available ? 'Этот сохранённый расчёт не содержит позиций по акциям.'
+      : `В знаменателе ${result.days} торговых дней, включая дни без позиций. Частота — доля дней удержания. Средний вес — доля NAV за все эти дни. Шорт имеет отрицательный знак.`;
+    const fragment = document.createDocumentFragment();
+    for (const holding of result.rows) {
+      const tr = element('tr'); tr.append(element('td', '', holding.ticker));
+      for (const key of ['frequency', 'long', 'short', 'abs', 'net']) tr.append(element('td', '', format(holding[key], 'percent')));
+      fragment.append(tr);
+    }
+    $('holdings-table').tBodies[0].replaceChildren(fragment);
   }
   function renderEntities() {
     const entities = sortedEntities();
@@ -240,7 +399,7 @@
     const fragment = document.createDocumentFragment();
     const definitions = descriptors();
     const descriptions = {
-      total_return: "За опубликованный период", sharpe: "С учётом частоты наблюдений",
+      total_return: "За выбранный период", sharpe: "С учётом частоты наблюдений",
       max_drawdown: "От максимума капитала", pnl_per_turnover_bps: "Чистый PnL / покупки и продажи",
       turnover_total: "Покупки + продажи · " + state.currency,
     };
@@ -476,17 +635,33 @@
     const hasRows = Boolean(entity && state.entityData.series?.length);
     $("entity-empty").hidden = hasRows;
     $("entity-content").hidden = !hasRows;
+    $('entity-empty').textContent = state.entityData?.pending ? state.entityData.message
+      : state.from || state.to ? 'В выбранном периоде нет наблюдений.' : 'Результаты ещё не опубликованы.';
     if (!entity) { $("entity-name").textContent = "Результаты ещё не опубликованы"; return; }
     $("entity-kind").textContent = entity.kind === "pool" ? "ОБЩИЙ ПОРТФЕЛЬ" : "АЛЬФА";
     $("entity-name").textContent = entity.label || entity.id;
     if (!hasRows) return;
     renderCards(entity);
     renderCharts();
+    renderHoldings();
   }
   async function readJson(path, signal) {
     const response = await fetch(path, { cache: "no-store", signal, headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Сервер вернул HTTP ${response.status}`);
     return response.json();
+  }
+  async function fullEntity(id, signal) {
+    const runId = state.runId;
+    const meta = state.detail.entities.find(e => e.id === id);
+    const cached = state.raw.get(id);
+    if (cached && (!meta || cached.entity.revision === meta.revision)) return cached;
+    const data = await readJson(`/api/runs/${encodeURIComponent(runId)}/entities/${encodeURIComponent(id)}?max_points=10000`, signal);
+    if (state.runId !== runId) return data;
+    if (!data.pending && data.entity && Array.isArray(data.series)) {
+      state.raw.delete(id); state.raw.set(id, data);
+      while (state.raw.size > 16) state.raw.delete(state.raw.keys().next().value);
+    }
+    return data;
   }
   async function refresh() {
     const generation = ++state.generation;
@@ -494,7 +669,7 @@
     const controller = new AbortController();
     state.controller = controller;
     state.busy = true;
-    const timeout = setTimeout(() => controller.abort("timeout"), 15000);
+    const timeout = setTimeout(() => controller.abort("timeout"), 60000);
     $("refresh-button").setAttribute("aria-busy", "true");
     try {
       const payload = await readJson("/api/runs", controller.signal);
@@ -519,26 +694,41 @@
         if (generation !== state.generation) return;
         if (!detail.run || !Array.isArray(detail.entities)) throw new Error("Некорректный ответ эксперимента");
         state.detail = detail;
-        if (!detail.entities.some((entity) => entity.id === state.entityId)) {
-          state.entityId = detail.entities.find((entity) => entity.kind === "pool")?.id || detail.entities[0]?.id || null;
+        configureControls();
+        const visible = sortedEntities();
+        if (!visible.some((entity) => entity.id === state.entityId)) {
+          state.entityId = visible.find((entity) => entity.kind === "pool")?.id || visible[0]?.id || null;
           state.entityData = null;
         }
         renderRun();
         updateUrl();
         if (state.entityId) {
-          const data = await readJson(`/api/runs/${encodeURIComponent(state.runId)}/entities/${encodeURIComponent(state.entityId)}?max_points=1200`, controller.signal);
+          const data = await fullEntity(state.entityId, controller.signal);
           if (generation !== state.generation) return;
           if (!data.entity || !Array.isArray(data.series)) throw new Error("Некорректный ответ временного ряда");
-          state.entityData = data;
+          state.rawEntityData = data;
+          state.entityData = filteredData(data);
+          if (!data.pending) state.comparisonMetrics.set(state.entityId, state.entityData.entity.metrics);
         }
         renderEntity();
+        // Only the active universe/scenario is fetched. Subsequent period edits
+        // reuse these exact observations without HTTP or execution work.
+        if (detail.run.config.explorer || state.from || state.to) {
+          const others = visible.filter(e => e.id !== state.entityId);
+          for (const entity of others) {
+            const data = await fullEntity(entity.id, controller.signal);
+            if (generation !== state.generation) return;
+            if (!data.pending) state.comparisonMetrics.set(entity.id, filteredData(data).entity.metrics);
+          }
+          renderComparison();
+        }
       }
       state.lastSuccess = new Date();
       $("error-banner").hidden = true;
       updateConnection();
     } catch (error) {
       if (generation !== state.generation) return;
-      const reason = controller.signal.aborted ? "Сервер не ответил за 15 секунд" : error.message;
+      const reason = controller.signal.aborted ? "Сервер не ответил за 60 секунд" : error.message;
       $("error-banner").textContent = "Не удалось обновить данные. " + reason + ". " + (state.lastSuccess ? "На экране сохранены последние полученные результаты." : "Проверьте, что сервис Alpha View запущен.");
       $("error-banner").hidden = false;
       $("connection-status").textContent = "Нет обновлений";
@@ -557,6 +747,39 @@
     $("updated-footer").textContent = state.lastSuccess ? "Получено в " + clockFormat.format(state.lastSuccess) + (state.paused ? " · обновление на паузе" : " · обновление каждые 5 сек") : "Обновление каждые 5 секунд";
   }
   $("refresh-button").addEventListener("click", refresh);
+  $('apply-period').addEventListener('click', applyPeriod);
+  $('date-from').addEventListener('change', () => { $('period-preset').value = 'custom'; });
+  $('date-to').addEventListener('change', () => { $('period-preset').value = 'custom'; });
+  $('period-preset').addEventListener('change', event => {
+    const value = event.target.value, config = state.detail?.run.config || {};
+    if (value === 'custom') return;
+    if (value === 'all') {
+      state.from = ''; state.to = '';
+      $('date-from').value = config.start || ''; $('date-to').value = config.end || '';
+      controlError(); displayPeriod(); return;
+    }
+    $('date-from').value = value + '-01-01'; $('date-to').value = value + '-12-31';
+    applyPeriod(); $('period-preset').value = value;
+  });
+  $('universe-select').addEventListener('change', event => { state.universe = Number(event.target.value); showSelectedPool(); });
+  $('scenario-select').addEventListener('change', event => { state.scenario = event.target.value; showSelectedPool(); });
+  $('show-selected-pool').addEventListener('click', showSelectedPool);
+  $('select-all-alphas').addEventListener('click', () => { state.selected = new Set(state.detail.run.config.explorer.signals); showSelectedPool(); });
+  $('clear-alphas').addEventListener('click', () => { state.selected.clear(); showSelectedPool(); });
+  $('apply-method').addEventListener('click', () => {
+    const config = state.detail.run.config, cadence = $('cadence-select').value;
+    if (cadence === config.cadence) { controlError(); return; }
+    const run = state.runs.find(r => r.config?.explorer?.family === config.explorer.family && r.config.cadence === cadence
+      && r.config.source_panel_sha256 === config.source_panel_sha256 && r.config.initial_capital === config.initial_capital && !['failed', 'cancelled'].includes(r.status));
+    if (!run) { controlError('Для этого метода ещё нет результатов. Сначала нужен отдельный расчёт с выбранной частотой.'); return; }
+    state.methodView = { runId: run.id, selected: [...state.selected], universe: state.universe, scenario: state.scenario, from: state.from, to: state.to };
+    controlError(); selectRun(run.id);
+  });
+  $('holdings-toggle').addEventListener('click', () => {
+    const expanded = $('holdings-content').hidden; $('holdings-content').hidden = !expanded;
+    $('holdings-toggle').setAttribute('aria-expanded', String(expanded));
+    $('holdings-toggle').textContent = expanded ? 'Скрыть состав' : 'Показать состав'; renderHoldings();
+  });
   $("pause-button").addEventListener("click", () => {
     state.paused = !state.paused;
     $("pause-button").setAttribute("aria-pressed", String(state.paused));
@@ -578,6 +801,7 @@
   window.addEventListener("popstate", () => {
     const query = new URLSearchParams(location.search);
     state.runId = query.get("run"); state.entityId = query.get("entity");
+    state.raw.clear(); state.comparisonMetrics.clear(); state.rawEntityData = null;
     state.entityData = null; state.detail = null;
     $("entity-content").hidden = true;
     refresh();

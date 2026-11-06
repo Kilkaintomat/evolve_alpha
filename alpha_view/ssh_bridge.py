@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.client import HTTPException
 import json
 import os
+from pathlib import Path
 import re
 import select
 import shlex
@@ -32,6 +33,23 @@ ASSETS = {"/", "/index.html", "/app.js", "/styles.css", "/static/app.js", "/stat
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,159}\Z")
 SAFE_HEADERS = {"cache-control", "content-security-policy", "x-content-type-options",
                 "referrer-policy", "etag", "last-modified"}
+BRIDGE_TARGET = Path(__file__).resolve().parents[1] / '.alpha_view/viewers/bridge_target.json'
+
+
+def preferred_port(remote_port):
+    """An operator can upgrade the backend while retaining the user's SSH port.
+
+    This is a local deployment setting, not a request parameter. Old listeners
+    and the selected run stay unchanged; the destination is always loopback.
+    """
+    try:
+        target = json.loads(BRIDGE_TARGET.read_text())
+        port = target['port']
+        if target.get('from_port') == remote_port and type(port) is int and 1 <= port <= 65535:
+            return port
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return remote_port
 
 
 def validate_path(path):
@@ -110,7 +128,7 @@ def worker_request(request, remote_port, opener=None):
     opener = opener or build_opener(ProxyHandler({}), NoRedirect())
     try:
         try:
-            response = opener.open(Request(f"http://127.0.0.1:{remote_port}{path}",
+            response = opener.open(Request(f"http://127.0.0.1:{preferred_port(remote_port)}{path}",
                                            headers={"Accept": "*/*", "Accept-Encoding": "identity"}), timeout=TIMEOUT - 5)
         except HTTPError as exc:
             response = exc

@@ -50,6 +50,28 @@
           <div id="progress-panel" class="progress-panel"><div class="progress-label"><span id="progress-message">Ожидание данных</span><span id="progress-value"></span></div><progress id="run-progress" max="100" value="0" aria-label="Прогресс расчёта"></progress></div>
         </section>
 
+        <section class="explorer-controls" aria-label="Период и метод торговли">
+          <div class="control-row">
+            <label>Период<select id="period-preset" class="select"><option value="all">Вся история</option><option value="custom">Свои даты</option></select></label>
+            <label>С<input id="date-from" type="date"></label><label>По<input id="date-to" type="date"></label>
+            <button id="apply-period" class="button" type="button">Показать период</button>
+          </div>
+          <div id="method-controls" class="control-row" hidden>
+            <label>Метод торговли<select id="cadence-select" class="select"><option value="weekly">Раз в неделю</option><option value="monthly">Раз в месяц</option></select></label>
+            <button id="apply-method" class="button" type="button">Применить метод</button>
+            <label>Юниверс<select id="universe-select" class="select"><option value="90">Топ-90</option><option value="50">Топ-50</option><option value="40">Топ-40</option><option value="20">Топ-20</option></select></label>
+            <label>Издержки<select id="scenario-select" class="select"><option value="hard">Основной сценарий</option><option value="stress2x">Торговые ×2</option></select></label>
+          </div>
+          <p id="fixed-method" class="control-note"></p>
+          <p id="period-note" class="control-note">Даты меняют графики и метрики. Позиции сохраняются из полной истории; доходность отсчитывается от начала выбранного окна.</p>
+          <div id="pool-controls" hidden>
+            <div class="pool-control-title"><strong>Состав пула</strong><button id="select-all-alphas" class="button quiet" type="button">Все</button><button id="clear-alphas" class="button quiet" type="button">Снять выбор</button></div>
+            <div id="alpha-choices" class="alpha-choices"></div>
+            <button id="show-selected-pool" class="button primary" type="button">Показать выбранный пул</button>
+            <span id="pool-selection-note" class="control-note"></span>
+          </div>
+          <p id="controls-error" class="control-error" role="status" hidden></p>
+        </section>
         <div id="run-context" class="run-context" aria-label="Условия расчёта"></div>
         <div id="run-alert" class="notice error-notice run-alert" role="status" hidden></div>
         <section class="entity-heading-main"><div><p class="eyebrow" id="entity-kind">АЛЬФА</p><h2 id="entity-name">Результаты ещё не опубликованы</h2></div><span id="partial-notice" class="partial-notice" hidden>Предварительные метрики · расчёт продолжается</span></section>
@@ -71,9 +93,13 @@
           </div>
 
           <section id="extra-panel" class="panel extra-panel" hidden><div class="panel-heading"><div><h3>Дополнительные ряды</h3><p class="panel-subtitle">Показатели, опубликованные расчётом</p></div><label class="visually-hidden" for="extra-series">Показатель дополнительного графика</label><select id="extra-series" class="select"></select></div><div id="extra-chart" class="chart" role="img" aria-label="Дополнительный временной ряд"></div></section>
+          <section class="panel holdings-panel">
+            <div class="panel-heading"><div><h3>Какие акции держит сигнал</h3><p class="panel-subtitle">За выбранный период, включая дни без позиций. В пуле встречные позиции взаимозачтены.</p></div><button id="holdings-toggle" class="button" type="button" aria-expanded="false">Показать состав</button></div>
+            <div id="holdings-content" hidden><p id="holdings-note" class="comparison-footnote"></p><div class="table-scroll"><table id="holdings-table"><thead><tr><th>Акция</th><th>Дней в позиции</th><th>Дней long</th><th>Дней short</th><th>Средний |вес| / NAV</th><th>Средний вес / NAV</th></tr></thead><tbody></tbody></table></div></div>
+          </section>
         </div>
 
-        <section class="panel comparison-panel"><div class="panel-heading"><div><h3>Все альфы и портфель</h3><p class="panel-subtitle">Нажмите на строку, чтобы открыть графики</p></div><span id="comparison-count" class="count"></span></div><div class="table-scroll"><table id="comparison-table"><caption class="visually-hidden">Сравнение метрик альф и общего портфеля</caption><thead></thead><tbody></tbody></table></div><div class="comparison-footnote">PnL / оборот = суммарный чистый PnL / полный денежный оборот × 10 000. Все значения относятся к опубликованному периоду.</div></section>
+        <section class="panel comparison-panel"><div class="panel-heading"><div><h3>Альфы и выбранный портфель</h3><p class="panel-subtitle">Метрики за выбранный период. Нажмите на строку, чтобы открыть графики.</p></div><span id="comparison-count" class="count"></span></div><div class="table-scroll"><table id="comparison-table"><caption class="visually-hidden">Сравнение метрик альф и общего портфеля</caption><thead></thead><tbody></tbody></table></div><div class="comparison-footnote">PnL / оборот = суммарный чистый PnL / полный денежный оборот × 10 000. Пул исполняется совместно из выбранных сигналов; издержки считаются после взаимозачёта.</div></section>
         <footer class="page-footer"><span>Alpha View <span class="footer-separator">/</span> Эксперименты и результаты</span><span id="updated-footer">Обновление каждые 5 секунд</span></footer>
       </div>
     </main>

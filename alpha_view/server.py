@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from .metrics import enrich_series, metric_specs, summarize
 from .benchmarks import with_ruonia
 from .store import Store, TERMINAL, encode
+from . import explorer
 
 STATIC = Path(__file__).resolve().parent / "static"
 SERIES = [
@@ -108,8 +109,18 @@ class API:
             if len(parts) == 5 and parts[3] == "entities":
                 meta = next((m for m in metas if m["id"] == parts[4]), None)
                 if meta is None:
-                    raise KeyError("Unknown entity")
-                entity, series = self.entity(run, meta, with_series=True)
+                    if not parts[4].startswith('pool.'):
+                        raise KeyError("Unknown entity")
+                    result = explorer.derived(self.store, run, parts[4])
+                    if result is None:
+                        return {'pending': True, 'entity': {'id': parts[4], 'label': 'Пул выбранных альф', 'kind': 'pool'},
+                                'series': [], 'total_points': 0, 'message': 'Исполняем объединённые позиции на полной истории…'}
+                    entity, rows = result
+                    entity = dict(entity, metrics=summarize(rows, initial_capital=run['config']['initial_capital'],
+                                                           periods_per_year=run['config']['periods_per_year']))
+                    series = enrich_series(rows, initial_capital=run['config']['initial_capital'])
+                else:
+                    entity, series = self.entity(run, meta, with_series=True)
                 try:
                     limit = max(20, min(10000, int(query.get("max_points", ["1200"])[0])))
                 except ValueError as exc:
@@ -124,7 +135,8 @@ class API:
                 series, ruonia = with_ruonia(series, run["config"], self.store.root)
                 return {"entity": entity, "series": downsample(series, limit), "total_points": len(series),
                         "sampled": len(series) > limit, "series_definitions": definitions,
-                        "benchmarks": {"ruonia": ruonia}}
+                        "benchmarks": {"ruonia": ruonia},
+                        "holdings": explorer.holdings(run['config'], entity)}
         raise KeyError("Unknown endpoint")
 
 
