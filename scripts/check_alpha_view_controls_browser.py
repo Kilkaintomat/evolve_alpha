@@ -84,7 +84,7 @@ def check(base, run, chromium, output):
         expect(page.locator('#fixed-parameters')).to_contain_text('Топ-20')
         expect(page.locator('#fixed-parameters')).to_contain_text('×2')
         expect(page.locator('#fixed-costs')).to_contain_text('Комиссия 20 б.п.')
-        expect(page.locator('#fixed-costs')).to_contain_text('Заём акций: 2%')
+        expect(page.locator('#fixed-costs')).to_contain_text('заём акций 2%')
         assert '.u20.stress2x.' in page.url
         expect(page.locator('#entity-name')).to_contain_text('топ-20 · издержки ×2')
         for link in page.locator('#entities-list button').all():

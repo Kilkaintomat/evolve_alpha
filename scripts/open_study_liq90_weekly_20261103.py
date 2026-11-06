@@ -110,6 +110,10 @@ def run(writer, config):
         raise ValueError('This protocol requires weekly-only execution and fixed 2% stock loan')
     if settings.capital != config['initial_capital']:
         raise ValueError('Execution capital must match the reported initial capital')
+    if config.get('explorer', {}).get('engine') == 'open_study_weekly_v1':
+        # Full-history viewer requests keep this weekly protocol entrypoint.
+        from alpha_view.open_study_engine import run as full_history_run
+        return full_history_run(writer, config)
     folder = Path(config['output_dir'])
     folder.mkdir(parents=True, exist_ok=True)
     v.h.base.dump(folder/'protocol.json', config)

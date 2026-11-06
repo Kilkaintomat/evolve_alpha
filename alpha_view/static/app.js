@@ -28,9 +28,11 @@ window.AlphaViewAnalysis = {
     const optional = (key, max = false) => !count || !selected.every(r => Number.isFinite(r[key])) ? null
       : max ? Math.max(...selected.map(r => r[key])) : selected.reduce((n, r) => n + r[key], 0) / count;
     const cagr = count ? Math.expm1(Math.log(equity / capital) * annual / count) : null;
+    const calmar = cagr !== null && drawdown < 0 ? cagr / Math.abs(drawdown) : null;
     return { series, metrics: { equity, pnl: equity - capital, total_return: equity / capital - 1,
       turnover_total: volume, pnl_per_turnover_bps: volume ? (equity - capital) / volume * 10000 : null,
       max_drawdown: drawdown, n_bars: count, cagr: Number.isFinite(cagr) ? cagr : null,
+      calmar: Number.isFinite(calmar) ? calmar : null,
       sharpe: count > 1 && m2 > 0 ? mean / Math.sqrt(m2 / (count - 1)) * Math.sqrt(annual) : null,
       holdings_mean: optional('names'), universe_max: optional('universe_size', true), max_abs_weight_mean: optional('max_abs_weight') } };
   },
@@ -58,6 +60,33 @@ window.AlphaViewAnalysis = {
       contribution: data.attribution_available ? t.contribution : null, liquidity: data.liquidity?.tickers[t.ticker] }))
       .sort((a, b) => b.abs - a.abs || a.ticker.localeCompare(b.ticker)) };
   },
+  correlations(items, from = '', to = '') {
+    // Correlate daily cash PnL, never cumulative PnL levels. Each complete
+    // trading path retains its historical NAV before applying the date window.
+    const maps = items.map(item => {
+      let nav = item.capital;
+      const daily = new Map();
+      for (const row of item.series) {
+        const day = row.time.slice(0, 10), pnl = nav * row.net_return;
+        nav *= 1 + row.net_return;
+        if ((!from || day >= from) && (!to || day <= to) && Number.isFinite(pnl)) daily.set(day, pnl);
+      }
+      return daily;
+    });
+    const dates = maps.length ? [...maps[0].keys()].filter(day => maps.every(m => m.has(day))).sort() : [];
+    const vectors = maps.map(m => dates.map(day => m.get(day)));
+    const centered = vectors.map(values => {
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      return values.map(v => v - mean);
+    });
+    const norms = centered.map(v => Math.sqrt(v.reduce((s, x) => s + x * x, 0)));
+    const matrix = centered.map((a, i) => centered.map((b, j) => {
+      if (dates.length < 2 || !(norms[i] > 0) || !(norms[j] > 0)) return null;
+      const value = a.reduce((s, x, k) => s + (x / norms[i]) * (b[k] / norms[j]), 0);
+      return Math.max(-1, Math.min(1, value));
+    }));
+    return { dates, matrix, daily: vectors };
+  },
 };
 
 // The view consumes the public run contract only. Add metric descriptors or
@@ -70,9 +99,10 @@ window.AlphaViewAnalysis = {
     detail: null, entityData: null, paused: false, busy: false,
     generation: 0, controller: null, lastSuccess: null, equityField: "equity",
     extraField: null, currency: "ден. ед.", showRuonia: false,
-    from: "", to: "", universe: 90, scenario: "hard", capital: 1000000, selected: new Set(), explorerRun: null,
+    from: "", to: "", universe: 90, scenario: "hard", capital: 1000000, selected: new Set(), draftSelected: new Set(), explorerRun: null,
     raw: new Map(), rawEntityData: null, comparisonMetrics: new Map(), dateRun: null,
     holdingsLoading: new Set(), capacityStudy: [], studyGeneration: 0,
+    researchKey: null, researchGeneration: 0, researchBusy: false, researchCharts: [],
   };
   try { state.showRuonia = localStorage.getItem("alpha-view-ruonia") === "true"; } catch (_) { /* Storage is optional. */ }
   const STATUS = {
@@ -89,13 +119,14 @@ window.AlphaViewAnalysis = {
     { key: "pnl", label: "Чистый PnL", unit: "money" },
     { key: "total_return", label: "Доходность", unit: "percent" },
     { key: "sharpe", label: "Sharpe", unit: "number" },
+    { key: "calmar", label: "Кальмар", unit: "number" },
     { key: "max_drawdown", label: "Макс. просадка", unit: "percent" },
     { key: "pnl_per_turnover_bps", label: "PnL / оборот", unit: "bps" },
     { key: "turnover_total", label: "Полный оборот", unit: "money" },
     { key: "cagr", label: "CAGR", unit: "percent" },
     { key: "n_bars", label: "Шагов", unit: "integer" },
   ];
-  const CARD_KEYS = ["total_return", "sharpe", "max_drawdown", "pnl_per_turnover_bps", "turnover_total"];
+  const CARD_KEYS = ["total_return", "sharpe", "calmar", "max_drawdown", "pnl_per_turnover_bps", "turnover_total"];
   const CORE_SERIES = new Set(["time", "net_return", "turnover", "equity", "pnl", "total_return", "drawdown", "turnover_cash"]);
   const numberFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
   const integerFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
@@ -151,6 +182,7 @@ window.AlphaViewAnalysis = {
   }
   function selectRun(id) {
     if (id === state.runId) return;
+    clearResearch();
     clearCapacityStudy();
     state.runId = id;
     state.entityId = null;
@@ -198,12 +230,17 @@ window.AlphaViewAnalysis = {
   function sortedEntities() {
     let entities = [...(state.detail?.entities || [])];
     if (state.detail?.run.config.explorer) {
-      entities = entities.filter(e => e.metadata?.universe_limit === state.universe && e.metadata?.scenario === state.scenario && e.kind === 'alpha');
-      if (state.capital !== state.detail.run.config.initial_capital) entities = entities.map(e => ({ ...e,
-        id: capitalId(e.id, state.capital), metrics: {} }));
+      const custom = state.scenario.startsWith('cost');
+      entities = entities.filter(e => e.metadata?.universe_limit === state.universe && e.metadata?.scenario === (custom ? 'hard' : state.scenario) && e.kind === 'alpha');
+      if (custom || state.capital !== state.detail.run.config.initial_capital) entities = entities.map(e => ({ ...e,
+        id: capitalId(e.metadata.signal + '.u' + state.universe + '.' + state.scenario, state.capital),
+        label: e.label + (custom ? ' · издержки ×' + format(scenarioMultiplier(state.scenario)) : ''),
+        metadata: { ...e.metadata, scenario: state.scenario, initial_capital: state.capital }, metrics: {} }));
       if (state.selected.size) {
         const id = selectedPoolId();
-        const pool = state.detail.entities.find(e => e.id === id) || { id, label: 'Пул · ' + [...state.selected].sort().join(' + '), kind: 'pool', metrics: {} };
+        const pool = state.detail.entities.find(e => e.id === id) || state.raw.get(id)?.entity || {
+          id, label: 'Пул · ' + [...state.selected].sort().join(' + '), kind: 'pool', metrics: {},
+          metadata: { signals: [...state.selected], universe_limit: state.universe, scenario: state.scenario } };
         entities.push(pool);
       }
     }
@@ -217,9 +254,22 @@ window.AlphaViewAnalysis = {
   function selectedPoolId() { return capitalId(['pool', 'u' + state.universe, state.scenario, ...[...state.selected].sort()].join('.'), state.capital); }
   const universeValue = value => value === 'original' ? value : Number(value);
   const universeLabel = value => value === 'original' ? 'Исходный универсум альфы' : 'Топ-' + value;
+  const scenarioMultiplier = value => value === 'hard' ? 1 : value === 'stress2x' ? 2 : /^cost(0|[1-9]\d{0,3})$/.test(value) ? Number(value.slice(4)) / 100 : NaN;
+  function scenarioForMultiplier(value) {
+    if (!Number.isFinite(value) || value < 0 || value > 10 || Math.abs(value * 100 - Math.round(value * 100)) > 1e-8) return null;
+    return value === 1 ? 'hard' : value === 2 ? 'stress2x' : 'cost' + Math.round(value * 100);
+  }
+  const supportsScenario = (config, scenario) => config.explorer.scenarios.includes(scenario)
+    || (config.explorer.capacity && scenario !== null && scenarioForMultiplier(scenarioMultiplier(scenario)) === scenario);
+  const draftScenario = () => $('scenario-select').value === 'custom'
+    ? scenarioForMultiplier($('cost-multiplier').value === '' ? NaN : Number($('cost-multiplier').value)) : $('scenario-select').value;
+  function setCostInputs() {
+    $('scenario-select').value = state.scenario.startsWith('cost') ? 'custom' : state.scenario;
+    $('cost-multiplier').value = scenarioMultiplier(state.scenario);
+  }
   function entityLabel(entity) {
     const meta = entity.metadata;
-    if (entity.kind === 'pool' && meta?.signals?.length > 5) return `Пул · ${meta.signals.length} альф · ${meta.universe_limit === 'original' ? 'исходный универсум' : 'топ-' + meta.universe_limit}${meta.scenario === 'stress2x' ? ' · издержки ×2' : ''}`;
+    if (entity.kind === 'pool' && meta?.signals?.length > 5) return `Пул · ${meta.signals.length} альф · ${meta.universe_limit === 'original' ? 'исходный универсум' : 'топ-' + meta.universe_limit}${meta.scenario !== 'hard' ? ' · издержки ×' + format(scenarioMultiplier(meta.scenario)) : ''}`;
     return entity.label || entity.id;
   }
   function controlError(message = '') { $('controls-error').textContent = message; $('controls-error').hidden = !message; }
@@ -240,25 +290,26 @@ window.AlphaViewAnalysis = {
   }
   function resetSettings() {
     $('cadence-select').value = state.detail.run.config.cadence;
-    $('universe-select').value = state.universe; $('scenario-select').value = state.scenario;
+    $('universe-select').value = state.universe; setCostInputs();
     $('capital-input').value = state.capital;
     renderSettings();
   }
   function renderSettings() {
     const config = state.detail.run.config, costs = config.execution || {};
-    const monthly = config.cadence === 'monthly', stressed = state.scenario === 'stress2x';
+    const monthly = config.cadence === 'monthly', multiplier = scenarioMultiplier(state.scenario);
     const badges = [monthly ? 'Раз в месяц' : 'Раз в неделю', universeLabel(state.universe),
-      stressed ? 'Торговые издержки ×2' : 'Торговые издержки ×1', format(state.capital, 'money', true) + ' ₽'];
+      'Торговые издержки ×' + format(multiplier), format(state.capital, 'money', true) + ' ₽'];
     $('fixed-parameters').replaceChildren(...badges.map(label => element('span', 'parameter-badge', label)));
-    $('fixed-method').textContent = `Зафиксировано: ${monthly ? 'раз в месяц, первая рыночная сессия месяца' : 'раз в неделю, первая рыночная сессия ISO-недели'}. Сигнал — предыдущее закрытие. Остатки и выходы ждут следующей такой сессии.`;
-    $('fixed-costs').textContent = `Комиссия ${format(costs.commission_bps * (stressed ? 2 : 1))} б.п. + спред и влияние сделки на цену${stressed ? ' (также ×2)' : ''}. Заём акций: ${format(costs.borrow_rate, 'percent')} годовых, в обоих сценариях. Участие: до ${format(costs.participation, 'percent')} объёма.`;
-    const pending = $('cadence-select').value !== config.cadence || universeValue($('universe-select').value) !== state.universe || $('scenario-select').value !== state.scenario || Number($('capital-input').value) !== state.capital;
+    $('fixed-method').textContent = `Первая сессия ${monthly ? 'месяца' : 'ISO-недели'} · сигнал с предыдущего закрытия.`;
+    $('fixed-costs').textContent = `Комиссия ${format(costs.commission_bps * multiplier)} б.п. · спред и влияние на цену ×${format(multiplier)} · заём акций ${format(costs.borrow_rate, 'percent')} годовых.`;
+    $('cost-multiplier-control').hidden = !config.explorer?.capacity;
+    const pending = $('cadence-select').value !== config.cadence || universeValue($('universe-select').value) !== state.universe || draftScenario() !== state.scenario || Number($('capital-input').value) !== state.capital;
     $('apply-method').disabled = $('reset-method').disabled = !pending;
     $('method-controls').classList.toggle('pending', pending);
     $('settings-note').classList.toggle('pending', pending);
     $('settings-note').textContent = pending
-      ? 'Есть неприменённые изменения. Графики и таблица используют зафиксированные параметры выше.'
-      : 'Параметры зафиксированы. Чтобы изменить условия, выберите значения и нажмите «Применить параметры».';
+      ? 'Есть неприменённые изменения. Графики используют параметры на плашках.'
+      : 'Параметры зафиксированы.';
     $('original-universe-note').hidden = state.universe !== 'original';
     $('advanced-settings').hidden = !config.explorer?.capacity;
   }
@@ -277,20 +328,22 @@ window.AlphaViewAnalysis = {
     }
     renderPeriodControls();
     $('method-controls').hidden = $('pool-controls').hidden = !explorer;
-    if (!explorer) return;
+    if (!explorer) { clearResearch(); return; }
     if (state.explorerRun !== state.runId) {
       state.explorerRun = state.runId;
       state.selected = new Set(explorer.signals); state.universe = explorer.universes[0]; state.scenario = explorer.scenarios[0]; state.capital = config.initial_capital;
       $('universe-select').replaceChildren(...explorer.universes.map(u => new Option(universeLabel(u), u)));
+      $('scenario-select').replaceChildren(new Option('Базовые торговые ×1', 'hard'), new Option('Стресс: торговые ×2', 'stress2x'),
+        ...(explorer.capacity ? [new Option('Свой множитель', 'custom')] : []));
       // Entity links preserve the applied universe/costs and selected pool on reload.
       const baseId = (state.entityId || '').replace(/\.c\d+$/, '');
       const capMatch = (state.entityId || '').match(/\.c(\d+)$/);
       if (capMatch && explorer.capacity) state.capital = Number(capMatch[1]);
       const meta = state.detail.entities.find(e => e.id === baseId)?.metadata;
       const parts = baseId.split('.'), pool = parts[0] === 'pool';
-      const universe = meta?.universe_limit ?? (pool ? universeValue(parts[1]?.slice(1)) : null);
-      const scenario = meta?.scenario ?? (pool ? parts[2] : null);
-      if (explorer.universes.includes(universe) && explorer.scenarios.includes(scenario)) {
+      const universe = meta?.universe_limit ?? universeValue(parts[1]?.slice(1));
+      const scenario = meta?.scenario ?? parts[2];
+      if (explorer.universes.includes(universe) && supportsScenario(config, scenario)) {
         state.universe = universe; state.scenario = scenario;
         const signals = pool ? meta?.signals || parts.slice(3) : explorer.signals;
         if (signals.length && signals.every(s => explorer.signals.includes(s))) state.selected = new Set(signals);
@@ -307,22 +360,21 @@ window.AlphaViewAnalysis = {
         state.methodView = null;
       }
       $('cadence-select').value = config.cadence;
-      $('universe-select').value = state.universe; $('scenario-select').value = state.scenario;
+      state.draftSelected = new Set(state.selected);
+      $('universe-select').value = state.universe; setCostInputs();
       $('capital-input').value = state.capital;
       controlError(); renderPeriodControls();
     }
     renderSettings();
-    const fragment = document.createDocumentFragment();
-    for (const signal of explorer.signals) {
-      const label = element('label', 'alpha-choice'); const box = element('input');
-      box.type = 'checkbox'; box.value = signal; box.checked = state.selected.has(signal);
-      box.setAttribute('aria-label', 'Включить ' + signal + ' в пул');
-      box.addEventListener('change', () => { if (box.checked) state.selected.add(signal); else state.selected.delete(signal); showSelectedPool(); });
-      label.append(box, document.createTextNode(explorer.signal_labels?.[signal] || signal)); fragment.append(label);
-    }
-    $('alpha-choices').replaceChildren(fragment);
-    $('show-selected-pool').disabled = !state.selected.size;
-    $('pool-selection-note').textContent = state.selected.size ? `Всего ${explorer.signals.length} альф; выбрано ${state.selected.size}. Пул — отдельная строка, равные доли сигналов.` : 'Выберите хотя бы одну альфу.';
+    renderPoolSelection();
+  }
+  function renderPoolSelection() {
+    const draft = state.draftSelected;
+    const changed = draft.size !== state.selected.size || [...draft].some(s => !state.selected.has(s));
+    $('show-selected-pool').disabled = !draft.size;
+    $('pool-selection-note').textContent = draft.size ? `Выбрано ${draft.size} из ${state.detail.run.config.explorer.signals.length}${changed ? ' · нажмите «Сложить выбранные»' : ' · равные доли'}` : 'Отметьте альфы в таблице.';
+    for (const box of $('comparison-table').querySelectorAll('input[type=checkbox]')) box.checked = draft.has(box.value);
+    renderResearchControls();
   }
   function showSelectedPool(focusSignal = null) {
     clearCapacityStudy();
@@ -356,6 +408,7 @@ window.AlphaViewAnalysis = {
     controlError(); renderPeriodControls(); displayPeriod();
   }
   function displayPeriod() {
+    renderResearchControls();
     const visible = sortedEntities();
     state.comparisonMetrics.clear();
     if (!state.raw.has(state.entityId) || visible.some(e => !state.raw.has(e.id))) { refresh(); return; }
@@ -371,9 +424,9 @@ window.AlphaViewAnalysis = {
     if (state.rawEntityData?.holdings?.deferred) { loadHoldings(); return; }
     const result = window.AlphaViewAnalysis.holdings(state.rawEntityData?.holdings, state.from, state.to);
     $('holdings-note').textContent = !result.available ? 'Этот сохранённый расчёт не содержит позиций по акциям.'
-      : `В знаменателе ${result.days} торговых дней, включая дни без позиций. Частота — доля дней удержания. Средний вес — доля NAV за все эти дни. Шорт имеет отрицательный знак.`;
-    if (result.attribution) $('holdings-note').textContent += ` Вклад — процентные пункты доходности всей стратегии после комиссии, спреда, влияния сделки и займа. Отдельный вклад финансирования денег: ${format(result.cashContribution, 'percent')}.`;
-    $('liquidity-note').textContent = result.liquidity ? `Средний рыночный оборот, ₽/день, на ${dateLabel(result.liquidity.asof)}: последние два года с ${dateLabel(result.liquidity.recent_start)} и вся история с ${dateLabel(result.liquidity.start)}. Среднее по дням с известным оборотом; пропуски не заменяются нулём. Эти справочные окна не меняются при выборе дат графика.` : '';
+      : `${result.days} торговых дней, включая дни без позиций.`;
+    if (result.attribution) $('holdings-note').textContent += ` Вклад финансирования денег: ${format(result.cashContribution, 'percent')}.`;
+    $('liquidity-note').textContent = result.liquidity ? `Рыночный оборот на ${dateLabel(result.liquidity.asof)}: 2 года с ${dateLabel(result.liquidity.recent_start)}, вся история с ${dateLabel(result.liquidity.start)}. Окна фиксированы.` : '';
     const fragment = document.createDocumentFragment();
     for (const holding of result.rows) {
       const tr = element('tr'); tr.append(element('td', '', holding.ticker));
@@ -543,9 +596,11 @@ window.AlphaViewAnalysis = {
   }
   function renderComparison() {
     const entities = sortedEntities();
+    const explorer = state.detail?.run.config.explorer;
     const definitions = [...descriptors().values()].filter((definition) =>
       DEFAULT_METRICS.some((item) => item.key === definition.key) || entities.some((item) => finite(item.metrics?.[definition.key])));
     const head = element("tr");
+    if (explorer) head.append(element('th', 'selection-cell', 'В пул'));
     head.append(element("th", "", "Альфа / портфель"));
     for (const definition of definitions) {
       const th = element("th", "", definition.label || definition.key);
@@ -557,6 +612,22 @@ window.AlphaViewAnalysis = {
     const body = document.createDocumentFragment();
     for (const entity of entities) {
       const row = element("tr", entity.id === state.entityId ? "selected" : "");
+      if (explorer) {
+        const cell = element('td', 'selection-cell');
+        // Clicking the checkbox must never navigate away from the open chart.
+        cell.addEventListener('click', event => event.stopPropagation());
+        if (entity.kind === 'alpha') {
+          const signal = entity.metadata.signal, box = element('input');
+          box.type = 'checkbox'; box.value = signal; box.checked = state.draftSelected.has(signal);
+          box.setAttribute('aria-label', 'Включить ' + (explorer.signal_labels?.[signal] || signal) + ' в пул');
+          box.addEventListener('change', () => {
+            if (box.checked) state.draftSelected.add(signal); else state.draftSelected.delete(signal);
+            renderPoolSelection();
+          });
+          cell.append(box);
+        } else cell.textContent = 'Σ';
+        row.append(cell);
+      }
       const nameCell = element("td");
       const button = element("button", "table-entity", entityLabel(entity));
       button.type = "button";
@@ -569,14 +640,17 @@ window.AlphaViewAnalysis = {
         const value = entity.metrics?.n_bars === 0 && definition.key !== "n_bars"
           ? null : entity.metrics?.[definition.key];
         const colored = ["pnl", "total_return", "max_drawdown", "pnl_per_turnover_bps"].includes(definition.key);
-        const cell = element("td", colored && finite(value) && value !== 0 ? value > 0 ? "positive" : "negative" : "", format(value, definition.unit, true));
+        const cell = element("td", definition.key === 'max_drawdown' && finite(value) ? 'drawdown-value'
+          : colored && finite(value) && value !== 0 ? value > 0 ? "positive" : "negative" : "", format(value, definition.unit, true));
         if (finite(value)) cell.title = format(value, definition.unit) + (definition.unit === "money" ? " " + state.currency : "");
         row.append(cell);
       }
       row.addEventListener("click", () => selectEntity(entity.id));
       body.append(row);
     }
+    const focusedSignal = $('comparison-table').contains(document.activeElement) && document.activeElement.type === 'checkbox' ? document.activeElement.value : null;
     $("comparison-table").tBodies[0].replaceChildren(body);
+    if (focusedSignal) [...$('comparison-table').querySelectorAll('input')].find(box => box.value === focusedSignal)?.focus({ preventScroll: true });
     $("comparison-count").textContent = entities.length;
   }
   function renderCards(entity) {
@@ -584,6 +658,7 @@ window.AlphaViewAnalysis = {
     const definitions = descriptors();
     const descriptions = {
       total_return: "За выбранный период", sharpe: "С учётом частоты наблюдений",
+      calmar: "CAGR / |макс. просадка|",
       max_drawdown: "От максимума капитала", pnl_per_turnover_bps: "Чистый PnL / покупки и продажи",
       turnover_total: "Покупки + продажи · " + state.currency,
     };
@@ -592,7 +667,8 @@ window.AlphaViewAnalysis = {
       const value = entity.metrics?.[key];
       const card = element("article", "metric-card");
       const colored = key !== "turnover_total";
-      const valueClass = colored && finite(value) && value !== 0 ? value > 0 ? " positive" : " negative" : "";
+      const valueClass = key === 'max_drawdown' && finite(value) ? ' drawdown-value'
+        : colored && finite(value) && value !== 0 ? value > 0 ? " positive" : " negative" : "";
       card.append(element("h3", "metric-label", definition.label), element("p", "metric-value" + valueClass, format(value, definition.unit, true)), element("p", "metric-description", descriptions[key]));
       if (finite(value)) card.title = format(value, definition.unit) + (definition.unit === "money" ? " " + state.currency : "");
       fragment.append(card);
@@ -763,6 +839,79 @@ window.AlphaViewAnalysis = {
     turnover: new SeriesChart("turnover-chart", { key: "turnover_cash", unit: "money", label: "Оборот", color: "#2563eb", zeroBase: true }),
     extra: new SeriesChart("extra-chart", { key: "", unit: "number", label: "Дополнительный ряд", color: "#7c3aed" }),
   };
+  function researchKey() {
+    return JSON.stringify([state.runId, state.universe, state.scenario, state.capital, state.from, state.to, [...state.draftSelected].sort()]);
+  }
+  function clearResearch() {
+    state.researchGeneration++; state.researchKey = null; state.researchBusy = false;
+    state.researchCharts.forEach(chart => chart.observer?.disconnect()); state.researchCharts = [];
+    $('research-charts').replaceChildren(); $('research-panel').hidden = true;
+    $('correlation-table').tHead.replaceChildren(); $('correlation-table').tBodies[0].replaceChildren();
+  }
+  function renderResearchControls() {
+    if (state.researchKey && state.researchKey !== researchKey()) {
+      clearResearch(); $('research-status').textContent = 'Выбор или параметры изменились. Нажмите «Графики и корреляции».';
+    }
+    $('show-correlations').disabled = state.draftSelected.size < 2 || state.researchBusy;
+  }
+  async function showCorrelations() {
+    clearResearch();
+    const generation = state.researchGeneration, key = researchKey();
+    state.researchKey = key; state.researchBusy = true; renderResearchControls();
+    const config = state.detail.run.config, items = [];
+    const signals = [...state.draftSelected].sort();
+    try {
+      for (const signal of signals) {
+        const id = capitalId(signal + '.u' + state.universe + '.' + state.scenario, state.capital);
+        const deadline = Date.now() + 180000;
+        let raw;
+        do {
+          if (generation !== state.researchGeneration) return;
+          $('research-status').textContent = `Загружаем ${signal}… ${items.length} из ${signals.length}`;
+          raw = await fullEntity(id);
+          if (raw.pending) await new Promise(resolve => setTimeout(resolve, 750));
+        } while (raw.pending && Date.now() < deadline);
+        if (generation !== state.researchGeneration) return;
+        if (raw.pending) throw new Error('Расчёт продолжается. Нажмите кнопку повторно позже.');
+        if (raw.sampled) throw new Error('Для корреляций нужен полный дневной ряд.');
+        items.push({ id, label: config.explorer.signal_labels?.[signal] || signal,
+          capital: raw.entity.metadata?.initial_capital || config.initial_capital, series: raw.series });
+      }
+      if (generation !== state.researchGeneration) return;
+      const result = window.AlphaViewAnalysis.correlations(items, state.from, state.to);
+      const head = element('tr'); head.append(element('th', '', 'Сигнал'));
+      items.forEach(item => head.append(element('th', '', item.label)));
+      $('correlation-table').tHead.replaceChildren(head);
+      result.matrix.forEach((values, i) => {
+        const row = element('tr'); row.append(element('th', '', items[i].label));
+        values.forEach((value, j) => {
+          const cell = element('td', '', format(value));
+          cell.title = `${items[i].label} / ${items[j].label}: ${finite(value) ? value.toFixed(6) : 'не определена'} · ${result.dates.length} общих дней`;
+          if (finite(value)) cell.style.backgroundColor = `rgba(${value >= 0 ? '37,99,235' : '217,119,6'},${Math.abs(value) * .3})`;
+          row.append(cell);
+        });
+        $('correlation-table').tBodies[0].append(row);
+      });
+      $('research-context').textContent = `${dateLabel(state.from || periodBounds()[0])} — ${dateLabel(state.to || periodBounds()[1])} · ${config.cadence === 'monthly' ? 'раз в месяц' : 'раз в неделю'} · ${universeLabel(state.universe)} · издержки ×${format(scenarioMultiplier(state.scenario))} · ${format(state.capital, 'money', true)} ₽`;
+      $('correlation-note').textContent = `Пирсон · ${result.dates.length} общих дней · −1…+1 · «—» при постоянном PnL или недостатке данных. PnL в ₽ по фактическому капиталу.`;
+      $('research-panel').hidden = false;
+      items.forEach((item, i) => {
+        const card = element('div', 'research-chart-card'); card.append(element('h4', '', item.label));
+        const container = element('div', 'chart'); container.id = 'research-chart-' + i;
+        container.setAttribute('role', 'img'); card.append(container); $('research-charts').append(card);
+        const chart = new SeriesChart(container.id, { key: 'pnl', unit: 'money', label: item.label + ' · PnL', color: '#2563eb', zeroBase: true });
+        let cumulative = 0;
+        chart.setData(result.dates.map((time, day) => ({ time, pnl: cumulative += result.daily[i][day] })));
+        state.researchCharts.push(chart);
+      });
+      $('research-status').textContent = `Показано ${items.length} сигналов. Матрица рассчитана только для них.`;
+      $('research-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (error) {
+      if (generation === state.researchGeneration) $('research-status').textContent = 'Не удалось сравнить: ' + error.message;
+    } finally {
+      if (generation === state.researchGeneration) { state.researchBusy = false; renderResearchControls(); }
+    }
+  }
   function renderCharts() {
     const data = state.entityData;
     if (!data) return;
@@ -957,21 +1106,34 @@ window.AlphaViewAnalysis = {
     $('date-to').value = end && end < value + '-12-31' ? end : value + '-12-31';
     applyPeriod(value);
   });
-  for (const id of ['cadence-select', 'universe-select', 'scenario-select']) $(id).addEventListener('change', renderSettings);
+  $('help-button').addEventListener('click', () => $('help-dialog').showModal());
+  $('show-correlations').addEventListener('click', showCorrelations);
+  $('hide-correlations').addEventListener('click', () => { clearResearch(); renderResearchControls(); $('research-status').textContent = 'Нажмите «Графики и корреляции», чтобы построить сравнение.'; });
+  for (const id of ['cadence-select', 'universe-select']) $(id).addEventListener('change', renderSettings);
+  $('scenario-select').addEventListener('change', () => {
+    if ($('scenario-select').value !== 'custom') $('cost-multiplier').value = scenarioMultiplier($('scenario-select').value);
+    renderSettings();
+  });
+  $('cost-multiplier').addEventListener('input', () => {
+    const scenario = scenarioForMultiplier(Number($('cost-multiplier').value));
+    $('scenario-select').value = ['hard', 'stress2x'].includes(scenario) ? scenario : 'custom';
+    renderSettings();
+  });
   $('capital-input').addEventListener('input', renderSettings);
   $('capacity-study').addEventListener('click', studyCapacity);
   $('reset-method').addEventListener('click', () => { controlError(); resetSettings(); });
-  $('show-selected-pool').addEventListener('click', showSelectedPool);
-  $('select-all-alphas').addEventListener('click', () => { state.selected = new Set(state.detail.run.config.explorer.signals); showSelectedPool(); });
-  $('clear-alphas').addEventListener('click', () => { state.selected.clear(); showSelectedPool(); });
+  $('show-selected-pool').addEventListener('click', () => { state.selected = new Set(state.draftSelected); showSelectedPool(); });
+  $('select-all-alphas').addEventListener('click', () => { state.draftSelected = new Set(state.detail.run.config.explorer.signals); renderPoolSelection(); });
+  $('clear-alphas').addEventListener('click', () => { state.draftSelected.clear(); renderPoolSelection(); });
   $('apply-method').addEventListener('click', () => {
     const config = state.detail.run.config, cadence = $('cadence-select').value;
     const focusSignal = state.rawEntityData?.entity.kind === 'alpha' ? state.rawEntityData.entity.metadata?.signal : null;
-    const universe = universeValue($('universe-select').value), scenario = $('scenario-select').value, capital = Number($('capital-input').value);
+    const universe = universeValue($('universe-select').value), scenario = draftScenario(), capital = Number($('capital-input').value);
+    if (scenario === null) { controlError('Множитель торговых издержек: от 0 до 10, шаг 0,01.'); return; }
     if (!Number.isInteger(capital) || capital < 10000 || capital > 1000000000 || (!config.explorer.capacity && capital !== config.initial_capital)) {
       controlError('Начальный капитал должен быть целым числом от 10 тыс. до 1 млрд ₽.'); return;
     }
-    if (!config.explorer.universes.includes(universe) || !config.explorer.scenarios.includes(scenario)) {
+    if (!config.explorer.universes.includes(universe) || !supportsScenario(config, scenario)) {
       controlError('Для выбранных параметров нет расчёта.'); return;
     }
     if (cadence === config.cadence) {
@@ -980,7 +1142,7 @@ window.AlphaViewAnalysis = {
     }
     const run = state.runs.find(r => r.config?.explorer?.family === config.explorer.family && r.config.cadence === cadence
       && r.config.source_panel_sha256 === config.source_panel_sha256 && r.config.initial_capital === config.initial_capital
-      && ['completed', 'succeeded'].includes(r.status) && r.config.explorer.universes.includes(universe) && r.config.explorer.scenarios.includes(scenario)
+      && ['completed', 'succeeded'].includes(r.status) && r.config.explorer.universes.includes(universe) && supportsScenario(r.config, scenario)
       && JSON.stringify(r.config.execution, Object.keys(r.config.execution).filter(k => !['weekly_only', 'monthly_only'].includes(k)).sort())
         === JSON.stringify(config.execution, Object.keys(config.execution).filter(k => !['weekly_only', 'monthly_only'].includes(k)).sort()));
     if (!run) { controlError('Для этого метода ещё нет результатов. Сначала нужен отдельный расчёт с выбранной частотой.'); return; }
@@ -1012,6 +1174,7 @@ window.AlphaViewAnalysis = {
   $("extra-series").addEventListener("change", (event) => { state.extraField = event.target.value; renderCharts(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !state.paused && !state.busy) refresh(); });
   window.addEventListener("popstate", () => {
+    clearResearch();
     clearCapacityStudy(); state.explorerRun = null;
     const query = new URLSearchParams(location.search);
     state.runId = query.get("run"); state.entityId = query.get("entity");

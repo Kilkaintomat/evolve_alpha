@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from scripts import open_study_liq90_weekly_20261103 as weekly
 from scripts.open_study_vwap_20261103 import Execution, replay, weekly_trade_mask, monthly_trade_mask
-from .explorer import pool_id
+from .explorer import pool_id, cost_multiplier
 from .metrics import summarize
 
 v = weekly.v
@@ -94,7 +94,7 @@ def targets_for(key, panel, cadence='weekly'):
 
 def settings_for(config, universe, scenario):
     maximum = config.get('original_max_names', 1000) if universe == 'original' else universe
-    costs = replace(Execution(**config['execution']), max_names=maximum, cost_multiplier=SCENARIOS[scenario])
+    costs = replace(Execution(**config['execution']), max_names=maximum, cost_multiplier=cost_multiplier(scenario))
     cadence = config['cadence']
     if cadence not in {'weekly', 'monthly'} or costs.weekly_only != (cadence == 'weekly') or costs.monthly_only != (cadence == 'monthly'):
         raise ValueError('Fixed trading method does not match execution settings')
@@ -122,7 +122,8 @@ def execute(config, panel, target, entity_id, signals, universe, scenario):
         dates=curve.index.strftime('%Y-%m-%d').to_numpy(dtype=str), tickers=panel['close'].columns.to_numpy(dtype=str))
     temporary.replace(holdings_path)
     label = ('Пул · ' + ' + '.join(SIGNAL_KEYS.get(s, s) for s in signals) if len(signals) > 1 else SIGNAL_KEYS.get(signals[0], signals[0]))
-    label += (' · исходный универсум' if universe == 'original' else ' · топ-' + str(universe)) + (' · издержки ×2' if scenario == 'stress2x' else '')
+    label += (' · исходный универсум' if universe == 'original' else ' · топ-' + str(universe))
+    if costs.cost_multiplier != 1: label += ' · издержки ×{:g}'.format(costs.cost_multiplier)
     meta = {'id': entity_id, 'label': label, 'kind': 'pool' if entity_id.startswith('pool.') else 'alpha',
             'revision': 1, 'metadata': {'signals': signals, 'signal': signals[0] if len(signals) == 1 else None,
                 'universe_limit': universe, 'scenario': scenario, 'cadence': config['cadence'], 'holdings_path': str(holdings_path),

@@ -123,12 +123,15 @@ def test_completed_run_metadata_uses_saved_metrics_without_loading_every_curve(t
     rows = [{'time': '2025-01-07', 'net_return': .01, 'turnover': .5}]
     with RunWriter.create(tmp_path/'store', 'Completed', c, run_id='complete') as writer:
         writer.entity('A.u20.hard', 'A'); writer.append('A.u20.hard', rows)
+    historical_metrics = engine.summarize(rows, initial_capital=1e6)
+    del historical_metrics['calmar']  # An already published run, before this metric existed.
     pd.DataFrame([{'entity_id': 'A.u20.hard', 'universe': 20, 'scenario': 'hard',
-                   **engine.summarize(rows, initial_capital=1e6)}]).to_csv(tmp_path/'bundle/metrics.csv', index=False)
+                   **historical_metrics}]).to_csv(tmp_path/'bundle/metrics.csv', index=False)
     api = API(tmp_path/'store')
     with patch.object(api.store, 'snapshot', side_effect=AssertionError('must not scan full curves')):
         result = api.route('/api/runs/complete', {})
     assert result['entities'][0]['metrics']['total_return'] == pytest.approx(.01)
+    assert result['entities'][0]['metrics']['calmar'] is None
     assert explorer.saved_summary(c, 'A.u20.hard', ['unpublished_plugin_metric']) is None
 
 
@@ -161,6 +164,49 @@ def test_trading_method_is_fixed_and_borrow_is_not_stressed(tmp_path):
         c['cadence'] = 'monthly' if cadence == 'weekly' else 'weekly'
         with pytest.raises(ValueError, match='method'):
             engine.settings_for(c, 20, 'hard')
+
+
+def test_custom_cost_requests_are_bounded_canonical_and_preserve_borrow(tmp_path):
+    c = config(tmp_path)
+    with pytest.raises(ValueError): explorer.parse_request('A.u20.cost150', c)
+    c['explorer']['capacity'] = True
+    for token, multiplier in [('cost0', 0), ('cost50', .5), ('cost150', 1.5), ('cost1000', 10)]:
+        assert explorer.parse_request('A.u20.' + token + '.c3000000', c) == (20, token, ['A'], 3000000)
+        assert explorer.parse_request('pool.u20.' + token + '.A.B', c) == (20, token, ['A', 'B'], None)
+        costs = engine.settings_for(c, 20, token)
+        assert costs.cost_multiplier == multiplier and costs.borrow_rate == .02
+    for token in ['cost1001', 'cost0150', 'cost100', 'cost200', 'cost-1', 'costnan', 'cost1e2']:
+        with pytest.raises(ValueError): explorer.parse_request('A.u20.' + token, c)
+
+
+def test_weekly_entrypoint_delegates_full_history_without_weakening_protocol(tmp_path):
+    c = config(tmp_path)
+    with patch.object(engine, 'run') as full_history:
+        engine.weekly.run(None, c)
+        full_history.assert_called_once_with(None, c)
+    c['execution']['borrow_rate'] = .03
+    with patch.object(engine, 'run') as full_history, pytest.raises(ValueError, match='2%'):
+        engine.weekly.run(None, c)
+    assert not full_history.called
+
+
+def test_custom_costs_replay_execution_and_have_a_separate_durable_cache(tmp_path):
+    c = config(tmp_path); c['explorer']['capacity'] = True
+    panel = sample(n=40)
+    pd.to_pickle(panel, tmp_path/'market.pkl.gz', compression='gzip')
+    weights = np.tile([.5, -.5], (40, 1))
+    np.savez_compressed(tmp_path/'targets_u20.npz', A=weights, universe=panel['U'].to_numpy())
+    base, base_rows, _, _, _ = engine.execute(c, panel, weights, 'A.u20.hard', ['A'], 20, 'hard')
+    with patch.object(engine, 'replay', wraps=engine.replay) as replay:
+        custom, rows = engine.compute_pool(c, 20, 'cost150', ['A'], entity_id='A.u20.cost150')
+        assert replay.call_count == 1
+    assert custom['metadata']['execution']['cost_multiplier'] == 1.5
+    assert custom['metadata']['execution']['borrow_rate'] == .02
+    assert engine.summarize(rows)['total_return'] < engine.summarize(base_rows)['total_return']
+    assert sum(r['weekend_trades'] for r in rows) == 0
+    with patch.object(engine, 'replay', side_effect=AssertionError('must reuse cost-specific cache')):
+        _, reused = engine.compute_pool(c, 20, 'cost150', ['A'], entity_id='A.u20.cost150')
+    assert rows == reused and base['metadata']['execution']['cost_multiplier'] == 1
 
 
 @pytest.mark.parametrize('cadence', ['weekly', 'monthly'])

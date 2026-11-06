@@ -70,6 +70,15 @@ class MetricsTests(unittest.TestCase):
         self.assertAlmostEqual(card["total_return"], -0.19)
         self.assertAlmostEqual(card["cagr"], -0.19)
         self.assertAlmostEqual(card["max_drawdown"], -0.25)
+        self.assertAlmostEqual(card["calmar"], -0.19 / 0.25)
+
+    def test_calmar_uses_cagr_and_same_window_drawdown(self):
+        rows = [{"time": "2025-01-01", "net_return": -.1, "turnover": 0},
+                {"time": "2025-01-02", "net_return": .3, "turnover": 0}]
+        result = metrics.summarize(rows, periods_per_year=2)
+        self.assertAlmostEqual(result['calmar'], .17 / .1)
+        self.assertIsNone(metrics.calmar_ratio(None, -.1))
+        self.assertIsNone(metrics.calmar_ratio(1e308, -1e-308))
 
     def test_drawdown_includes_initial_capital(self):
         rows = [{"time": "2025-01-01", "net_return": -0.2, "turnover": 1}]
@@ -80,6 +89,7 @@ class MetricsTests(unittest.TestCase):
         result = metrics.summarize(rows)
         self.assertIsNone(result["pnl_per_turnover_bps"])
         self.assertIsNone(result["sharpe"])
+        self.assertIsNone(result["calmar"])
         json.dumps(result, allow_nan=False)
 
     def test_empty_series_has_no_annualization(self):
@@ -88,6 +98,7 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(result["equity"], 200)
         self.assertEqual(result["max_drawdown"], 0)
         self.assertIsNone(result["cagr"])
+        self.assertIsNone(result["calmar"])
 
     def test_bad_input_is_rejected(self):
         for key, value in [("net_return", math.nan), ("net_return", math.inf),

@@ -28,6 +28,7 @@
       <header class="topbar">
         <div class="breadcrumb">Лаборатория <span>/</span> Обзор результатов</div>
         <div class="refresh-controls">
+          <button id="help-button" class="button quiet" type="button" aria-haspopup="dialog">Справка</button>
           <span id="connection-status" class="connection-status" role="status">Подключение…</span>
           <button id="pause-button" class="button quiet" type="button" aria-pressed="false" title="Приостановить обновление экрана">Пауза</button>
           <button id="refresh-button" class="button icon-button" type="button" aria-label="Обновить данные" title="Обновить данные"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.5-1L20 9M4 15l2.4 3A7 7 0 0 0 18 17"/></svg></button>
@@ -62,7 +63,7 @@
             </div>
             <p id="date-edit-note" class="control-note" role="status">Укажите даты и нажмите «Показать период» или Enter.</p>
           </div>
-          <p id="period-note" class="control-note">Даты меняют графики и метрики. Позиции сохраняются из полной истории; доходность отсчитывается от начала выбранного окна.</p>
+          <p id="period-note" class="control-note">Даты меняют графики и метрики; позиции сохраняются из полной истории.</p>
           <div id="method-controls" class="settings-card" hidden>
             <div class="settings-heading"><strong>Параметры расчёта</strong><span class="control-note">Применяются ко всем альфам и пулу</span></div>
             <div id="fixed-parameters" class="fixed-parameters" aria-label="Зафиксированные параметры" aria-live="polite"></div>
@@ -72,22 +73,17 @@
             <label>Метод торговли<select id="cadence-select" class="select"><option value="weekly">Раз в неделю</option><option value="monthly">Раз в месяц</option></select></label>
             <label>Универсум<select id="universe-select" class="select"><option value="90">Топ-90</option><option value="50">Топ-50</option><option value="40">Топ-40</option><option value="20">Топ-20</option></select></label>
             <label>Издержки<select id="scenario-select" class="select"><option value="hard">Базовые торговые ×1</option><option value="stress2x">Стресс: торговые ×2</option></select></label>
+            <label id="cost-multiplier-control" hidden>Множитель торговых издержек, ×<input id="cost-multiplier" type="number" min="0" max="10" step="0.01" value="1" aria-describedby="fixed-costs"></label>
             </div>
             <div class="control-row"><button id="apply-method" class="button primary" type="button" disabled>Применить параметры</button><button id="reset-method" class="button" type="button" disabled>Отменить изменения</button></div>
-            <p id="original-universe-note" class="control-note" hidden>Исходный набор каждого сигнала: all или liq40. Для пула — объединение наборов выбранных альф; позиции взаимозачтены. Частота и издержки остаются выбранными выше.</p>
+            <p id="original-universe-note" class="control-note" hidden>Исходный набор каждой альфы; для пула — объединение наборов.</p>
             <details id="advanced-settings" class="advanced-settings">
               <summary>Капитал, календарь и ограничения исполнения</summary>
               <div class="control-row"><label>Капитал на старте всей истории, ₽<input id="capital-input" type="number" min="10000" max="1000000000" step="10000" value="1000000"></label></div>
               <label class="calendar-flag"><input id="weekdays-only" type="checkbox" checked disabled> Только будни: сделки в субботу и воскресенье запрещены</label>
-              <p class="control-note">База — 1 млн ₽ на старте полной истории. Даты графика не сбрасывают накопленный капитал и позиции. Изменение капитала применяется общей кнопкой выше и пересчитывает исполнение с частичными заявками. Календарь будней зафиксирован в текущем наборе данных. Лимит исполнения: 5% от меньшего из оборота дня и известной медианы за 60 сессий. Начальный капитал: 10 тыс. — 1 млрд ₽.</p>
+              <p class="control-note">Капитал: 10 тыс. — 1 млрд ₽, база — 1 млн ₽. Изменения применяются кнопкой выше. Лимит исполнения — 5%; подробнее в справке.</p>
             </details>
             <p id="settings-note" class="control-note" role="status"></p>
-          </div>
-          <div id="pool-controls" hidden>
-            <div class="pool-control-title"><strong>Состав пула</strong><button id="select-all-alphas" class="button quiet" type="button">Все</button><button id="clear-alphas" class="button quiet" type="button">Снять выбор</button></div>
-            <div id="alpha-choices" class="alpha-choices"></div>
-            <button id="show-selected-pool" class="button primary" type="button">Показать выбранный пул</button>
-            <span id="pool-selection-note" class="control-note"></span>
           </div>
           <p id="controls-error" class="control-error" role="status" hidden></p>
         </section>
@@ -113,13 +109,13 @@
 
           <section id="extra-panel" class="panel extra-panel" hidden><div class="panel-heading"><div><h3>Дополнительные ряды</h3><p class="panel-subtitle">Показатели, опубликованные расчётом</p></div><label class="visually-hidden" for="extra-series">Показатель дополнительного графика</label><select id="extra-series" class="select"></select></div><div id="extra-chart" class="chart" role="img" aria-label="Дополнительный временной ряд"></div></section>
           <section class="panel holdings-panel">
-            <div class="panel-heading"><div><h3>Какие акции держит сигнал</h3><p class="panel-subtitle">За выбранный период, включая дни без позиций. В пуле встречные позиции взаимозачтены.</p></div><button id="holdings-toggle" class="button" type="button" aria-expanded="false">Показать состав</button></div>
+            <div class="panel-heading"><div><h3>Какие акции держит сигнал</h3><p class="panel-subtitle">За выбранный период · позиции пула взаимозачтены</p></div><button id="holdings-toggle" class="button" type="button" aria-expanded="false">Показать состав</button></div>
             <div id="holdings-content" hidden><p id="holdings-note" class="comparison-footnote"></p><p id="liquidity-note" class="comparison-footnote"></p><div class="table-scroll"><table id="holdings-table"><thead><tr><th>Акция</th><th>Дней в позиции</th><th>Дней long</th><th>Дней short</th><th>Средний |вес| / NAV</th><th>Средний вес / NAV</th><th>Дней со сделками</th><th>Вклад в доходность, п.п.</th><th>Оборот/день, 2 года, ₽</th><th>Оборот/день, вся история, ₽</th></tr></thead><tbody></tbody></table></div></div>
           </section>
           <section id="capacity-panel" class="panel" hidden>
             <div class="panel-heading"><div><h3>Capacity и исполнение</h3><p class="panel-subtitle">Для открытой альфы или пула, за выбранные даты</p></div><button id="capacity-study" class="button" type="button">Исследовать капитал</button></div>
             <div id="capacity-summary" class="capacity-summary"></div>
-            <p class="comparison-footnote">«Случай» — акция × разрешённая торговая сессия. Желаемый объём до ограничения и фактически исполненный считаются отдельно. Повторная попытка остатка — новый случай. POV — доля оборота дня; медиана за 60 сессий даёт дополнительный лимит.</p>
+            <p class="comparison-footnote">POV — доля оборота дня. Заявки и исполненные сделки учитываются отдельно.</p>
             <details class="capacity-details"><summary>Сравнение разных начальных капиталов</summary>
               <p id="capacity-study-note" class="comparison-footnote">Кнопка рассчитает ту же альфу или выбранный пул при капиталах от 100 тыс. до 100 млн ₽. Сигналы, универсум, частота и издержки фиксированы.</p>
               <div class="table-scroll"><table id="capacity-table"><thead><tr><th>Капитал на старте истории, ₽</th><th>Доходность</th><th>Заявок &gt; POV 5%</th><th>Доля таких заявок</th><th>Исполнено от заявленного</th><th>Макс. фактический POV</th><th>Фактических &gt;5%</th><th>Средний макс. |вес| / NAV</th></tr></thead><tbody></tbody></table></div>
@@ -127,10 +123,62 @@
           </section>
         </div>
 
-        <section class="panel comparison-panel"><div class="panel-heading"><div><h3>Альфы и выбранный портфель</h3><p class="panel-subtitle">Метрики за выбранный период. Нажмите на строку, чтобы открыть графики.</p></div><span id="comparison-count" class="count"></span></div><div class="table-scroll"><table id="comparison-table"><caption class="visually-hidden">Сравнение метрик альф и общего портфеля</caption><thead></thead><tbody></tbody></table></div><div class="comparison-footnote">PnL / оборот = суммарный чистый PnL / полный денежный оборот × 10 000. Пул исполняется совместно из выбранных сигналов; издержки считаются после взаимозачёта.</div></section>
+        <section class="panel comparison-panel">
+          <div class="panel-heading"><div><h3>Альфы и выбранный портфель</h3><p class="panel-subtitle">Галочки — состав пула. Нажатие на название — графики.</p></div><span id="comparison-count" class="count"></span></div>
+          <div id="pool-controls" hidden>
+            <div class="pool-control-title"><button id="select-all-alphas" class="button quiet" type="button">Все</button><button id="clear-alphas" class="button quiet" type="button">Снять выбор</button><button id="show-selected-pool" class="button primary" type="button">Сложить выбранные</button><button id="show-correlations" class="button" type="button">Графики и корреляции</button><span id="pool-selection-note" class="control-note" role="status"></span></div>
+            <p id="research-status" class="control-note" role="status">Для сравнения отметьте минимум две альфы.</p>
+          </div>
+          <div class="table-scroll"><table id="comparison-table"><caption class="visually-hidden">Сравнение метрик альф и общего портфеля</caption><thead></thead><tbody></tbody></table></div>
+          <div class="comparison-footnote">Пул: равные доли выбранных сигналов, издержки после взаимозачёта.</div>
+        </section>
+        <section id="research-panel" class="panel" hidden aria-label="Графики и матрица корреляций выбранных альф">
+          <div class="panel-heading"><div><h3>Выбранные сигналы · PnL</h3><p id="research-context" class="panel-subtitle"></p></div><button id="hide-correlations" class="button quiet" type="button">Скрыть</button></div>
+          <div id="research-charts" class="research-charts"></div>
+          <div class="panel-heading"><div><h3>Матрица корреляций дневного PnL</h3><p id="correlation-note" class="panel-subtitle"></p></div></div>
+          <div class="table-scroll"><table id="correlation-table"><caption class="visually-hidden">Корреляции Пирсона дневного денежного PnL только показанных сигналов</caption><thead></thead><tbody></tbody></table></div>
+        </section>
         <footer class="page-footer"><span>Alpha View <span class="footer-separator">/</span> Эксперименты и результаты</span><span id="updated-footer">Обновление каждые 5 секунд</span></footer>
       </div>
     </main>
   </div>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <div class="help-heading"><h2 id="help-title">Понятия и расчёт</h2><form method="dialog"><button class="button" type="submit" autofocus>Закрыть</button></form></div>
+    <div class="help-body">
+      <h3>Период, альфы и пул</h3>
+      <dl>
+        <dt>Период</dt><dd>Все стратегии рассчитываются на полной доступной истории. Выбор дат меняет графики и метрики, сохраняя входящие позиции. Доходность окна отсчитывается от его начала; показанный капитал перебазируется, но фактическое исполнение и накопленный капитал не сбрасываются.</dd>
+        <dt>Альфа и пул</dt><dd>Альфа — отдельный сигнал. Отметьте несколько строк и нажмите «Сложить выбранные»: целевые веса сигналов усредняются в равных долях. Встречные позиции взаимозачитываются до сделок и издержек; доходности отдельных альф просто не суммируются.</dd>
+        <dt>Универсум</dt><dd>Набор доступных для отбора акций: топ-90, 50, 40 или 20 по ликвидности. «Исходный» сохраняет набор каждой альфы (all или liq40); для пула используется их объединение.</dd>
+        <dt>Метод торговли</dt><dd>Раз в неделю — первая рыночная сессия ISO-недели; раз в месяц — первая сессия месяца. Сигнал берётся с предыдущего закрытия. Остатки заявок и выходы ждут следующей разрешённой сессии. В текущем наборе сделки в субботу и воскресенье запрещены.</dd>
+      </dl>
+      <h3>Издержки и капитал</h3>
+      <dl>
+        <dt>Торговые издержки</dt><dd>Комиссия, спред и влияние сделки на цену. Множитель ×1 — базовый, ×2 — стресс; в новых расчётах можно задать от ×0 до ×10 с шагом 0,01. Меняется весь торговый компонент, затем заново рассчитывается исполнение. Параметры фиксируются кнопкой «Применить параметры».</dd>
+        <dt>Заём и финансирование</dt><dd>Заём акций фиксирован: 2% годовых по календарным дням, включая стресс. Множитель торговых издержек его не меняет. Финансирование отрицательного денежного остатка считается отдельно по условиям расчёта.</dd>
+        <dt>Начальный капитал / NAV</dt><dd>Капитал задаётся на старте полной истории, по умолчанию 1 млн ₽. NAV — текущая стоимость портфеля с денежным остатком. Изменение начального капитала пересчитывает денежные объёмы сделок, влияние на цену и частичное исполнение.</dd>
+        <dt>Capacity / POV</dt><dd>Capacity показывает зависимость результата от размера капитала. POV — объём заявки или сделки / рыночный оборот акции за день. Исполнение ограничено 5% от меньшего из оборота дня и известной медианы за 60 сессий. Желаемые и исполненные объёмы считаются отдельно. «Случай» — акция × разрешённая сессия; повторная попытка остатка — новый случай. Исследование сравнивает капиталы от 100 тыс. до 100 млн ₽ при тех же сигналах, датах и параметрах.</dd>
+      </dl>
+      <h3>Метрики</h3>
+      <dl>
+        <dt>Доходность, PnL, CAGR</dt><dd>Доходность — изменение капитала после издержек за выбранный период. PnL — это изменение в деньгах. CAGR — среднегодовой сложный темп роста, с годом из заданного числа наблюдений (для дневных расчётов — 252). На коротких периодах годовая оценка может быть нестабильной.</dd>
+        <dt>Просадка</dt><dd>Падение капитала от предыдущего максимума внутри выбранного периода, включая капитал на его старте. Максимальная просадка показана отрицательным процентом.</dd>
+        <dt>Кальмар (Calmar)</dt><dd>CAGR / модуль максимальной просадки за тот же выбранный период. При отсутствии просадки или неопределённом CAGR показано «—». Отрицательный CAGR даёт отрицательный коэффициент.</dd>
+        <dt>Sharpe</dt><dd>Средняя доходность шага / выборочное стандартное отклонение × корень из числа шагов в году. Безрисковая ставка в этом показателе — ноль. При нулевой волатильности показатель не определён.</dd>
+        <dt>Оборот и PnL / оборот</dt><dd>Полный денежный оборот — покупки плюс продажи, без деления на два. PnL / оборот = суммарный чистый PnL / полный денежный оборот × 10 000, в базисных пунктах. 1 б.п. = 0,01 процентного пункта.</dd>
+        <dt>Бумаг в среднем / юниверс, макс. / шагов</dt><dd>Среднее число удерживаемых акций, включая дни без позиций; максимальное число доступных для отбора акций; число наблюдений в выбранном периоде.</dd>
+        <dt>Средний максимальный |вес| / NAV</dt><dd>Для каждого дня берётся наибольший абсолютный вес одной акции относительно NAV, затем среднее по всем дням, включая дни без позиций. Для пула позиции сначала взаимозачитываются.</dd>
+        <dt>RUONIA</dt><dd>Справочный ориентир накопленной доходности денежного рынка. Включается отдельно на графиках; не меняет сделки стратегии и расчёт Sharpe.</dd>
+        <dt>Графики и корреляции</dt><dd>Отметьте минимум две альфы и нажмите кнопку: появятся отдельные графики накопленного PnL и матрица только этих сигналов. Корреляция Пирсона считается по дневным изменениям денежного PnL после издержек на общих датах выбранного периода, включая нулевые дни. Накопленные уровни PnL в корреляцию не входят. При постоянном PnL или менее двух общих дат показатель не определён. Изменение дат, параметров или выбора требует нового нажатия кнопки. Положительная корреляция окрашена синим, отрицательная — оранжевым.</dd>
+      </dl>
+      <h3>Акции в составе</h3>
+      <dl>
+        <dt>Дней в позиции / long / short / со сделками</dt><dd>Доля всех наблюдений выбранного периода, когда акция удерживалась, была в длинной или короткой позиции либо по ней совершалась сделка. Дни без позиций входят в знаменатель.</dd>
+        <dt>Средний вес</dt><dd>Среднее значение веса акции относительно NAV; абсолютный вес не учитывает знак, обычный сохраняет направление позиции.</dd>
+        <dt>Вклад в доходность, п.п.</dt><dd>Вклад акции в доходность всей стратегии с учётом её издержек и накопления капитала. Сумма вкладов акций и отдельного денежного финансирования даёт доходность стратегии. Это не доходность самой акции.</dd>
+        <dt>Рыночный оборот акции</dt><dd>Средний денежный оборот за последние два года и всю доступную историю на указанную дату данных. Среднее по дням с известным оборотом; пропуски не заменяются нулями. Эти справочные окна не меняются при выборе дат графика.</dd>
+      </dl>
+    </div>
+  </dialog>
 </body>
 </html>

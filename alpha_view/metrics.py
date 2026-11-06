@@ -22,6 +22,8 @@ _SPECS = [
     {"key": "turnover_total", "label": "Оборот: покупки + продажи", "unit": "money"},
     {"key": "max_drawdown", "label": "Максимальная просадка", "unit": "percent"},
     {"key": "sharpe", "label": "Sharpe", "unit": "number"},
+    {"key": "calmar", "label": "Кальмар", "unit": "number",
+     "description": "CAGR / модуль максимальной просадки за тот же период; без просадки не определён."},
     {"key": "cagr", "label": "CAGR", "unit": "percent"},
     {"key": "n_bars", "label": "Наблюдения", "unit": "integer"},
     {"key": "holdings_mean", "label": "Бумаг в среднем", "unit": "number",
@@ -153,6 +155,14 @@ def metric_specs():
     return [dict(spec) for spec in _SPECS] + [dict(spec) for spec, _ in _CUSTOM.values()]
 
 
+def calmar_ratio(cagr, max_drawdown):
+    """Annualized growth / absolute drawdown over the same observation window."""
+    if cagr is None or max_drawdown is None or max_drawdown >= 0:
+        return None
+    value = cagr / abs(max_drawdown)
+    return value if math.isfinite(value) else None
+
+
 def summarize(rows, initial_capital=1.0, periods_per_year=252):
     # type: (Iterable[Mapping], float, float) -> dict
     """Summarize one entity/scenario/period; never mix independent experiments.
@@ -201,6 +211,7 @@ def summarize(rows, initial_capital=1.0, periods_per_year=252):
         max_abs_weight_mean=(statistics.mean(row["max_abs_weight"] for row in enriched)
                              if enriched and all(row.get("max_abs_weight") is not None for row in enriched) else None),
     )
+    metrics['calmar'] = calmar_ratio(cagr, metrics['max_drawdown'])
     for key, (_, calculator) in _CUSTOM.items():
         context = {"initial_capital": initial_capital, "periods_per_year": periods_per_year,
                    "metrics": dict(metrics)}

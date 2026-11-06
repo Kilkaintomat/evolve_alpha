@@ -11,8 +11,10 @@ import base64
 import gzip
 import json
 import math
+import re
 from pathlib import Path
 import threading
+from .metrics import calmar_ratio
 
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='alpha-pool')
 _jobs = {}
@@ -29,6 +31,10 @@ def _summaries(path, modified):
                 if key in {'entity_id', 'universe', 'scenario'}: continue
                 number = float(value) if value else None
                 values[key] = number if number is None or math.isfinite(number) else None
+            # Older published summaries predate Calmar. Derive it in memory,
+            # preserving both their files and the cheap overview endpoint.
+            if 'cagr' in values and 'max_drawdown' in values:
+                values['calmar'] = calmar_ratio(values['cagr'], values['max_drawdown'])
             result[row['entity_id']] = values
         return result
 
@@ -47,6 +53,25 @@ def pool_id(universe, scenario, signals, capital=None):
     return result + ('.c' + str(int(capital)) if capital is not None else '')
 
 
+def cost_multiplier(scenario):
+    """Canonical cost tokens: hundredths of base trading costs, from 0 to 10."""
+    if scenario in {'hard', 'stress2x'}:
+        return 1.0 if scenario == 'hard' else 2.0
+    if re.fullmatch(r'cost(0|[1-9][0-9]{0,3})', scenario):
+        hundredths = int(scenario[4:])
+        if hundredths <= 1000 and hundredths not in {100, 200}:
+            return hundredths / 100
+    raise ValueError('Trading cost multiplier must be 0..10, in steps of 0.01')
+
+
+def valid_scenario(scenario, config):
+    try:
+        cost_multiplier(scenario)
+    except ValueError:
+        return False
+    return scenario in config.get('explorer', {}).get('scenarios', []) or bool(config.get('explorer', {}).get('capacity'))
+
+
 def parse_pool(entity_id, config):
     parts = entity_id.split('.')
     explorer = config.get('explorer', {})
@@ -54,7 +79,7 @@ def parse_pool(entity_id, config):
         raise KeyError('Unknown pool')
     universe = 'original' if parts[1] == 'uoriginal' else int(parts[1][1:])
     scenario, signals = parts[2], parts[3:]
-    if scenario not in explorer.get('scenarios', []) or not signals or len(signals) != len(set(signals)):
+    if not valid_scenario(scenario, config) or not signals or len(signals) != len(set(signals)):
         raise ValueError('Invalid pool selection')
     if any(s not in explorer.get('signals', []) for s in signals) or entity_id != pool_id(universe, scenario, signals):
         raise ValueError('Unknown or noncanonical pool signals')
