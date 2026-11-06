@@ -28,10 +28,11 @@ class Execution:
     illiquid_cost_floor_bps: float = 50.
     weekly_only: bool = False
     monthly_only: bool = False
+    weekdays_only: bool = True
 
     def validate(self):
         for key, value in asdict(self).items():
-            if key in {'charge_carry','charge_spread','weekly_only','monthly_only'}:
+            if key in {'charge_carry','charge_spread','weekly_only','monthly_only','weekdays_only'}:
                 if not isinstance(value, bool):
                     raise ValueError('Execution switch must be boolean: '+key)
                 continue
@@ -89,7 +90,7 @@ def monthly_trade_mask(index):
     return np.r_[True, months[1:] != months[:-1]] if len(months) else np.array([], dtype=bool)
 
 
-def replay(targets, D, start, end, settings=Execution()):
+def replay(targets, D, start, end, settings=Execution(), *, attribution=None):
     """Start with cash; use prior-close decisions and sizes, trade next-day VWAP.
 
     A changed target replaces pending orders. With an unchanged target, shares
@@ -105,7 +106,7 @@ def replay(targets, D, start, end, settings=Execution()):
     index, columns = D['close'].index, D['close'].columns
     if targets.shape != D['close'].shape or not np.isfinite(targets).all():
         raise ValueError('Targets must be finite and aligned with the market panel')
-    if (index.dayofweek >= 5).any():
+    if settings.weekdays_only and (index.dayofweek >= 5).any():
         raise ValueError('Execution panel must exclude weekend sessions')
     raw_close = D['close'].to_numpy(float)
     mark = D['close'].ffill().to_numpy(float)
@@ -123,6 +124,7 @@ def replay(targets, D, start, end, settings=Execution()):
     previous_target = None
     cash = nav = settings.capital
     curves, weights, fills = [], [], []
+    stock_returns, cash_returns = [], []
     for t in rows:
         if t == 0:
             raise ValueError('A prior close is required before the execution window')
@@ -130,11 +132,14 @@ def replay(targets, D, start, end, settings=Execution()):
         previous_mark = np.nan_to_num(mark[t-1])
         current_mark = np.nan_to_num(mark[t])
         days = (index[t]-index[t-1]).days
+        old_shares = shares.copy()
+        stock_borrow = np.zeros_like(shares)
         borrow = funding = 0.
         if settings.charge_carry:
             # User's fixed stock-loan tariff: 2% p.a., independent of the key
             # rate and the trading-cost stress multiplier.
-            borrow = np.maximum(-shares*previous_mark,0).sum()*settings.borrow_rate*days/365
+            stock_borrow = np.maximum(-shares*previous_mark,0)*settings.borrow_rate*days/365
+            borrow = stock_borrow.sum()
             funding = max(-cash,0)*(rates[t]+settings.funding_spread)*days/365
         cash += np.dot(shares,dividends[t])-borrow-funding
         # Netting event hedges can leave machine-epsilon weights. Eligibility
@@ -149,7 +154,12 @@ def replay(targets, D, start, end, settings=Execution()):
         tradable = np.isfinite(vwap[t]) & (vwap[t]>0) & np.isfinite(value[t]) & (value[t]>0) & np.isfinite(adv[t]) & (adv[t]>0)
         tradable &= scheduled[t]
         capacity = settings.participation*np.minimum(np.nan_to_num(value[t]),np.nan_to_num(adv[t]))
+        requested_notional = np.where(tradable, abs(requested)*np.nan_to_num(vwap[t]), 0.)
+        orders = requested_notional > 1e-8
+        desired_pov = np.divide(requested_notional, value[t], out=np.zeros_like(shares), where=value[t]>0)
+        desired_adv = np.divide(requested_notional, adv[t], out=np.zeros_like(shares), where=adv[t]>0)
         filled = np.zeros_like(shares)
+        fees = np.zeros_like(shares)
         held = np.abs(shares)>1e-12
         # Reductions/old names first; allocation among new names is deterministic.
         old = np.flatnonzero(held)
@@ -169,6 +179,7 @@ def replay(targets, D, start, end, settings=Execution()):
             if notional <= 1e-8:
                 continue
             fee = notional*trading_cost_bps(notional,adv[t,j],sigma[t,j],settings)/1e4
+            fees[j] = fee
             cash -= quantity*vwap[t,j]+fee
             shares[j] = desired[j] if quantity == requested[j] else shares[j]+quantity
             if abs(shares[j]) <= 1e-12:
@@ -194,9 +205,27 @@ def replay(targets, D, start, end, settings=Execution()):
             'funding_cost':funding/previous_nav,'participation_max':participation_max,
             'stale_names':int(stale.sum()),'blocked_entries':blocked,
             'unfilled_weight':abs((desired-shares)*current_mark).sum()/nav,
+            'requested_orders':int(orders.sum()),
+            'desired_pov5_count':int((orders & (desired_pov > .05+1e-10)).sum()),
+            'desired_adv5_count':int((orders & (desired_adv > .05+1e-10)).sum()),
+            'capacity_limited_orders':int((orders & (requested_notional > capacity+1e-6)).sum()),
+            'desired_pov_max':float(desired_pov.max(initial=0.)),
+            'requested_notional':float(requested_notional.sum()),
+            'filled_notional':traded,
+            'unfilled_notional':float(abs((desired-shares)*current_mark).sum()) if scheduled[t] else 0.,
+            'untradable_orders':int(((abs(requested)>1e-12) & ~tradable).sum()) if scheduled[t] else 0,
+            'actual_pov5_count':int((abs(filled)*np.nan_to_num(vwap[t]) > .05*np.nan_to_num(value[t])+1e-6).sum()),
+            'weekend_trades':int((abs(filled)>1e-12).sum()) if index[t].dayofweek >= 5 else 0,
             'nav_rub':nav,'cash_rub':cash})
+        if attribution is not None:
+            stock_pnl = old_shares*(current_mark-previous_mark+dividends[t])
+            stock_pnl += filled*(current_mark-np.nan_to_num(vwap[t]))-fees-stock_borrow
+            np.testing.assert_allclose(stock_pnl.sum()-funding, nav-previous_nav, rtol=1e-8, atol=1e-6)
+            stock_returns.append(stock_pnl/previous_nav); cash_returns.append(-funding/previous_nav)
         weights.append(position_weights.copy()); fills.append(filled)
         assert count <= settings.max_names
         assert not (filled[~tradable] != 0).any()
         assert participation_max <= settings.participation+1e-10
+    if attribution is not None:
+        attribution.update(stock_returns=np.asarray(stock_returns), cash_returns=np.asarray(cash_returns))
     return pd.DataFrame(curves,index=index[rows]), np.asarray(weights), np.asarray(fills)

@@ -9,11 +9,11 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import pandas as pd
-from alpha_view.open_study_engine import CANDIDATES, UNIVERSES, SCENARIOS, atomic_json
+from alpha_view.open_study_engine import CANDIDATES, SIGNAL_KEYS, UNIVERSES, SCENARIOS, atomic_json
 from scripts.open_study_vwap_20261103 import Execution
 
 
-def specification(capital=10_000_000., cadence='weekly', panel_path=None):
+def specification(capital=1_000_000., cadence='weekly', panel_path=None):
     if cadence not in {'weekly', 'monthly'}:
         raise ValueError('Choose weekly or monthly execution')
     if panel_path is None:
@@ -28,15 +28,17 @@ def specification(capital=10_000_000., cadence='weekly', panel_path=None):
     start, end = index[1].strftime('%Y-%m-%d'), index[-1].strftime('%Y-%m-%d')
     config = {'initial_capital': capital, 'currency': 'RUB', 'periods_per_year': 252,
         'synthetic': False, 'start': start, 'end': end, 'cadence': cadence,
-        'protocol_id': 'open-study/full-history/' + cadence + '-vwap/fixed-borrow-2pct/v1',
+        'protocol_id': 'open-study/full-history/' + cadence + '-vwap/fixed-borrow-2pct/v2',
+        'original_max_names': len(panel['close'].columns), 'weekdays_only': True,
         'source_panel': str(panel_path), 'source_panel_sha256': hashlib.sha256(panel_path.read_bytes()).hexdigest(),
         'execution': asdict(Execution(capital=capital, weekly_only=cadence == 'weekly', monthly_only=cadence == 'monthly')),
-        'universe': 'Общий топ по медиане оборота за 60 сессий: 90 / 50 / 40 / 20',
+        'universe': 'Общий топ 90 / 50 / 40 / 20 или исходный универсум каждого сигнала',
         'execution_schedule': 'first market session of ISO week' if cadence == 'weekly' else 'first market session of calendar month',
         'initial_positions': 'cash at full-history start; date windows retain historical positions',
         'prefix_cuts': ['2025-09-30', '2026-03-31', '2026-06-30'],
-        'explorer': {'engine': 'open_study_weekly_v1', 'family': 'open-study-candidates-full-v1', 'bundle': str(folder),
-                     'signals': CANDIDATES, 'universes': UNIVERSES, 'scenarios': list(SCENARIOS)},
+        'explorer': {'engine': 'open_study_weekly_v1', 'family': 'open-study-all-full-v2', 'bundle': str(folder),
+                     'signals': CANDIDATES, 'signal_labels': SIGNAL_KEYS, 'universes': UNIVERSES, 'scenarios': list(SCENARIOS),
+                     'capacity': True, 'capacity_capitals': [100_000, 300_000, 1_000_000, 3_000_000, 10_000_000, 30_000_000, 100_000_000]},
         'selection_after_2026_observation': True,
         'limitations': ['Кандидаты выбраны после просмотра 2026; он не является независимым тестом.',
             'Цены с 2014 года, фундаментальная история с 2015; ранние дни без позиций включены.',
@@ -44,13 +46,13 @@ def specification(capital=10_000_000., cadence='weekly', panel_path=None):
             'Текущая классификация секторов; возможен риск выживших компаний.',
             'Выбор дат показывает часть непрерывной истории с унаследованными позициями, без повторной платы за вход.']}
     label = 'раз в неделю' if cadence == 'weekly' else 'раз в месяц'
-    return {'name': 'Кандидаты · ' + label + ' · вся история · 90 / 50 / 40 / 20',
+    return {'name': 'Все 14 альф · ' + label + ' · 1 млн ₽ · 5 универсумов',
             'entrypoint': 'alpha_view.open_study_engine:run', 'max_seconds': 7200, 'config': config}
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--capital', type=float, default=10_000_000.)
+    parser.add_argument('--capital', type=float, default=1_000_000.)
     parser.add_argument('--cadence', choices=['weekly', 'monthly'], default='weekly')
     parser.add_argument('--panel', type=Path, help='Prepared dated Open Study panel; defaults to latest cached panel')
     args = parser.parse_args()

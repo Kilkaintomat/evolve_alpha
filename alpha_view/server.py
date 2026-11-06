@@ -107,20 +107,25 @@ class API:
                 entities = [self.entity(run, meta)[0] for meta in metas]
                 return {"run": run, "entities": entities, "metric_definitions": metric_specs(), "events": self.store.events(run["id"], 30)}
             if len(parts) == 5 and parts[3] == "entities":
+                holdings_only = parts[4].endswith('.holdings')
+                if holdings_only: parts[4] = parts[4][:-9]
                 meta = next((m for m in metas if m["id"] == parts[4]), None)
                 if meta is None:
-                    if not parts[4].startswith('pool.'):
+                    if not run['config'].get('explorer'):
                         raise KeyError("Unknown entity")
                     result = explorer.derived(self.store, run, parts[4])
                     if result is None:
                         return {'pending': True, 'entity': {'id': parts[4], 'label': 'Пул выбранных альф', 'kind': 'pool'},
                                 'series': [], 'total_points': 0, 'message': 'Исполняем объединённые позиции на полной истории…'}
                     entity, rows = result
-                    entity = dict(entity, metrics=summarize(rows, initial_capital=run['config']['initial_capital'],
+                    capital = entity.get('metadata', {}).get('initial_capital', run['config']['initial_capital'])
+                    entity = dict(entity, metrics=summarize(rows, initial_capital=capital,
                                                            periods_per_year=run['config']['periods_per_year']))
-                    series = enrich_series(rows, initial_capital=run['config']['initial_capital'])
+                    series = enrich_series(rows, initial_capital=capital)
                 else:
                     entity, series = self.entity(run, meta, with_series=True)
+                if holdings_only:
+                    return {'entity': entity, 'series': [], 'holdings': explorer.holdings(run['config'], entity)}
                 try:
                     limit = max(20, min(10000, int(query.get("max_points", ["1200"])[0])))
                 except ValueError as exc:
@@ -132,11 +137,12 @@ class API:
                     if isinstance(definition, dict) and definition.get("key") not in described and all(k in definition for k in ("key", "label", "unit")):
                         definitions.append(definition)
                         described.add(definition["key"])
-                series, ruonia = with_ruonia(series, run["config"], self.store.root)
+                view_config = dict(run['config'], initial_capital=entity.get('metadata', {}).get('initial_capital', run['config']['initial_capital']))
+                series, ruonia = with_ruonia(series, view_config, self.store.root)
                 return {"entity": entity, "series": downsample(series, limit), "total_points": len(series),
                         "sampled": len(series) > limit, "series_definitions": definitions,
                         "benchmarks": {"ruonia": ruonia},
-                        "holdings": explorer.holdings(run['config'], entity)}
+                        "holdings": {'available': False, 'deferred': True} if run['config'].get('explorer', {}).get('capacity') else explorer.holdings(run['config'], entity)}
         raise KeyError("Unknown endpoint")
 
 

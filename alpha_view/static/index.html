@@ -74,6 +74,13 @@
             <label>Издержки<select id="scenario-select" class="select"><option value="hard">Базовые торговые ×1</option><option value="stress2x">Стресс: торговые ×2</option></select></label>
             </div>
             <div class="control-row"><button id="apply-method" class="button primary" type="button" disabled>Применить параметры</button><button id="reset-method" class="button" type="button" disabled>Отменить изменения</button></div>
+            <p id="original-universe-note" class="control-note" hidden>Исходный набор каждого сигнала: all или liq40. Для пула — объединение наборов выбранных альф; позиции взаимозачтены. Частота и издержки остаются выбранными выше.</p>
+            <details id="advanced-settings" class="advanced-settings">
+              <summary>Капитал, календарь и ограничения исполнения</summary>
+              <div class="control-row"><label>Капитал на старте всей истории, ₽<input id="capital-input" type="number" min="10000" max="1000000000" step="10000" value="1000000"></label></div>
+              <label class="calendar-flag"><input id="weekdays-only" type="checkbox" checked disabled> Только будни: сделки в субботу и воскресенье запрещены</label>
+              <p class="control-note">База — 1 млн ₽ на старте полной истории. Даты графика не сбрасывают накопленный капитал и позиции. Изменение капитала применяется общей кнопкой выше и пересчитывает исполнение с частичными заявками. Календарь будней зафиксирован в текущем наборе данных. Лимит исполнения: 5% от меньшего из оборота дня и известной медианы за 60 сессий. Начальный капитал: 10 тыс. — 1 млрд ₽.</p>
+            </details>
             <p id="settings-note" class="control-note" role="status"></p>
           </div>
           <div id="pool-controls" hidden>
@@ -107,7 +114,16 @@
           <section id="extra-panel" class="panel extra-panel" hidden><div class="panel-heading"><div><h3>Дополнительные ряды</h3><p class="panel-subtitle">Показатели, опубликованные расчётом</p></div><label class="visually-hidden" for="extra-series">Показатель дополнительного графика</label><select id="extra-series" class="select"></select></div><div id="extra-chart" class="chart" role="img" aria-label="Дополнительный временной ряд"></div></section>
           <section class="panel holdings-panel">
             <div class="panel-heading"><div><h3>Какие акции держит сигнал</h3><p class="panel-subtitle">За выбранный период, включая дни без позиций. В пуле встречные позиции взаимозачтены.</p></div><button id="holdings-toggle" class="button" type="button" aria-expanded="false">Показать состав</button></div>
-            <div id="holdings-content" hidden><p id="holdings-note" class="comparison-footnote"></p><div class="table-scroll"><table id="holdings-table"><thead><tr><th>Акция</th><th>Дней в позиции</th><th>Дней long</th><th>Дней short</th><th>Средний |вес| / NAV</th><th>Средний вес / NAV</th></tr></thead><tbody></tbody></table></div></div>
+            <div id="holdings-content" hidden><p id="holdings-note" class="comparison-footnote"></p><p id="liquidity-note" class="comparison-footnote"></p><div class="table-scroll"><table id="holdings-table"><thead><tr><th>Акция</th><th>Дней в позиции</th><th>Дней long</th><th>Дней short</th><th>Средний |вес| / NAV</th><th>Средний вес / NAV</th><th>Дней со сделками</th><th>Вклад в доходность, п.п.</th><th>Оборот/день, 2 года, ₽</th><th>Оборот/день, вся история, ₽</th></tr></thead><tbody></tbody></table></div></div>
+          </section>
+          <section id="capacity-panel" class="panel" hidden>
+            <div class="panel-heading"><div><h3>Capacity и исполнение</h3><p class="panel-subtitle">Для открытой альфы или пула, за выбранные даты</p></div><button id="capacity-study" class="button" type="button">Исследовать капитал</button></div>
+            <div id="capacity-summary" class="capacity-summary"></div>
+            <p class="comparison-footnote">«Случай» — акция × разрешённая торговая сессия. Желаемый объём до ограничения и фактически исполненный считаются отдельно. Повторная попытка остатка — новый случай. POV — доля оборота дня; медиана за 60 сессий даёт дополнительный лимит.</p>
+            <details class="capacity-details"><summary>Сравнение разных начальных капиталов</summary>
+              <p id="capacity-study-note" class="comparison-footnote">Кнопка рассчитает ту же альфу или выбранный пул при капиталах от 100 тыс. до 100 млн ₽. Сигналы, универсум, частота и издержки фиксированы.</p>
+              <div class="table-scroll"><table id="capacity-table"><thead><tr><th>Капитал на старте истории, ₽</th><th>Доходность</th><th>Заявок &gt; POV 5%</th><th>Доля таких заявок</th><th>Исполнено от заявленного</th><th>Макс. фактический POV</th><th>Фактических &gt;5%</th><th>Средний макс. |вес| / NAV</th></tr></thead><tbody></tbody></table></div>
+            </details>
           </section>
         </div>
 

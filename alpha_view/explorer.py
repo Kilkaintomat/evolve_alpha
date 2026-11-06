@@ -5,6 +5,8 @@ Existing SDK-only runs do not need this adapter or its numpy/pandas dependencies
 """
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import base64
+import gzip
 import json
 from pathlib import Path
 import threading
@@ -14,8 +16,9 @@ _jobs = {}
 _lock = threading.Lock()
 
 
-def pool_id(universe, scenario, signals):
-    return '.'.join(['pool', 'u' + str(universe), scenario, *sorted(set(signals))])
+def pool_id(universe, scenario, signals, capital=None):
+    result = '.'.join(['pool', 'u' + str(universe), scenario, *sorted(set(signals))])
+    return result + ('.c' + str(int(capital)) if capital is not None else '')
 
 
 def parse_pool(entity_id, config):
@@ -23,12 +26,32 @@ def parse_pool(entity_id, config):
     explorer = config.get('explorer', {})
     if len(parts) < 4 or parts[0] != 'pool' or parts[1] not in ['u' + str(n) for n in explorer.get('universes', [])]:
         raise KeyError('Unknown pool')
-    universe, scenario, signals = int(parts[1][1:]), parts[2], parts[3:]
+    universe = 'original' if parts[1] == 'uoriginal' else int(parts[1][1:])
+    scenario, signals = parts[2], parts[3:]
     if scenario not in explorer.get('scenarios', []) or not signals or len(signals) != len(set(signals)):
         raise ValueError('Invalid pool selection')
     if any(s not in explorer.get('signals', []) for s in signals) or entity_id != pool_id(universe, scenario, signals):
         raise ValueError('Unknown or noncanonical pool signals')
     return universe, scenario, signals
+
+
+def parse_request(entity_id, config):
+    parts = entity_id.split('.')
+    capital = None
+    if parts[-1].startswith('c') and parts[-1][1:].isdigit():
+        capital = int(parts.pop()[1:])
+        if not config.get('explorer', {}).get('capacity') or not 10_000 <= capital <= 1_000_000_000:
+            raise ValueError('Capital must be 10,000..1,000,000,000 RUB in a capacity-enabled run')
+        if entity_id != '.'.join(parts) + '.c' + str(capital):
+            raise ValueError('Noncanonical capital')
+    base = '.'.join(parts)
+    if base.startswith('pool.'):
+        universe, scenario, signals = parse_pool(base, config)
+    else:
+        if len(parts) != 3: raise KeyError('Unknown alpha')
+        signal, token, scenario = parts
+        universe, scenario, signals = parse_pool('.'.join(['pool', token, scenario, signal]), config)
+    return universe, scenario, signals, capital
 
 
 def artifact(config, path):
@@ -48,20 +71,33 @@ def holdings(config, meta):
         weights = data['held_weights']
         tickers = data['tickers'].tolist()
         dates = data['dates'].tolist()
+        returns = data['stock_returns'] if 'stock_returns' in data else None
+        traded = data['traded'] if 'traded' in data else None
+        cash = data['cash_returns'].tolist() if 'cash_returns' in data else None
+        net = data['net_returns'].tolist() if 'net_returns' in data else None
     # Sparse daily weights retain zeros implicitly; the denominator is ALL days.
     daily = []
-    for row in weights:
-        active = np.flatnonzero(abs(row) > 1e-12)
-        daily.append([[int(i), float(row[i])] for i in active])
-    return {'available': True, 'tickers': tickers, 'dates': dates, 'weights': daily,
+    for day, row in enumerate(weights):
+        active = abs(row) > 1e-12
+        if returns is not None: active |= (returns[day] != 0) | traded[day]
+        daily.append([[int(i), float(row[i]), float(returns[day, i]), bool(traded[day, i])]
+                      if returns is not None else [int(i), float(row[i])] for i in np.flatnonzero(active)])
+    liquidity_path = meta.get('metadata', {}).get('liquidity_path')
+    liquidity = json.loads(artifact(config, liquidity_path).read_text()) if liquidity_path and Path(liquidity_path).exists() else None
+    result = {'available': True, 'tickers': tickers, 'dates': dates, 'weights': daily,
+            'attribution_available': returns is not None, 'cash_returns': cash, 'net_returns': net, 'liquidity': liquidity,
             'basis': 'end-of-session weight / NAV; zero-position days included; pool positions netted'}
+    if config.get('explorer', {}).get('capacity'):
+        packed = gzip.compress(json.dumps(result, separators=(',', ':'), allow_nan=False).encode(), compresslevel=3)
+        return {'encoding': 'gzip-json', 'data': base64.b64encode(packed).decode()}
+    return result
 
 
 def derived(store, run, entity_id):
     config = run['config']
     if config.get('explorer', {}).get('engine') != 'open_study_weekly_v1':
         raise KeyError('This run has no pool execution adapter')
-    universe, scenario, signals = parse_pool(entity_id, config)
+    universe, scenario, signals, capital = parse_request(entity_id, config)
     bundle = Path(config['explorer']['bundle'])
     manifest = bundle / 'manifest.json'
     if not manifest.exists():
@@ -72,7 +108,7 @@ def derived(store, run, entity_id):
         future = _jobs.get(key)
         if future is None:
             from .open_study_engine import compute_pool
-            future = _executor.submit(compute_pool, config, universe, scenario, signals)
+            future = _executor.submit(compute_pool, config, universe, scenario, signals, capital, entity_id)
             _jobs[key] = future
             # Only evict finished jobs; durable artifacts remain available.
             for old in list(_jobs):

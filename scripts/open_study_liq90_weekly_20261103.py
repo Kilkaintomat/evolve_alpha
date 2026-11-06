@@ -62,7 +62,8 @@ def execution_checks(curve, held, fills, panel, settings, frequency='W-SUN'):
     adv = panel['med_value'].shift(1).reindex(dates).to_numpy()
     assert not fills[~np.isfinite(prices)].any()
     assert (notional <= settings.participation * np.minimum(np.nan_to_num(volume), np.nan_to_num(adv)) + 1e-6).all()
-    assert curve.names.max() <= 90 and curve.universe_size.max() <= 90
+    assert curve.names.max() <= settings.max_names and curve.universe_size.max() <= settings.max_names
+    assert not traded[dates.dayofweek >= 5].any()
     np.testing.assert_allclose(curve.max_abs_weight, abs(held).max(axis=1), atol=1e-12)
     np.testing.assert_allclose(curve.net, curve.gross-curve.cost, atol=1e-12)
     np.testing.assert_allclose(curve.cost, curve.execution_cost+curve.borrow_cost+curve.funding_cost, atol=1e-12)
@@ -72,7 +73,7 @@ def execution_checks(curve, held, fills, panel, settings, frequency='W-SUN'):
     days = pd.Series(panel['close'].index, index=panel['close'].index).diff().dt.days.reindex(dates)
     np.testing.assert_allclose(curve.borrow_cost*previous_nav, previous_shorts*.02*days/365, atol=1e-8)
     return {'trade_days': int(traded.sum()), 'max_trade_days_per_'+('month' if frequency == 'M' else 'week'): maximum,
-            'borrow_rate': .02, 'passed': True}
+            'borrow_rate': .02, 'weekend_trades': 0, 'passed': True}
 
 
 def explain_previous(panel, settings, folder):

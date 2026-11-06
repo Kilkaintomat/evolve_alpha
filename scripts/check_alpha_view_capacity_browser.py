@@ -1,0 +1,75 @@
+"""Exercise full-history holdings and capacity in a completed 14-alpha run."""
+import argparse,json,math,time,urllib.request,base64,gzip
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--base', default='http://127.0.0.1:8780')
+parser.add_argument('--run', required=True)
+parser.add_argument('--chromium', required=True)
+parser.add_argument('--output',type=Path,required=True)
+args=parser.parse_args()
+out=args.output;out.mkdir(parents=True,exist_ok=True)
+base=args.base;run=args.run;eid='F20_SN.u90.hard'
+raw=json.load(urllib.request.urlopen(f'{base}/api/runs/{run}/entities/{eid}?max_points=10000'))
+packed=json.load(urllib.request.urlopen(f'{base}/api/runs/{run}/entities/{eid}.holdings'))['holdings']
+hold=json.loads(gzip.decompress(base64.b64decode(packed['data'])))
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu'])
+ page=b.new_page(viewport={'width':1500,'height':1050});expect.set_options(timeout=180000)
+ errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page.goto(f'{base}/?run={run}&entity={eid}')
+ expect(page.locator('#connection-status')).to_have_class('connection-status connected')
+ got=page.evaluate('(d)=>window.AlphaViewAnalysis.holdings(d,"2026-01-01","2026-10-30")',hold)
+ expected=page.evaluate('(rows)=>window.AlphaViewAnalysis.window(rows,1000000,252,"2026-01-01","2026-10-30").metrics.total_return',raw['series'])
+ actual=sum(r['contribution'] for r in got['rows'])+got['cashContribution']
+ assert math.isclose(actual,expected,abs_tol=1e-11),(actual,expected)
+ print('Browser stock contributions reconcile',actual,flush=True)
+ page.select_option('#period-preset','2026')
+ expect(page.locator('#capacity-study')).to_be_enabled(timeout=600000)
+ page.click('#capacity-study')
+ expect(page.locator('#capacity-study-note')).to_contain_text('Готово.',timeout=180000)
+ expect(page.locator('#capacity-table tbody tr')).to_have_count(7)
+ rows=page.locator('#capacity-table tbody tr').all_inner_texts()
+ assert rows[0].split('\t')[2] != rows[-1].split('\t')[2],rows
+ for row in page.locator('#capacity-table tbody tr').all():assert row.locator('td').nth(6).inner_text()=='0'
+ page.locator('#capacity-panel').scroll_into_view_if_needed();page.screenshot(path=str(out/'capacity-study.png'))
+ print('Seven capitals for F20_SN checked',flush=True)
+ page.locator('#advanced-settings summary').click()
+ page.fill('#capital-input','3000000')
+ expect(page.locator('#fixed-parameters')).to_contain_text('1 млн')
+ page.click('#apply-method')
+ expect(page.locator('#fixed-parameters')).to_contain_text('3 млн')
+ expect(page.locator('#entity-content')).to_be_visible()
+ expect(page.locator('#refresh-button')).not_to_have_attribute('aria-busy','true')
+ assert '.c3000000' in page.url
+ expect(page.locator('#entity-name')).to_contain_text('F20_SN')
+ assert 'pool.' not in page.url, 'Applying capital must retain the open alpha'
+ page.reload();expect(page.locator('#connection-status')).to_have_class('connection-status connected')
+ expect(page.locator('#capital-input')).to_have_value('3000000')
+ expect(page.locator('#comparison-table tbody tr')).to_have_count(15)
+ expect(page.locator('#weekdays-only')).to_be_checked()
+ expect(page.locator('#fixed-parameters')).to_contain_text('3 млн')
+ print('Capital applies and survives reload',flush=True)
+ page.click('#clear-alphas')
+ page.locator('#alpha-choices input[value="F20_SN"]').check()
+ page.locator('#alpha-choices input[value="E01_liq40"]').check()
+ page.select_option('#universe-select','original');page.click('#apply-method')
+ expect(page.locator('#entity-content')).to_be_visible()
+ expect(page.locator('#entity-name')).to_contain_text('исходный универсум')
+ expect(page.locator('#refresh-button')).not_to_have_attribute('aria-busy','true')
+ expect(page.locator('#capacity-study')).to_be_enabled()
+ page.click('#capacity-study')
+ expect(page.locator('#capacity-study-note')).to_contain_text('Готово.',timeout=180000)
+ expect(page.locator('#capacity-table tbody tr')).to_have_count(7)
+ poolrows=page.locator('#capacity-table tbody tr').all_inner_texts()
+ for row in page.locator('#capacity-table tbody tr').all():assert row.locator('td').nth(6).inner_text()=='0'
+ print('Original-universe selected pool capacity checked',flush=True)
+ page.select_option('#cadence-select','monthly');page.click('#apply-method')
+ expect(page.locator('#fixed-parameters')).to_contain_text('Раз в месяц')
+ expect(page.locator('#capital-input')).to_have_value('3000000')
+ expect(page.locator('#universe-select')).to_have_value('original')
+ expect(page.locator('#entity-content')).to_be_visible()
+ expect(page.locator('#refresh-button')).not_to_have_attribute('aria-busy','true')
+ assert not errors,errors
+ (out/'end_to_end.json').write_text(json.dumps({'passed':True,'browser_errors':errors,'attribution_expected':expected,'attribution_actual':actual,'stock_rows':len(got['rows']),'holdings_wire_bytes':len(json.dumps(packed)),'alpha_capacity_rows':rows,'pool_capacity_rows':poolrows},ensure_ascii=False,indent=2))
+ b.close()

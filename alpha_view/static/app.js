@@ -36,20 +36,26 @@ window.AlphaViewAnalysis = {
   },
   holdings(data, from = "", to = "") {
     if (!data?.available) return { available: false, rows: [], days: 0 };
-    let days = 0;
-    const totals = data.tickers.map(ticker => ({ ticker, held: 0, long: 0, short: 0, abs: 0, net: 0 }));
+    let days = 0, growth = 1, cashContribution = 0;
+    const totals = data.tickers.map(ticker => ({ ticker, held: 0, long: 0, short: 0, abs: 0, net: 0, trades: 0, contribution: 0 }));
     data.dates.forEach((date, day) => {
       if ((from && date < from) || (to && date > to)) return;
       days++;
-      for (const [i, w] of data.weights[day]) {
+      for (const [i, w, contribution = 0, traded = false] of data.weights[day]) {
         const t = totals[i];
         if (Math.abs(w) > 1e-12) t.held++;
         if (w > 1e-12) t.long++; if (w < -1e-12) t.short++;
         t.abs += Math.abs(w); t.net += w;
+        t.trades += Number(traded); t.contribution += contribution * growth;
       }
+      cashContribution += (data.cash_returns?.[day] || 0) * growth;
+      growth *= 1 + (data.net_returns?.[day] || 0);
     });
-    return { available: true, days, rows: totals.filter(t => t.held).map(t => ({ ticker: t.ticker,
-      frequency: t.held / days, long: t.long / days, short: t.short / days, abs: t.abs / days, net: t.net / days }))
+    return { available: true, days, cashContribution, attribution: data.attribution_available, liquidity: data.liquidity,
+      rows: totals.filter(t => t.held || t.trades || t.contribution).map(t => ({ ticker: t.ticker,
+      frequency: t.held / days, long: t.long / days, short: t.short / days, abs: t.abs / days, net: t.net / days,
+      tradingFrequency: data.attribution_available ? t.trades / days : null,
+      contribution: data.attribution_available ? t.contribution : null, liquidity: data.liquidity?.tickers[t.ticker] }))
       .sort((a, b) => b.abs - a.abs || a.ticker.localeCompare(b.ticker)) };
   },
 };
@@ -64,8 +70,9 @@ window.AlphaViewAnalysis = {
     detail: null, entityData: null, paused: false, busy: false,
     generation: 0, controller: null, lastSuccess: null, equityField: "equity",
     extraField: null, currency: "ден. ед.", showRuonia: false,
-    from: "", to: "", universe: 90, scenario: "hard", selected: new Set(), explorerRun: null,
+    from: "", to: "", universe: 90, scenario: "hard", capital: 1000000, selected: new Set(), explorerRun: null,
     raw: new Map(), rawEntityData: null, comparisonMetrics: new Map(), dateRun: null,
+    holdingsLoading: new Set(), capacityStudy: [], studyGeneration: 0,
   };
   try { state.showRuonia = localStorage.getItem("alpha-view-ruonia") === "true"; } catch (_) { /* Storage is optional. */ }
   const STATUS = {
@@ -144,6 +151,7 @@ window.AlphaViewAnalysis = {
   }
   function selectRun(id) {
     if (id === state.runId) return;
+    clearCapacityStudy();
     state.runId = id;
     state.entityId = null;
     state.detail = null;
@@ -158,6 +166,7 @@ window.AlphaViewAnalysis = {
   }
   function selectEntity(id) {
     if (id === state.entityId) return;
+    clearCapacityStudy();
     state.entityId = id;
     state.entityData = null;
     state.extraField = null;
@@ -190,6 +199,8 @@ window.AlphaViewAnalysis = {
     let entities = [...(state.detail?.entities || [])];
     if (state.detail?.run.config.explorer) {
       entities = entities.filter(e => e.metadata?.universe_limit === state.universe && e.metadata?.scenario === state.scenario && e.kind === 'alpha');
+      if (state.capital !== state.detail.run.config.initial_capital) entities = entities.map(e => ({ ...e,
+        id: capitalId(e.id, state.capital), metrics: {} }));
       if (state.selected.size) {
         const id = selectedPoolId();
         const pool = state.detail.entities.find(e => e.id === id) || { id, label: 'Пул · ' + [...state.selected].sort().join(' + '), kind: 'pool', metrics: {} };
@@ -199,7 +210,18 @@ window.AlphaViewAnalysis = {
     return entities.map(e => ({ ...e, metrics: state.comparisonMetrics.get(e.id) || (state.from || state.to ? {} : e.metrics) }))
       .sort((a, b) => (b.kind === "pool") - (a.kind === "pool"));
   }
-  function selectedPoolId() { return ['pool', 'u' + state.universe, state.scenario, ...[...state.selected].sort()].join('.'); }
+  function capitalId(id, capital) {
+    const base = id.replace(/\.c\d+$/, '');
+    return base + (capital === state.detail.run.config.initial_capital ? '' : '.c' + capital);
+  }
+  function selectedPoolId() { return capitalId(['pool', 'u' + state.universe, state.scenario, ...[...state.selected].sort()].join('.'), state.capital); }
+  const universeValue = value => value === 'original' ? value : Number(value);
+  const universeLabel = value => value === 'original' ? 'Исходный универсум альфы' : 'Топ-' + value;
+  function entityLabel(entity) {
+    const meta = entity.metadata;
+    if (entity.kind === 'pool' && meta?.signals?.length > 5) return `Пул · ${meta.signals.length} альф · ${meta.universe_limit === 'original' ? 'исходный универсум' : 'топ-' + meta.universe_limit}${meta.scenario === 'stress2x' ? ' · издержки ×2' : ''}`;
+    return entity.label || entity.id;
+  }
   function controlError(message = '') { $('controls-error').textContent = message; $('controls-error').hidden = !message; }
   function periodBounds() {
     const config = state.detail?.run.config || {};
@@ -219,23 +241,26 @@ window.AlphaViewAnalysis = {
   function resetSettings() {
     $('cadence-select').value = state.detail.run.config.cadence;
     $('universe-select').value = state.universe; $('scenario-select').value = state.scenario;
+    $('capital-input').value = state.capital;
     renderSettings();
   }
   function renderSettings() {
     const config = state.detail.run.config, costs = config.execution || {};
     const monthly = config.cadence === 'monthly', stressed = state.scenario === 'stress2x';
-    const badges = [monthly ? 'Раз в месяц' : 'Раз в неделю', 'Топ-' + state.universe,
-      stressed ? 'Торговые издержки ×2' : 'Торговые издержки ×1'];
+    const badges = [monthly ? 'Раз в месяц' : 'Раз в неделю', universeLabel(state.universe),
+      stressed ? 'Торговые издержки ×2' : 'Торговые издержки ×1', format(state.capital, 'money', true) + ' ₽'];
     $('fixed-parameters').replaceChildren(...badges.map(label => element('span', 'parameter-badge', label)));
     $('fixed-method').textContent = `Зафиксировано: ${monthly ? 'раз в месяц, первая рыночная сессия месяца' : 'раз в неделю, первая рыночная сессия ISO-недели'}. Сигнал — предыдущее закрытие. Остатки и выходы ждут следующей такой сессии.`;
     $('fixed-costs').textContent = `Комиссия ${format(costs.commission_bps * (stressed ? 2 : 1))} б.п. + спред и влияние сделки на цену${stressed ? ' (также ×2)' : ''}. Заём акций: ${format(costs.borrow_rate, 'percent')} годовых, в обоих сценариях. Участие: до ${format(costs.participation, 'percent')} объёма.`;
-    const pending = $('cadence-select').value !== config.cadence || Number($('universe-select').value) !== state.universe || $('scenario-select').value !== state.scenario;
+    const pending = $('cadence-select').value !== config.cadence || universeValue($('universe-select').value) !== state.universe || $('scenario-select').value !== state.scenario || Number($('capital-input').value) !== state.capital;
     $('apply-method').disabled = $('reset-method').disabled = !pending;
     $('method-controls').classList.toggle('pending', pending);
     $('settings-note').classList.toggle('pending', pending);
     $('settings-note').textContent = pending
       ? 'Есть неприменённые изменения. Графики и таблица используют зафиксированные параметры выше.'
       : 'Параметры зафиксированы. Чтобы изменить условия, выберите значения и нажмите «Применить параметры».';
+    $('original-universe-note').hidden = state.universe !== 'original';
+    $('advanced-settings').hidden = !config.explorer?.capacity;
   }
   function configureControls() {
     const config = state.detail.run.config, explorer = config.explorer;
@@ -255,11 +280,15 @@ window.AlphaViewAnalysis = {
     if (!explorer) return;
     if (state.explorerRun !== state.runId) {
       state.explorerRun = state.runId;
-      state.selected = new Set(explorer.signals); state.universe = explorer.universes[0]; state.scenario = explorer.scenarios[0];
+      state.selected = new Set(explorer.signals); state.universe = explorer.universes[0]; state.scenario = explorer.scenarios[0]; state.capital = config.initial_capital;
+      $('universe-select').replaceChildren(...explorer.universes.map(u => new Option(universeLabel(u), u)));
       // Entity links preserve the applied universe/costs and selected pool on reload.
-      const meta = state.detail.entities.find(e => e.id === state.entityId)?.metadata;
-      const parts = (state.entityId || '').split('.'), pool = parts[0] === 'pool';
-      const universe = meta?.universe_limit ?? (pool ? Number(parts[1]?.slice(1)) : null);
+      const baseId = (state.entityId || '').replace(/\.c\d+$/, '');
+      const capMatch = (state.entityId || '').match(/\.c(\d+)$/);
+      if (capMatch && explorer.capacity) state.capital = Number(capMatch[1]);
+      const meta = state.detail.entities.find(e => e.id === baseId)?.metadata;
+      const parts = baseId.split('.'), pool = parts[0] === 'pool';
+      const universe = meta?.universe_limit ?? (pool ? universeValue(parts[1]?.slice(1)) : null);
       const scenario = meta?.scenario ?? (pool ? parts[2] : null);
       if (explorer.universes.includes(universe) && explorer.scenarios.includes(scenario)) {
         state.universe = universe; state.scenario = scenario;
@@ -269,14 +298,17 @@ window.AlphaViewAnalysis = {
       if (state.methodView?.runId === state.runId) {
         const saved = state.methodView;
         state.selected = new Set(saved.selected); state.universe = saved.universe; state.scenario = saved.scenario;
+        state.capital = saved.capital;
         state.from = saved.from; state.to = saved.to;
         $('date-from').value = state.from || config.start; $('date-to').value = state.to || config.end;
         $('period-preset').value = saved.periodPreset;
-        state.entityId = state.selected.size ? selectedPoolId() : null;
+        state.entityId = saved.focusSignal ? capitalId(saved.focusSignal + '.u' + state.universe + '.' + state.scenario, state.capital)
+          : state.selected.size ? selectedPoolId() : null;
         state.methodView = null;
       }
       $('cadence-select').value = config.cadence;
       $('universe-select').value = state.universe; $('scenario-select').value = state.scenario;
+      $('capital-input').value = state.capital;
       controlError(); renderPeriodControls();
     }
     renderSettings();
@@ -286,15 +318,18 @@ window.AlphaViewAnalysis = {
       box.type = 'checkbox'; box.value = signal; box.checked = state.selected.has(signal);
       box.setAttribute('aria-label', 'Включить ' + signal + ' в пул');
       box.addEventListener('change', () => { if (box.checked) state.selected.add(signal); else state.selected.delete(signal); showSelectedPool(); });
-      label.append(box, document.createTextNode(signal)); fragment.append(label);
+      label.append(box, document.createTextNode(explorer.signal_labels?.[signal] || signal)); fragment.append(label);
     }
     $('alpha-choices').replaceChildren(fragment);
     $('show-selected-pool').disabled = !state.selected.size;
-    $('pool-selection-note').textContent = state.selected.size ? `Выбрано ${state.selected.size}. Равные доли сигналов; общий расчёт позиций и издержек.` : 'Выберите хотя бы одну альфу.';
+    $('pool-selection-note').textContent = state.selected.size ? `Всего ${explorer.signals.length} альф; выбрано ${state.selected.size}. Пул — отдельная строка, равные доли сигналов.` : 'Выберите хотя бы одну альфу.';
   }
-  function showSelectedPool() {
+  function showSelectedPool(focusSignal = null) {
+    clearCapacityStudy();
     state.comparisonMetrics.clear(); state.entityData = null; state.rawEntityData = null;
-    state.entityId = state.selected.size ? selectedPoolId() : null;
+    state.entityId = typeof focusSignal === 'string' && state.detail.run.config.explorer.signals.includes(focusSignal)
+      ? capitalId(focusSignal + '.u' + state.universe + '.' + state.scenario, state.capital)
+      : state.selected.size ? selectedPoolId() : null;
     $('entity-content').hidden = true;
     updateUrl();
     configureControls(); renderEntities(); renderComparison(); refresh();
@@ -304,7 +339,7 @@ window.AlphaViewAnalysis = {
     if (!state.from && !state.to) return raw;
     if (raw.sampled) throw new Error('Выбор периода недоступен для прореженного ряда; используйте дневной расчёт полной истории.');
     const config = state.detail.run.config;
-    const result = window.AlphaViewAnalysis.window(raw.series, config.initial_capital, config.periods_per_year, state.from, state.to);
+    const result = window.AlphaViewAnalysis.window(raw.series, raw.entity.metadata?.initial_capital || config.initial_capital, config.periods_per_year, state.from, state.to);
     const benchmark = raw.benchmarks?.ruonia;
     return { ...raw, series: result.series, total_points: result.series.length, sampled: false,
       entity: { ...raw.entity, metrics: result.metrics },
@@ -328,21 +363,117 @@ window.AlphaViewAnalysis = {
       for (const entity of visible) state.comparisonMetrics.set(entity.id, filteredData(state.raw.get(entity.id)).entity.metrics);
       state.rawEntityData = state.raw.get(state.entityId);
       state.entityData = filteredData(state.rawEntityData);
-      renderEntity(); renderComparison();
+      renderEntity(); renderComparison(); renderCapacityStudy();
     } catch (error) { controlError(error.message); }
   }
   function renderHoldings() {
     if ($('holdings-content').hidden) return;
+    if (state.rawEntityData?.holdings?.deferred) { loadHoldings(); return; }
     const result = window.AlphaViewAnalysis.holdings(state.rawEntityData?.holdings, state.from, state.to);
     $('holdings-note').textContent = !result.available ? 'Этот сохранённый расчёт не содержит позиций по акциям.'
       : `В знаменателе ${result.days} торговых дней, включая дни без позиций. Частота — доля дней удержания. Средний вес — доля NAV за все эти дни. Шорт имеет отрицательный знак.`;
+    if (result.attribution) $('holdings-note').textContent += ` Вклад — процентные пункты доходности всей стратегии после комиссии, спреда, влияния сделки и займа. Отдельный вклад финансирования денег: ${format(result.cashContribution, 'percent')}.`;
+    $('liquidity-note').textContent = result.liquidity ? `Средний рыночный оборот, ₽/день, на ${dateLabel(result.liquidity.asof)}: последние два года с ${dateLabel(result.liquidity.recent_start)} и вся история с ${dateLabel(result.liquidity.start)}. Среднее по дням с известным оборотом; пропуски не заменяются нулём. Эти справочные окна не меняются при выборе дат графика.` : '';
     const fragment = document.createDocumentFragment();
     for (const holding of result.rows) {
       const tr = element('tr'); tr.append(element('td', '', holding.ticker));
       for (const key of ['frequency', 'long', 'short', 'abs', 'net']) tr.append(element('td', '', format(holding[key], 'percent')));
+      tr.append(element('td', '', format(holding.tradingFrequency, 'percent')));
+      tr.append(element('td', holding.contribution > 0 ? 'positive' : holding.contribution < 0 ? 'negative' : '',
+        finite(holding.contribution) ? format(holding.contribution * 100) : '—'));
+      for (const key of ['two_years', 'all']) {
+        const td = element('td', '', format(holding.liquidity?.[key], 'money', true));
+        td.title = `${holding.liquidity?.[key === 'all' ? 'all_days' : 'two_year_days'] || 0} дней с известным оборотом`;
+        tr.append(td);
+      }
       fragment.append(tr);
     }
     $('holdings-table').tBodies[0].replaceChildren(fragment);
+  }
+  async function loadHoldings() {
+    const raw = state.rawEntityData, runId = state.runId, id = state.entityId, key = runId + '/' + id;
+    if (!raw || state.holdingsLoading.has(key)) return;
+    state.holdingsLoading.add(key); $('holdings-note').textContent = 'Загружаем состав и вклад акций…';
+    $('holdings-table').tBodies[0].replaceChildren();
+    try {
+      const data = await readJson(`/api/runs/${runId}/entities/${id}.holdings`);
+      if (data.pending) throw new Error('Расчёт ещё выполняется. Откройте состав после завершения.');
+      raw.holdings = data.holdings;
+      if (runId === state.runId && id === state.entityId) renderHoldings();
+    } catch (error) { if (runId === state.runId && id === state.entityId) $('holdings-note').textContent = 'Не удалось загрузить состав: ' + error.message; }
+    finally { state.holdingsLoading.delete(key); }
+  }
+  function capacityStats(rows) {
+    const sum = key => rows.reduce((n, r) => n + (r[key] || 0), 0);
+    const max = key => rows.reduce((n, r) => Math.max(n, r[key] || 0), 0);
+    const requested = sum('requested_orders'), notional = sum('requested_notional');
+    return { requested, above: sum('desired_pov5_count'), fraction: requested ? sum('desired_pov5_count') / requested : null,
+      adv: sum('desired_adv5_count'), limited: sum('capacity_limited_orders'), actualAbove: sum('actual_pov5_count'),
+      maxPov: max('participation_max'), maxDesired: max('desired_pov_max'),
+      fill: notional ? sum('filled_notional') / notional : null, weekends: sum('weekend_trades'),
+      unavailable: sum('untradable_orders'), residual: max('unfilled_weight') };
+  }
+  function renderCapacity() {
+    const rows = state.entityData?.series || [];
+    const available = state.detail?.run.config.explorer?.capacity && rows.some(r => finite(r.requested_orders));
+    $('capacity-panel').hidden = !available;
+    if (!available) return;
+    const c = capacityStats(rows), fragment = document.createDocumentFragment();
+    for (const [label, value] of [
+      ['Желаемых заявок > POV 5%', `${c.above} / ${c.requested} (${format(c.fraction, 'percent')})`],
+      ['Желаемых заявок > 5% медианы', format(c.adv, 'integer')],
+      ['Ограничено ликвидностью', format(c.limited, 'integer')],
+      ['Исполнено от заявленного', format(c.fill, 'percent')],
+      ['Максимальный желаемый POV', format(c.maxDesired, 'percent')],
+      ['Максимальный фактический POV', format(c.maxPov, 'percent')],
+      ['Фактических превышений 5%', format(c.actualAbove, 'integer')],
+      ['Сделок в выходные', format(c.weekends, 'integer')],
+      ['Заявок без доступных котировок/оборота', format(c.unavailable, 'integer')],
+      ['Максимальный остаток / NAV', format(c.residual, 'percent')]]) {
+      const item = element('div', '', label); item.append(element('strong', '', value)); fragment.append(item);
+    }
+    $('capacity-summary').replaceChildren(fragment);
+    $('capacity-study').disabled = state.studyBusy || !['completed', 'succeeded'].includes(state.detail.run.status);
+  }
+  function clearCapacityStudy() {
+    state.studyGeneration++; state.capacityStudy = []; state.studyBusy = false;
+    $('capacity-table').tBodies[0].replaceChildren();
+    $('capacity-study-note').textContent = 'Сравните ту же альфу или пул при капиталах от 100 тыс. до 100 млн ₽. Остальные параметры фиксированы.';
+  }
+  function renderCapacityStudy() {
+    const fragment = document.createDocumentFragment();
+    for (const raw of state.capacityStudy) {
+      const data = filteredData(raw), c = capacityStats(data.series), m = data.entity.metrics;
+      const tr = element('tr');
+      for (const [value, unit] of [[raw.entity.metadata.initial_capital, 'money'], [m.total_return, 'percent'],
+        [c.above, 'integer'], [c.fraction, 'percent'], [c.fill, 'percent'], [c.maxPov, 'percent'],
+        [c.actualAbove, 'integer'], [m.max_abs_weight_mean, 'percent']]) tr.append(element('td', '', format(value, unit)));
+      fragment.append(tr);
+    }
+    $('capacity-table').tBodies[0].replaceChildren(fragment);
+  }
+  async function studyCapacity() {
+    clearCapacityStudy(); const generation = state.studyGeneration, run = state.runId, id = state.entityId;
+    const capitals = state.detail.run.config.explorer.capacity_capitals;
+    state.studyBusy = true; renderCapacity(); $('capacity-panel').querySelector('details').open = true;
+    try {
+      for (const capital of capitals) {
+        if (generation !== state.studyGeneration) return;
+        $('capacity-study-note').textContent = `Считаем ${format(capital, 'money', true)} ₽ на всей истории… Готово ${state.capacityStudy.length} из ${capitals.length}.`;
+        const endpoint = `/api/runs/${run}/entities/${capitalId(id, capital)}?max_points=10000`;
+        const deadline = Date.now() + 180000;
+        let raw;
+        do {
+          raw = await readJson(endpoint);
+          if (generation !== state.studyGeneration) return;
+          if (raw.pending) await new Promise(resolve => setTimeout(resolve, 750));
+        } while (raw.pending && Date.now() < deadline);
+        if (raw.pending) throw new Error('Расчёт ещё выполняется. Повторное нажатие использует сохранённые результаты.');
+        state.capacityStudy.push(raw); renderCapacityStudy();
+      }
+      $('capacity-study-note').textContent = 'Готово. Каждый капитал исполнен отдельно; сигналы, календарь и издержки одинаковы. Даты сверху меняют окно сравнения.';
+    } catch (error) { if (generation === state.studyGeneration) $('capacity-study-note').textContent = error.message; }
+    finally { if (generation === state.studyGeneration) { state.studyBusy = false; renderCapacity(); } }
   }
   function renderEntities() {
     const entities = sortedEntities();
@@ -354,7 +485,7 @@ window.AlphaViewAnalysis = {
       button.setAttribute("aria-pressed", String(entity.id === state.entityId));
       const icon = element("span", "entity-icon", entity.kind === "pool" ? "Σ" : "α");
       icon.setAttribute("aria-hidden", "true");
-      button.append(icon, element("span", "entity-item-label", entity.label || entity.id));
+      button.append(icon, element("span", "entity-item-label", entityLabel(entity)));
       if (entity.kind === "pool") button.append(element("span", "pool-tag", "ПУЛ"));
       button.addEventListener("click", () => selectEntity(entity.id));
       fragment.append(button);
@@ -401,10 +532,10 @@ window.AlphaViewAnalysis = {
     const start = config.start || config.start_date;
     const end = config.end || config.end_date;
     if (start || end) addContext("Период", (start ? dateLabel(start) : "…") + " — " + (end ? dateLabel(end) : "…"));
-    if (finite(config.initial_capital)) addContext("Начальный капитал", format(config.initial_capital, "money", true) + " " + state.currency);
+    if (finite(config.initial_capital)) addContext("Начальный капитал", format(config.explorer ? state.capital : config.initial_capital, "money", true) + " " + state.currency);
     if (finite(config.commission_bps)) addContext("Комиссия", format(config.commission_bps, "bps"));
     if (typeof config.protocol_id === "string") addContext("Протокол", config.protocol_id);
-    if (typeof config.universe === "string") addContext("Универсум", config.universe);
+    if (typeof config.universe === "string") addContext("Универсум", config.explorer ? universeLabel(state.universe) : config.universe);
     $("run-context").replaceChildren(context);
     $("run-context").hidden = !context.childNodes.length && !$("run-context").childNodes.length;
     renderEntities();
@@ -427,7 +558,7 @@ window.AlphaViewAnalysis = {
     for (const entity of entities) {
       const row = element("tr", entity.id === state.entityId ? "selected" : "");
       const nameCell = element("td");
-      const button = element("button", "table-entity", entity.label || entity.id);
+      const button = element("button", "table-entity", entityLabel(entity));
       button.type = "button";
       button.title = entity.label || entity.id;
       button.setAttribute("aria-label", "Открыть " + (entity.label || entity.id));
@@ -692,16 +823,23 @@ window.AlphaViewAnalysis = {
       : state.from || state.to ? 'В выбранном периоде нет наблюдений.' : 'Результаты ещё не опубликованы.';
     if (!entity) { $("entity-name").textContent = "Результаты ещё не опубликованы"; return; }
     $("entity-kind").textContent = entity.kind === "pool" ? "ОБЩИЙ ПОРТФЕЛЬ" : "АЛЬФА";
-    $("entity-name").textContent = entity.label || entity.id;
+    $("entity-name").textContent = entityLabel(entity);
     if (!hasRows) return;
     renderCards(entity);
     renderCharts();
     renderHoldings();
+    renderCapacity();
   }
   async function readJson(path, signal) {
     const response = await fetch(path, { cache: "no-store", signal, headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Сервер вернул HTTP ${response.status}`);
-    return response.json();
+    const data = await response.json();
+    if (data.holdings?.encoding === 'gzip-json') {
+      const bytes = Uint8Array.from(atob(data.holdings.data), c => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      data.holdings = await new Response(stream).json();
+    }
+    return data;
   }
   async function fullEntity(id, signal) {
     const runId = state.runId;
@@ -820,19 +958,25 @@ window.AlphaViewAnalysis = {
     applyPeriod(value);
   });
   for (const id of ['cadence-select', 'universe-select', 'scenario-select']) $(id).addEventListener('change', renderSettings);
+  $('capital-input').addEventListener('input', renderSettings);
+  $('capacity-study').addEventListener('click', studyCapacity);
   $('reset-method').addEventListener('click', () => { controlError(); resetSettings(); });
   $('show-selected-pool').addEventListener('click', showSelectedPool);
   $('select-all-alphas').addEventListener('click', () => { state.selected = new Set(state.detail.run.config.explorer.signals); showSelectedPool(); });
   $('clear-alphas').addEventListener('click', () => { state.selected.clear(); showSelectedPool(); });
   $('apply-method').addEventListener('click', () => {
     const config = state.detail.run.config, cadence = $('cadence-select').value;
-    const universe = Number($('universe-select').value), scenario = $('scenario-select').value;
+    const focusSignal = state.rawEntityData?.entity.kind === 'alpha' ? state.rawEntityData.entity.metadata?.signal : null;
+    const universe = universeValue($('universe-select').value), scenario = $('scenario-select').value, capital = Number($('capital-input').value);
+    if (!Number.isInteger(capital) || capital < 10000 || capital > 1000000000 || (!config.explorer.capacity && capital !== config.initial_capital)) {
+      controlError('Начальный капитал должен быть целым числом от 10 тыс. до 1 млрд ₽.'); return;
+    }
     if (!config.explorer.universes.includes(universe) || !config.explorer.scenarios.includes(scenario)) {
       controlError('Для выбранных параметров нет расчёта.'); return;
     }
     if (cadence === config.cadence) {
-      state.universe = universe; state.scenario = scenario;
-      controlError(); showSelectedPool(); return;
+      state.universe = universe; state.scenario = scenario; state.capital = capital;
+      controlError(); showSelectedPool(focusSignal); return;
     }
     const run = state.runs.find(r => r.config?.explorer?.family === config.explorer.family && r.config.cadence === cadence
       && r.config.source_panel_sha256 === config.source_panel_sha256 && r.config.initial_capital === config.initial_capital
@@ -840,7 +984,7 @@ window.AlphaViewAnalysis = {
       && JSON.stringify(r.config.execution, Object.keys(r.config.execution).filter(k => !['weekly_only', 'monthly_only'].includes(k)).sort())
         === JSON.stringify(config.execution, Object.keys(config.execution).filter(k => !['weekly_only', 'monthly_only'].includes(k)).sort()));
     if (!run) { controlError('Для этого метода ещё нет результатов. Сначала нужен отдельный расчёт с выбранной частотой.'); return; }
-    state.methodView = { runId: run.id, selected: [...state.selected], universe, scenario, from: state.from, to: state.to,
+    state.methodView = { runId: run.id, selected: [...state.selected], universe, scenario, capital, focusSignal, from: state.from, to: state.to,
       periodPreset: $('period-preset').value };
     controlError(); selectRun(run.id);
   });
@@ -868,6 +1012,7 @@ window.AlphaViewAnalysis = {
   $("extra-series").addEventListener("change", (event) => { state.extraField = event.target.value; renderCharts(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !state.paused && !state.busy) refresh(); });
   window.addEventListener("popstate", () => {
+    clearCapacityStudy(); state.explorerRun = null;
     const query = new URLSearchParams(location.search);
     state.runId = query.get("run"); state.entityId = query.get("entity");
     state.raw.clear(); state.comparisonMetrics.clear(); state.rawEntityData = null;
