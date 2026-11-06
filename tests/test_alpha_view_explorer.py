@@ -117,6 +117,21 @@ def test_new_capital_reexecutes_targets_and_keeps_base_cache(tmp_path):
     assert rows == reused
 
 
+def test_completed_run_metadata_uses_saved_metrics_without_loading_every_curve(tmp_path):
+    c = config(tmp_path/'bundle'); c['explorer']['capacity'] = True
+    (tmp_path/'bundle').mkdir()
+    rows = [{'time': '2025-01-07', 'net_return': .01, 'turnover': .5}]
+    with RunWriter.create(tmp_path/'store', 'Completed', c, run_id='complete') as writer:
+        writer.entity('A.u20.hard', 'A'); writer.append('A.u20.hard', rows)
+    pd.DataFrame([{'entity_id': 'A.u20.hard', 'universe': 20, 'scenario': 'hard',
+                   **engine.summarize(rows, initial_capital=1e6)}]).to_csv(tmp_path/'bundle/metrics.csv', index=False)
+    api = API(tmp_path/'store')
+    with patch.object(api.store, 'snapshot', side_effect=AssertionError('must not scan full curves')):
+        result = api.route('/api/runs/complete', {})
+    assert result['entities'][0]['metrics']['total_return'] == pytest.approx(.01)
+    assert explorer.saved_summary(c, 'A.u20.hard', ['unpublished_plugin_metric']) is None
+
+
 def config(folder, cadence='weekly'):
     return {'initial_capital': 1e6, 'periods_per_year': 252, 'cadence': cadence,
             'start': '2025-01-07', 'end': '2025-02-28',

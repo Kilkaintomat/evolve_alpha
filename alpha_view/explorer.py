@@ -4,16 +4,42 @@ The HTTP API accepts signal IDs, never Python entrypoints or filesystem paths.
 Existing SDK-only runs do not need this adapter or its numpy/pandas dependencies.
 """
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+import csv
 import hashlib
 import base64
 import gzip
 import json
+import math
 from pathlib import Path
 import threading
 
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='alpha-pool')
 _jobs = {}
 _lock = threading.Lock()
+
+
+@lru_cache(maxsize=8)
+def _summaries(path, modified):
+    with Path(path).open() as stream:
+        result = {}
+        for row in csv.DictReader(stream):
+            values = {}
+            for key, value in row.items():
+                if key in {'entity_id', 'universe', 'scenario'}: continue
+                number = float(value) if value else None
+                values[key] = number if number is None or math.isfinite(number) else None
+            result[row['entity_id']] = values
+        return result
+
+
+def saved_summary(config, entity_id, required):
+    """Completed explorer runs already published exact full-history metrics."""
+    if not config.get('explorer', {}).get('capacity'): return None
+    path = Path(config['explorer']['bundle'])/'metrics.csv'
+    if not path.exists(): return None
+    summary = _summaries(str(path), path.stat().st_mtime_ns).get(entity_id)
+    return summary if summary is not None and set(required).issubset(summary) else None
 
 
 def pool_id(universe, scenario, signals, capital=None):

@@ -72,6 +72,13 @@ class API:
                 if with_series:
                     self.series_cache.move_to_end(key)
                 return self.cache[key], self.series_cache.get(key, [])
+            if not with_series and run['status'] in {'completed', 'succeeded'}:
+                summary = explorer.saved_summary(run['config'], meta['id'], [m['key'] for m in metric_specs()])
+                if summary is not None:
+                    entity = dict(meta, metrics=summary)
+                    self.cache[key] = entity
+                    while len(self.cache) > 2048: self.cache.popitem(last=False)
+                    return entity, []
             entity, rows = self.store.snapshot(run["id"], meta["id"])
             config = run["config"]
             key = (run["id"], entity["id"], entity["revision"])
