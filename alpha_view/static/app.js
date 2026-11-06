@@ -201,6 +201,42 @@ window.AlphaViewAnalysis = {
   }
   function selectedPoolId() { return ['pool', 'u' + state.universe, state.scenario, ...[...state.selected].sort()].join('.'); }
   function controlError(message = '') { $('controls-error').textContent = message; $('controls-error').hidden = !message; }
+  function periodBounds() {
+    const config = state.detail?.run.config || {};
+    return [config.start || config.start_date || config.period_bounds?.[0] || '',
+      config.end || config.end_date || config.period_bounds?.[1] || ''];
+  }
+  function renderPeriodControls() {
+    const [start, end] = periodBounds(), custom = $('period-preset').value === 'custom';
+    $('custom-date-controls').hidden = !custom;
+    const from = state.from || start, to = state.to || end;
+    $('active-period').textContent = `Показан период: ${dateLabel(from)} — ${dateLabel(to)}`;
+    const changed = ($('date-from').value || start) !== from || ($('date-to').value || end) !== to;
+    $('date-edit-note').textContent = changed
+      ? 'Даты изменены. Нажмите «Показать период» или Enter, чтобы обновить графики.'
+      : 'Укажите даты и нажмите «Показать период» или Enter.';
+  }
+  function resetSettings() {
+    $('cadence-select').value = state.detail.run.config.cadence;
+    $('universe-select').value = state.universe; $('scenario-select').value = state.scenario;
+    renderSettings();
+  }
+  function renderSettings() {
+    const config = state.detail.run.config, costs = config.execution || {};
+    const monthly = config.cadence === 'monthly', stressed = state.scenario === 'stress2x';
+    const badges = [monthly ? 'Раз в месяц' : 'Раз в неделю', 'Топ-' + state.universe,
+      stressed ? 'Торговые издержки ×2' : 'Торговые издержки ×1'];
+    $('fixed-parameters').replaceChildren(...badges.map(label => element('span', 'parameter-badge', label)));
+    $('fixed-method').textContent = `Зафиксировано: ${monthly ? 'раз в месяц, первая рыночная сессия месяца' : 'раз в неделю, первая рыночная сессия ISO-недели'}. Сигнал — предыдущее закрытие. Остатки и выходы ждут следующей такой сессии.`;
+    $('fixed-costs').textContent = `Комиссия ${format(costs.commission_bps * (stressed ? 2 : 1))} б.п. + спред и влияние сделки на цену${stressed ? ' (также ×2)' : ''}. Заём акций: ${format(costs.borrow_rate, 'percent')} годовых, в обоих сценариях. Участие: до ${format(costs.participation, 'percent')} объёма.`;
+    const pending = $('cadence-select').value !== config.cadence || Number($('universe-select').value) !== state.universe || $('scenario-select').value !== state.scenario;
+    $('apply-method').disabled = $('reset-method').disabled = !pending;
+    $('method-controls').classList.toggle('pending', pending);
+    $('settings-note').classList.toggle('pending', pending);
+    $('settings-note').textContent = pending
+      ? 'Есть неприменённые изменения. Графики и таблица используют зафиксированные параметры выше.'
+      : 'Параметры зафиксированы. Чтобы изменить условия, выберите значения и нажмите «Применить параметры».';
+  }
   function configureControls() {
     const config = state.detail.run.config, explorer = config.explorer;
     if (state.dateRun !== state.runId) {
@@ -214,25 +250,36 @@ window.AlphaViewAnalysis = {
       if (start && end) for (let year = Number(end.slice(0, 4)); year >= Number(start.slice(0, 4)); year--) options.push(new Option(String(year), String(year)));
       $('period-preset').replaceChildren(...options); $('period-preset').value = 'all';
     }
+    renderPeriodControls();
     $('method-controls').hidden = $('pool-controls').hidden = !explorer;
-    if (!explorer) { $('fixed-method').textContent = 'Метод зафиксирован в исходном расчёте.'; return; }
+    if (!explorer) return;
     if (state.explorerRun !== state.runId) {
       state.explorerRun = state.runId;
       state.selected = new Set(explorer.signals); state.universe = explorer.universes[0]; state.scenario = explorer.scenarios[0];
+      // Entity links preserve the applied universe/costs and selected pool on reload.
+      const meta = state.detail.entities.find(e => e.id === state.entityId)?.metadata;
+      const parts = (state.entityId || '').split('.'), pool = parts[0] === 'pool';
+      const universe = meta?.universe_limit ?? (pool ? Number(parts[1]?.slice(1)) : null);
+      const scenario = meta?.scenario ?? (pool ? parts[2] : null);
+      if (explorer.universes.includes(universe) && explorer.scenarios.includes(scenario)) {
+        state.universe = universe; state.scenario = scenario;
+        const signals = pool ? meta?.signals || parts.slice(3) : explorer.signals;
+        if (signals.length && signals.every(s => explorer.signals.includes(s))) state.selected = new Set(signals);
+      }
       if (state.methodView?.runId === state.runId) {
         const saved = state.methodView;
         state.selected = new Set(saved.selected); state.universe = saved.universe; state.scenario = saved.scenario;
         state.from = saved.from; state.to = saved.to;
         $('date-from').value = state.from || config.start; $('date-to').value = state.to || config.end;
-        $('period-preset').value = state.from || state.to ? 'custom' : 'all';
+        $('period-preset').value = saved.periodPreset;
         state.entityId = state.selected.size ? selectedPoolId() : null;
         state.methodView = null;
       }
       $('cadence-select').value = config.cadence;
       $('universe-select').value = state.universe; $('scenario-select').value = state.scenario;
+      controlError(); renderPeriodControls();
     }
-    const monthly = config.cadence === 'monthly';
-    $('fixed-method').textContent = `Зафиксировано: ${monthly ? 'раз в месяц, первая рыночная сессия месяца' : 'раз в неделю, первая рыночная сессия ISO-недели'}. Сигнал — предыдущее закрытие. Остатки и выходы ждут следующей такой сессии. Заём: 2% годовых.`;
+    renderSettings();
     const fragment = document.createDocumentFragment();
     for (const signal of explorer.signals) {
       const label = element('label', 'alpha-choice'); const box = element('input');
@@ -248,6 +295,8 @@ window.AlphaViewAnalysis = {
   function showSelectedPool() {
     state.comparisonMetrics.clear(); state.entityData = null; state.rawEntityData = null;
     state.entityId = state.selected.size ? selectedPoolId() : null;
+    $('entity-content').hidden = true;
+    updateUrl();
     configureControls(); renderEntities(); renderComparison(); refresh();
   }
   function filteredData(raw) {
@@ -261,11 +310,15 @@ window.AlphaViewAnalysis = {
       entity: { ...raw.entity, metrics: result.metrics },
       benchmarks: { ...raw.benchmarks, ruonia: { ...benchmark, total_return: result.series.at(-1)?.ruonia_total_return ?? null } } };
   }
-  function applyPeriod() {
+  function applyPeriod(preset = 'custom') {
     const from = $('date-from').value, to = $('date-to').value;
     if (from && to && from > to) { controlError('Начало периода должно быть не позже конца.'); return; }
-    state.from = from; state.to = to; $('period-preset').value = 'custom';
-    controlError(); displayPeriod();
+    const [start, end] = periodBounds();
+    if ([from, to].some(date => date && ((start && date < start) || (end && date > end)))) {
+      controlError(`Доступны даты с ${dateLabel(start)} по ${dateLabel(end)}.`); return;
+    }
+    state.from = from; state.to = to; $('period-preset').value = preset;
+    controlError(); renderPeriodControls(); displayPeriod();
   }
   function displayPeriod() {
     const visible = sortedEntities();
@@ -747,32 +800,48 @@ window.AlphaViewAnalysis = {
     $("updated-footer").textContent = state.lastSuccess ? "Получено в " + clockFormat.format(state.lastSuccess) + (state.paused ? " · обновление на паузе" : " · обновление каждые 5 сек") : "Обновление каждые 5 секунд";
   }
   $("refresh-button").addEventListener("click", refresh);
-  $('apply-period').addEventListener('click', applyPeriod);
-  $('date-from').addEventListener('change', () => { $('period-preset').value = 'custom'; });
-  $('date-to').addEventListener('change', () => { $('period-preset').value = 'custom'; });
+  $('apply-period').addEventListener('click', () => applyPeriod());
+  for (const id of ['date-from', 'date-to']) {
+    $(id).addEventListener('input', () => { $('period-preset').value = 'custom'; renderPeriodControls(); });
+    $(id).addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); applyPeriod(); } });
+  }
   $('period-preset').addEventListener('change', event => {
-    const value = event.target.value, config = state.detail?.run.config || {};
-    if (value === 'custom') return;
+    const value = event.target.value, [start, end] = periodBounds();
+    if (value === 'custom') {
+      controlError(); renderPeriodControls(); $('date-from').focus(); return;
+    }
     if (value === 'all') {
       state.from = ''; state.to = '';
-      $('date-from').value = config.start || ''; $('date-to').value = config.end || '';
-      controlError(); displayPeriod(); return;
+      $('date-from').value = start; $('date-to').value = end;
+      controlError(); renderPeriodControls(); displayPeriod(); return;
     }
-    $('date-from').value = value + '-01-01'; $('date-to').value = value + '-12-31';
-    applyPeriod(); $('period-preset').value = value;
+    $('date-from').value = start && start > value + '-01-01' ? start : value + '-01-01';
+    $('date-to').value = end && end < value + '-12-31' ? end : value + '-12-31';
+    applyPeriod(value);
   });
-  $('universe-select').addEventListener('change', event => { state.universe = Number(event.target.value); showSelectedPool(); });
-  $('scenario-select').addEventListener('change', event => { state.scenario = event.target.value; showSelectedPool(); });
+  for (const id of ['cadence-select', 'universe-select', 'scenario-select']) $(id).addEventListener('change', renderSettings);
+  $('reset-method').addEventListener('click', () => { controlError(); resetSettings(); });
   $('show-selected-pool').addEventListener('click', showSelectedPool);
   $('select-all-alphas').addEventListener('click', () => { state.selected = new Set(state.detail.run.config.explorer.signals); showSelectedPool(); });
   $('clear-alphas').addEventListener('click', () => { state.selected.clear(); showSelectedPool(); });
   $('apply-method').addEventListener('click', () => {
     const config = state.detail.run.config, cadence = $('cadence-select').value;
-    if (cadence === config.cadence) { controlError(); return; }
+    const universe = Number($('universe-select').value), scenario = $('scenario-select').value;
+    if (!config.explorer.universes.includes(universe) || !config.explorer.scenarios.includes(scenario)) {
+      controlError('Для выбранных параметров нет расчёта.'); return;
+    }
+    if (cadence === config.cadence) {
+      state.universe = universe; state.scenario = scenario;
+      controlError(); showSelectedPool(); return;
+    }
     const run = state.runs.find(r => r.config?.explorer?.family === config.explorer.family && r.config.cadence === cadence
-      && r.config.source_panel_sha256 === config.source_panel_sha256 && r.config.initial_capital === config.initial_capital && !['failed', 'cancelled'].includes(r.status));
+      && r.config.source_panel_sha256 === config.source_panel_sha256 && r.config.initial_capital === config.initial_capital
+      && ['completed', 'succeeded'].includes(r.status) && r.config.explorer.universes.includes(universe) && r.config.explorer.scenarios.includes(scenario)
+      && JSON.stringify(r.config.execution, Object.keys(r.config.execution).filter(k => !['weekly_only', 'monthly_only'].includes(k)).sort())
+        === JSON.stringify(config.execution, Object.keys(config.execution).filter(k => !['weekly_only', 'monthly_only'].includes(k)).sort()));
     if (!run) { controlError('Для этого метода ещё нет результатов. Сначала нужен отдельный расчёт с выбранной частотой.'); return; }
-    state.methodView = { runId: run.id, selected: [...state.selected], universe: state.universe, scenario: state.scenario, from: state.from, to: state.to };
+    state.methodView = { runId: run.id, selected: [...state.selected], universe, scenario, from: state.from, to: state.to,
+      periodPreset: $('period-preset').value };
     controlError(); selectRun(run.id);
   });
   $('holdings-toggle').addEventListener('click', () => {

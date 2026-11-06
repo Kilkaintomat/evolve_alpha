@@ -52,18 +52,30 @@
 
         <section class="explorer-controls" aria-label="Период и метод торговли">
           <div class="control-row">
-            <label>Период<select id="period-preset" class="select"><option value="all">Вся история</option><option value="custom">Свои даты</option></select></label>
+            <label>Период<select id="period-preset" class="select" aria-controls="custom-date-controls"><option value="all">Вся история</option><option value="custom">Свои даты</option></select></label>
+            <span id="active-period" class="control-note" role="status"></span>
+          </div>
+          <div id="custom-date-controls" class="custom-date-controls" hidden>
+            <div class="control-row">
             <label>С<input id="date-from" type="date"></label><label>По<input id="date-to" type="date"></label>
-            <button id="apply-period" class="button" type="button">Показать период</button>
+            <button id="apply-period" class="button primary" type="button">Показать период</button>
+            </div>
+            <p id="date-edit-note" class="control-note" role="status">Укажите даты и нажмите «Показать период» или Enter.</p>
           </div>
-          <div id="method-controls" class="control-row" hidden>
-            <label>Метод торговли<select id="cadence-select" class="select"><option value="weekly">Раз в неделю</option><option value="monthly">Раз в месяц</option></select></label>
-            <button id="apply-method" class="button" type="button">Применить метод</button>
-            <label>Юниверс<select id="universe-select" class="select"><option value="90">Топ-90</option><option value="50">Топ-50</option><option value="40">Топ-40</option><option value="20">Топ-20</option></select></label>
-            <label>Издержки<select id="scenario-select" class="select"><option value="hard">Основной сценарий</option><option value="stress2x">Торговые ×2</option></select></label>
-          </div>
-          <p id="fixed-method" class="control-note"></p>
           <p id="period-note" class="control-note">Даты меняют графики и метрики. Позиции сохраняются из полной истории; доходность отсчитывается от начала выбранного окна.</p>
+          <div id="method-controls" class="settings-card" hidden>
+            <div class="settings-heading"><strong>Параметры расчёта</strong><span class="control-note">Применяются ко всем альфам и пулу</span></div>
+            <div id="fixed-parameters" class="fixed-parameters" aria-label="Зафиксированные параметры" aria-live="polite"></div>
+            <p id="fixed-method" class="control-note"></p>
+            <p id="fixed-costs" class="control-note"></p>
+            <div class="control-row settings-inputs">
+            <label>Метод торговли<select id="cadence-select" class="select"><option value="weekly">Раз в неделю</option><option value="monthly">Раз в месяц</option></select></label>
+            <label>Универсум<select id="universe-select" class="select"><option value="90">Топ-90</option><option value="50">Топ-50</option><option value="40">Топ-40</option><option value="20">Топ-20</option></select></label>
+            <label>Издержки<select id="scenario-select" class="select"><option value="hard">Базовые торговые ×1</option><option value="stress2x">Стресс: торговые ×2</option></select></label>
+            </div>
+            <div class="control-row"><button id="apply-method" class="button primary" type="button" disabled>Применить параметры</button><button id="reset-method" class="button" type="button" disabled>Отменить изменения</button></div>
+            <p id="settings-note" class="control-note" role="status"></p>
+          </div>
           <div id="pool-controls" hidden>
             <div class="pool-control-title"><strong>Состав пула</strong><button id="select-all-alphas" class="button quiet" type="button">Все</button><button id="clear-alphas" class="button quiet" type="button">Снять выбор</button></div>
             <div id="alpha-choices" class="alpha-choices"></div>
