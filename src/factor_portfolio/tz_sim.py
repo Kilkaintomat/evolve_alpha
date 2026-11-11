@@ -26,6 +26,21 @@ sit in cash and earn RUONIA, so the net carry of a hedged pair is ≈ −borrow_
 The simulator is stateful (positions in signed shares + cash) so a walk-forward driver can
 run it in segments with per-window parameters while the book stays continuous. Daily equity
 marks cash + shares at close: the unrealized PnL series of п.7, dividends and RUONIA included.
+
+Kept in a fixed order, the daily steps are split scaling, dividends, RUONIA accrual, short
+carry, the pending fill and the next decision. Unlike a vectorised backtest, the book keeps
+signed share counts and a cash balance, so its state carries over between walk-forward
+segments. Long positions receive 87% of each dividend, while a short position
+pays the full dividend to the stock lender. If a bar is not a permitted trading day, the
+pending order expires and the decision is taken again on that bar. Commission is charged on
+the traded notional of both legs, and buys are scaled down so that cash never turns
+negative. Held names are tracked together with their side, so a flip from long to short
+counts as a change of the book. Each top-K order is placed only when the set of held names
+changes, whereas the signal scheme revises weights on every rebalance. Names whose
+execution price is missing or not positive on the fill day keep their previous share count.
+Keeping positions between rebalances lets weights drift with prices, and changes below the
+one percent step are skipped unless a name enters or exits. One row per simulated day
+reports equity, fees, cash share, long and short market value, carry and dividend flows.
 """
 from __future__ import annotations
 

@@ -80,6 +80,7 @@ def run_long_short(
     """
     factor = _to_wide(signal_or_factor)
 
+    # The mask drops stale scores of halted names.
     if mask_untradeable and not input_is_weights:
         try:
             listed = panel["ret"].unstack("secid").notna()

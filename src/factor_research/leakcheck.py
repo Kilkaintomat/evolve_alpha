@@ -9,6 +9,21 @@ windows) changes the prefix values and is caught here, including forms no regex 
 
 A static pattern scan over the source complements the replay: it points at the offending line
 and also covers library calls that the replay could miss on a lucky draw.
+
+Replay cuts the date grid at 80% of its length by default, and never before the tenth bar.
+A panel with fewer than 20 distinct dates is not replayed and returns ok False with an
+error message. Kept for the
+comparison are the last 60 dates shared by the full and the prefix runs, over their common
+columns. Here a value counts as a mismatch when its absolute difference exceeds atol plus
+rtol times the prefix value. Missing values are compared as a pattern, so a NaN present in
+only one of the two runs also fails the check. Any exception raised by candidate code is
+caught and reported in the error field, with ok left False. Negative shifts, backward
+fills, centered windows and time reversal are among the patterns the static scan flags
+line by line. Keeping the scan in this module lets Stage 2 check archived factors from runs
+that predate the evolution-time guard. In compare_prefix_frames the same comparison runs on
+two ready matrices, so candidate code is not called again in the trusted process. Neither
+check alone is enough for check_factor_code, which returns ok only when the replay passes
+and the static scan finds nothing.
 """
 from __future__ import annotations
 

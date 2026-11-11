@@ -7,6 +7,21 @@ upgrade to LightGBM with fixed hyperparameters, shrunk for small N (num_leaves <
 out of the current scope. The combiner sits behind a fixed interface (factors to score), so
 swapping the model never touches the evolution and it never enters the fitness. The mode
 comes from foundation.eval_protocol.EVAL_PROTOCOL.combiner.
+
+Values missing in the factors or in the target are filled with zero after the two frames
+are aligned on their common index. Only the modes listed in the Combiner docstring are
+accepted, and any other name raises a ValueError in both fit and predict. Known ICIR values
+of the factors set the weights of the IC blend, and a factor with zero ICIR is left out of
+the composite. Halflife weighting, when requested, gives each training row the weight 0.5
+raised to its age in bars divided by the halflife. Models of the ridge, elastic net and
+LightGBM regression branches fall back to the IC blend when fewer than 50 training rows
+are available. Yet the number of LightGBM leaves stays capped at 15 even when a caller
+passes a larger value. A fixed seed pins the random generators of the boosted modes and
+switches LightGBM to its deterministic single-thread path. Normalization of the features is
+either a winsorized z-score or a centered percentile rank, computed bar by bar. In the
+z-score path each bar is clipped at the median plus or minus three median absolute
+deviations before scaling. No prediction is made before fit, since predict raises a
+RuntimeError on an unfitted combiner.
 """
 from __future__ import annotations
 
