@@ -131,3 +131,15 @@ PYTHONPATH=src .venv/bin/python scripts/run_stage2.py --exp 1001 --gates strong 
 
 Редактировать `src/gigaevo_core/` для этих изменений не требуется. Сохраняйте новую версию
 кода и проводите новый отбор с явной меткой; старый JSON-отчёт сам от правки кода не обновится.
+
+## Summary (English)
+
+In Stage 2 every check has one identifier, a role per preset and an effective threshold,
+all declared in src/factor_research/gate_registry.py. Keeping that declaration in one place
+stops the admission conjunction and the report text from drifting apart. Prefix replay and
+the static scan are mandatory in every preset and do not depend on the block geometry.
+Validation on cut-out blocks replaces the rolling-63 stability with a two-sided sign test,
+which needs 7 of 9 blocks at alpha 0.30. Deflated Sharpe and ADF stay diagnostics in all
+presets, while PBO rejects the whole pool only under paper_strict. Rules on block count and
+block length act as a geometry veto over each block test, and an inapplicable mandatory
+test counts as failed.

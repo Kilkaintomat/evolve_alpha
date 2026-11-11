@@ -10,6 +10,20 @@ stage-3 champion pass and the post-hoc diagnostics) shares one gate instead of
 each writing a breadcrumb nobody reads -- the defect fixed on 2026-07-23, when the
 marker was written by run_stage3 but never checked, leaving a second unlock (and a
 silent overwrite of test_metrics.json) unprevented.
+
+Repeated opens of the 2025+ sample are refused by assert_unlockable, which exits when the
+marker file already exists. Atomic creation with O_CREAT and O_EXCL lets only one of two
+concurrent mark_unlocked calls claim the marker. Kept under experiments/exp_N/test, the
+marker outlives process restarts and records one unlock per experiment. Here the marker
+text defaults to a one-line note naming the experiment, unless the caller passes its own
+note. Marked samples only: require_unlocked lets diagnostics and result figures read the
+2025+ sample after the stage-3 champion pass has opened it. A global tool that opens the
+holdout outside one experiment must set ALPHA_HOLDOUT_OK to 1, true or yes. No other value
+of that variable is accepted, and sanction_holdout_open then stops the process with a
+message naming the context. Keyed by the same experiment number, the campaign test window
+has its own marker under exp_N/campaign_test. Its reads need ALPHA_CAMPAIGN_TEST_OK, and
+the marker is claimed by the same create-or-fail call as the holdout marker. Neither marker
+is removed by this module, so reopening a sample requires deleting the file deliberately.
 """
 from __future__ import annotations
 

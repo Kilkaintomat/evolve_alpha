@@ -366,6 +366,16 @@ def main() -> None:
             f"(ALPHA_FITNESS_METRIC={_crit_env!r}). Допустимо: {', '.join(_CRIT_CHOICES)}; "
             f"псевдонимы оценок: {', '.join(sorted(_CRIT_ALIASES))}")
 
+    # Values missing on the command line are taken from the chosen preset below.
+    # Only after every override passes validate_parameters is any data read.
+    # Keys absent from a preset, such as hole_sign_alpha, get gate_registry defaults.
+    # Hard-gate mode paper_strict sets --strict, so it never uses the soft fallback.
+    # Most presets share t >= 2.0 and differ in DSR, FDR q and rolling stability floors.
+    # Yet strong still reaches |t| >= 3 through the HLZ bar of gate_registry.
+    # A --check-args-only call prints the effective parameters as JSON and exits.
+    # No archive is loaded before that point, so a wrong flag fails before data access.
+    # Ids of structural clones are dropped later by dedup_codes, before evaluation.
+    # Near-clone ranking for that dedup uses the archive fitness of each program.
     _PRESETS = {"research_relaxed": {"tstat_gate": 2.0, "dsr_gate": 0.5,
                                      "adf_pass_frac": 0.25, "autocorr_gate": 0.7,
                                      "fdr_q": 0.10, "stability_roll_frac": 0.55},

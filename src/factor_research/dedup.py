@@ -8,6 +8,20 @@ multiset of Merkle subtree hashes (variable names normalized away, numeric const
 on a log scale, string constants like panel column names kept verbatim), and two programs are
 compared by the weighted Jaccard overlap of those multisets. Greedy dedup keeps the
 best-scoring representative of every near-clone cluster.
+
+Kept verbatim are string constants such as panel column names, while every lowercase
+variable collapses to one label. Uppercase module-level names are treated as helper
+operators and keep their identity in the label. Log2 buckets group numeric constants, so
+250 and 252 share a label while 21 and 252 do not. If the source fails to parse or has no
+entrypoint function, the signature is an empty multiset. Child hashes are joined with the
+node label, and a SHA-1 digest cut to 16 hex characters names each subtree. Hence two
+programs that differ only in lowercase variable names or in the entrypoint docstring get
+identical signatures. Empty signatures give a similarity of zero, so an unparsable program
+never counts as a duplicate. Near-clones are dropped when the weighted Jaccard overlap with
+an already kept program reaches 0.95 by default. Keeping the best-scoring representative
+follows from visiting the candidates in descending score order. Only the closest kept
+program is reported for each dropped one, together with the similarity rounded to four
+digits.
 """
 from __future__ import annotations
 

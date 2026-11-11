@@ -103,6 +103,7 @@ def sign_threshold(k: int, alpha: float) -> tuple[int | None, float]:
 
 # --- ограничители применимости -------------------------------------------------------
 
+# Short or scarce blocks leave a check inapplicable.
 _APPLICABILITY: dict[str, tuple[int | None, int | None]] = {
     # id: (минимум блоков, минимальная длина блока в барах); None = не зависит
     "ic_tstat_nw": (1, MIN_BLOCK_BARS_HAC),
