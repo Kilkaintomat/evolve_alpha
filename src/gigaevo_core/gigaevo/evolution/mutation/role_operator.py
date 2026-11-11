@@ -1,3 +1,5 @@
+# Trading-specific extension by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin.
+# Not part of upstream GigaEvo (MIT, Copyright (c) 2025 AI Research).
 """Role-aware LLM mutation operator (phase 01-parent-roles, SEL-05).
 
 Thin, additive subclass of :class:`LLMMutationOperator`: delegates the whole

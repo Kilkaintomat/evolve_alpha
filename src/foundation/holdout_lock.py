@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """One-time TEST (2025+) holdout unlock: a persistent, enforced single-use lock.
 
 The deferred 2025+ sample must be opened at most once per experiment, otherwise a

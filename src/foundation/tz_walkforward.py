@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Симуляция книги ТЗ с 2014-01-01 и блочная статистика по 30-дневным отрезкам.
 
 Исторически это был walk-forward по ТЗ п.4-6: окно [mini-train 70 | val 30 | minitest 30]

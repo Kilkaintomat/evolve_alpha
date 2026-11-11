@@ -471,3 +471,10 @@ B1/B2 используют `cumprod(1+r)`, finale — `1+cumsum(r)`. Разбо�
 
 `configs/canon/` и `configs/canon.md` — история исследовательских решений, а не пошаговая
 инструкция установки. Некоторые исторические ссылки ведут на материалы вне этой поставки.
+
+## Authors
+
+evolve_alpha was designed and developed by Iana Kulichenko, Pavel Vokhmyanin and
+Denis Rakhmankin. GigaEvo adapted for trading by the same authors, the base engine is
+MIT, Copyright (c) 2025 AI Research. Areas of work and third-party components:
+[AUTHORS.md](AUTHORS.md), engine notice: [NOTICE.md](NOTICE.md).

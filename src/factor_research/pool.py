@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Factor library: correlation-gated admission to an orthogonal pool.
 
 A factor enters the library after it clears the hard gates (rank_ic > 0, IC t-stat >= 2,

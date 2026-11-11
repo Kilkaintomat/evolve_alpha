@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Stage-2 V1 book layer switch: tz walk-forward (default) or top-k/drop-1 book.
 
 Stat-tests audit 2026-07-17 (docs/stat_tests_audit_2026-07-17.md, verdict 7 +

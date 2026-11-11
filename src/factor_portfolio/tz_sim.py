@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """ТЗ.txt portfolio simulator: top-K book with a RUONIA cash leg (long-only or long-short).
 
 Implements the execution rules of the ТЗ point by point:

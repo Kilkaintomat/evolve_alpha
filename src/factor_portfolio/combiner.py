@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Combiner: the only learnable model in the pipeline, and only at Stage 3.
 
 Maps the orthogonal factor pool to one composite residual-return score per stock. Start

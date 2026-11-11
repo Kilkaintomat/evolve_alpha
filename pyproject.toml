@@ -5,6 +5,11 @@ name = "evolve-alpha"
 version = "0.1.0"
 description = "LLM+MAP-Elites evolution of MOEX single-stock alpha factors under the ТЗ walk-forward protocol"
 readme = "README.md"
+authors = [
+    { name = "Iana Kulichenko" },
+    { name = "Pavel Vokhmyanin" },
+    { name = "Denis Rakhmankin" },
+]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "gigaevo",

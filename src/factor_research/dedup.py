@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Structural duplicate control for factor programs (QuantaAlpha-style AST redundancy).
 
 Numeric correlation on return series (pool.admit) catches behavioral clones; this module

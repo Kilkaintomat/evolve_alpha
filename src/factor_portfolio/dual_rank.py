@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Dual-ranking beta-neutral book.
 
 The regular B2 book ranks both sleeves with one scalar: the top tail is long and the

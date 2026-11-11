@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Behavioral look-ahead detection for factor programs: prefix-replay consistency.
 
 A causal factor must give the same value at bar t no matter how much future data sits below

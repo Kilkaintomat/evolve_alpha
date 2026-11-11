@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Реестр проверок стадии 2: одна декларация для конъюнкции допуска и для текста отчёта.
 
 До 10.09.2026 состав конъюнкции жил в pool.gate_regime_admit, а её описание — в

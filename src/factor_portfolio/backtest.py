@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Cross-sectional market-neutral long-short backtest.
 
 Forms a dollar-neutral book from a continuous factor (or a combined signal) using the report

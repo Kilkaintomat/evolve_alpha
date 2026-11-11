@@ -1,3 +1,4 @@
+# Developed by Iana Kulichenko, Pavel Vokhmyanin and Denis Rakhmankin (evolve_alpha).
 """Walk-forward ranking engine: geometry, feature cube, tuning objectives, rankers.
 
 The offline combiner race (``scripts/combiners_b2_k3n2.py``) fits one model on TRAIN
