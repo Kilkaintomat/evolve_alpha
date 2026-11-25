@@ -307,7 +307,7 @@ if s2p.exists():
             sid = (e.get("id") or e.get("short_id")) if isinstance(e, dict) else e
             if sid and str(sid) in elites and str(sid) not in ids:
                 ids.append(str(sid))
-        if ids:
+        if ids or (key == "admitted" and key in s2):  # an explicit pool veto is final
             break
 if ids:
     # Подпись прогона. Поле book раньше было зашито строкой "long_only" независимо от

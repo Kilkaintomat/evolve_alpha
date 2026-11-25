@@ -59,6 +59,7 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --archive-grid A,B,C  ручное число ячеек по трём осям; в seeds — верхние пределы
                     (по умолчанию 8,10,6; числа 1..100, всего не более 100000 ячеек)
   --random-seed N   seed Python/NumPy, 0..4294967295, по умолчанию 42; LLM не детерминирован
+  --portfolio-every-epochs N  каждые N завершённых эпох считать допуск и портфель на IS и VAL
   --checkpoint-seconds N  период Redis-снимков при изменениях, 10..3600 с; по умолчанию 60
   --trade-sunday BOOL   true/false: разрешить сделки в воскресенье (по умолчанию false)
   --sunday-metrics BOOL true/false: включать воскресные наблюдения в статистики (по умолчанию true)
@@ -193,7 +194,7 @@ FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=""; FITNESS_END_ARG=""
 TURNOVER_PENALTY_ARG=""; PANEL_DIR_ARG=""; EXTRA_COLUMNS_ARG=""
 USE_TMUX=0; CPUS=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
 GRID_MODE=""; GRID_ARG=""; RANDOM_SEED=""; CHECKPOINT_SECONDS=""
-CELL_CAPACITY=""; CELL_MAX_CORR=""
+CELL_CAPACITY=""; CELL_MAX_CORR=""; PORTFOLIO_EVERY=""
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
 # Конфиг прогона (--config): путь, переменные ALPHA_* из него для RUN_ENV, набор порогов
 # стадии 2, признак «--no-postrun задан ключом» (ключ сильнее конфига), --keep-redis.
@@ -211,6 +212,7 @@ while [ $# -gt 0 ]; do
     --grid-mode) GRID_MODE="$2"; shift 2 ;;
     --archive-grid) GRID_ARG="$2"; shift 2 ;;
     --random-seed) RANDOM_SEED="$2"; shift 2 ;;
+    --portfolio-every-epochs) [[ "$2" =~ ^[1-9][0-9]*$ ]] || die "--portfolio-every-epochs: нужно целое N >= 1"; PORTFOLIO_EVERY="$2"; shift 2 ;;
     --checkpoint-seconds) CHECKPOINT_SECONDS="$2"; shift 2 ;;
     --tmux) USE_TMUX=1; shift ;;
     --cpus) CPUS="${2:-}"; shift 2 ;;
@@ -446,6 +448,10 @@ fi
 is_exp_name "$NAME" || die "--name '$NAME': имя должно быть вида exp20 или 20, потому что стадии постобработки (build_experiment/run_stage2/run_stage3/plot_growth_selected) принимают --exp <int>"
 EXP_ID=$((10#${NAME#exp}))
 NAME="exp$EXP_ID"
+if [ "$RESUME" = 1 ] && [ -z "$PORTFOLIO_EVERY" ] && [ -f "experiments/exp_$EXP_ID/run_meta.json" ]; then
+  PORTFOLIO_EVERY=$("$PYBIN" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("portfolio_every_epochs") or "")' \
+    "experiments/exp_$EXP_ID/run_meta.json") || die "не удалось прочитать интервал наблюдений"
+fi
 
 # Пропущенные ключи берут дефолты exp_22: так неинтерактивный запуск (cron, другой
 # скрипт, tmux) обходится одним --name, и его команда совпадает с диалоговой.
@@ -691,6 +697,7 @@ fi
 [ "$KEEP_REDIS" = 1 ] && FINAL_ARGS+=(--keep-redis)
 [ -n "$INIT_FROM" ] && FINAL_ARGS+=(--init-from "$INIT_FROM" --init-top "$INIT_TOP" --init-by "$INIT_BY")
 [ -n "$CPUS" ] && FINAL_ARGS+=(--cpus "$CPUS")
+[ -z "$PORTFOLIO_EVERY" ] || FINAL_ARGS+=(--portfolio-every-epochs "$PORTFOLIO_EVERY")
 FINAL_ARGS+=(--trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
 FINAL_ARGS+=(--cell-capacity "$CELL_CAPACITY" --cell-max-corr "$CELL_MAX_CORR")
 FINAL_ARGS+=(--grid-mode "$GRID_MODE" --archive-grid "$GRID_LIMITS" --random-seed "$RANDOM_SEED" --checkpoint-seconds "$CHECKPOINT_SECONDS")
@@ -994,6 +1001,10 @@ RUN_ARGV=(
   "+metrics_tracker.interval=$METRICS_INTERVAL"
   "logging.level=$LOG_LEVEL"
 )
+if [ -n "$PORTFOLIO_EVERY" ]; then
+  RUN_ARGV+=("evolution_engine._target_=alpha_runtime.portfolio_epochs.PortfolioEpochEngine")
+  RUN_ENV+=("ALPHA_PORTFOLIO_EVERY=$PORTFOLIO_EVERY" "ALPHA_PORTFOLIO_DIR=$B/$EXP_DIR/portfolio_epochs")
+fi
 if [ "$CELL_CAPACITY" -gt 1 ]; then
   RUN_ARGV+=("evolution_strategy._target_=alpha_runtime.cell_archive.DiverseMapElites")
 fi
@@ -1258,6 +1269,7 @@ meta = {
     "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "fitness_book": "$FITBOOK",
     "contour": "$CONTOUR", "panel_dir": "$PANEL_DIR",
     "seed_pool": "$SEEDS",
+    **({"portfolio_every_epochs": int("$PORTFOLIO_EVERY")} if "$PORTFOLIO_EVERY" else {}),
     "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
     "max_in_flight": $PARALLEL, "max_concurrent_dags": $DAGS,
     "cpu_limit": int("$CPUS") if "$CPUS" else None,
@@ -1393,6 +1405,14 @@ PID=$!
 echo "$PID" > "experiments/logs/${NAME}_run.pid"
 log "PID $PID (redis :$PORT), жду завершения"
 
+PORTFOLIO_PID=""; PORTFOLIO_RC=0
+if [ -n "$PORTFOLIO_EVERY" ]; then
+  env "${RUN_ENV[@]}" "PYTHONPATH=src:$CONTRACT" "ALPHA_HELPER_DIR=$CONTRACT" ALPHA_STAGE2_BOOK=topk \
+    "$PYBIN" scripts/portfolio_epochs.py --exp "$EXP_ID" --gates "${GATES_CFG:-ensemble}" --engine-pid "$PID" \
+    >> "$EXP_DIR/portfolio_epochs.log" 2>&1 &
+  PORTFOLIO_PID=$!
+fi
+
 # Папка эксперимента обновляется ПО ХОДУ прогона: раз в REFRESH_SEC живой архив redis
 # выкладывается в experiments/exp_N/all_elites вместе с SUMMARY.md, где видно число
 # сохранённых программ, валидных факторов, лучшая оценка и покрытие ниш. Снимок только
@@ -1428,6 +1448,10 @@ if [ "$INTERRUPTED" = 1 ]; then
 fi
 trap - INT TERM HUP
 kill "$REFRESHER" 2>/dev/null || true
+if [ -n "$PORTFOLIO_PID" ]; then
+  wait "$PORTFOLIO_PID" || PORTFOLIO_RC=$?
+  [ "$PORTFOLIO_RC" = 0 ] || log "Ошибка промежуточного портфеля: $EXP_DIR/portfolio_epochs.log"
+fi
 if [ "$RUN_RC" = 0 ]; then
   log "эволюция завершена штатно"
 else
@@ -1499,10 +1523,13 @@ else
   REDIS_NOTE="redis :$PORT оставлен (остановить: scripts/stop_alpha.sh --name $NAME --shutdown)"
 fi
 
-"$PYBIN" - "$EXP_DIR/run_status.json" "$RUN_RC" "$POST_RC" "$EXPORT_RC" "$((1-SNAP_OK))" <<'PY_STATUS'
+"$PYBIN" - "$EXP_DIR/run_status.json" "$RUN_RC" "$POST_RC" "$EXPORT_RC" "$((1-SNAP_OK))" "${PORTFOLIO_EVERY:+$PORTFOLIO_RC}" <<'PY_STATUS'
 import json, sys
 from pathlib import Path
-Path(sys.argv[1]).write_text(json.dumps(dict(zip(("evolution_exit_code", "postrun_exit_code", "export_exit_code", "checkpoint_exit_code"), map(int, sys.argv[2:]))), indent=2) + "\n")
+status = dict(zip(("evolution_exit_code", "postrun_exit_code", "export_exit_code", "checkpoint_exit_code"), map(int, sys.argv[2:6])))
+if sys.argv[6]:
+    status["portfolio_epochs_exit_code"] = int(sys.argv[6])
+Path(sys.argv[1]).write_text(json.dumps(status, indent=2) + "\n")
 PY_STATUS
 "$PYBIN" scripts/report_run.py --exp "$EXP_ID" || log "не удалось записать REPORT.md"
 log "готово: эксперимент $EXP_DIR, графики $EXP_DIR/plots, контракт $CONTRACT"
@@ -1510,4 +1537,5 @@ log "$REDIS_NOTE"
 [ "$RUN_RC" = 0 ] || exit "$RUN_RC"
 [ "$EXPORT_RC" = 0 ] || exit "$EXPORT_RC"
 [ "$SNAP_OK" = 1 ] || exit 1
+[ "$PORTFOLIO_RC" = 0 ] || exit "$PORTFOLIO_RC"
 exit "$POST_RC"

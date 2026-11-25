@@ -283,7 +283,7 @@ _CRIT_ALIASES = {"ricir": "rank_icir", "net_pnl": "calmar",
 _CRIT_CHOICES = ("calmar", "sharpe", "rank_icir", "rank_ic")
 
 
-def main() -> None:
+def main(argv=None, *, out_dir=None, archive=None, factor_cache=None) -> None:
     ap = argparse.ArgumentParser(description="Stage-2 statistical filters (report Table 4).")
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--check-args-only", action="store_true",
@@ -356,7 +356,7 @@ def main() -> None:
     ap.add_argument("--strict", action="store_true", help="disable soft fallback; does not change the preset")
     ap.add_argument("--market", choices=["resid", "noresid"],
                     default=os.environ.get("ALPHA_MARKET_CLEAN", "resid"))
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     # argparse не проверяет ЗНАЧЕНИЕ ПО УМОЛЧАНИЮ против choices, поэтому незнакомый
     # ALPHA_FITNESS_METRIC доезжал до цикла по кандидатам и падал там на каждом
     # KeyError('<crit>_val'), оставляя пустой отчёт. Падаем один раз и внятно.
@@ -424,7 +424,8 @@ def main() -> None:
 
     clean = market_clean_enabled(args.market)
     crit = args.criterion
-    factors, meta = _load_archive(args.exp)
+    out_dir = out_dir if out_dir is not None else EXPERIMENTS / f"exp_{args.exp}"
+    factors, meta = archive if archive is not None else _load_archive(args.exp)
     # archive order: the launch criterion (fitness key when present, raw criterion otherwise)
     def _fit_of(f):
         m = f["metrics"]
@@ -455,7 +456,7 @@ def main() -> None:
     # Дообучение (run_alpha.sh --init-from): стартовые альфы уже были выбраны из попыток
     # родительского прогона, поэтому поправка на множественность считает и их. Без этого
     # гейты потомка были бы мягче, чем у прогона с нуля той же длины.
-    _rm = EXPERIMENTS / f"exp_{args.exp}" / "run_meta.json"
+    _rm = out_dir / "run_meta.json"
     _init = (json.loads(_rm.read_text()).get("init") or {}) if _rm.exists() else {}
     if _init.get("mode") == "warm_start" and _init.get("parent_programs_stored"):
         n_trials += int(_init["parent_programs_stored"])
@@ -482,7 +483,6 @@ def main() -> None:
     target_val = ic_target(ret_val, val_panel,
                            beta_window_bars=EVAL_PROTOCOL.beta_window_bars,
                            clean_mode=args.market)
-    out_dir = EXPERIMENTS / f"exp_{args.exp}"
     if GATE_WINDOWS:
         val_dates = GEOM.gate_dates(ret_val.index)
         print(f"окно допуска собрано из выреза: {len(GATE_WINDOWS)} дыр, "
@@ -510,9 +510,16 @@ def main() -> None:
     rows: dict[str, dict] = {}
     val_series: dict[str, np.ndarray] = {}
     pass1: dict[str, dict] = {}
+    # Only the per-formula first pass is independent of the checkpoint's trial population.
+    if factor_cache is not None:
+        for obsolete in factor_cache.keys() - {f["code"] for f in factors}:
+            del factor_cache[obsolete]
     for f in factors:
         fid = f["id"]
         try:
+            if factor_cache is not None and f["code"] in factor_cache:
+                pass1[fid], val_series[fid] = factor_cache[f["code"]]
+                continue
             leak = check_factor_code(f["code"], val_panel)
             # П-23: гейты судят кандидата на вселенной оценивания, той же, на которой
             # считалась оценка; иначе IC и книга смотрят разные кросс-секции.
@@ -538,6 +545,8 @@ def main() -> None:
             pass1[fid] = {"leak": leak, "wf": wf_val,
                           "F_val": F_full.reindex(val_dates), "F_prev": F_prev}
             val_series[fid] = sel.values
+            if factor_cache is not None:
+                factor_cache[f["code"]] = pass1[fid], val_series[fid]
         except Exception as exc:  # noqa: BLE001 - archived code is untrusted; record and skip
             rows[fid] = {"error": f"{type(exc).__name__}: {exc}", "admissible": False,
                          "leak_ok": False}

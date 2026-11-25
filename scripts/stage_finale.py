@@ -41,8 +41,10 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 EXPERIMENTS = ROOT / "experiments"
 DEFAULT_CONFIG = ROOT / "configs" / "variants" / "finale.yaml"
-for k in ("ALPHA_PARTITION", "ALPHA_HOLDOUT_OK", "ALPHA_CAMPAIGN_TEST"):
+for k in ("ALPHA_PARTITION", "ALPHA_HOLDOUT_OK"):
     os.environ.pop(k, None)
+if __name__ == "__main__":
+    os.environ.pop("ALPHA_CAMPAIGN_TEST", None)
 os.environ["ALPHA_PARTITION"] = "train_val"          # тест не читается
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -107,13 +109,13 @@ def stats(r: pd.Series, tau: pd.Series, ru: pd.Series) -> dict:
             "оборот, раз в год": tau.sum() / (len(r) / ANNUAL_BARS) if len(r) else np.nan}
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, development_windows=None) -> int:
     ap = argparse.ArgumentParser(description="Равновзвешенный лонг-шорт портфель (вариант finale) на альфах стадии 2")
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--config", default=None, help="конфиг стратегии (блок strategy)")
     a = ap.parse_args(argv)
 
-    exp_dir = EXPERIMENTS / f"exp_{a.exp}"
+    exp_dir = exp_dir if exp_dir is not None else EXPERIMENTS / f"exp_{a.exp}"
     out = exp_dir / "finale"
     out.mkdir(parents=True, exist_ok=True)
     for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json", "journals.json", "cost_attribution.csv"):
@@ -155,7 +157,8 @@ def main(argv: list[str] | None = None) -> int:
     for fid in ids:
         code_p = exp_dir / "all_elites" / fid / "strategy.py"
         try:
-            raw[fid] = factor_wide(code_p.read_text(), panel).reindex(index=dates, columns=secids).where(listed)
+            code = code_p.read_text() if factor_codes is None else factor_codes[fid]
+            raw[fid] = factor_wide(code, panel).reindex(index=dates, columns=secids).where(listed)
         except Exception as e:  # noqa: BLE001 - ошибки архивных альф входят в статус стадии
             failed.append((fid, f"{type(e).__name__}: {e}"[:120]))
     FIDS = list(raw)
@@ -312,6 +315,11 @@ def main(argv: list[str] | None = None) -> int:
                 xx = x.loc[lo:hi]
                 rows.append({"сигнал": name, "cost_mode": mode, "окно": wn,
                              **stats(xx["r"], xx["tau"], rate.loc[lo:hi])})
+            if development_windows:
+                for label, dates_in_window in development_windows(x.index).items():
+                    sample = x.loc[dates_in_window]
+                    rows.append({"сигнал": name, "cost_mode": mode, "окно": label,
+                                 **stats(sample["r"], sample["tau"], rate.reindex(sample.index))})
     if not curves:
         return skipped("Нет исполненных сделок ни в одной стратегии")
     res = pd.DataFrame(rows)
