@@ -113,3 +113,34 @@ def test_cli_interval_is_opt_in_and_forwards_to_tmux():
     on = launch("--portfolio-every-epochs", "3")
     assert on.returncode == 0, on.stderr
     assert "PortfolioEpochEngine" in on.stdout and "--portfolio-every-epochs 3" in on.stdout
+
+
+def test_drawdown_starts_at_initial_capital_and_metrics_use_full_turnover():
+    import math
+    import stage_finale
+    from foundation.annualization import ANNUAL_BARS
+
+    idx = pd.date_range("2022-01-10", periods=4)
+    returns = pd.Series([-0.10, 0.20, -0.06, -0.10], index=idx)
+    turnover = pd.Series([0.4, 0.4, 0, 0.2], index=idx)
+    assert stage_finale.drawdown_pct(returns).round(8).tolist() == [-10.0, 0.0, -6.0, -16.0]
+    values = stage_finale.stats(returns, turnover, returns * 0)
+    assert math.isclose(values["MDD, %"], -16)
+    assert math.isclose(values["P&L/оборот, б.п."], -600)
+    assert math.isclose(values["Sortino"], returns.mean() * math.sqrt(ANNUAL_BARS) /
+                        math.sqrt((0.10**2 + 0.06**2 + 0.10**2) / 4))
+    assert pd.isna(stage_finale.stats(returns,turnover * 0,returns * 0)["P&L/оборот, б.п."])
+
+
+def test_opened_holdout_each_library_member_once_and_only_champion_journal():
+    from run_stage3 import _holdout_member_cards
+
+    calls = []
+    def card(fid, keep_daily):
+        calls.append((fid, keep_daily))
+        if fid == "broken":
+            raise ValueError("no signal")
+        return {"net_pnl": len(fid)}
+    cards = _holdout_member_cards(["best", "broken", "other"], card)
+    assert calls == [("best", True), ("broken", False), ("other", False)]
+    assert cards == {"best": {"net_pnl": 4}, "broken": {"error":"no signal"}, "other":{"net_pnl":5}}

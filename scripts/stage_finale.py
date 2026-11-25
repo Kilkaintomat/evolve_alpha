@@ -96,14 +96,24 @@ def admitted_ids(exp_dir: Path) -> list[str]:
     return [str(x.get("id") or x.get("short_id")) if isinstance(x, dict) else str(x) for x in ids]
 
 
+def drawdown_pct(r: pd.Series) -> pd.Series:
+    """Underwater path on the book's fixed reference capital, including the opening zero."""
+    cumulative = r.cumsum()
+    return 100 * (cumulative - cumulative.cummax().clip(lower=0))
+
+
 def stats(r: pd.Series, tau: pd.Series, ru: pd.Series) -> dict:
     from foundation.annualization import ANNUAL_BARS
-    eq = np.concatenate([[0.0], r.cumsum().to_numpy()])
-    inc, mdd = 100 * r.mean() * ANNUAL_BARS, 100 * float((np.maximum.accumulate(eq) - eq).max())
+    inc = 100 * r.mean() * ANNUAL_BARS
+    mdd = -drawdown_pct(r).min()
     from foundation.trading_calendar import metric_observations
     observed = metric_observations(r)
     sd = observed.std(ddof=1)
-    return {"доход в год, %": inc, "сверх RUONIA, п.п.": 100 * (r.mean() - ru.mean()) * ANNUAL_BARS,
+    downside = np.sqrt(observed.clip(upper=0).pow(2).mean())
+    turnover = tau.sum()
+    return {"Sortino": observed.mean() * np.sqrt(ANNUAL_BARS) / downside if downside > 0 else np.nan,
+            "P&L/оборот, б.п.": 10000 * r.sum() / turnover if turnover > 0 else np.nan,
+            "доход в год, %": inc, "сверх RUONIA, п.п.": 100 * (r.mean() - ru.mean()) * ANNUAL_BARS,
             "Sharpe": observed.mean() / sd * np.sqrt(ANNUAL_BARS) if sd > 0 else np.nan,
             "MDD, %": -mdd, "Calmar": inc / mdd if mdd > 0 else np.nan,
             "оборот, раз в год": tau.sum() / (len(r) / ANNUAL_BARS) if len(r) else np.nan}
@@ -118,7 +128,7 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     exp_dir = exp_dir if exp_dir is not None else EXPERIMENTS / f"exp_{a.exp}"
     out = exp_dir / "finale"
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json", "journals.json", "cost_attribution.csv"):
+    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json", "journals.json", "cost_attribution.csv", "component_metrics.csv"):
         (out / name).unlink(missing_ok=True)
     def skipped(reason):
         (out / "status.json").write_text(json.dumps({"status": "skipped", "reason": reason}, ensure_ascii=False, indent=2) + "\n")
@@ -285,10 +295,25 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     if SEL["mode"] == "monthly_top":
         sig = {f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS), **sig}
     from foundation.costs import report_costs, COST_LABELS
+    def measured_windows(path, ic):
+        windows = {label: path.loc[lo:hi].index for label, (lo, hi) in WINDOWS.items()}
+        if development_windows:
+            windows.update(development_windows(path.index))
+        for label, idx in windows.items():
+            sample = path.loc[idx]
+            # Keep both forward-target sessions inside the same observed window.
+            mask = dates.isin(idx)
+            keep = mask & np.r_[mask[1:], False] & target_end.isin(idx)
+            values = ic.loc[keep].dropna()
+            sd = values.std(ddof=1)
+            yield {"окно": label, **stats(sample["r"], sample["tau"], rate.reindex(idx)),
+                   "Rank IC": values.mean(), "Rank ICIR": values.mean() / sd if sd > 0 else np.nan}
+
     modes = report_costs()
     curves, rows, stress_rows, journals = {}, [], [], {}
     for number, (portfolio, S) in enumerate(sig.items(), 1):
         signal = pd.DataFrame(S, index=dates, columns=secids)
+        portfolio_ic = daily_ic(signal)
         for mode in modes:
             name = f"{portfolio} · {COST_LABELS[mode]}"
             ledger = simulate_vwap(signal, panel, listed, ST, cost_mode=mode)
@@ -296,6 +321,7 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
             if x.empty or not (x["tau"] > 0).any():
                 print(f"finale: {name}: нет исполненных сделок; пустая кривая исключена")
                 continue
+            x["drawdown_pct_cref"] = drawdown_pct(x["r"])
             curves[name] = x
             journal_dir = out / f"portfolio_{number}_{mode}"
             journal_dir.mkdir(exist_ok=True)
@@ -311,17 +337,24 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
                                     "net_pnl_rub": float(path["r"].sum() * ST["capital_rub"]),
                                     **{key + "_rub": float(path[key].sum()) for key in
                                        ("price_pnl", "execution_pnl", "dividend_cash", "commission", "spread", "borrow")}})
-            for wn, (lo, hi) in WINDOWS.items():
-                xx = x.loc[lo:hi]
-                rows.append({"сигнал": name, "cost_mode": mode, "окно": wn,
-                             **stats(xx["r"], xx["tau"], rate.loc[lo:hi])})
-            if development_windows:
-                for label, dates_in_window in development_windows(x.index).items():
-                    sample = x.loc[dates_in_window]
-                    rows.append({"сигнал": name, "cost_mode": mode, "окно": label,
-                                 **stats(sample["r"], sample["tau"], rate.reindex(sample.index))})
+            rows.extend({"сигнал": name, "cost_mode": mode, **v} for v in measured_windows(x, portfolio_ic))
     if not curves:
         return skipped("Нет исполненных сделок ни в одной стратегии")
+    # Component replays run once at final publication, outside the periodic observer.
+    if development_windows is None:
+        component_rows = []
+        mode = "net" if "net" in modes else modes[0]
+        for fid in FIDS:
+            if NF == 1:
+                path = curves.get(f"{all_label} · {COST_LABELS[mode]}")
+            else:
+                individual = pd.DataFrame(score({refits[0]: [fid]}, None), index=dates, columns=secids)
+                path = simulate_vwap(individual, panel, listed, ST, record=False, cost_mode=mode)["daily"]
+            if path is not None:
+                individual_ic = pd.Series(IC[:, FIX[fid]], index=dates)
+                component_rows.extend({"id": fid, "cost_mode": mode, **v}
+                                      for v in measured_windows(path, individual_ic))
+        pd.DataFrame(component_rows).to_csv(out / "component_metrics.csv", index=False)
     res = pd.DataFrame(rows)
 
     from foundation.curve_checks import check_curve

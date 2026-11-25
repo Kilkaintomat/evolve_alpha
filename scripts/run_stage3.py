@@ -70,6 +70,18 @@ def _entrypoint(code: str):
     return ns["entrypoint"]
 
 
+def _holdout_member_cards(library, evaluate):
+    cards = {}
+    for fid in library:
+        try:
+            cards[fid] = evaluate(fid, fid == library[0])
+        except Exception as exc:
+            if fid == library[0]:
+                raise
+            cards[fid] = {"error": str(exc)}
+    return cards
+
+
 def _factor_wide(code: str, panel: pd.DataFrame) -> pd.DataFrame:
     F = _entrypoint(code)(panel)
     F = F.unstack("secid") if isinstance(F, pd.Series) else F
@@ -790,9 +802,16 @@ def main() -> None:
             out["holdout_b2_error"] = f"{type(exc).__name__}: {exc}"
         best_id = library[0]
         out["best_factor_id"] = best_id
-        out["best_factor_holdout_close"] = _card(
-            test_panel, TEST_START, None, "close", f"best {best_id[:8]}",
-            signal=_factor_wide(code_by_id[best_id], test_panel))
+        # The deferred panel is already open and the library is frozen. Keep the
+        # existing champion result and publish the same close-book card per member.
+        dates = test_panel.index.get_level_values("begin")
+        evaluated = dates[dates >= TEST_START]
+        out["component_holdout_period"] = [str(evaluated.min().date()), str(evaluated.max().date())]
+        def member_card(fid, keep_daily):
+            return _card(test_panel, TEST_START, None, "close", f"best {fid[:8]}",
+                         signal=_factor_wide(code_by_id[fid], test_panel), save_daily=keep_daily)
+        cards = out["component_holdout_close"] = _holdout_member_cards(library, member_card)
+        out["best_factor_holdout_close"] = cards[best_id]
 
     # research-only passes (watcher interim looks) must not clobber the final holdout file
     out_name = "research_metrics.json" if args.skip_holdout else "test_metrics.json"
