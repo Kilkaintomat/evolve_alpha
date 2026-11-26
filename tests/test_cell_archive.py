@@ -164,7 +164,8 @@ def test_bad_settings_rejected(key, value):
 
 
 def test_cli_overrides_yaml_and_wires_capacity_into_archive_limit():
-    args = ["bash", "scripts/run_alpha.sh", "--config", "configs/demo.yaml", "--name", "100006", "--dry-run"]
+    args = ["bash", "scripts/run_alpha.sh", "--config", "configs/demo.yaml",
+            "--panel-dir", "data/panel_iss_last", "--name", "100006", "--dry-run"]
     run = subprocess.run(args + ["--cell-capacity", "3", "--cell-max-corr", "0.8", "--archive-grid", "2,3,4"], cwd=ROOT, capture_output=True, text=True, timeout=30)
     assert run.returncode == 0, run.stdout + run.stderr
     assert "cell_capacity=3 cell_max_corr=0.8" in run.stdout

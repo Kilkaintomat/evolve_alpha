@@ -98,7 +98,8 @@ def test_resource_errors_are_actionable(monkeypatch, tmp_path):
 
 
 def test_new_cli_overrides_and_missing_value():
-    result = subprocess.run(["bash", "scripts/run_alpha.sh", "--config", "configs/demo.yaml", "--name", "100002",
+    result = subprocess.run(["bash", "scripts/run_alpha.sh", "--config", "configs/demo.yaml",
+                             "--panel-dir", "data/panel_iss_last", "--name", "100002",
                              "--grid-mode", "seeds", "--archive-grid", "3,4,5", "--random-seed", "17",
                              "--checkpoint-seconds", "30", "--dry-run"], cwd=ROOT, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
