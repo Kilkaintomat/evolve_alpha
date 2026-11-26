@@ -18,11 +18,32 @@ permissions:
   contents: read
 
 jobs:
+  linux-snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Export the bundled synthetic example on Linux
+        run: |
+          bash start-nabla.sh --demo
+          runs=(nabla-demo.*/run)
+          bash start-nabla.sh evo-report --input "${runs[0]}" --out "$RUNNER_TEMP/snapshot" --format machine
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-linux-snapshot
+          path: ${{ runner.temp }}/snapshot/
+          retention-days: 1
+          if-no-files-found: error
   report:
+    needs: linux-snapshot
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-linux-snapshot
+          path: ${{ runner.temp }}/linux snapshot
       - name: Run the offline client from a ZIP in Windows PowerShell 5.1
         shell: powershell
         run: |
@@ -36,12 +57,10 @@ jobs:
           if ($LASTEXITCODE) { throw 'Could not extract test ZIP' }
           Set-Location -LiteralPath $work
           .\start-nabla.ps1 --demo
-          $job = (Get-ChildItem -Directory nabla-demo.*).FullName
-          .\start-nabla.ps1 evo-report --input "$job/run" --out snapshot --format machine
-          if ($LASTEXITCODE) { throw 'Snapshot export failed' }
-          .\start-nabla.ps1 evo-report --input snapshot --out report --format both --human-detail both
+          $snapshot = Join-Path $env:RUNNER_TEMP 'linux snapshot'
+          .\start-nabla.ps1 evo-report --input $snapshot --out report --format both --human-detail both
           if ($LASTEXITCODE) { throw 'PDF generation failed' }
-          .\start-nabla.ps1 evo-plot --input snapshot --out plots --kind horizon --kind drawdown
+          .\start-nabla.ps1 evo-plot --input $snapshot --out plots --kind horizon --kind drawdown
           if ($LASTEXITCODE) { throw 'Plot generation failed' }
           foreach ($name in 'SUMMARY.pdf', 'REPORT.pdf') {
               $bytes = [IO.File]::ReadAllBytes("$work/report/$name")
