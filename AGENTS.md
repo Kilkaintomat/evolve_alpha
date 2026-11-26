@@ -1,4 +1,4 @@
-For the bundled NABLA workstation, start with [START-HERE.md](START-HERE.md) and [the client instructions](nabla/AGENTS.md). From the archive root use `bash start-nabla.sh evo-report` or `bash start-nabla.sh evo-plot`.
+For the bundled NABLA workstation, start with [START-HERE.md](START-HERE.md) and [the client instructions](nabla/AGENTS.md). From the archive root run `evo-report` or `evo-plot` with `.\start-nabla.ps1` in Windows x64 PowerShell or `bash start-nabla.sh` on Linux x86_64. The evolution server always uses Linux and Bash. Follow the matching workstation steps in [the SSH guide](docs/server-deployment-ssh.md).
 
 # Open Study calculations
 

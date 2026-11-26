@@ -1,0 +1,2 @@
+# NABLA verifies the SHA-256 of vendored Python sources on every platform.
+nabla/**/*.py text eol=lf

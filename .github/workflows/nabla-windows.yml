@@ -1,0 +1,54 @@
+name: NABLA Windows workstation
+on:
+  push:
+    branches: [feature/evo-report-plot]
+    paths:
+      - 'start-nabla.ps1'
+      - 'distribution/nabla-windows-x86_64/**'
+      - 'nabla/**'
+      - '.github/workflows/nabla-windows.yml'
+  pull_request:
+    paths:
+      - 'start-nabla.ps1'
+      - 'distribution/nabla-windows-x86_64/**'
+      - 'nabla/**'
+      - '.github/workflows/nabla-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the offline client from a ZIP in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'workstation.zip'
+          $work = Join-Path $env:RUNNER_TEMP 'quant workstation'
+          git archive -o $zip HEAD start-nabla.ps1 nabla distribution/nabla-windows-x86_64
+          if ($LASTEXITCODE) { throw 'Could not create test ZIP' }
+          $null = New-Item -ItemType Directory -Path $work
+          tar.exe -xf $zip -C $work
+          if ($LASTEXITCODE) { throw 'Could not extract test ZIP' }
+          Set-Location -LiteralPath $work
+          .\start-nabla.ps1 --demo
+          $job = (Get-ChildItem -Directory nabla-demo.*).FullName
+          .\start-nabla.ps1 evo-report --input "$job/run" --out snapshot --format machine
+          if ($LASTEXITCODE) { throw 'Snapshot export failed' }
+          .\start-nabla.ps1 evo-report --input snapshot --out report --format both --human-detail both
+          if ($LASTEXITCODE) { throw 'PDF generation failed' }
+          .\start-nabla.ps1 evo-plot --input snapshot --out plots --kind horizon --kind drawdown
+          if ($LASTEXITCODE) { throw 'Plot generation failed' }
+          foreach ($name in 'SUMMARY.pdf', 'REPORT.pdf') {
+              $bytes = [IO.File]::ReadAllBytes("$work/report/$name")
+              if ([Text.Encoding]::ASCII.GetString($bytes, 0, 5) -ne '%PDF-') { throw "Invalid $name" }
+          }
+          $doc = Get-Content -LiteralPath report/report.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          if (!$doc.windows -or !(Test-Path report/metrics.csv)) { throw 'Missing report data' }
+          foreach ($name in 'horizon.png', 'drawdown.png') {
+              if (!(Get-ChildItem -Path plots -Recurse -File -Filter $name)) { throw "Missing $name" }
+          }

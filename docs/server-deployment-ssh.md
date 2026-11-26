@@ -1,6 +1,11 @@
 # Как развернуть evolve_alpha по SSH и забрать отчёт
 
-Рабочий ноутбук и сервер в этом примере работают на Linux x86_64. На сервере выполняются эволюция, запросы к LLM и экспорт результатов. Ноутбук запускает NABLA и собирает графики и PDF без обращения к LLM.
+Рабочий ноутбук может быть **Windows x64 или Linux x86_64**. Сервер эволюции — **Linux x86_64**. На нём выполняются эволюция, запросы к LLM и экспорт результатов. Ноутбук запускает NABLA и собирает графики и PDF без обращения к LLM.
+
+| Система ноутбука | Отправить ZIP | Настроить и запустить движок | Забрать отчёт |
+| --- | --- | --- | --- |
+| Windows | [1А · PowerShell и scp](#windows-upload) | [2–3 · Bash на сервере](#linux-engine) | [4А · PowerShell](#windows-download) |
+| Linux | [1Б · Bash и rsync](#linux-upload) | [2–3 · Bash на сервере](#linux-engine) | [4Б · Bash](#linux-download) |
 
 | Что | Откуда и куда |
 | --- | --- |
@@ -9,7 +14,53 @@
 | URL, модель и ключ | URL и ID модели записываются в серверный YAML. Ключ берётся из переменной окружения серверной сессии |
 | Результат | Движок пишет в `app/experiments/exp_<номер>/`. На ноутбук скачивается только подготовленный каталог `app/exports/exp_<номер>_final/` |
 
-## 1. Ноутбук — отправить поставку
+<a id="windows-upload"></a>
+
+## 1А. Windows — отправить поставку
+
+Скачайте ZIP, распакуйте его на ноутбуке и откройте **PowerShell в папке с `start-nabla.ps1`**. Для передачи нужны Windows OpenSSH Client и служба SSH с поддержкой передачи файлов на Linux-сервере, для распаковки там нужен `unzip`. В `$Server` укажите `пользователь@адрес` или профиль из `$HOME\.ssh\config`. Этот же профиль подходит для нестандартного порта или собственного ключа. [Скачать ZIP](https://github.com/Kilkaintomat/evolve_alpha/archive/refs/heads/feature/evo-report-plot.zip) · [OpenSSH для Windows](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-overview)
+
+```powershell
+$Server = 'alpha-server'
+$Archive = (Get-Item -LiteralPath "$HOME\Downloads\evolve_alpha-feature-evo-report-plot.zip" -ErrorAction Stop).FullName
+Get-Command ssh.exe, scp.exe -ErrorAction Stop
+ssh.exe $Server hostname
+if ($LASTEXITCODE -ne 0) { throw 'SSH connection failed' }
+```
+
+Передайте исходный ZIP целиком. Сохраните напечатанный `$Deploy` для скачивания результата. Он задаётся относительно домашней папки на сервере.
+
+```powershell
+$Deploy = ssh.exe $Server 'mkdir -p evo-releases && mktemp -d evo-releases/release.XXXXXXXX'
+if ($LASTEXITCODE -ne 0 -or $Deploy -notmatch '^evo-releases/release\.[a-zA-Z0-9]+$') { throw 'Release creation failed' }
+Write-Output "Deploy = $Deploy"
+scp.exe $Archive "${Server}:$Deploy/bundle.zip"
+if ($LASTEXITCODE -ne 0) { throw 'ZIP upload failed' }
+ssh.exe $Server "cd '$Deploy' && unzip -q bundle.zip && mv -- */ app && test -f app/start-nabla.sh"
+if ($LASTEXITCODE -ne 0) { throw 'Server extraction failed' }
+```
+
+Если исходная панель есть только на ноутбуке, скопируйте её файлы следующим блоком. При уже доступной серверу панели переходите сразу ко входу по SSH. [Формат панели](data.md#user-data-import)
+
+```powershell
+$LocalPanel = 'C:\market data\panel'
+ssh.exe $Server "mkdir -p '$Deploy/app/data/user/source'"
+if ($LASTEXITCODE -ne 0) { throw 'Panel directory creation failed' }
+Get-ChildItem -LiteralPath $LocalPanel -File -Force -ErrorAction Stop | ForEach-Object {
+    scp.exe $_.FullName "${Server}:$Deploy/app/data/user/source/"
+    if ($LASTEXITCODE -ne 0) { throw "Upload failed: $($_.Name)" }
+}
+```
+
+Войдите на сервер. Команда откроет **Bash на Linux** в корне поставки. Выполните в нём [шаги 2 и 3](#linux-engine). Команда `exit` после экспорта вернёт вас в PowerShell к [шагу 4А](#windows-download).
+
+```powershell
+ssh.exe -t $Server "cd '$Deploy/app' && exec bash"
+```
+
+<a id="linux-upload"></a>
+
+## 1Б. Linux — отправить поставку
 
 Откройте приватный репозиторий под своей учётной записью, скачайте ZIP и распакуйте его также на ноутбуке. Откройте Bash в локальной папке с `start-nabla.sh`. Для передачи нужны SSH-доступ и rsync на обеих машинах, для распаковки на сервере нужен unzip. В `SERVER` укажите SSH-профиль из `~/.ssh/config` или `пользователь@адрес`. В `ARCHIVE` укажите путь к скачанному файлу. [Скачать ZIP ветки](https://github.com/Kilkaintomat/evolve_alpha/archive/refs/heads/feature/evo-report-plot.zip)
 
@@ -42,7 +93,9 @@ ssh "$SERVER" "mkdir -p '$DEPLOY/app/data/user/source'" &&
 ssh -t "$SERVER" "cd '$DEPLOY/app' && exec bash"
 ```
 
-## 2. Сервер — установить движок и подготовить прогон
+<a id="linux-engine"></a>
+
+## 2. Linux-сервер — установить движок и подготовить прогон
 
 На сервере нужны Bash, GNU Make, `uv`, `tmux`, совместимый с комплектом glibc (2.28+) и доступ к Python 3.12 и пакетам из `requirements.runtime.lock.txt` через индекс, внутреннее зеркало или подготовленный кеш. Для установки из заранее заполненного кеша uv задайте его абсолютный путь в серверной переменной `UV_CACHE_DIR`. Архив содержит отдельное офлайн-окружение NABLA для экспорта. Лончер сам поднимает Redis для эксперимента. Он ищет `redis-server` в `PATH` и в установленном `.venv/bin/`. Для другого расположения задайте `ALPHA_REDIS_SERVER`.
 
@@ -140,7 +193,35 @@ mkdir -p exports &&
   bash start-nabla.sh evo-report --input "experiments/exp_$RUN_ID" --format machine --out "$PACKAGE"
 ```
 
-## 4. Ноутбук — забрать пакет и собрать PDF
+<a id="windows-download"></a>
+
+## 4А. Windows — забрать пакет и собрать PDF
+
+После `exit` выполните блок **на ноутбуке в PowerShell**, из папки с `start-nabla.ps1`. В новом терминале снова задайте `$Server` и `$Deploy` из шага 1А. Подставьте фактический номер эксперимента. Команда скачает весь экспорт, включая `report.json`, CSV и сохранённые изображения. Для промежуточной эпохи измените `$Package` на имя её экспорта.
+
+```powershell
+$RunId = 70001
+$Package = "exports/exp_${RunId}_final"
+$Result = Join-Path $PWD ("result-exp_${RunId}." + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$null = New-Item -ItemType Directory -Path $Result -ErrorAction Stop
+$Snapshot = Join-Path $Result 'input'
+scp.exe -r "${Server}:$Deploy/app/$Package" $Snapshot
+if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath "$Snapshot/report.json")) { throw 'Report download failed' }
+.\start-nabla.ps1 evo-report --input $Snapshot --out "$Result/report" --format both --human-detail both
+if ($LASTEXITCODE -ne 0) { throw 'Report rendering failed' }
+Get-Item -LiteralPath "$Result/report/SUMMARY.pdf", "$Result/report/REPORT.pdf", "$Result/report/report.json"
+```
+
+Чтобы открыть краткий отчёт и отдельно выгрузить графики P&L и просадки, выполните
+
+```powershell
+Invoke-Item -LiteralPath "$Result/report/SUMMARY.pdf"
+.\start-nabla.ps1 evo-plot --input $Snapshot --out "$Result/plots" --kind horizon --kind drawdown
+```
+
+<a id="linux-download"></a>
+
+## 4Б. Linux — забрать пакет и собрать PDF
 
 Выйдите из SSH командой `exit`. В исходном локальном терминале сохранились `SERVER` и `DEPLOY`. Если открыли новый терминал, перейдите в локальную папку с `start-nabla.sh`, задайте `SERVER` и подставьте сохранённый путь в `DEPLOY`. Номер прогона и имя экспорта должны совпадать с серверными.
 
