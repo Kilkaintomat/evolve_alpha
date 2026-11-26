@@ -72,8 +72,8 @@ def test_window_diagnostics_uses_own_starting_capital_and_benchmark():
 
 def test_blend_objective_uses_exact_observed_window():
     days = pd.date_range("2020-01-01", periods=5)
-    signal = pd.DataFrame({"A": range(5)}, index=days)
-    index = pd.MultiIndex.from_product([days, ["A"]], names=["begin", "secid"])
+    signal = pd.DataFrame({"A": range(5), "B": [np.nan] * 4 + [1.0]}, index=days)
+    index = signal.stack().index.set_names(["begin", "secid"])
     panel = pd.DataFrame({"ret": 0.0}, index=index)
 
     class Evaluator:
@@ -81,6 +81,7 @@ def test_blend_objective_uses_exact_observed_window():
         def validate(prefix, values, *, readout_start, strict):
             assert prefix.index.get_level_values("begin").max() == days[3]
             assert values.index.equals(days[:4])
+            assert list(values.columns) == ["A"]
             assert readout_start == days[1]
             assert strict
             return {"fitness": 0.0, "is_valid": 1}

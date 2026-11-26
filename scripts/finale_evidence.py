@@ -216,11 +216,11 @@ def blend_fitness(evaluator, signal, panel, bars):
     """Score a contiguous observed window once using the run's native objective."""
     if evaluator is None or bars.empty:
         return None
-    section = signal.loc[bars[0] : bars[-1]]
+    prefix = panel.loc[: bars[-1]]
+    # A portfolio signal has columns for the full horizon, including later listings.
+    observed = signal.loc[: bars[-1], signal.columns.isin(prefix.index.unique("secid"))]
+    section = observed.loc[bars[0] :]
     if not section.index.equals(bars) or not section.notna().any().any():
         return None
-    prefix = panel.loc[: bars[-1]]
-    card = evaluator.validate(
-        prefix, signal.loc[: bars[-1]], readout_start=bars[0], strict=True
-    )
+    card = evaluator.validate(prefix, observed, readout_start=bars[0], strict=True)
     return card["fitness"] if card["is_valid"] else None
