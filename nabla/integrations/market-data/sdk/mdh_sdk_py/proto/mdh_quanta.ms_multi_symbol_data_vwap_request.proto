@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+import "mdh_quanta.time_span.proto";
+
+package mdh_quanta;
+
+message MSMultiSymbolDataVWAPRequest
+{
+    int32 max_depth_shares2 = 1; /*  глубина */
+    int32 max_depth_shares3 = 2; /*  глубина */
+    int32 max_depth_shares4 = 3; /*  глубина */
+    int32 max_depth_shares5 = 4; /*  глубина */
+    int32 max_depth_shares6 = 5; /*  глубина */
+    int32 max_depth_shares = 6; /*  глубина */
+    string symbol1 = 7; /*  инструмент */
+    string symbol2 = 8; /*  инструмент */
+    TimeSpan time_span = 9; /*  интервал запроса */
+    string trd_session_id = 10; /*  идентификатор сессии */
+}

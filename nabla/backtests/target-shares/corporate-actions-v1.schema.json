@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NABLA corporate-actions-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "events"],
+  "properties": {
+    "schema": {"const": "corporate-actions-v1"},
+    "events": {"type": "array", "items": {"$ref": "#/$defs/event"}}
+  },
+  "$defs": {
+    "date": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "event": {
+      "type": "object",
+      "required": ["event_id", "revision", "symbol", "available_at", "type"],
+      "properties": {
+        "event_id": {"type": "string", "pattern": "\\S"},
+        "revision": {"type": "integer", "minimum": 1},
+        "symbol": {"type": "string", "pattern": "\\S"},
+        "available_at": {"type": "string", "format": "date-time", "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"},
+        "type": {"enum": ["dividend", "split"]}
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "type": {"const": "dividend"},
+            "ex_date": {"$ref": "#/$defs/date"},
+            "pay_date": {"$ref": "#/$defs/date"},
+            "amount_per_share": {"type": "string", "pattern": "^(0\\.[0-9]*[1-9][0-9]*|[1-9][0-9]*(\\.[0-9]+)?)$"},
+            "currency": {"const": "RUB"},
+            "share_basis": {"enum": ["pre_split", "post_split"]}
+          },
+          "required": ["ex_date", "pay_date", "amount_per_share", "currency", "share_basis"]
+        },
+        {
+          "properties": {
+            "type": {"const": "split"},
+            "effective_date": {"$ref": "#/$defs/date"},
+            "new_shares": {"type": "integer", "minimum": 1},
+            "old_shares": {"type": "integer", "minimum": 1}
+          },
+          "required": ["effective_date", "new_shares", "old_shares"]
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

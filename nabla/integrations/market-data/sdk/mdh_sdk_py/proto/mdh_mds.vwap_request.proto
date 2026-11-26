@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "mdh_mds.time_span.proto";
+
+package mdh_mds;
+
+message VWAPRequest
+{
+    Database db = 1; /*  база данных */
+    int32 bucket_interval = 2; /*  интервал корзины в секундах */
+    string isin = 3; /*  ISIN инструмента */
+    string symbol = 4; /*  инструмент */
+    TimeSpan time_span = 5; /*  интервал запроса */
+    string trd_session_id = 6; /*  Идентификатор режима торгов, в котором торгуется финансовый инструмент. Только для moex_stock и moex_fx */
+    string units = 7; /*  единицы, в виде строки: second/minute/day */
+}

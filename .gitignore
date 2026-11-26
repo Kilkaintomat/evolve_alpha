@@ -43,3 +43,7 @@ __pycache__/
 /data/open_study_sources_20261103/
 /reports/open_study*/
 
+
+# Offline workstation installation and its local demo results.
+/.nabla-local/
+/nabla-demo.*/

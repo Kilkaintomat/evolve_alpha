@@ -1,0 +1,9 @@
+{
+  "purpose": "local-candidate-demo-not-independent-validation",
+  "data_root": "data/paris-alpha",
+  "features": "data/features/paris-volume-2014-2015.parquet",
+  "pairs": [["CHMF", "NLMK"]],
+  "start_date": "2014-01-01",
+  "end_date": "2015-12-31",
+  "trials": 2
+}

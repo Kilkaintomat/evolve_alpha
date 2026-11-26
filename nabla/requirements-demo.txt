@@ -1,0 +1,10 @@
+# Python 3.12; numerical stack for both historical evaluators.
+numpy==2.2.6
+pandas==2.2.2
+numba==0.61.2
+optuna==4.8.0
+cloudpickle==3.1.2
+pyarrow==19.0.1
+openpyxl==3.1.5
+matplotlib==3.10.3
+reportlab==4.4.10

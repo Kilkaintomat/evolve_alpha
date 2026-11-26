@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools==82.0.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nabla-mdh-sdk"
+version = "0.1.0+fa741588"
+description = "MDH Python client from the quant_main snapshot used by NABLA"
+requires-python = ">=3.12"
+dependencies = ["grpcio==1.69.0", "protobuf==5.29.5", "pandas==2.2.2"]
+
+[tool.setuptools.packages.find]
+include = ["mdh_sdk_py*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.pyi", "*.proto"]

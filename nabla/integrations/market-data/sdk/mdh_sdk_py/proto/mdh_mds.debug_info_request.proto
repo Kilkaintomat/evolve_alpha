@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+
+package mdh_mds;
+
+message DebugInfoRequest
+{
+    string request = 1; /*  отладочный запрос */
+}

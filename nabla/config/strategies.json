@@ -1,0 +1,23 @@
+{
+  "paris-baseline": {
+    "title": "Paris Alpha — baseline",
+    "backend": "paris-alpha",
+    "strategy_type": "wf_calmar_ruonia",
+    "card": "strategies/paris-alpha/baseline/README.md",
+    "config": "experiments/demo/paris-baseline.json"
+  },
+  "paris-market-kalman": {
+    "title": "Paris Alpha — AIRI 370544bf",
+    "backend": "paris-alpha",
+    "strategy_type": "wf_giga_evo_370544bf",
+    "card": "strategies/paris-alpha/market-kalman/README.md",
+    "config": "experiments/demo/paris-market-kalman.json"
+  },
+  "pairs-minute-baseline": {
+    "title": "CHMF–NLMK — возврат к среднему (минутные свечи, окно 60 сессий)",
+    "backend": "pairs-minute",
+    "candidate": "strategies/pairs-minute/baseline/candidate.py",
+    "card": "strategies/pairs-minute/README.md",
+    "config": "experiments/demo/pairs-minute-baseline.json"
+  }
+}

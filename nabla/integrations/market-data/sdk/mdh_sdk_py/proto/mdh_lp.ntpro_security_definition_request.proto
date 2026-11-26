@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+import "mdh_lp.time_span.proto";
+
+package mdh_lp;
+
+message NtproSecurityDefinitionRequest
+{
+    string lp_name = 1; /*  поставщик ликвидности */
+    string symbol = 2; /*  инструмент */
+    TimeSpan time_span = 3; /*  интервал запроса */
+}

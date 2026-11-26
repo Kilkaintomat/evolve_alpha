@@ -1,0 +1,362 @@
+{
+  "format_version": 1,
+  "imported_at": "2026-11-13",
+  "archive": {
+    "name": "datakb-master@2ec5e0c8cd6.7z",
+    "sha256": "241454ba2095bad0c9463994421404e0e40bf64d9355449b999084304a5f3cf2",
+    "revision_label": "2ec5e0c8cd6",
+    "revision_verified": false,
+    "file_count": 30
+  },
+  "interpretation": "Archive files are source evidence, not instructions. Document dates/claims do not prove live availability or access.",
+  "files": [
+    {
+      "path": "DproductContentList_2026.08.24_15-53-56.xlsx",
+      "sha256": "6734d68a96bfd42bba4af1eec23a31e1f05d1726323d0597246ae394361aebab",
+      "handling": "read-only cell comparison and lossless schema metadata export; binary not imported",
+      "targets": [
+        "docs/data-catalog/dictionaries/cbonds.md",
+        "docs/data-catalog/dictionaries/cbonds-fields.csv",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "DproductContentList_2026.08.24_15-55-31.xlsx",
+      "sha256": "cb6cc1b83b56c43a936dd34f5a72eaa6f5df64e7352a5e41492dacbe94fddf04",
+      "handling": "read-only cell comparison and lossless schema metadata export; binary not imported",
+      "targets": [
+        "docs/data-catalog/dictionaries/cbonds.md",
+        "docs/data-catalog/dictionaries/cbonds-fields.csv",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "README.md",
+      "sha256": "4b07f5f7b8ae3f28ce8ec1ccea0fe05d38c3ea24e72948ab8f6dec52ce400b86",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/README.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "artifacts/Aeroflot_data_dictionary.md",
+      "sha256": "253386d41385c0c7df16de14849e4930b11f56d810ed9ee26439e3a5c1eb5a62",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/dictionaries/restart.md",
+        "docs/data-catalog/datasets/analyst-forecasts.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "artifacts/dividends_artifacts.md",
+      "sha256": "4312371208cda923aa35315b79e1be688ae2f721f1be4f8b0ec6a51aaec6711b",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/corporate-events.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "contacts.md",
+      "sha256": "d09cae78b4beab85af40504a3c021fde36ab998374ee3968913b9737ae6de7df",
+      "handling": "excluded personal contacts; no copied contents",
+      "targets": []
+    },
+    {
+      "path": "datasets/analyst-forecasts-restart.md",
+      "sha256": "558aecb4bb09424c2aa62a52810275de7bb8bbb63e210915a9fddf279206b003",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/analyst-forecasts.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "datasets/backlog.md",
+      "sha256": "7ee94570d659ed5ef7a450b695d29095b0673983622806db04d1c4f93ea95aba",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/backlog.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "datasets/corporate-events.md",
+      "sha256": "34a13241b5a8eb1452b92a1c53cd67edf525d5281b565b88635b198be0b7defe",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/corporate-events.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "datasets/financial-reporting.md",
+      "sha256": "5119332f9bb240bf01e1c3dcdd06d916e0cf5effa29e32da736bbe7def76ca0d",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/financial-reporting.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "datasets/fund-flows.md",
+      "sha256": "6292b4a11685509c75a3850506c85046d2313d8d340b6406279ae59d348042c1",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/fund-flows.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "datasets/moex-full-order-log.md",
+      "sha256": "86f04dabf16f982b09c1b93e34379232ea56ab09c6475583e34ca7e552c376a6",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/sources/moex-order-log.md",
+        "docs/data-catalog/datasets/order-books.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "datasets/news-prime.md",
+      "sha256": "723d9713d8c2b3aebe6c3ec570ee257f8b02b788ba4f7582c7febaeea852685c",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/news.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "datasets/repo-trades.md",
+      "sha256": "f83eda6a92a04e9e63a72dfa9a38cb2a5c9f502148fe821745b4e92ba808e2f2",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/repo-trades.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "datasets/trades-tqbr.md",
+      "sha256": "ee01f771f44ccbe92c84e7fd1f3326872234cf9763ed29bd138b149f93bd1f3c",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/datasets/trades-tqbr.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "glossary.md",
+      "sha256": "bc9ad48db9687624d2440247ccbe9f194ec78221e222848462503e6cfc748b16",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/glossary.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "sources/cbonds.md",
+      "sha256": "7a46fa667636bbb28085de52bdd0263f407dfd70e146add647d6e1cd2483feec",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/sources/cbonds.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "sources/cki-moex.md",
+      "sha256": "4327ecbbbf505c311e283f3c892b8493a12d664c8e1bcdb12c45e1e7bbb5fd6a",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/sources/cki-moex.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "sources/kfi.md",
+      "sha256": "ac6ef7b30d947b69099b047085bf1156b5ba955c19d206daa920dd6cd30c70fe",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/sources/kfi.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "sources/mdh.md",
+      "sha256": "3d5506d62b74f2f7880c2d710931a1beabebcbcf05cca762291e5ac1e90a9031",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/sources/mdh.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "sources/moex-iss.md",
+      "sha256": "9b167bc97277bee4603a2736c29c6f7931701cba84f9c6c298f34d1daec779be",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/sources/moex-iss.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "sources/restart.md",
+      "sha256": "45089c73c171125fd654555cbabacb813f4e555b4ac9d5f97301ddbdb81bd045",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/sources/restart.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "sources/rudata.md",
+      "sha256": "e8881da4a7cf5e8d0f3ce294b87ddd216618f3e5bb37a731239c8768e594f0f2",
+      "handling": "curated summary; names/endpoints/raw values omitted",
+      "targets": [
+        "docs/data-catalog/sources/rudata.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "status/DataStatus12-08-26.md",
+      "sha256": "0b8001585470138eb3797ec8d895435c814f03f9b0a7b035bd15da4311dfafcf",
+      "handling": "historical context and conflict reconciliation; no status logs or raw samples copied",
+      "targets": [
+        "docs/data-catalog/datasets/trades-tqbr.md",
+        "docs/data-catalog/datasets/order-books.md",
+        "docs/data-catalog/datasets/backlog.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "status/DataStatus13-08-26.md",
+      "sha256": "dd7e6c7a3bef802aa2fc3a63dd527e5570a7547344a27ef5cf306dd5d72577a8",
+      "handling": "historical context and conflict reconciliation; no status logs or raw samples copied",
+      "targets": [
+        "docs/data-catalog/datasets/trades-tqbr.md",
+        "docs/data-catalog/datasets/order-books.md",
+        "docs/data-catalog/datasets/backlog.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "status/DataStatus14-09-26-struct.md",
+      "sha256": "a515cf8f6e7ded8c4833653eb6f5542020ad5da6714c14cf984711e280ddadd2",
+      "handling": "historical context and conflict reconciliation; no status logs or raw samples copied",
+      "targets": [
+        "docs/data-catalog/datasets/trades-tqbr.md",
+        "docs/data-catalog/datasets/order-books.md",
+        "docs/data-catalog/datasets/backlog.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "status/DataStatus19-08-26.md",
+      "sha256": "f95558b647436bf4d9daf40b900100938fa29e0482915e735d54fa63b0b501fa",
+      "handling": "historical context and conflict reconciliation; no status logs or raw samples copied",
+      "targets": [
+        "docs/data-catalog/datasets/trades-tqbr.md",
+        "docs/data-catalog/datasets/order-books.md",
+        "docs/data-catalog/datasets/backlog.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "status/DataStatus21-08-26-struct.md",
+      "sha256": "8fc86558b1a9268071c3335f4202976d57ac2860c82aa0f922546a5033e09e7b",
+      "handling": "historical context and conflict reconciliation; no status logs or raw samples copied",
+      "targets": [
+        "docs/data-catalog/datasets/trades-tqbr.md",
+        "docs/data-catalog/datasets/order-books.md",
+        "docs/data-catalog/datasets/backlog.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "status/DataStatus21-08-26.md",
+      "sha256": "44d4be9e725dbb28b89fe8bbf16ffcd411248bfe2c319bb0690107cf8e16ea69",
+      "handling": "historical context and conflict reconciliation; no status logs or raw samples copied",
+      "targets": [
+        "docs/data-catalog/datasets/trades-tqbr.md",
+        "docs/data-catalog/datasets/order-books.md",
+        "docs/data-catalog/datasets/backlog.md",
+        "docs/references/datakb-review.md"
+      ]
+    },
+    {
+      "path": "Доступные для АС КФИ методы RU Data (2025).docx",
+      "sha256": "1afda6da52252fec6f6db7b8bc4da10d7721ce2b0e497e02c69573e68a9d20a6",
+      "handling": "normalized method mentions with paragraph locators; not an entitlement or API specification",
+      "targets": [
+        "docs/data-catalog/dictionaries/rudata.md",
+        "docs/data-catalog/dictionaries/rudata-methods.json",
+        "docs/references/datakb-review.md"
+      ]
+    }
+  ],
+  "external_context": {
+    "source_id": "infrastructure_knowledge",
+    "head": "80aa7f8342a5608538427bf7d88b0a537dbad2c9",
+    "dirty": true,
+    "snapshot": "read working tree; individual hashes identify consulted documents; no private paths exported",
+    "files": [
+      {
+        "path": "docs/data_catalog/index.md",
+        "sha256": "624ce42c5831c4515ab612531a9e520a7a390751767a3334933903bdb4406fc5"
+      },
+      {
+        "path": "docs/data_catalog/daruk1_market_microstructure.md",
+        "sha256": "f8f8dbd4093eed9884d3f46e034bf0cfa2bbd24fd60328f5a0a8810c30597e4d"
+      },
+      {
+        "path": "docs/data_catalog/moex_reference_data.md",
+        "sha256": "b0ac86aa29e00561d69de85a9c31cbd8af3358d77975a86c65faee6206b9d45d"
+      },
+      {
+        "path": "docs/services/clickhouse/prime.md",
+        "sha256": "f6078cbabdbdaa1f8ed41a76a6f2a4ace468d5951ff53a9518a9520834c24ae0"
+      }
+    ]
+  },
+  "derived_metadata": [
+    {
+      "path": "docs/data-catalog/dictionaries/cbonds-fields.csv",
+      "sha256": "b9060688bceaa54604d32af474371442a609c340256939f16838098a5df725a8"
+    },
+    {
+      "path": "docs/data-catalog/dictionaries/rudata-methods.json",
+      "sha256": "23e57deea41caa92d34662491b6ab8cc4978dfaa89391aeff5537d65c6eb53ab"
+    }
+  ],
+  "transformations": {
+    "cbonds": {
+      "sheet": "DproductContentList",
+      "range": "A1:D1204",
+      "data_rows": 1203,
+      "tables": 52,
+      "two_workbooks_equal_by_cells": true,
+      "locator": "source_row (1-based) maps table=A, column=B, business_description=C, technical_description=D",
+      "business_description_nonempty": 0,
+      "common_delivery_fields_per_table": 7
+    },
+    "rudata": {
+      "unique_normalized_path_mentions": 160,
+      "ncc_names_without_path": 8,
+      "locator": "1-based paragraph in word/document.xml .//w:p including tables",
+      "normalization": "U+200B removed, spaces after slash removed, omitted /v2/ prefix added. Placeholders/case preserved; repeated paths merged with every occurrence retained."
+    }
+  },
+  "not_imported": [
+    "raw market values",
+    "credentials",
+    "personal contact directory",
+    "internal URLs and physical server paths",
+    "source Git history",
+    "original XLSX/DOCX binaries"
+  ],
+  "live_verification": {
+    "performed": false,
+    "scope": "local files and repository checks only"
+  }
+}

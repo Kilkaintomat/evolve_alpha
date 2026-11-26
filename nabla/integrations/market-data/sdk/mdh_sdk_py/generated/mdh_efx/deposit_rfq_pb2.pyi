@@ -1,0 +1,94 @@
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from typing import ClassVar as _ClassVar, Mapping as _Mapping, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class DepositRfq(_message.Message):
+    __slots__ = ("ulid", "time", "updated", "time_of_initial_quote", "currency", "status", "volume", "term", "time_of_expiration", "maturity_date", "frequency", "withdrawn", "core_rate", "fund_rate", "rec_rate", "sales_rate", "max_rate_status", "mark_up", "source", "deposit_allocations", "allocation_number", "suggested_ttl", "account", "account_type", "limit_check_status", "client_name", "is_rfq", "tier", "is_public_deal", "owner", "user_msg", "product", "rej_reason", "id", "order_id", "request_id", "sender_sub_id", "calc_id", "core_source", "capture_time", "reader_write_db_time", "write_time")
+    ULID_FIELD_NUMBER: _ClassVar[int]
+    TIME_FIELD_NUMBER: _ClassVar[int]
+    UPDATED_FIELD_NUMBER: _ClassVar[int]
+    TIME_OF_INITIAL_QUOTE_FIELD_NUMBER: _ClassVar[int]
+    CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    VOLUME_FIELD_NUMBER: _ClassVar[int]
+    TERM_FIELD_NUMBER: _ClassVar[int]
+    TIME_OF_EXPIRATION_FIELD_NUMBER: _ClassVar[int]
+    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
+    FREQUENCY_FIELD_NUMBER: _ClassVar[int]
+    WITHDRAWN_FIELD_NUMBER: _ClassVar[int]
+    CORE_RATE_FIELD_NUMBER: _ClassVar[int]
+    FUND_RATE_FIELD_NUMBER: _ClassVar[int]
+    REC_RATE_FIELD_NUMBER: _ClassVar[int]
+    SALES_RATE_FIELD_NUMBER: _ClassVar[int]
+    MAX_RATE_STATUS_FIELD_NUMBER: _ClassVar[int]
+    MARK_UP_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    DEPOSIT_ALLOCATIONS_FIELD_NUMBER: _ClassVar[int]
+    ALLOCATION_NUMBER_FIELD_NUMBER: _ClassVar[int]
+    SUGGESTED_TTL_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_CHECK_STATUS_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_NAME_FIELD_NUMBER: _ClassVar[int]
+    IS_RFQ_FIELD_NUMBER: _ClassVar[int]
+    TIER_FIELD_NUMBER: _ClassVar[int]
+    IS_PUBLIC_DEAL_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    USER_MSG_FIELD_NUMBER: _ClassVar[int]
+    PRODUCT_FIELD_NUMBER: _ClassVar[int]
+    REJ_REASON_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    ORDER_ID_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    SENDER_SUB_ID_FIELD_NUMBER: _ClassVar[int]
+    CALC_ID_FIELD_NUMBER: _ClassVar[int]
+    CORE_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    CAPTURE_TIME_FIELD_NUMBER: _ClassVar[int]
+    READER_WRITE_DB_TIME_FIELD_NUMBER: _ClassVar[int]
+    WRITE_TIME_FIELD_NUMBER: _ClassVar[int]
+    ulid: str
+    time: _timestamp_pb2.Timestamp
+    updated: _timestamp_pb2.Timestamp
+    time_of_initial_quote: _timestamp_pb2.Timestamp
+    currency: str
+    status: str
+    volume: int
+    term: str
+    time_of_expiration: _timestamp_pb2.Timestamp
+    maturity_date: _timestamp_pb2.Timestamp
+    frequency: str
+    withdrawn: str
+    core_rate: int
+    fund_rate: int
+    rec_rate: int
+    sales_rate: int
+    max_rate_status: str
+    mark_up: int
+    source: str
+    deposit_allocations: str
+    allocation_number: int
+    suggested_ttl: int
+    account: str
+    account_type: str
+    limit_check_status: str
+    client_name: str
+    is_rfq: int
+    tier: str
+    is_public_deal: str
+    owner: str
+    user_msg: str
+    product: str
+    rej_reason: str
+    id: int
+    order_id: int
+    request_id: str
+    sender_sub_id: int
+    calc_id: int
+    core_source: str
+    capture_time: _timestamp_pb2.Timestamp
+    reader_write_db_time: _timestamp_pb2.Timestamp
+    write_time: _timestamp_pb2.Timestamp
+    def __init__(self, ulid: _Optional[str] = ..., time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., updated: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., time_of_initial_quote: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., currency: _Optional[str] = ..., status: _Optional[str] = ..., volume: _Optional[int] = ..., term: _Optional[str] = ..., time_of_expiration: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., maturity_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., frequency: _Optional[str] = ..., withdrawn: _Optional[str] = ..., core_rate: _Optional[int] = ..., fund_rate: _Optional[int] = ..., rec_rate: _Optional[int] = ..., sales_rate: _Optional[int] = ..., max_rate_status: _Optional[str] = ..., mark_up: _Optional[int] = ..., source: _Optional[str] = ..., deposit_allocations: _Optional[str] = ..., allocation_number: _Optional[int] = ..., suggested_ttl: _Optional[int] = ..., account: _Optional[str] = ..., account_type: _Optional[str] = ..., limit_check_status: _Optional[str] = ..., client_name: _Optional[str] = ..., is_rfq: _Optional[int] = ..., tier: _Optional[str] = ..., is_public_deal: _Optional[str] = ..., owner: _Optional[str] = ..., user_msg: _Optional[str] = ..., product: _Optional[str] = ..., rej_reason: _Optional[str] = ..., id: _Optional[int] = ..., order_id: _Optional[int] = ..., request_id: _Optional[str] = ..., sender_sub_id: _Optional[int] = ..., calc_id: _Optional[int] = ..., core_source: _Optional[str] = ..., capture_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., reader_write_db_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., write_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...

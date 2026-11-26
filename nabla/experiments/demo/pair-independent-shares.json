@@ -1,0 +1,13 @@
+{
+  "schema": "target-shares-v1",
+  "evaluator": "minute-close-independent-pov-v1",
+  "board": "TQBR",
+  "price_unit": "RUB",
+  "volume_unit": "shares",
+  "lot_sizes": {"CHMF": 1, "NLMK": 10},
+  "initial_cash": 100000,
+  "fee_bps": 10,
+  "participation": 0.1,
+  "sessions": [{"open": "2015-03-19T10:00:00+03:00", "close": "2015-03-19T18:30:00+03:00"}],
+  "parameters": {"entry_ratio": 1.99, "exit_ratio": 2.0, "chmf_shares": 100, "nlmk_shares": 200, "valid_minutes": 10}
+}

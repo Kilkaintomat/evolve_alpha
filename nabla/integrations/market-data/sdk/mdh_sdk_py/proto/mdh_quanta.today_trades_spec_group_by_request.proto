@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+
+package mdh_quanta;
+
+message TodayTradesSpecGroupByRequest
+{
+    int32 bucket_interval = 1; /*  интервал корзины в секундах */
+    google.protobuf.Timestamp start_time = 2; /*  время начала */
+    string symbol = 3; /*  инструмент */
+    string trd_session_id = 4; /*  идентификатор сессии */
+}

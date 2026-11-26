@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+import "mdh_efx.time_span.proto";
+
+package mdh_efx;
+
+message AggregatedObSnapshotFlatEfxPricePlusPlusRequest
+{
+    int32 bucket_interval = 1; /*  интервал корзины в секундах */
+    uint32 level = 2; /*  количество уровней для поля price_levels */
+    string symbol = 3; /*  инструмент */
+    string tenor = 4; /*  тенор */
+    string tier = 5; /*  тир */
+    TimeSpan time_span = 6; /*  интервал запроса */
+}

@@ -1,0 +1,30 @@
+# Local research and source material
+.local/
+workspaces/
+artifacts/
+/data/
+output/
+# Credentials and machine configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+config/local.json
+# Python/editor output
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+.idea/
+.vscode/
+
+# Private data connection profile
+config/data.local.json
+/config/certs/
+
+# Local builds of the packaged MDH SDK
+/integrations/market-data/sdk/build/
+/integrations/market-data/sdk/*.egg-info/

@@ -1,0 +1,4 @@
+# Install alongside requirements-demo.lock.txt. Python 3.12.
+clickhouse-connect==0.8.17
+grpcio==1.69.0
+protobuf==5.29.5

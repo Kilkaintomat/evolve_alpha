@@ -1,0 +1,30 @@
+{
+  "grpc": {
+    "source": "grpc",
+    "host_env": "MDH_HOST",
+    "ca_cert": "/path/to/ca.pem",
+    "client_cert": "/path/to/client.pem",
+    "client_cert_key": "/path/to/client.key",
+    "database": "STOCKS",
+    "source_timezone": "Europe/Moscow",
+    "price_unit": "source_currency_per_source_price_unit",
+    "bucket_time": null,
+    "volume_period_end": null,
+    "aggregate_volume_unit": null,
+    "size_unit": "source_quantity_confirm_before_strategy_use"
+  },
+  "clickhouse": {
+    "source": "clickhouse",
+    "host_env": "CLICKHOUSE_CLOUD_HOSTNAME",
+    "username_env": "CLICKHOUSE_CLOUD_USER",
+    "password_env": "CLICKHOUSE_CLOUD_PASSWORD",
+    "port": 8123,
+    "secure": false,
+    "database": "moex_stock",
+    "table": "moex_stock.t_trade",
+    "price_multiplier": 1.0,
+    "source_timezone": "Europe/Moscow",
+    "price_unit": "source_currency_per_source_price_unit",
+    "size_unit": "source_quantity_confirm_before_strategy_use"
+  }
+}

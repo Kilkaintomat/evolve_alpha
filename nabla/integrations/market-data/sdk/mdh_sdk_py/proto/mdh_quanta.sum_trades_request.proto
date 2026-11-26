@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+import "mdh_quanta.time_span.proto";
+
+package mdh_quanta;
+
+message SumTradesRequest
+{
+    int32 bucket_interval = 1; /*  интервал корзины в секундах */
+    string symbol = 2; /*  инструмент */
+    TimeSpan time_span = 3; /*  интервал запроса */
+}

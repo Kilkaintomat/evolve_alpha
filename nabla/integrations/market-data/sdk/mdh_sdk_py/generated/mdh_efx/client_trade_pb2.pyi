@@ -1,0 +1,90 @@
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from typing import ClassVar as _ClassVar, Mapping as _Mapping, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class ClientTrade(_message.Message):
+    __slots__ = ("ulid", "time", "symbol", "base_currency", "term_currency", "settlement_currency", "product", "side", "quantity_base_executed_near", "quantity_term_executed_near", "near_tenor", "far_tenor", "near_value_date", "far_value_date", "price_executed_near", "price_executed_far", "source", "type", "fixing_source", "fixing_date", "sub_status", "quoted_by", "quote_type", "tier", "is_reciprocal", "trader_price", "strategy", "swap_points", "client_account", "book", "trader_price_modified_by", "trader_price_modified_timestamp", "extra_params", "efx_order_id", "client_order_id", "execution_id", "core_source", "capture_time", "reader_write_db_time", "write_time")
+    ULID_FIELD_NUMBER: _ClassVar[int]
+    TIME_FIELD_NUMBER: _ClassVar[int]
+    SYMBOL_FIELD_NUMBER: _ClassVar[int]
+    BASE_CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    TERM_CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    SETTLEMENT_CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    PRODUCT_FIELD_NUMBER: _ClassVar[int]
+    SIDE_FIELD_NUMBER: _ClassVar[int]
+    QUANTITY_BASE_EXECUTED_NEAR_FIELD_NUMBER: _ClassVar[int]
+    QUANTITY_TERM_EXECUTED_NEAR_FIELD_NUMBER: _ClassVar[int]
+    NEAR_TENOR_FIELD_NUMBER: _ClassVar[int]
+    FAR_TENOR_FIELD_NUMBER: _ClassVar[int]
+    NEAR_VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
+    FAR_VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
+    PRICE_EXECUTED_NEAR_FIELD_NUMBER: _ClassVar[int]
+    PRICE_EXECUTED_FAR_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    FIXING_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    FIXING_DATE_FIELD_NUMBER: _ClassVar[int]
+    SUB_STATUS_FIELD_NUMBER: _ClassVar[int]
+    QUOTED_BY_FIELD_NUMBER: _ClassVar[int]
+    QUOTE_TYPE_FIELD_NUMBER: _ClassVar[int]
+    TIER_FIELD_NUMBER: _ClassVar[int]
+    IS_RECIPROCAL_FIELD_NUMBER: _ClassVar[int]
+    TRADER_PRICE_FIELD_NUMBER: _ClassVar[int]
+    STRATEGY_FIELD_NUMBER: _ClassVar[int]
+    SWAP_POINTS_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_ACCOUNT_FIELD_NUMBER: _ClassVar[int]
+    BOOK_FIELD_NUMBER: _ClassVar[int]
+    TRADER_PRICE_MODIFIED_BY_FIELD_NUMBER: _ClassVar[int]
+    TRADER_PRICE_MODIFIED_TIMESTAMP_FIELD_NUMBER: _ClassVar[int]
+    EXTRA_PARAMS_FIELD_NUMBER: _ClassVar[int]
+    EFX_ORDER_ID_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_ORDER_ID_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
+    CORE_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    CAPTURE_TIME_FIELD_NUMBER: _ClassVar[int]
+    READER_WRITE_DB_TIME_FIELD_NUMBER: _ClassVar[int]
+    WRITE_TIME_FIELD_NUMBER: _ClassVar[int]
+    ulid: str
+    time: _timestamp_pb2.Timestamp
+    symbol: str
+    base_currency: str
+    term_currency: str
+    settlement_currency: str
+    product: str
+    side: str
+    quantity_base_executed_near: int
+    quantity_term_executed_near: int
+    near_tenor: str
+    far_tenor: str
+    near_value_date: _timestamp_pb2.Timestamp
+    far_value_date: _timestamp_pb2.Timestamp
+    price_executed_near: int
+    price_executed_far: int
+    source: str
+    type: str
+    fixing_source: str
+    fixing_date: _timestamp_pb2.Timestamp
+    sub_status: str
+    quoted_by: str
+    quote_type: str
+    tier: str
+    is_reciprocal: int
+    trader_price: int
+    strategy: str
+    swap_points: int
+    client_account: str
+    book: str
+    trader_price_modified_by: str
+    trader_price_modified_timestamp: _timestamp_pb2.Timestamp
+    extra_params: str
+    efx_order_id: int
+    client_order_id: str
+    execution_id: int
+    core_source: str
+    capture_time: _timestamp_pb2.Timestamp
+    reader_write_db_time: _timestamp_pb2.Timestamp
+    write_time: _timestamp_pb2.Timestamp
+    def __init__(self, ulid: _Optional[str] = ..., time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., symbol: _Optional[str] = ..., base_currency: _Optional[str] = ..., term_currency: _Optional[str] = ..., settlement_currency: _Optional[str] = ..., product: _Optional[str] = ..., side: _Optional[str] = ..., quantity_base_executed_near: _Optional[int] = ..., quantity_term_executed_near: _Optional[int] = ..., near_tenor: _Optional[str] = ..., far_tenor: _Optional[str] = ..., near_value_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., far_value_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., price_executed_near: _Optional[int] = ..., price_executed_far: _Optional[int] = ..., source: _Optional[str] = ..., type: _Optional[str] = ..., fixing_source: _Optional[str] = ..., fixing_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., sub_status: _Optional[str] = ..., quoted_by: _Optional[str] = ..., quote_type: _Optional[str] = ..., tier: _Optional[str] = ..., is_reciprocal: _Optional[int] = ..., trader_price: _Optional[int] = ..., strategy: _Optional[str] = ..., swap_points: _Optional[int] = ..., client_account: _Optional[str] = ..., book: _Optional[str] = ..., trader_price_modified_by: _Optional[str] = ..., trader_price_modified_timestamp: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., extra_params: _Optional[str] = ..., efx_order_id: _Optional[int] = ..., client_order_id: _Optional[str] = ..., execution_id: _Optional[int] = ..., core_source: _Optional[str] = ..., capture_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., reader_write_db_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., write_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...

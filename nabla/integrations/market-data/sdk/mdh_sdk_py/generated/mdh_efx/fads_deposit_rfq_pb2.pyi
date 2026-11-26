@@ -1,0 +1,90 @@
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from typing import ClassVar as _ClassVar, Mapping as _Mapping, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class FadsDepositRfq(_message.Message):
+    __slots__ = ("ulid", "time", "updated_at", "time_of_init_quote", "time_of_expiration", "currency", "volume", "product", "term", "trade_date", "start_date", "maturity_date", "tier", "core_rate_bid", "core_rate_offer", "sales_rate_bid", "sales_rate_offer", "sales_markup_bid", "sales_markup_offer", "source", "user_msg", "early_repay", "reject_reason", "account_type", "is_rfq", "status", "client_name", "client_side", "dealer_code", "rollover", "owner", "ibl_mx_book", "account", "id", "order_id", "request_id", "core_source", "capture_time", "reader_write_db_time", "write_time")
+    ULID_FIELD_NUMBER: _ClassVar[int]
+    TIME_FIELD_NUMBER: _ClassVar[int]
+    UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    TIME_OF_INIT_QUOTE_FIELD_NUMBER: _ClassVar[int]
+    TIME_OF_EXPIRATION_FIELD_NUMBER: _ClassVar[int]
+    CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    VOLUME_FIELD_NUMBER: _ClassVar[int]
+    PRODUCT_FIELD_NUMBER: _ClassVar[int]
+    TERM_FIELD_NUMBER: _ClassVar[int]
+    TRADE_DATE_FIELD_NUMBER: _ClassVar[int]
+    START_DATE_FIELD_NUMBER: _ClassVar[int]
+    MATURITY_DATE_FIELD_NUMBER: _ClassVar[int]
+    TIER_FIELD_NUMBER: _ClassVar[int]
+    CORE_RATE_BID_FIELD_NUMBER: _ClassVar[int]
+    CORE_RATE_OFFER_FIELD_NUMBER: _ClassVar[int]
+    SALES_RATE_BID_FIELD_NUMBER: _ClassVar[int]
+    SALES_RATE_OFFER_FIELD_NUMBER: _ClassVar[int]
+    SALES_MARKUP_BID_FIELD_NUMBER: _ClassVar[int]
+    SALES_MARKUP_OFFER_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    USER_MSG_FIELD_NUMBER: _ClassVar[int]
+    EARLY_REPAY_FIELD_NUMBER: _ClassVar[int]
+    REJECT_REASON_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    IS_RFQ_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_NAME_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_SIDE_FIELD_NUMBER: _ClassVar[int]
+    DEALER_CODE_FIELD_NUMBER: _ClassVar[int]
+    ROLLOVER_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    IBL_MX_BOOK_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    ORDER_ID_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    CORE_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    CAPTURE_TIME_FIELD_NUMBER: _ClassVar[int]
+    READER_WRITE_DB_TIME_FIELD_NUMBER: _ClassVar[int]
+    WRITE_TIME_FIELD_NUMBER: _ClassVar[int]
+    ulid: str
+    time: _timestamp_pb2.Timestamp
+    updated_at: _timestamp_pb2.Timestamp
+    time_of_init_quote: _timestamp_pb2.Timestamp
+    time_of_expiration: _timestamp_pb2.Timestamp
+    currency: str
+    volume: int
+    product: str
+    term: str
+    trade_date: _timestamp_pb2.Timestamp
+    start_date: _timestamp_pb2.Timestamp
+    maturity_date: _timestamp_pb2.Timestamp
+    tier: str
+    core_rate_bid: int
+    core_rate_offer: int
+    sales_rate_bid: int
+    sales_rate_offer: int
+    sales_markup_bid: int
+    sales_markup_offer: int
+    source: str
+    user_msg: str
+    early_repay: str
+    reject_reason: str
+    account_type: str
+    is_rfq: str
+    status: str
+    client_name: str
+    client_side: int
+    dealer_code: str
+    rollover: str
+    owner: str
+    ibl_mx_book: str
+    account: str
+    id: int
+    order_id: str
+    request_id: str
+    core_source: str
+    capture_time: _timestamp_pb2.Timestamp
+    reader_write_db_time: _timestamp_pb2.Timestamp
+    write_time: _timestamp_pb2.Timestamp
+    def __init__(self, ulid: _Optional[str] = ..., time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., time_of_init_quote: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., time_of_expiration: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., currency: _Optional[str] = ..., volume: _Optional[int] = ..., product: _Optional[str] = ..., term: _Optional[str] = ..., trade_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., start_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., maturity_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., tier: _Optional[str] = ..., core_rate_bid: _Optional[int] = ..., core_rate_offer: _Optional[int] = ..., sales_rate_bid: _Optional[int] = ..., sales_rate_offer: _Optional[int] = ..., sales_markup_bid: _Optional[int] = ..., sales_markup_offer: _Optional[int] = ..., source: _Optional[str] = ..., user_msg: _Optional[str] = ..., early_repay: _Optional[str] = ..., reject_reason: _Optional[str] = ..., account_type: _Optional[str] = ..., is_rfq: _Optional[str] = ..., status: _Optional[str] = ..., client_name: _Optional[str] = ..., client_side: _Optional[int] = ..., dealer_code: _Optional[str] = ..., rollover: _Optional[str] = ..., owner: _Optional[str] = ..., ibl_mx_book: _Optional[str] = ..., account: _Optional[str] = ..., id: _Optional[int] = ..., order_id: _Optional[str] = ..., request_id: _Optional[str] = ..., core_source: _Optional[str] = ..., capture_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., reader_write_db_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., write_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...

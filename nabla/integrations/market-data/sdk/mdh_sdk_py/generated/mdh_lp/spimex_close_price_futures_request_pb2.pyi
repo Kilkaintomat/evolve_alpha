@@ -1,0 +1,14 @@
+from mdh_lp import time_span_pb2 as _time_span_pb2
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from typing import ClassVar as _ClassVar, Mapping as _Mapping, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class SpimexClosePriceFuturesRequest(_message.Message):
+    __slots__ = ("symbol", "time_span")
+    SYMBOL_FIELD_NUMBER: _ClassVar[int]
+    TIME_SPAN_FIELD_NUMBER: _ClassVar[int]
+    symbol: str
+    time_span: _time_span_pb2.TimeSpan
+    def __init__(self, symbol: _Optional[str] = ..., time_span: _Optional[_Union[_time_span_pb2.TimeSpan, _Mapping]] = ...) -> None: ...

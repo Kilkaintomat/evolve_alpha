@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "google/protobuf/timestamp.proto";
+
+package mdh_mds;
+
+message InstrumentsBySecurityIdRequest
+{
+    Database db = 1; /*  база данных */
+    google.protobuf.Timestamp date = 2; /*  дата запроса */
+    string security_id = 3; /* Идентификатор инструмента (ISIN). Только для moex_stock.
+
+Поиск осуществляется по паттерну (оператор LIKE в sql). Так, '_' = 1 символ, '%' = любое количество символов, включая 0. идентификатор инструмента (ISIN). Только для moex_stock */
+    string trd_session_id = 4; /* Идентификатор режима торгов, в котором торгуется финансовый инструмент. Только для moex_stock и moex_fx.
+
+Поиск осуществляется по паттерну (оператор LIKE в sql). Так, '_' = 1 символ, '%' = любое количество символов, включая 0. Идентификатор режима торгов, в котором торгуется финансовый инструмент. Только для moex_stock и moex_fx */
+}

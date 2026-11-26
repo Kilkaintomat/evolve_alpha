@@ -1,0 +1,16 @@
+{
+  "schema": "target-weights-v2",
+  "evaluator": "minute-close-targets-v2",
+  "board": "TQBR",
+  "price_unit": "RUB",
+  "volume_unit": "shares",
+  "lot_sizes": {"CHMF": 1, "NLMK": 10},
+  "initial_cash": 1000000,
+  "fee_bps": 3,
+  "participation": 0.1,
+  "sessions": [
+    {"open": "2015-03-19T10:00:00+03:00", "close": "2015-03-19T18:30:00+03:00"},
+    {"open": "2015-03-20T10:00:00+03:00", "close": "2015-03-20T18:30:00+03:00"}
+  ],
+  "parameters": {"weight": 0.2, "validity": "overnight"}
+}

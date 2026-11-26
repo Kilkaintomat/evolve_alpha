@@ -1,0 +1,13 @@
+{
+  "schema": "target-shares-v1",
+  "evaluator": "minute-close-independent-pov-v1",
+  "board": "TQBR",
+  "price_unit": "RUB",
+  "volume_unit": "shares",
+  "lot_sizes": {"SBER": 10},
+  "initial_cash": 500000,
+  "fee_bps": 10,
+  "participation": 0.1,
+  "sessions": [{"open": "2024-06-03T10:00:00+03:00", "close": "2024-06-03T10:30:00+03:00"}],
+  "parameters": {"allocation_rub": 200000}
+}

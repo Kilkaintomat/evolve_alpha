@@ -1,0 +1,501 @@
+file {
+  name: "mdh_mds.database.proto"
+  package: "mdh_mds"
+  enum_type {
+    name: "Database"
+    value {
+      name: "FX"
+      number: 0
+    }
+    value {
+      name: "STOCKS"
+      number: 1
+    }
+    value {
+      name: "DERIVATIVES"
+      number: 2
+    }
+    value {
+      name: "NUM"
+      number: 3
+    }
+  }
+  syntax: "proto3"
+}
+file {
+  name: "mdh_mds.time_span.proto"
+  package: "mdh_mds"
+  dependency: "google/protobuf/timestamp.proto"
+  message_type {
+    name: "TimeSpan"
+    field {
+      name: "start_time"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_MESSAGE
+      type_name: ".google.protobuf.Timestamp"
+    }
+    field {
+      name: "end_time"
+      number: 2
+      label: LABEL_OPTIONAL
+      type: TYPE_MESSAGE
+      type_name: ".google.protobuf.Timestamp"
+    }
+  }
+  syntax: "proto3"
+}
+file {
+  name: "mdh_mds.trades_request.proto"
+  package: "mdh_mds"
+  dependency: "mdh_mds.database.proto"
+  dependency: "mdh_mds.time_span.proto"
+  message_type {
+    name: "TradesRequest"
+    field {
+      name: "db"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_ENUM
+      type_name: ".mdh_mds.Database"
+    }
+    field {
+      name: "symbol"
+      number: 2
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+    }
+    field {
+      name: "time_span"
+      number: 3
+      label: LABEL_OPTIONAL
+      type: TYPE_MESSAGE
+      type_name: ".mdh_mds.TimeSpan"
+    }
+    field {
+      name: "trd_session_id"
+      number: 4
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+    }
+  }
+  syntax: "proto3"
+}
+file {
+  name: "mdh_mds.trades.proto"
+  package: "mdh_mds"
+  dependency: "google/protobuf/timestamp.proto"
+  message_type {
+    name: "Trades"
+    field {
+      name: "ulid"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+    }
+    field {
+      name: "time"
+      number: 2
+      label: LABEL_OPTIONAL
+      type: TYPE_MESSAGE
+      type_name: ".google.protobuf.Timestamp"
+    }
+    field {
+      name: "symbol"
+      number: 3
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+    }
+    field {
+      name: "trade_id"
+      number: 4
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT64
+    }
+    field {
+      name: "aggressor_side"
+      number: 5
+      label: LABEL_OPTIONAL
+      type: TYPE_INT32
+      oneof_index: 0
+      proto3_optional: true
+    }
+    field {
+      name: "price"
+      number: 6
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+    }
+    field {
+      name: "entry_type"
+      number: 7
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+    }
+    field {
+      name: "size"
+      number: 8
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+    }
+    field {
+      name: "trade_value"
+      number: 9
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 1
+      proto3_optional: true
+    }
+    field {
+      name: "ref_order_id"
+      number: 10
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT64
+      oneof_index: 2
+      proto3_optional: true
+    }
+    field {
+      name: "settl_date"
+      number: 11
+      label: LABEL_OPTIONAL
+      type: TYPE_MESSAGE
+      type_name: ".google.protobuf.Timestamp"
+      oneof_index: 3
+      proto3_optional: true
+    }
+    field {
+      name: "settl_type"
+      number: 12
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 4
+      proto3_optional: true
+    }
+    field {
+      name: "accrued_interest_amt"
+      number: 13
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 5
+      proto3_optional: true
+    }
+    field {
+      name: "yield"
+      number: 14
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 6
+      proto3_optional: true
+    }
+    field {
+      name: "price_repo"
+      number: 15
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 7
+      proto3_optional: true
+    }
+    field {
+      name: "price_type"
+      number: 16
+      label: LABEL_OPTIONAL
+      type: TYPE_INT32
+      oneof_index: 8
+      proto3_optional: true
+    }
+    field {
+      name: "repo_to_px"
+      number: 17
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 9
+      proto3_optional: true
+    }
+    field {
+      name: "buy_back_px"
+      number: 18
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 10
+      proto3_optional: true
+    }
+    field {
+      name: "buy_back_date"
+      number: 19
+      label: LABEL_OPTIONAL
+      type: TYPE_MESSAGE
+      type_name: ".google.protobuf.Timestamp"
+      oneof_index: 11
+      proto3_optional: true
+    }
+    field {
+      name: "repo_term"
+      number: 20
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT32
+      oneof_index: 12
+      proto3_optional: true
+    }
+    field {
+      name: "total_volume"
+      number: 21
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 13
+      proto3_optional: true
+    }
+    field {
+      name: "trd_session_id"
+      number: 22
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 14
+      proto3_optional: true
+    }
+    field {
+      name: "trd_session"
+      number: 23
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 15
+      proto3_optional: true
+    }
+    field {
+      name: "no_trd_session"
+      number: 24
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 16
+      proto3_optional: true
+    }
+    field {
+      name: "security_statistics"
+      number: 25
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 17
+      proto3_optional: true
+    }
+    field {
+      name: "seq_num"
+      number: 26
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT32
+    }
+    field {
+      name: "rpt_seq"
+      number: 27
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT32
+    }
+    field {
+      name: "security_id"
+      number: 28
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 18
+      proto3_optional: true
+    }
+    field {
+      name: "type"
+      number: 29
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 19
+      proto3_optional: true
+    }
+    field {
+      name: "security_id_source"
+      number: 30
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT32
+      oneof_index: 20
+      proto3_optional: true
+    }
+    field {
+      name: "md_entry_trd_type"
+      number: 31
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 21
+      proto3_optional: true
+    }
+    field {
+      name: "md_price_level"
+      number: 32
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT32
+      oneof_index: 22
+      proto3_optional: true
+    }
+    field {
+      name: "exchange_trd_session_id"
+      number: 33
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT32
+      oneof_index: 23
+      proto3_optional: true
+    }
+    field {
+      name: "currency"
+      number: 34
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 24
+      proto3_optional: true
+    }
+    field {
+      name: "market_depth"
+      number: 35
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT32
+      oneof_index: 25
+      proto3_optional: true
+    }
+    field {
+      name: "number_of_orders"
+      number: 36
+      label: LABEL_OPTIONAL
+      type: TYPE_INT32
+      oneof_index: 26
+      proto3_optional: true
+    }
+    field {
+      name: "trd_type"
+      number: 37
+      label: LABEL_OPTIONAL
+      type: TYPE_INT32
+      oneof_index: 27
+      proto3_optional: true
+    }
+    field {
+      name: "last_px"
+      number: 38
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 28
+      proto3_optional: true
+    }
+    field {
+      name: "md_flags"
+      number: 39
+      label: LABEL_OPTIONAL
+      type: TYPE_INT32
+      oneof_index: 29
+      proto3_optional: true
+    }
+    field {
+      name: "open_interest"
+      number: 40
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 30
+      proto3_optional: true
+    }
+    field {
+      name: "md_entry_synthetic_size"
+      number: 41
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      oneof_index: 31
+      proto3_optional: true
+    }
+    oneof_decl {
+      name: "_aggressor_side"
+    }
+    oneof_decl {
+      name: "_trade_value"
+    }
+    oneof_decl {
+      name: "_ref_order_id"
+    }
+    oneof_decl {
+      name: "_settl_date"
+    }
+    oneof_decl {
+      name: "_settl_type"
+    }
+    oneof_decl {
+      name: "_accrued_interest_amt"
+    }
+    oneof_decl {
+      name: "_yield"
+    }
+    oneof_decl {
+      name: "_price_repo"
+    }
+    oneof_decl {
+      name: "_price_type"
+    }
+    oneof_decl {
+      name: "_repo_to_px"
+    }
+    oneof_decl {
+      name: "_buy_back_px"
+    }
+    oneof_decl {
+      name: "_buy_back_date"
+    }
+    oneof_decl {
+      name: "_repo_term"
+    }
+    oneof_decl {
+      name: "_total_volume"
+    }
+    oneof_decl {
+      name: "_trd_session_id"
+    }
+    oneof_decl {
+      name: "_trd_session"
+    }
+    oneof_decl {
+      name: "_no_trd_session"
+    }
+    oneof_decl {
+      name: "_security_statistics"
+    }
+    oneof_decl {
+      name: "_security_id"
+    }
+    oneof_decl {
+      name: "_type"
+    }
+    oneof_decl {
+      name: "_security_id_source"
+    }
+    oneof_decl {
+      name: "_md_entry_trd_type"
+    }
+    oneof_decl {
+      name: "_md_price_level"
+    }
+    oneof_decl {
+      name: "_exchange_trd_session_id"
+    }
+    oneof_decl {
+      name: "_currency"
+    }
+    oneof_decl {
+      name: "_market_depth"
+    }
+    oneof_decl {
+      name: "_number_of_orders"
+    }
+    oneof_decl {
+      name: "_trd_type"
+    }
+    oneof_decl {
+      name: "_last_px"
+    }
+    oneof_decl {
+      name: "_md_flags"
+    }
+    oneof_decl {
+      name: "_open_interest"
+    }
+    oneof_decl {
+      name: "_md_entry_synthetic_size"
+    }
+  }
+  syntax: "proto3"
+}

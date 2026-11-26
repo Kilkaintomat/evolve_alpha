@@ -1,0 +1,13 @@
+{
+  "start": "2024-06-03 07:00:00.000000",
+  "end": "2024-06-03 07:05:00.000000",
+  "symbol": "EXAMPLE",
+  "board": "EXAMPLE",
+  "provider": "EXAMPLE",
+  "tier": "EXAMPLE",
+  "tenor": "TOM",
+  "signal_name": "EXAMPLE",
+  "source": "EXAMPLE",
+  "period_seconds": 60,
+  "quote_type": "SPOT"
+}

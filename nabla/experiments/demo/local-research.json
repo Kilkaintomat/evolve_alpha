@@ -1,0 +1,8 @@
+{
+  "base_config": "experiments/demo/local-research-base.json",
+  "variants": [
+    {"id": "baseline"},
+    {"id": "volatility", "candidate": "strategies/paris-alpha/variants/volatility.py", "parameters": {"enabled": true, "window": 20, "quantile": 0.75}},
+    {"id": "relative-volume", "candidate": "strategies/paris-alpha/variants/relative_volume.py", "parameters": {"enabled": true, "symbols": ["CHMF", "NLMK"], "window": 20, "minimum_ratio": 0.8}}
+  ]
+}

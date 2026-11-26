@@ -1,0 +1,110 @@
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from typing import ClassVar as _ClassVar, Mapping as _Mapping, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class RfsRfqQuote(_message.Message):
+    __slots__ = ("ulid", "time", "created_at_ms", "symbol", "product_type", "near_tenor", "far_tenor", "near_value_date", "far_value_date", "near_amount", "far_amount", "currency", "settlement_currency", "state_description", "quote_live", "near_bid_forward_point", "far_bid_forward_point", "near_offer_forward_point", "far_offer_forward_point", "initialized", "time_of_initial_quote", "time_of_expiration", "client_source", "suggested_ttl", "zri_check_message", "offer_ref_rate", "bid_ref_rate", "rfq", "reason_for_rfq", "fixing_date", "fixing_source", "spot_book", "stir_book", "tier", "ms_remaining", "client", "side", "status_check", "check_credit_limit_exposure", "user", "user_msg", "account", "allocation_number", "sender_sub_id", "request_id", "order_id", "core_source", "capture_time", "reader_write_db_time", "write_time")
+    ULID_FIELD_NUMBER: _ClassVar[int]
+    TIME_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_MS_FIELD_NUMBER: _ClassVar[int]
+    SYMBOL_FIELD_NUMBER: _ClassVar[int]
+    PRODUCT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    NEAR_TENOR_FIELD_NUMBER: _ClassVar[int]
+    FAR_TENOR_FIELD_NUMBER: _ClassVar[int]
+    NEAR_VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
+    FAR_VALUE_DATE_FIELD_NUMBER: _ClassVar[int]
+    NEAR_AMOUNT_FIELD_NUMBER: _ClassVar[int]
+    FAR_AMOUNT_FIELD_NUMBER: _ClassVar[int]
+    CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    SETTLEMENT_CURRENCY_FIELD_NUMBER: _ClassVar[int]
+    STATE_DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    QUOTE_LIVE_FIELD_NUMBER: _ClassVar[int]
+    NEAR_BID_FORWARD_POINT_FIELD_NUMBER: _ClassVar[int]
+    FAR_BID_FORWARD_POINT_FIELD_NUMBER: _ClassVar[int]
+    NEAR_OFFER_FORWARD_POINT_FIELD_NUMBER: _ClassVar[int]
+    FAR_OFFER_FORWARD_POINT_FIELD_NUMBER: _ClassVar[int]
+    INITIALIZED_FIELD_NUMBER: _ClassVar[int]
+    TIME_OF_INITIAL_QUOTE_FIELD_NUMBER: _ClassVar[int]
+    TIME_OF_EXPIRATION_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    SUGGESTED_TTL_FIELD_NUMBER: _ClassVar[int]
+    ZRI_CHECK_MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    OFFER_REF_RATE_FIELD_NUMBER: _ClassVar[int]
+    BID_REF_RATE_FIELD_NUMBER: _ClassVar[int]
+    RFQ_FIELD_NUMBER: _ClassVar[int]
+    REASON_FOR_RFQ_FIELD_NUMBER: _ClassVar[int]
+    FIXING_DATE_FIELD_NUMBER: _ClassVar[int]
+    FIXING_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    SPOT_BOOK_FIELD_NUMBER: _ClassVar[int]
+    STIR_BOOK_FIELD_NUMBER: _ClassVar[int]
+    TIER_FIELD_NUMBER: _ClassVar[int]
+    MS_REMAINING_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_FIELD_NUMBER: _ClassVar[int]
+    SIDE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_CHECK_FIELD_NUMBER: _ClassVar[int]
+    CHECK_CREDIT_LIMIT_EXPOSURE_FIELD_NUMBER: _ClassVar[int]
+    USER_FIELD_NUMBER: _ClassVar[int]
+    USER_MSG_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_FIELD_NUMBER: _ClassVar[int]
+    ALLOCATION_NUMBER_FIELD_NUMBER: _ClassVar[int]
+    SENDER_SUB_ID_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    ORDER_ID_FIELD_NUMBER: _ClassVar[int]
+    CORE_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    CAPTURE_TIME_FIELD_NUMBER: _ClassVar[int]
+    READER_WRITE_DB_TIME_FIELD_NUMBER: _ClassVar[int]
+    WRITE_TIME_FIELD_NUMBER: _ClassVar[int]
+    ulid: str
+    time: _timestamp_pb2.Timestamp
+    created_at_ms: _timestamp_pb2.Timestamp
+    symbol: str
+    product_type: int
+    near_tenor: str
+    far_tenor: str
+    near_value_date: _timestamp_pb2.Timestamp
+    far_value_date: _timestamp_pb2.Timestamp
+    near_amount: int
+    far_amount: int
+    currency: str
+    settlement_currency: str
+    state_description: int
+    quote_live: int
+    near_bid_forward_point: int
+    far_bid_forward_point: int
+    near_offer_forward_point: int
+    far_offer_forward_point: int
+    initialized: int
+    time_of_initial_quote: _timestamp_pb2.Timestamp
+    time_of_expiration: _timestamp_pb2.Timestamp
+    client_source: str
+    suggested_ttl: int
+    zri_check_message: str
+    offer_ref_rate: int
+    bid_ref_rate: int
+    rfq: int
+    reason_for_rfq: str
+    fixing_date: _timestamp_pb2.Timestamp
+    fixing_source: str
+    spot_book: str
+    stir_book: str
+    tier: str
+    ms_remaining: int
+    client: str
+    side: int
+    status_check: str
+    check_credit_limit_exposure: int
+    user: str
+    user_msg: str
+    account: str
+    allocation_number: int
+    sender_sub_id: str
+    request_id: str
+    order_id: int
+    core_source: str
+    capture_time: _timestamp_pb2.Timestamp
+    reader_write_db_time: _timestamp_pb2.Timestamp
+    write_time: _timestamp_pb2.Timestamp
+    def __init__(self, ulid: _Optional[str] = ..., time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., created_at_ms: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., symbol: _Optional[str] = ..., product_type: _Optional[int] = ..., near_tenor: _Optional[str] = ..., far_tenor: _Optional[str] = ..., near_value_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., far_value_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., near_amount: _Optional[int] = ..., far_amount: _Optional[int] = ..., currency: _Optional[str] = ..., settlement_currency: _Optional[str] = ..., state_description: _Optional[int] = ..., quote_live: _Optional[int] = ..., near_bid_forward_point: _Optional[int] = ..., far_bid_forward_point: _Optional[int] = ..., near_offer_forward_point: _Optional[int] = ..., far_offer_forward_point: _Optional[int] = ..., initialized: _Optional[int] = ..., time_of_initial_quote: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., time_of_expiration: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., client_source: _Optional[str] = ..., suggested_ttl: _Optional[int] = ..., zri_check_message: _Optional[str] = ..., offer_ref_rate: _Optional[int] = ..., bid_ref_rate: _Optional[int] = ..., rfq: _Optional[int] = ..., reason_for_rfq: _Optional[str] = ..., fixing_date: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., fixing_source: _Optional[str] = ..., spot_book: _Optional[str] = ..., stir_book: _Optional[str] = ..., tier: _Optional[str] = ..., ms_remaining: _Optional[int] = ..., client: _Optional[str] = ..., side: _Optional[int] = ..., status_check: _Optional[str] = ..., check_credit_limit_exposure: _Optional[int] = ..., user: _Optional[str] = ..., user_msg: _Optional[str] = ..., account: _Optional[str] = ..., allocation_number: _Optional[int] = ..., sender_sub_id: _Optional[str] = ..., request_id: _Optional[str] = ..., order_id: _Optional[int] = ..., core_source: _Optional[str] = ..., capture_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., reader_write_db_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., write_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...

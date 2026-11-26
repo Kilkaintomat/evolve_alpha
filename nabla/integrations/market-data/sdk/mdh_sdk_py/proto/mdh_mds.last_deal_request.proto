@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "mdh_mds.time_span.proto";
+
+package mdh_mds;
+
+message LastDealRequest
+{
+    Database db = 1; /*  база данных */
+    string symbol = 2; /* Инструмент.
+
+Поиск осуществляется по паттерну (оператор LIKE в sql). Так, '_' = 1 символ, '%' = любое количество символов, включая 0. инструмент */
+    TimeSpan time_span = 3; /*  интервал запроса */
+    string trd_session_id = 4; /*  Идентификатор режима торгов, в котором торгуется финансовый инструмент. Только для moex_stock и moex_fx */
+}

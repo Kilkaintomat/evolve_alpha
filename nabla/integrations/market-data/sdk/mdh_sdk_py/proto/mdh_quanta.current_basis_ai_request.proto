@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+import "mdh_quanta.time_span.proto";
+
+package mdh_quanta;
+
+message CurrentBasisAIRequest
+{
+    uint32 level = 1; /*  количество уровней для поля price_levels */
+    string symbol_fx = 2; /*  имя символа из секции Fx */
+    string symbol = 3; /*  инструмент */
+    TimeSpan time_span = 4; /*  интервал запроса */
+    string trd_session_id = 5; /*  идентификатор сессии */
+}

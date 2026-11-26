@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "mdh_mds.time_span.proto";
+
+package mdh_mds;
+
+message SecurityDefinitionDerivativeRequest
+{
+    Database db = 1; /*  база данных */
+    string symbol = 2; /*  инструмент */
+    TimeSpan time_span = 3; /*  интервал запроса */
+}

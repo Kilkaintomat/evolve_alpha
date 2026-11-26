@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+import "mdh_quanta.time_span.proto";
+
+package mdh_quanta;
+
+message VwapTOBSeveralSymbolRequest
+{
+    int32 max_depth_shares = 1; /*  глубина */
+    string symbol_efx_prices_plus_plus = 2; /*  инструмент */
+    string symbol_efx_prices = 3; /*  инструмент */
+    string symbol_moex = 4; /*  имя символа из секции Fx */
+    string tenor_efx_prices_plus_plus = 5; /*  тенор */
+    string tenor_efx_prices = 6; /*  тенор */
+    string tier_efx_prices_plus_plus = 7; /*  тир */
+    TimeSpan time_span = 8; /*  интервал запроса */
+    string trd_session_id = 9; /*  идентификатор сессии */
+}

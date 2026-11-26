@@ -1,0 +1,9 @@
+{
+  "purpose": "demo-smoke-not-performance-evaluation",
+  "data_root": "data/pairs-minute/candles",
+  "context": "data/pairs-minute/context.json",
+  "days": 280,
+  "trials": 1,
+  "seed": 42,
+  "spread_bps": 5
+}

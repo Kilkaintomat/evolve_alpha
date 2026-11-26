@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+import "mdh_lp.time_span.proto";
+
+package mdh_lp;
+
+message OBSnapshotFlatSbertradeRequest
+{
+    uint32 level = 1; /*  количество уровней для поля price_levels */
+    string symbol = 2; /*  инструмент */
+    TimeSpan time_span = 3; /*  интервал запроса */
+    string trd_session_id = 4; /*  идентификатор сессии */
+}

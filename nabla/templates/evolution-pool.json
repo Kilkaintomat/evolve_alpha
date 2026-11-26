@@ -1,0 +1,40 @@
+{
+  "format_version": "nabla-evolution-pool/0.2-draft",
+  "study_id": null,
+  "baseline": {"strategy_id": null, "code_revision": null, "config_sha256": null},
+  "problem": {"id": null, "runtime_revision": null, "environment_lock_sha256": null},
+  "mutation_scope": "strategy_only",
+  "evaluation": {
+    "backend": null,
+    "revision": null,
+    "implementation_sha256": null,
+    "signal_contract": null,
+    "config_sha256": null,
+    "profile_file": null,
+    "profile_sha256": null,
+    "baseline_replay": {
+      "fixture_ref": null,
+      "expected_outputs_ref": null,
+      "comparison_rules_ref": null
+    },
+    "objective": null,
+    "direction": null,
+    "seed_filter_criteria": null
+  },
+  "datasets": [{"id": null, "version": null, "server_ref": null}],
+  "split": {"definition_ref": null, "seed_filter": ["train"], "search": null, "final_selection": null, "independent": null},
+  "budget": {"max_generations": null, "max_evaluations": null, "wall_time_seconds": null},
+  "prompt_file": "prompt.md",
+  "parents": [
+    {
+      "id": null,
+      "derived_from": null,
+      "source_ref": null,
+      "parameters": {},
+      "program_file": null,
+      "program_sha256": null,
+      "train_run_ref": null,
+      "signal_parity": {"status": "not_checked", "evidence_ref": null}
+    }
+  ]
+}

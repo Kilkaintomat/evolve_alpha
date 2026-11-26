@@ -1,0 +1,8 @@
+{
+  "purpose": "demo-smoke-not-performance-evaluation",
+  "data_root": "data/paris-alpha",
+  "pairs": [["CHMF", "NLMK"]],
+  "start_date": "2014-01-01",
+  "end_date": "2015-12-31",
+  "trials": 2
+}

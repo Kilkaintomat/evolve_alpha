@@ -1,0 +1,12 @@
+{
+  "template_version": "0.1-draft",
+  "status": "draft",
+  "study_id": null,
+  "result_kind": null,
+  "dataset": {"id": null, "version": null},
+  "candidate": {"entrypoint": "candidate.py:compute", "parameters": {}},
+  "evaluator": {"id": null, "revision": null},
+  "split": {"search": null, "validation": null, "holdout_policy": null},
+  "budget": {"max_candidates": null, "wall_time_seconds": null},
+  "seed": null
+}

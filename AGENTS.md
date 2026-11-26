@@ -1,3 +1,5 @@
+For the bundled NABLA workstation, start with [START-HERE.md](START-HERE.md) and [the client instructions](nabla/AGENTS.md). From the archive root use `bash start-nabla.sh evo-report` or `bash start-nabla.sh evo-plot`.
+
 # Open Study calculations
 
 For the user's nine Open Study alphas, use the shared top-90 universe and the

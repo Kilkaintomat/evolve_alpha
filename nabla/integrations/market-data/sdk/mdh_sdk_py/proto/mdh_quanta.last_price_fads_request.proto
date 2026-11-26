@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+import "mdh_quanta.time_span.proto";
+
+package mdh_quanta;
+
+message LastPriceFadsRequest
+{
+    string sender = 1; /*  отправитель fix-сообщения */
+    string symbol = 2; /*  инструмент */
+    string tenor = 3; /*  тенор */
+    string tier = 4; /*  тир */
+    TimeSpan time_span = 5; /*  интервал запроса */
+}

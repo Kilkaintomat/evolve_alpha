@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "google/protobuf/timestamp.proto";
+
+package mdh_mds;
+
+message LastOrderBookWideRequest
+{
+    Database db = 1; /*  база данных */
+    uint32 level = 2; /*  количество уровней */
+    string symbol = 3; /*  инструмент */
+    google.protobuf.Timestamp time = 4; /*  время запроса */
+    string trd_session_id = 5; /*  Идентификатор режима торгов, в котором торгуется финансовый инструмент. Только для moex_stock и moex_fx */
+}

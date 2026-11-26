@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+import "mdh_efx.time_span.proto";
+
+package mdh_efx;
+
+message ObSnapshotFlatEfxPricePlusPlusRequest
+{
+    uint32 level = 1; /*  количество уровней для поля price_levels */
+    string symbol = 2; /*  инструмент */
+    string tenor = 3; /*  тенор */
+    string tier = 4; /*  тир */
+    TimeSpan time_span = 5; /*  интервал запроса */
+}

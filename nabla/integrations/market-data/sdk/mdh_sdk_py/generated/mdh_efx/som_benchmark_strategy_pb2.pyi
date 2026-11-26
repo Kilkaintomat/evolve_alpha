@@ -1,0 +1,104 @@
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from typing import ClassVar as _ClassVar, Mapping as _Mapping, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class SomBenchmarkStrategy(_message.Message):
+    __slots__ = ("ulid", "time", "symbol", "target_lp_tenor", "state", "status", "state_time_update", "time_in_force", "start_time", "cut_off_time", "timeout_between_orders", "position_holding_time", "internal_price", "price", "price_change_threshold", "cumulative_unhedged_threshold", "cumulative_unhedged_cost", "stop_loss_threshold", "target_lp_tob_bid", "target_lp_tob_ask", "paused_reasons", "max_distance_from_target_tob_for_submit", "max_distance_from_target_tob_for_amend", "min_distance_to_opposite_target_tob", "position_holding_threshold", "base_position", "term_position", "volume", "volume_randomization_modulus", "volume_randomization_ratio", "target_tob_volume", "benchmark_volume", "benchmark", "benchmark_price", "pnl", "strategy_name", "som_name", "side", "margin_to_benchmark", "hedge_slippage", "target_lp", "user", "id", "core_source", "capture_time", "reader_write_db_time", "write_time")
+    ULID_FIELD_NUMBER: _ClassVar[int]
+    TIME_FIELD_NUMBER: _ClassVar[int]
+    SYMBOL_FIELD_NUMBER: _ClassVar[int]
+    TARGET_LP_TENOR_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    STATE_TIME_UPDATE_FIELD_NUMBER: _ClassVar[int]
+    TIME_IN_FORCE_FIELD_NUMBER: _ClassVar[int]
+    START_TIME_FIELD_NUMBER: _ClassVar[int]
+    CUT_OFF_TIME_FIELD_NUMBER: _ClassVar[int]
+    TIMEOUT_BETWEEN_ORDERS_FIELD_NUMBER: _ClassVar[int]
+    POSITION_HOLDING_TIME_FIELD_NUMBER: _ClassVar[int]
+    INTERNAL_PRICE_FIELD_NUMBER: _ClassVar[int]
+    PRICE_FIELD_NUMBER: _ClassVar[int]
+    PRICE_CHANGE_THRESHOLD_FIELD_NUMBER: _ClassVar[int]
+    CUMULATIVE_UNHEDGED_THRESHOLD_FIELD_NUMBER: _ClassVar[int]
+    CUMULATIVE_UNHEDGED_COST_FIELD_NUMBER: _ClassVar[int]
+    STOP_LOSS_THRESHOLD_FIELD_NUMBER: _ClassVar[int]
+    TARGET_LP_TOB_BID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_LP_TOB_ASK_FIELD_NUMBER: _ClassVar[int]
+    PAUSED_REASONS_FIELD_NUMBER: _ClassVar[int]
+    MAX_DISTANCE_FROM_TARGET_TOB_FOR_SUBMIT_FIELD_NUMBER: _ClassVar[int]
+    MAX_DISTANCE_FROM_TARGET_TOB_FOR_AMEND_FIELD_NUMBER: _ClassVar[int]
+    MIN_DISTANCE_TO_OPPOSITE_TARGET_TOB_FIELD_NUMBER: _ClassVar[int]
+    POSITION_HOLDING_THRESHOLD_FIELD_NUMBER: _ClassVar[int]
+    BASE_POSITION_FIELD_NUMBER: _ClassVar[int]
+    TERM_POSITION_FIELD_NUMBER: _ClassVar[int]
+    VOLUME_FIELD_NUMBER: _ClassVar[int]
+    VOLUME_RANDOMIZATION_MODULUS_FIELD_NUMBER: _ClassVar[int]
+    VOLUME_RANDOMIZATION_RATIO_FIELD_NUMBER: _ClassVar[int]
+    TARGET_TOB_VOLUME_FIELD_NUMBER: _ClassVar[int]
+    BENCHMARK_VOLUME_FIELD_NUMBER: _ClassVar[int]
+    BENCHMARK_FIELD_NUMBER: _ClassVar[int]
+    BENCHMARK_PRICE_FIELD_NUMBER: _ClassVar[int]
+    PNL_FIELD_NUMBER: _ClassVar[int]
+    STRATEGY_NAME_FIELD_NUMBER: _ClassVar[int]
+    SOM_NAME_FIELD_NUMBER: _ClassVar[int]
+    SIDE_FIELD_NUMBER: _ClassVar[int]
+    MARGIN_TO_BENCHMARK_FIELD_NUMBER: _ClassVar[int]
+    HEDGE_SLIPPAGE_FIELD_NUMBER: _ClassVar[int]
+    TARGET_LP_FIELD_NUMBER: _ClassVar[int]
+    USER_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    CORE_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    CAPTURE_TIME_FIELD_NUMBER: _ClassVar[int]
+    READER_WRITE_DB_TIME_FIELD_NUMBER: _ClassVar[int]
+    WRITE_TIME_FIELD_NUMBER: _ClassVar[int]
+    ulid: str
+    time: _timestamp_pb2.Timestamp
+    symbol: str
+    target_lp_tenor: str
+    state: str
+    status: str
+    state_time_update: _timestamp_pb2.Timestamp
+    time_in_force: str
+    start_time: str
+    cut_off_time: str
+    timeout_between_orders: int
+    position_holding_time: int
+    internal_price: int
+    price: int
+    price_change_threshold: int
+    cumulative_unhedged_threshold: int
+    cumulative_unhedged_cost: int
+    stop_loss_threshold: int
+    target_lp_tob_bid: int
+    target_lp_tob_ask: int
+    paused_reasons: str
+    max_distance_from_target_tob_for_submit: int
+    max_distance_from_target_tob_for_amend: int
+    min_distance_to_opposite_target_tob: int
+    position_holding_threshold: int
+    base_position: int
+    term_position: int
+    volume: int
+    volume_randomization_modulus: int
+    volume_randomization_ratio: int
+    target_tob_volume: int
+    benchmark_volume: int
+    benchmark: str
+    benchmark_price: int
+    pnl: int
+    strategy_name: str
+    som_name: str
+    side: str
+    margin_to_benchmark: int
+    hedge_slippage: int
+    target_lp: str
+    user: str
+    id: int
+    core_source: str
+    capture_time: _timestamp_pb2.Timestamp
+    reader_write_db_time: _timestamp_pb2.Timestamp
+    write_time: _timestamp_pb2.Timestamp
+    def __init__(self, ulid: _Optional[str] = ..., time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., symbol: _Optional[str] = ..., target_lp_tenor: _Optional[str] = ..., state: _Optional[str] = ..., status: _Optional[str] = ..., state_time_update: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., time_in_force: _Optional[str] = ..., start_time: _Optional[str] = ..., cut_off_time: _Optional[str] = ..., timeout_between_orders: _Optional[int] = ..., position_holding_time: _Optional[int] = ..., internal_price: _Optional[int] = ..., price: _Optional[int] = ..., price_change_threshold: _Optional[int] = ..., cumulative_unhedged_threshold: _Optional[int] = ..., cumulative_unhedged_cost: _Optional[int] = ..., stop_loss_threshold: _Optional[int] = ..., target_lp_tob_bid: _Optional[int] = ..., target_lp_tob_ask: _Optional[int] = ..., paused_reasons: _Optional[str] = ..., max_distance_from_target_tob_for_submit: _Optional[int] = ..., max_distance_from_target_tob_for_amend: _Optional[int] = ..., min_distance_to_opposite_target_tob: _Optional[int] = ..., position_holding_threshold: _Optional[int] = ..., base_position: _Optional[int] = ..., term_position: _Optional[int] = ..., volume: _Optional[int] = ..., volume_randomization_modulus: _Optional[int] = ..., volume_randomization_ratio: _Optional[int] = ..., target_tob_volume: _Optional[int] = ..., benchmark_volume: _Optional[int] = ..., benchmark: _Optional[str] = ..., benchmark_price: _Optional[int] = ..., pnl: _Optional[int] = ..., strategy_name: _Optional[str] = ..., som_name: _Optional[str] = ..., side: _Optional[str] = ..., margin_to_benchmark: _Optional[int] = ..., hedge_slippage: _Optional[int] = ..., target_lp: _Optional[str] = ..., user: _Optional[str] = ..., id: _Optional[int] = ..., core_source: _Optional[str] = ..., capture_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., reader_write_db_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ..., write_time: _Optional[_Union[_timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...

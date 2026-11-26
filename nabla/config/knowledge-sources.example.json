@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "data_roots": [],
+  "sources": {
+    "infrastructure_knowledge": {"path": null},
+    "simops_harness": {"path": null},
+    "alpha_research": {"path": null},
+    "evolve_strategies": {"path": null},
+    "pairs_candle": {"path": null}
+  }
+}

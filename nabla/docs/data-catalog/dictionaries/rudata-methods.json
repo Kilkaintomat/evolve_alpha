@@ -1,0 +1,1893 @@
+{
+  "source_file": "Доступные для АС КФИ методы RU Data (2025).docx",
+  "source_sha256": "1afda6da52252fec6f6db7b8bc4da10d7721ce2b0e497e02c69573e68a9d20a6",
+  "evidence": "observed document contents, not live API access or current entitlements",
+  "normalization": "Remove U+200B and spaces after slashes; add /v2/ prefix to abbreviated paths. Preserve placeholders/case. Count parameterized paths separately. Mentions may also occur in descriptions.",
+  "locator": "paragraph is 1-based .//w:p order in word/document.xml, including table paragraphs",
+  "sections": {
+    "2.1": "document section: internal use",
+    "2.2": "document section: internal use and specified application redistribution; field restrictions still apply"
+  },
+  "path_count": 160,
+  "named_ncc_count": 8,
+  "methods": [
+    {
+      "path": "/v2/AccruedInterest/AccruedInterestOnPeriod",
+      "service": "AccruedInterest",
+      "mentions": [
+        {
+          "paragraph": 197,
+          "section": "2.2",
+          "text": "v2/AccruedInterest/AccruedInterestOnPeriod (Расчет НКД за период)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Archive/BondYields",
+      "service": "Archive",
+      "mentions": [
+        {
+          "paragraph": 56,
+          "section": "2.1",
+          "text": "/Archive/BondYields (Получить доходности и другие рыночные показатели облигации на заданную дату) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Archive/EndOfDay",
+      "service": "Archive",
+      "mentions": [
+        {
+          "paragraph": 34,
+          "section": "2.1",
+          "text": "/Archive/EndOfDay"
+        },
+        {
+          "paragraph": 57,
+          "section": "2.1",
+          "text": "/Archive/EndOfDay (Получить данные по результатам торгов на заданную дату)"
+        },
+        {
+          "paragraph": 123,
+          "section": "2.1",
+          "text": "КБД выгружается в методах /Archive/EndOfDay и /Archive/History по iss_id"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Archive/EndOfDayOnExchanges",
+      "service": "Archive",
+      "mentions": [
+        {
+          "paragraph": 33,
+          "section": "2.1",
+          "text": "/v2/Archive/EndOfDayOnExchanges"
+        },
+        {
+          "paragraph": 58,
+          "section": "2.1",
+          "text": "/Archive/EndOfDayOnExchanges (Итоги торгов по инструментам за период на различных площадках)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Archive/History",
+      "service": "Archive",
+      "mentions": [
+        {
+          "paragraph": 35,
+          "section": "2.1",
+          "text": "/Archive/History"
+        },
+        {
+          "paragraph": 59,
+          "section": "2.1",
+          "text": "/Archive/History (Получить данные о торгах за указанный период) "
+        },
+        {
+          "paragraph": 123,
+          "section": "2.1",
+          "text": "КБД выгружается в методах /Archive/EndOfDay и /Archive/History по iss_id"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Archive/HistoryOfficial",
+      "service": "Archive",
+      "mentions": [
+        {
+          "paragraph": 60,
+          "section": "2.1",
+          "text": "/Archive/HistoryOfficial (Официальные итоги торгов по инструменту) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Archive/MultiHistory",
+      "service": "Archive",
+      "mentions": [
+        {
+          "paragraph": 61,
+          "section": "2.1",
+          "text": "/Archive/MultiHistory (Получить данные о торгах за указанный период)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/Amortizations",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 179,
+          "section": "2.2",
+          "text": "/Bond/Amortizations (Получить план погашения выпусков с амортизацией долга)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/AmortizationsExt",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 180,
+          "section": "2.2",
+          "text": "/Bond/AmortizationsExt (Получить расширенный план погашения выпусков с амортизацией долга)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/AuctionData",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 131,
+          "section": "2.2",
+          "text": "/Bond/AuctionData (Получить данные по первичным размещениям)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/CalculateBond",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 194,
+          "section": "2.2",
+          "text": " /Bond/CalculateBond (Произвести вычисления доходностей и других параметров облигаций)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/Classification",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 132,
+          "section": "2.2",
+          "text": "/Bond/Classification (Получить классификацию выпуска)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/CommonData",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 133,
+          "section": "2.2",
+          "text": "/Bond/CommonData (Получить общие данные по выпуску)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/CommonDataExt",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 134,
+          "section": "2.2",
+          "text": "/Bond/CommonDataExt (Получить расширенные общие данные по выпуску)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/Convertation",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 181,
+          "section": "2.2",
+          "text": "Bond/Convertation (Получить данные по конвертациям облигаций в другие инструменты)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/Coupons",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 182,
+          "section": "2.2",
+          "text": "/Bond/Coupons (Получить данные по купонам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/CouponsExt",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 183,
+          "section": "2.2",
+          "text": "/Bond/CouponsExt (Получить расширенные данные по купонам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/DateOptions",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 135,
+          "section": "2.2",
+          "text": "/Bond/DateOptions (Получить параметры облигации, зависимые от даты)"
+        },
+        {
+          "paragraph": 185,
+          "section": "2.2",
+          "text": "/Bond/DateOptions (Получить параметры облигации, зависимые от даты)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/DateOptionsFields",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 136,
+          "section": "2.2",
+          "text": "/Bond/DateOptionsFields (Получить справочник полей для метода DateOptionsTable)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/DateOptionsTable",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 137,
+          "section": "2.2",
+          "text": "/Bond/DateOptionsTable (Получить параметры облигации, зависимые от даты, в табличном виде)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/DefaultEvents",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 184,
+          "section": "2.2",
+          "text": "/Bond/DefaultEvents (Получить данные по дефолтам по облигациям)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/EmissionDocs",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 138,
+          "section": "2.2",
+          "text": "/Bond/EmissionDocs (Получить ссылки на документы эмиссий)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/FloaterData",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 196,
+          "section": "2.2",
+          "text": "v2/Bond/FloaterData (Возвращает описания правил расчета ставок для бумаг с плавающей купонной ставкой)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/ListBondTypes",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 139,
+          "section": "2.2",
+          "text": "/Bond/ListBondTypes (Получить справочник типов облигаций)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/ListOrgRoles",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 140,
+          "section": "2.2",
+          "text": "/Bond/ListOrgRoles (Получить справочник ролей организаций)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/ListTypeGroups",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 141,
+          "section": "2.2",
+          "text": "/Bond/ListTypeGroups (Получить категории типов облигаций)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/Offers",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 186,
+          "section": "2.2",
+          "text": "/Bond/Offers (Получить данные по досрочным выкупам/офертам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/Organizers",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 142,
+          "section": "2.2",
+          "text": "/Bond/Organizers (Получить роли организаторов выпуска)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/Programs",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 143,
+          "section": "2.2",
+          "text": "/Bond/Programs (Получить данные по программам выпуска облигаций)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/RiskData",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 195,
+          "section": "2.2",
+          "text": "/v2/Bond/RiskData (Получить данные, необходимые для расчёта рисков по выпуску)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/TimeTable",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 187,
+          "section": "2.2",
+          "text": "/Bond/TimeTable (Получить календарь событий)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/TimeTableFieldGroups",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 189,
+          "section": "2.2",
+          "text": "/Bond/TimeTableFieldGroups (Получить справочник групп полей (см. метод TimeTableFields)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/TimeTableFields",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 188,
+          "section": "2.2",
+          "text": "/Bond/TimeTableFields (Получить справочник полей для использования в календаре событий (см. метод TimeTable)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/TrafficLightScoring",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 210,
+          "section": "2.2",
+          "text": "/v2/Bond/TrafficLightScoring (Возвращает показатели кредитной оценки облигаций российских эмитентов или евробондов российских компаний по шкале “светофора” (1-6), актуальные на заданную дату)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/{fintoolId}/Amortizations",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 190,
+          "section": "2.2",
+          "text": "/Bond/{fintoolId}/Amortizations (Получить план погашения выпусков с амортизацией долга)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/{fintoolId}/Coupons",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 191,
+          "section": "2.2",
+          "text": "/Bond/{fintoolId}/Coupons (Получить данные по купонам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/{fintoolId}/CovenantInfo",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 192,
+          "section": "2.2",
+          "text": "/Bond/{fintoolId}/CovenantInfo (Возвращает список ковенант для указанного fintoolId облигации)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Bond/{fintoolId}/Offers",
+      "service": "Bond",
+      "mentions": [
+        {
+          "paragraph": 193,
+          "section": "2.2",
+          "text": "/Bond/{fintoolId}/Offers (Получить данные по досрочным выкупам/офертам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/CorporateAction/Actions",
+      "service": "CorporateAction",
+      "mentions": [
+        {
+          "paragraph": 226,
+          "section": "2.2",
+          "text": "/CorporateAction/Actions (Получить корпоративные действия)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/CorporateAction/Fields",
+      "service": "CorporateAction",
+      "mentions": [
+        {
+          "paragraph": 227,
+          "section": "2.2",
+          "text": "/CorporateAction/Fields (Получить справочник полей по корпоративным действиям)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/CorporateAction/KindGroups",
+      "service": "CorporateAction",
+      "mentions": [
+        {
+          "paragraph": 228,
+          "section": "2.2",
+          "text": "/CorporateAction/KindGroups (Получить список групп видов корпоративных действий)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/CorporateAction/Kinds",
+      "service": "CorporateAction",
+      "mentions": [
+        {
+          "paragraph": 229,
+          "section": "2.2",
+          "text": "/CorporateAction/Kinds (Получить список видов корпоративных действий)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/CorporateAction/Sources",
+      "service": "CorporateAction",
+      "mentions": [
+        {
+          "paragraph": 230,
+          "section": "2.2",
+          "text": "/CorporateAction/Sources (Получить список источников информации)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/Companies",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 125,
+          "section": "2.1",
+          "text": "/v2/Emitent/Companies (Список компаний, поддерживаемых в методах сервиса Emitent)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/CompanyTrafficLightScoring",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 211,
+          "section": "2.2",
+          "text": "/v2/Emitent/CompanyTrafficLightScoring (Возвращает показатели кредитной оценки эмитентов по шкале “светофора” (1-6), актуальные на заданную дату)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/Multipliers",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 205,
+          "section": "2.2",
+          "text": "/v2/Emitent/Multipliers (Данные мультипликаторов по российской компании за интересующий период )"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/MultipliersList",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 206,
+          "section": "2.2",
+          "text": "/v2/Emitent/MultipliersList (Справочные данные мультипликаторов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/MultipliersTradeStatistics",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 207,
+          "section": "2.2",
+          "text": "/v2/Emitent/MultipliersTradeStatistics (Торговая статистика, участвовавшая в расчёте мультипликаторов за интересующий период)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/Profile",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 232,
+          "section": "2.2",
+          "text": "/v2/Emitent/Profile (Возвращает описание деятельности компании, планы и пр.)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/{code}/MSFOBankReport",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 45,
+          "section": "2.1",
+          "text": "/v2/Emitent/{code}/MSFOBankReport (Банковский отчет по МСФО)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/{code}/MSFOBankReportList",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 46,
+          "section": "2.1",
+          "text": "/v2/Emitent/{code}/MSFOBankReportList (Список доступных банковских отчетов по МСФО)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/{code}/MSFOReport",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 39,
+          "section": "2.1",
+          "text": "/Emitent/{code}/MSFOReport (Отчет по МСФО)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/{code}/MSFOReportList",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 40,
+          "section": "2.1",
+          "text": "/Emitent/{code}/MSFOReportList (Список доступных отчетов по МСФО)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/{code}/RSBUReport",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 41,
+          "section": "2.1",
+          "text": "/Emitent/{code}/RSBUReport (Отчет по РСБУ)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Emitent/{code}/RSBUReportList",
+      "service": "Emitent",
+      "mentions": [
+        {
+          "paragraph": 42,
+          "section": "2.1",
+          "text": "/Emitent/{code}/RSBUReportList (Список доступных отчетов по РСБУ)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/BankBranches",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 145,
+          "section": "2.2",
+          "text": "/Info/BankBranches (Получить список отделений банков)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/CalendarV2",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 201,
+          "section": "2.2",
+          "text": "/Info/CalendarV2 (Возвращает календарь событий по инструментам за период)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Classification",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 146,
+          "section": "2.2",
+          "text": "Info/Classification (Классификатор финансовых инструментов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/ClassificationCodes",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 147,
+          "section": "2.2",
+          "text": "/Info/ClassificationCodes (Получить структуру «Группы классификаторов» / «Классификаторы» для инструментов и/или эмитентов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Currencies",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 148,
+          "section": "2.2",
+          "text": "/Info/Currencies (Получить справочник валют)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/CurrencyCodes",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 149,
+          "section": "2.2",
+          "text": "/Info/CurrencyCodes (Получить коды валют по различным классификаторам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/DeletedSecurities",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 170,
+          "section": "2.2",
+          "text": "/Info/DeletedSecurities (Получить список удаленных из базы инструментов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/EmissionDocs",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 150,
+          "section": "2.2",
+          "text": "/Info/EmissionDocs (Получить ссылки на документы эмиссий)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/EmitentClassification",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 151,
+          "section": "2.2",
+          "text": "/Info/EmitentClassification (Получить классификацию эмитентов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Emitents",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 16,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/ListCompanies (Получить список компаний (не рекомендуется к использованию, надо использовать /Info/Emitents))"
+        },
+        {
+          "paragraph": 152,
+          "section": "2.2",
+          "text": "/Info/Emitents (Получить краткий справочник по эмитентам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Emitents/{id}",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 153,
+          "section": "2.2",
+          "text": "/Info/Emitents/{id} (Получить краткий справочник по эмитентам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/EmitentsExt",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 110,
+          "section": "2.1",
+          "text": "/Info/EmitentsExt (Получить расширенный справочник по эмитентам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/EnumValues",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 154,
+          "section": "2.2",
+          "text": "/Info/EnumValues (Списки значений выходных полей с перечислениями в методах Securities и FintoolReferenceData)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Enums",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 155,
+          "section": "2.2",
+          "text": "/Info/Enums (Списки выходных полей с перечислениями в методах Securities и FintoolReferenceData)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/ExchangeTree",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 156,
+          "section": "2.2",
+          "text": "/Info/ExchangeTree (Получить иерархию торговых площадок/источников, используемых Интерфакс)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Fields",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 157,
+          "section": "2.2",
+          "text": "/Info/Fields (Получить справочник по полям данных для торговых инструментов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/FintoolClassification",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 158,
+          "section": "2.2",
+          "text": "/Info/FintoolClassification (Получить классификацию инструментов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/FintoolConvertation",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 202,
+          "section": "2.2",
+          "text": "/Info/FintoolConvertation (Получить данные по конвертациям инструментов в другие инструменты)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/FintoolFields",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 159,
+          "section": "2.2",
+          "text": "/Info/FintoolFields (Получить справочник по полям данных для финансовых инструментов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/FintoolFieldsExt",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 160,
+          "section": "2.2",
+          "text": "/Info/FintoolFieldsExt (Получить справочник по полям данных для финансовых инструментов (метод служебный, только для внутреннего использования)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/FintoolReferenceData",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 112,
+          "section": "2.1",
+          "text": "/Info/FintoolReferenceData (Получить справочник по финансовым инструментам)"
+        },
+        {
+          "paragraph": 171,
+          "section": "2.2",
+          "text": "/Info/FintoolReferenceData (Получить справочник по финансовым инструментам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/FintoolReferenceData/{id}",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 113,
+          "section": "2.1",
+          "text": "/Info/FintoolReferenceData/{id} (Получить расширенный справочник по финансовому инструменту) "
+        },
+        {
+          "paragraph": 172,
+          "section": "2.2",
+          "text": "/Info/FintoolReferenceData/{id} (Получить расширенный справочник по финансовому инструменту) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Holidays",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 234,
+          "section": "2.2",
+          "text": "/v2/Info/Holidays (Возвращает даты неторговых дней)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/IFXFintoolRefData",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 161,
+          "section": "2.2",
+          "text": "/Info/IFXFintoolRefData (Получить справочник Интерфакс по финансовым инструментам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Instruments",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 162,
+          "section": "2.2",
+          "text": "/Info/Instruments (Получить краткий справочник по торговым инструментам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/ListOrgRoles",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 163,
+          "section": "2.2",
+          "text": "/Info/ListOrgRoles (Получить справочник ролей организаций)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Organizers",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 164,
+          "section": "2.2",
+          "text": "/Info/Organizers (Получить роли организаторов выпуска)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/OrganizersByFininstId",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 165,
+          "section": "2.2",
+          "text": "/Info/OrganizersByFininstId (Получить роли организаторов выпуска по списку FininstId)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/OrganizersByFintoolId",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 166,
+          "section": "2.2",
+          "text": "/Info/OrganizersByFintoolId (Получить роли организаторов выпуска по списку FintoolId)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/ResidualFaceValue",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 167,
+          "section": "2.2",
+          "text": "/Info/ResidualFaceValue (Получить величину остаточного номинала на заданную дату)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/Securities",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 20,
+          "section": "2.1",
+          "text": "/v2​/Rating​/ListSecurities (Получить список финансовых инструментов (не рекомендуется к использованию, надо использовать /Info/Securities; именно этот метод будет развиваться))"
+        },
+        {
+          "paragraph": 168,
+          "section": "2.2",
+          "text": "/Info/Securities (Получить краткий справочник по финансовым инструментам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/ShareDividend",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 199,
+          "section": "2.2",
+          "text": "/Info/ShareDividend (Информация по дивидендам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/ShareDividend/{id}",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 200,
+          "section": "2.2",
+          "text": "/Info/ ShareDividend/{id} (Информация по дивидендам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Info/TypeTree",
+      "service": "Info",
+      "mentions": [
+        {
+          "paragraph": 169,
+          "section": "2.2",
+          "text": "/Info/TypeTree (Получить информацию о дереве типов инструмента)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/Boards",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 215,
+          "section": "2.2",
+          "text": "/Moex/Boards (Получить справочник подсистем (engines), рынков (markets), групп режимов (board groups) и режимов торгов (boards) со всеми взаимосвязями между собой – всё дерево за один вызов. Входных параметров нет)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/DividendYield",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 53,
+          "section": "2.1",
+          "text": "/Moex/DividendYield (Возвращает сведения о дивидендной доходности, получаемые с Московской Биржи)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/Futures",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 216,
+          "section": "2.2",
+          "text": "/Moex/Futures (Получить описания фьючерсов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/FuturesColumns",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 217,
+          "section": "2.2",
+          "text": "/Moex/FuturesColumns (Получить описание полей в справочнике фьючерсов, см. метод Futures. Входных параметров нет)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/History",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 54,
+          "section": "2.1",
+          "text": "/Moex/History (Получить официальные итоги по набору конкретных инструментов или по всем инструментам заданного рынка, группы режимов или одного режима торгов. В зависимости от комбинации входных параметров engine и market возвращаются следующие типы ответов: “stock”, “bonds” HistoryStockBondsFields “stock”, “ccp” HistoryStockCcpFields “stock”, “index” HistoryStockIndexFields “stock”, “ndm” HistoryStockNdmFields “stock”, “foreignndm” HistoryStockNdmFields “stock”, “otc” HistoryStockSharesFields “stock”, “qnv” HistoryStockQnvFields “stock”, “repo” HistoryStockRepoFields “stock”, “shares” HistoryStockSharesFields “stock”, “foreignshares” HistoryStockSharesFields “futures”, “options” HistoryFuturesOptionsFields “futures”, “forts” HistoryFuturesFortsFields “currency”, “futures” HistoryCurrencyFuturesFields “currency”, “selt” HistoryCurrencySeltFields)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/HistoryColumns",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 218,
+          "section": "2.2",
+          "text": "/Moex/HistoryColumns (Получить описания колонок в исторических данных по инструментам, см. метод History)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/OptionColumns",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 219,
+          "section": "2.2",
+          "text": "/Moex/OptionColumns (Получить описание полей в справочнике опционов, см. метод Options. Входных параметров нет)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/Options",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 220,
+          "section": "2.2",
+          "text": "/Moex/Options (Получить описания опционов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/SecColumns",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 221,
+          "section": "2.2",
+          "text": "/Moex/SecColumns (Получить описание полей в справочнике торговых инструментов, см. метод Securities. Входных параметров нет)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Moex/Securities",
+      "service": "Moex",
+      "mentions": [
+        {
+          "paragraph": 222,
+          "section": "2.2",
+          "text": "/Moex/Securities (Получить список торгуемых инструментов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Nsd/BondCoupons",
+      "service": "Nsd",
+      "mentions": [
+        {
+          "paragraph": 105,
+          "section": "2.1",
+          "text": "/v2/Nsd/BondCoupons (Получить данные по купонам из базы НРД)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Nsd/BondOffers",
+      "service": "Nsd",
+      "mentions": [
+        {
+          "paragraph": 106,
+          "section": "2.1",
+          "text": "/v2/Nsd/BondOffers (Получить данные по погашениям из базы НРД) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Nsd/CommonData",
+      "service": "Nsd",
+      "mentions": [
+        {
+          "paragraph": 118,
+          "section": "2.1",
+          "text": "/Nsd/CommonData (Получить общие данные по бумаге из базы НРД) только для внутреннего использования"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Nsd/EmitentLicenses",
+      "service": "Nsd",
+      "mentions": [
+        {
+          "paragraph": 121,
+          "section": "2.1",
+          "text": "/Nsd/EmitentLicenses (Получить данные по лицензиям эмитентов из базы НРД) только для внутреннего использования"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Nsd/Emitents",
+      "service": "Nsd",
+      "mentions": [
+        {
+          "paragraph": 119,
+          "section": "2.1",
+          "text": "/Nsd/Emitents (Получить данные по эмитентам из базы НРД) только для внутреннего использования"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Nsd/FintoolCodes",
+      "service": "Nsd",
+      "mentions": [
+        {
+          "paragraph": 120,
+          "section": "2.1",
+          "text": "/Nsd/FintoolCodes (Получить присвоенные инструментам коды из базы НРД) пока не используем для импорта в КФИ "
+        }
+      ]
+    },
+    {
+      "path": "/v2/RUPrice/History",
+      "service": "RUPrice",
+      "mentions": [
+        {
+          "paragraph": 98,
+          "section": "2.1",
+          "text": "/v2/RUPrice/History (позволяет получить таблицу с историческими данными по одному или нескольким инструментам за заданный период времени)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/RUPrice/HistoryColumnGroups",
+      "service": "RUPrice",
+      "mentions": [
+        {
+          "paragraph": 99,
+          "section": "2.1",
+          "text": "/v2/RUPrice/HistoryColumnGroups (Метод возвращает справочник групп полей для метода HistoryColumns)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/RUPrice/HistoryColumns",
+      "service": "RUPrice",
+      "mentions": [
+        {
+          "paragraph": 100,
+          "section": "2.1",
+          "text": "/v2/RUPrice/HistoryColumns (Метод возвращает список полей в терминологии, принятой в системе ЭФИР)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/RUPrice/Securities",
+      "service": "RUPrice",
+      "mentions": [
+        {
+          "paragraph": 101,
+          "section": "2.1",
+          "text": "/v2/RUPrice/Securities (Справочник бумаг Ценового центра)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/CompanyRatings/{id}",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 10,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/CompanyRatings​/{id} (Получить рейтинги компании на заданную дату)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/CompanyRatingsAgg",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 11,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/CompanyRatingsAgg (Метод позволяет получить таблицу с данными по уровням рейтингов на заданную дату по одной или нескольким компаниям)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/CompanyRatingsAgg_v2",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 12,
+          "section": "2.1",
+          "text": "/v2​/Rating​/CompanyRatingsAgg_v2 (Метод позволяет получить структуру с данными по уровням рейтингов на заданную дату по одной или нескольким компаниям)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/CompanyRatingsHist",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 13,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/CompanyRatingsHist (Получить все рейтинги компании за период, но не более чем за неделю (с dateTo-6 по dёateTo))"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/CompanyRatingsHist/{id}",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 14,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/CompanyRatingsHist​/{id} (Получить рейтинги компании за период)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/CompanyRatingsTable",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 15,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/CompanyRatingsTable (Получить рейтинги нескольких компаний на заданную дату)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/ListCompanies",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 16,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/ListCompanies (Получить список компаний (не рекомендуется к использованию, надо использовать /Info/Emitents))"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/ListRatings",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 17,
+          "section": "2.1",
+          "text": "/v2​/Rating​/ListRatings (Получить список рейтингов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/ListScaleValues",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 18,
+          "section": "2.1",
+          "text": "/v2​/Rating​/ListScaleValues (Список шкал значений рейтингов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/ListScales",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 19,
+          "section": "2.1",
+          "text": "/v2​/Rating​/ListScales (Список рейтинговых шкал)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/ListSecurities",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 20,
+          "section": "2.1",
+          "text": "/v2​/Rating​/ListSecurities (Получить список финансовых инструментов (не рекомендуется к использованию, надо использовать /Info/Securities; именно этот метод будет развиваться))"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/RatingsHistory",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 21,
+          "section": "2.1",
+          "text": "/v2​/Rating​/RatingsHistory (Получить рейтинговые события за период)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/SecurityRatingTable",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 22,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/SecurityRatingTable (Получить рейтинги нескольких бумаг и связанных с ними компаний на заданную дату)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/SecurityRatings",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 23,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/SecurityRatings (Получить рейтинги инструмента, его эмитента и основных организаторов выпуска по ISIN)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/SecurityRatings/{fintoolId}",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 24,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/SecurityRatings​/{fintoolId} (Получить рейтинги инструмента, его эмитента и основных организаторов выпуска по FintoolId)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/SecurityRatingsAgg",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 25,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/SecurityRatingsAgg (Метод позволяет получить таблицу с данными по уровням рейтингов на заданную дату по одному или нескольким инструментам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/SecurityRatingsAgg_v2",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 26,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/SecurityRatingsAgg_v2 (Метод позволяет получить структуру с данными по уровням рейтингов на заданную дату по одному или нескольким инструментам)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/SecurityRatingsHist",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 27,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/SecurityRatingsHist (Получить рейтинги инструмента, его эмитента и основных организаторов выпуска)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/SuretyRatingsAgg",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 28,
+          "section": "2.1",
+          "text": "​/v2​/Rating​/SuretyRatingsAgg (Позволяет получить таблицу с данными по уровням рейтингов на заданную дату для гарантов/поручителей одного или нескольких инструментов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Rating/SuretyRatingsAgg_v2",
+      "service": "Rating",
+      "mentions": [
+        {
+          "paragraph": 29,
+          "section": "2.1",
+          "text": "/v2​/Rating​/SuretyRatingsAgg_v2 (Позволяет получить структуру с данными по уровням рейтингов на заданную дату для гарантов/поручителей одного или нескольких инструментов)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/2/LiquidityAdjustment",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 90,
+          "section": "2.1",
+          "text": "/Risk/2/LiquidityAdjustment   "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/Amortisations",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 67,
+          "section": "2.1",
+          "text": "/Risk/Amortisations (Получить график погашения)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/AmortisationsById",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 85,
+          "section": "2.1",
+          "text": "/Risk/AmortisationsById (Получить график погашения по FintoolId)             "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/BankNormRule",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 65,
+          "section": "2.1",
+          "text": "/Risk/BankNormRule (Возвращает правило определения группы актива согласно инструкциям ЦБ РФ об обязательных нормативах банков) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/CapitalAdequacyParams",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 84,
+          "section": "2.1",
+          "text": "/Risk/CapitalAdequacyParams (Получить классификатор инструмента и коэффициент кредитного риска, их расшифровку: обоснование (номер абзаца), группу риска и код, в соответствии с инструкцией, актуальной на дату расчета (ЦБ 180-И или 139-И))"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/CouponYield",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 92,
+          "section": "2.1",
+          "text": "/Risk/CouponYield       (Получить доходность инструмента для расчета рисков. Актуально для облигаций и привилегированных акций) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/EquityRiskRate",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 77,
+          "section": "2.1",
+          "text": "/Risk/EquityRiskRate  (Получить коэффициент риска)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/FairValue",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 73,
+          "section": "2.1",
+          "text": "/Risk/FairValue (Получить справедливую цену) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/FintoolsRiskGroupParams",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 82,
+          "section": "2.1",
+          "text": " /Risk/FintoolsRiskGroupParams (Получить все или фильтрованные значения параметров группы риска для списка инструментов)                   "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/FrozenRiskGroupParams",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 89,
+          "section": "2.1",
+          "text": "/Risk/FrozenRiskGroupParams "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/InfoShocks",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 93,
+          "section": "2.1",
+          "text": "/Risk/InfoShocks (Возвращает правило определения группы актива согласно инструкциям ЦБ РФ об обязательных нормативах банков             "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/InstrumentHasRisk",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 79,
+          "section": "2.1",
+          "text": "/Risk/InstrumentHasRisk (Наличие процентного и фондового рисков)           "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/LiquidityAdjustment",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 81,
+          "section": "2.1",
+          "text": "/Risk/LiquidityAdjustment (Получить таблицу с коэффициентами корректировки ликвидности на заданную дату по одной или нескольким облигациям)         "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/LiquidityParams",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 91,
+          "section": "2.1",
+          "text": "/Risk/LiquidityParams Получить параметры ликвидности инструмента на заданную дату"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/LiquidityRating",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 80,
+          "section": "2.1",
+          "text": " /Risk/LiquidityRating  (Получить таблицу с данными по рейтингу ликвидности и используемым для его вычисления параметрам на заданную дату по одной или нескольким облигациям)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/MarketRiskData",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 50,
+          "section": "2.1",
+          "text": "/v2/Risk/MarketRiskData (Получить данные для расчета рыночного риска)"
+        },
+        {
+          "paragraph": 94,
+          "section": "2.1",
+          "text": " /Risk/MarketRiskData ( Получить данные для расчета рыночного риска)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/NominalCurrency",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 74,
+          "section": "2.1",
+          "text": "/Risk/NominalCurrency (Валюта номинала) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/OptionParams",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 75,
+          "section": "2.1",
+          "text": "/Risk/OptionParams (Получить параметры опциона) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/OptionValues",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 83,
+          "section": "2.1",
+          "text": " /Risk/OptionValues (Получить расчетные параметры опциона на заданную дату)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/PfiParams",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 76,
+          "section": "2.1",
+          "text": "/Risk/PfiParams (Параметры производных финансовых инструментов) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/RepoDiscount139",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 68,
+          "section": "2.1",
+          "text": "/Risk/RepoDiscount139 (Определение величины дисконта для расчета риска по операциям РЕПО в соответствии с инструкцией 139-И) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/RiskDate",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 78,
+          "section": "2.1",
+          "text": "/Risk/RiskDate (Получить дату, по которой вычисляется группа срочности)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/RiskGroup",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 66,
+          "section": "2.1",
+          "text": " /Risk/RiskGroup (Получить группу риска для инструмента) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/RiskGroupParam",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 69,
+          "section": "2.1",
+          "text": "/Risk/RiskGroupParam (Получить значение параметра для определения группы риска)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/RiskGroupParams",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 49,
+          "section": "2.1",
+          "text": "/v2/Risk/RiskGroupParams (Получить все или фильтрованные значения параметров группы риска для инструмента)"
+        },
+        {
+          "paragraph": 64,
+          "section": "2.1",
+          "text": "/Risk/RiskGroupParams (Получить все или фильтрованные значения параметров группы риска для инструмента)         "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/RiskGroupRule",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 70,
+          "section": "2.1",
+          "text": "/Risk/RiskGroupRule (Определить правило группы риска по положению 387-П)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/Rule139",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 71,
+          "section": "2.1",
+          "text": "/Risk/Rule139  (Определить правило по инструкции 139-И)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/Rule421",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 72,
+          "section": "2.1",
+          "text": "/Risk/Rule421  (Определить правило по положению 421-П)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/RuleHLA",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 86,
+          "section": "2.1",
+          "text": "/Risk/RuleHLA (Возвращает значения обесценения на дату) "
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/VarData",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 87,
+          "section": "2.1",
+          "text": "/Risk/VarData  (Возвращает массив значений, необходимых для расчета показателей риска VaR (Value at Risk) или ES (Expected Shortfall) по одному инструменту)"
+        }
+      ]
+    },
+    {
+      "path": "/v2/Risk/VarMatrix",
+      "service": "Risk",
+      "mentions": [
+        {
+          "paragraph": 88,
+          "section": "2.1",
+          "text": "/Risk/VarMatrix (Получить VaR матрицу корреляции и ковариации на определенную дату) "
+        }
+      ]
+    }
+  ],
+  "named_without_paths": [
+    {
+      "name": "NccIndicativeRiskCurrency",
+      "paragraph": 236,
+      "section": "2.2",
+      "path": null,
+      "text": "NccIndicativeRiskCurrency (Индикативные ставки риска валютного рынка, НКЦ)"
+    },
+    {
+      "name": "NccIndicativeRiskFond",
+      "paragraph": 237,
+      "section": "2.2",
+      "path": null,
+      "text": "NccIndicativeRiskFond"
+    },
+    {
+      "name": "NccIndicativeRiskFutures",
+      "paragraph": 239,
+      "section": "2.2",
+      "path": null,
+      "text": "NccIndicativeRiskFutures"
+    },
+    {
+      "name": "NccMarketRiskCurrency",
+      "paragraph": 241,
+      "section": "2.2",
+      "path": null,
+      "text": "NccMarketRiskCurrency"
+    },
+    {
+      "name": "NccMarketRiskFond",
+      "paragraph": 243,
+      "section": "2.2",
+      "path": null,
+      "text": "NccMarketRiskFond"
+    },
+    {
+      "name": "NccPercentRiskCurrency",
+      "paragraph": 245,
+      "section": "2.2",
+      "path": null,
+      "text": "NccPercentRiskCurrency"
+    },
+    {
+      "name": "NccPercentRiskFond",
+      "paragraph": 247,
+      "section": "2.2",
+      "path": null,
+      "text": "NccPercentRiskFond"
+    },
+    {
+      "name": "NccStatParamsFutures",
+      "paragraph": 249,
+      "section": "2.2",
+      "path": null,
+      "text": "NccStatParamsFutures"
+    }
+  ]
+}

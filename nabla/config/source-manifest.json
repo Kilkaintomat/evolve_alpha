@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "captured_on": "2026-11-13",
+  "sources": {
+    "paris-alpha": {
+      "head": "cc48d9aaae374f9e008940b0623853f9e0369c7f",
+      "working_tree_dirty": true
+    },
+    "pairs-candle": {
+      "head": "ac1b7ada7c03c89acc7073355ffdc88ab36ddd81",
+      "working_tree_dirty": false
+    }
+  },
+  "files": [
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/__init__.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/__init__.py",
+      "source_sha256": "1ba270e3061ccf76e85f1e8fbeca9a7bc66220ce699b435bb6b4c67f2022a504",
+      "sha256": "1ba270e3061ccf76e85f1e8fbeca9a7bc66220ce699b435bb6b4c67f2022a504",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/batch_analysis.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/batch_analysis.py",
+      "source_sha256": "21518d39b78f92f0a3a178cf870e2da4cf4f247b2a0a6b477b552fd8c5ad16e5",
+      "sha256": "21518d39b78f92f0a3a178cf870e2da4cf4f247b2a0a6b477b552fd8c5ad16e5",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/cache_utils.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/cache_utils.py",
+      "source_sha256": "ebceac6b55d1ba9ad08eb1de338fe0925e971e00fe3654c5a2f24fb3c44e7012",
+      "sha256": "ebceac6b55d1ba9ad08eb1de338fe0925e971e00fe3654c5a2f24fb3c44e7012",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/colleague_local_walkforward.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/colleague_local_walkforward.py",
+      "source_sha256": "5ba62e98dd66b4ea495cf80650802f46620481953dfdd7739c526af2ee9ff4c4",
+      "sha256": "5ba62e98dd66b4ea495cf80650802f46620481953dfdd7739c526af2ee9ff4c4",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/data_loader.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/data_loader.py",
+      "source_sha256": "e3f703968a1b33d69fbb6b71156c222ae2354deeacc71d6ad08068335451d04e",
+      "sha256": "e3f703968a1b33d69fbb6b71156c222ae2354deeacc71d6ad08068335451d04e",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/dividends.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/dividends.py",
+      "source_sha256": "b8ed03fae629ca55d66795e20f5b98ea6635ae202a8c218536b8b558c815106c",
+      "sha256": "b8ed03fae629ca55d66795e20f5b98ea6635ae202a8c218536b8b558c815106c",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/giga_evo_local_walkforward.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/giga_evo_local_walkforward.py",
+      "source_sha256": "594ffd9c8724e408caa2e895763a179aef3b4cd1f1f19562c52a5264bc75daf4",
+      "sha256": "594ffd9c8724e408caa2e895763a179aef3b4cd1f1f19562c52a5264bc75daf4",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/metrics.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/metrics.py",
+      "source_sha256": "fa801f0328d963d07f396c4dc11c1d55a435bea1246679d41a24e7cd39bfd2c6",
+      "sha256": "fa801f0328d963d07f396c4dc11c1d55a435bea1246679d41a24e7cd39bfd2c6",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/strategy.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/strategy.py",
+      "source_sha256": "1a3e1b85b9c4ab136ea9fab8faefcbfa325eb5a004bcf9409e7e933924eaffc8",
+      "sha256": "1a3e1b85b9c4ab136ea9fab8faefcbfa325eb5a004bcf9409e7e933924eaffc8",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "signal_functions/upside_filter.py",
+      "path": "strategies/paris-alpha/reference/signal_functions/upside_filter.py",
+      "source_sha256": "fe1923e5d98c332d09b684cd9d8cf7a605b7065e4b265e94ec42f9a275b586db",
+      "sha256": "fe1923e5d98c332d09b684cd9d8cf7a605b7065e4b265e94ec42f9a275b586db",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "backtest_functions/__init__.py",
+      "path": "backtests/paris-alpha/reference/backtest_functions/__init__.py",
+      "source_sha256": "e50bf0638d345a1036fc6fc0fa3b4555a4bacfc6a6005d9d1e79c2025ad6b0e3",
+      "sha256": "e50bf0638d345a1036fc6fc0fa3b4555a4bacfc6a6005d9d1e79c2025ad6b0e3",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "backtest_functions/allocation.py",
+      "path": "backtests/paris-alpha/reference/backtest_functions/allocation.py",
+      "source_sha256": "a31b6f8aeef4d9c73cff4dc442d298a6756880b69b49be39a9d88a989be951a9",
+      "sha256": "a31b6f8aeef4d9c73cff4dc442d298a6756880b69b49be39a9d88a989be951a9",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "backtest_functions/backtest_engine.py",
+      "path": "backtests/paris-alpha/reference/backtest_functions/backtest_engine.py",
+      "source_sha256": "30846cf5ed51e8b0ebf262482ff2866c5c0616734ba45390ce5e43cc20715504",
+      "sha256": "30846cf5ed51e8b0ebf262482ff2866c5c0616734ba45390ce5e43cc20715504",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "backtest_functions/cash_manager.py",
+      "path": "backtests/paris-alpha/reference/backtest_functions/cash_manager.py",
+      "source_sha256": "521b36a0cab4e497d0d8deda2d6841b907ac71bd6112d4c77566b3fdce004e23",
+      "sha256": "521b36a0cab4e497d0d8deda2d6841b907ac71bd6112d4c77566b3fdce004e23",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "backtest_functions/performance_reporter.py",
+      "path": "backtests/paris-alpha/reference/backtest_functions/performance_reporter.py",
+      "source_sha256": "d5d550623216980ae6732823b7d0d5bd021324bbf0a3036dd3002193884c4434",
+      "sha256": "d5d550623216980ae6732823b7d0d5bd021324bbf0a3036dd3002193884c4434",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "backtest_functions/portfolio_manager.py",
+      "path": "backtests/paris-alpha/reference/backtest_functions/portfolio_manager.py",
+      "source_sha256": "5ebf8d23ea159e753ee65cb6d6a0c79e7e4f794582b2f2349717f83a173ec78a",
+      "sha256": "5ebf8d23ea159e753ee65cb6d6a0c79e7e4f794582b2f2349717f83a173ec78a",
+      "adapted": false
+    },
+    {
+      "source": "paris-alpha",
+      "source_path": "config.py",
+      "path": "backtests/paris-alpha/reference/config.py",
+      "source_sha256": "5234aaa6fc0d59c78e9df3a6e68d7df04b34775c3e5a56e00c210aedf9e780d2",
+      "sha256": "67591cbc29cf70442bbe7424890a4b8c20fdc12b1e05b87d21a0b0227923ae1e",
+      "adapted": true
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_candles/__init__.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_candles/__init__.py",
+      "source_sha256": "6f4acf523ef4edecb7ca5f161403650512314be7ef482ca5cfb078b1899ec505",
+      "sha256": "6f4acf523ef4edecb7ca5f161403650512314be7ef482ca5cfb078b1899ec505",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_candles/callbacks.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_candles/callbacks.py",
+      "source_sha256": "0443879ab2295e1e9ae2b8bb89ed2c89a592145e3a4ca271a94e6c75726fdb74",
+      "sha256": "0443879ab2295e1e9ae2b8bb89ed2c89a592145e3a4ca271a94e6c75726fdb74",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_candles/data.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_candles/data.py",
+      "source_sha256": "0d0ee5e16dcb1c3ddfe7cc8e7c31769b758515daa24afcc947147c9f29019dc2",
+      "sha256": "0d0ee5e16dcb1c3ddfe7cc8e7c31769b758515daa24afcc947147c9f29019dc2",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_candles/execution.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_candles/execution.py",
+      "source_sha256": "59b3059ea82beb2e1eb5ef1796dea393f437d81143282fe649ff68c3827426c0",
+      "sha256": "59b3059ea82beb2e1eb5ef1796dea393f437d81143282fe649ff68c3827426c0",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_candles/inputs.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_candles/inputs.py",
+      "source_sha256": "b92daae6e676db0edcf4591632aedeb18012707121848f81273fbc159cf75344",
+      "sha256": "b92daae6e676db0edcf4591632aedeb18012707121848f81273fbc159cf75344",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_candles/risk.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_candles/risk.py",
+      "source_sha256": "f9ea5e6cc88b49a048cab8b268c5cb23ef653decdf0651f37dfb992a0c332709",
+      "sha256": "f9ea5e6cc88b49a048cab8b268c5cb23ef653decdf0651f37dfb992a0c332709",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_candles/walk_forward.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_candles/walk_forward.py",
+      "source_sha256": "7724b00a8dcdebb116c79ab33aa1031299d39c5312ae842136a775de4f992b97",
+      "sha256": "7724b00a8dcdebb116c79ab33aa1031299d39c5312ae842136a775de4f992b97",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_minute/frozen/src/pairs_minute/__init__.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_minute/frozen/src/pairs_minute/__init__.py",
+      "source_sha256": "e3ae39af80a2c315c2251ec0f62b28569db735f779768068ecd258e77186ead5",
+      "sha256": "e3ae39af80a2c315c2251ec0f62b28569db735f779768068ecd258e77186ead5",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_minute/frozen/src/pairs_minute/replay.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_minute/frozen/src/pairs_minute/replay.py",
+      "source_sha256": "59c704a831b85fbaf3e1f29fab0b02253f6c366cf6881a61f41e52e8d7beca50",
+      "sha256": "59c704a831b85fbaf3e1f29fab0b02253f6c366cf6881a61f41e52e8d7beca50",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_minute/frozen/src/pairs_minute/fast_replay.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_minute/frozen/src/pairs_minute/fast_replay.py",
+      "source_sha256": "91bb390b0346383060d38cad2934a818412b6e12bffa10a194b582a56b8acec8",
+      "sha256": "91bb390b0346383060d38cad2934a818412b6e12bffa10a194b582a56b8acec8",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/alpha_pairs_minute/frozen/src/pairs_minute/signal_kernel.py",
+      "path": "backtests/pairs-minute/reference/alpha_pairs_minute/frozen/src/pairs_minute/signal_kernel.py",
+      "source_sha256": "8ccfad25a6597915cf44a68267056cd247b4440e51dee62c187e93e65b960a50",
+      "sha256": "8ccfad25a6597915cf44a68267056cd247b4440e51dee62c187e93e65b960a50",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/foundation/ast_guard.py",
+      "path": "backtests/pairs-minute/reference/foundation/ast_guard.py",
+      "source_sha256": "0070432be0cd48fb16c7d4a3cdc90f95d991e984556256e6493c69d89651e769",
+      "sha256": "0070432be0cd48fb16c7d4a3cdc90f95d991e984556256e6493c69d89651e769",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "src/seed_pools/candles_five/baseline.py",
+      "path": "strategies/pairs-minute/baseline/candidate.py",
+      "source_sha256": "b196c477b65b17e3b85277fc08a85d975437f5177b631908d744f63dd352e51d",
+      "sha256": "b196c477b65b17e3b85277fc08a85d975437f5177b631908d744f63dd352e51d",
+      "adapted": false
+    },
+    {
+      "source": "pairs-candle",
+      "source_path": "tests/test_candle_backtest.py",
+      "path": "tests/reference/test_candle_backtest.py",
+      "source_sha256": "ca4c7f05280fcd5734d3858e35516bb849de79241c235a9f8289e014302bcac8",
+      "sha256": "ca4c7f05280fcd5734d3858e35516bb849de79241c235a9f8289e014302bcac8",
+      "adapted": false
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "google/protobuf/timestamp.proto";
+
+package mdh_mds;
+
+message NewsRequest
+{
+    Database db = 1; /*  база данных */
+    google.protobuf.Timestamp end_time = 2; /*  время окончания */
+    google.protobuf.Timestamp start_time = 3; /*  время начала */
+}

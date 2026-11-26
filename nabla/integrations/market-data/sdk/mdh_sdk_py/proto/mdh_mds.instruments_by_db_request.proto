@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "google/protobuf/timestamp.proto";
+
+package mdh_mds;
+
+message InstrumentsByDbRequest
+{
+    Database db = 1; /*  база данных */
+    google.protobuf.Timestamp date = 2; /*  дата запроса */
+}

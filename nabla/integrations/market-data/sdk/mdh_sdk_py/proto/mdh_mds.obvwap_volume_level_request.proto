@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "mdh_mds.time_span.proto";
+
+package mdh_mds;
+
+message OBVWAPVolumeLevelRequest
+{
+    Database db = 1; /*  база данных */
+    int32 bucket_interval = 2; /*  интервал корзины в секундах */
+    uint32 level = 3; /*  количество уровней */
+    int32 max_depth_share = 4; /*  глубина */
+    string symbol = 5; /*  инструмент */
+    TimeSpan time_span = 6; /*  интервал запроса */
+    string trd_session_id = 7; /*  Идентификатор режима торгов, в котором торгуется финансовый инструмент. Только для moex_stock и moex_fx */
+    string units = 8; /*  единицы, в виде строки: second/minute/day */
+}

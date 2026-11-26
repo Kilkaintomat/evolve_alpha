@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+import "mdh_mds.database.proto";
+import "google/protobuf/timestamp.proto";
+
+package mdh_mds;
+
+message TradeVolumeForDayISINBySecurityIdRequest
+{
+    Database db = 1; /*  база данных */
+    google.protobuf.Timestamp date = 2; /*  дата запроса */
+    string security_id = 3; /*  идентификатор инструмента (ISIN). Только для moex_stock */
+    string trd_session_id = 4; /*  Идентификатор режима торгов, в котором торгуется финансовый инструмент. Только для moex_stock и moex_fx */
+}

@@ -1,0 +1,22 @@
+{
+  "format_version": "0.1-draft",
+  "status": "not_run",
+  "study_id": null,
+  "run_id": null,
+  "execution_location": null,
+  "job_id": null,
+  "code_revision": null,
+  "code_dirty": null,
+  "source_bundle_digest": null,
+  "environment_lock_digest": null,
+  "dataset_versions": [],
+  "evaluator_revision": null,
+  "config_digest": null,
+  "seed": null,
+  "budget": {},
+  "usage": {},
+  "attempts": {"total": null, "succeeded": null, "failed": null, "invalid": null},
+  "artifacts": [],
+  "limitations": [],
+  "decision": null
+}
