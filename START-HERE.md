@@ -1,6 +1,6 @@
 # NABLA на рабочем ноутбуке и evolve_alpha на сервере
 
-В ветке `feature/evo-report-plot` корень репозитория содержит движок evolve_alpha, а каталог `nabla/` — полный клиент Alpha Factory, включая скрытый каталог `.agents/skills/`. Для запуска на ноутбуке скачайте ZIP этой ветки и распакуйте его в каталог, доступный для записи. Можно выбрать путь с пробелами. [Скачать ZIP с GitHub](https://github.com/iani-kuli/evolve_alpha/archive/refs/heads/feature/evo-report-plot.zip)
+В ветке `feature/evo-report-plot` корень репозитория содержит движок evolve_alpha, а каталог `nabla/` — полный клиент Alpha Factory, включая скрытый каталог `.agents/skills/`. Для запуска на ноутбуке скачайте ZIP этой ветки и распакуйте его в каталог, доступный для записи. Можно выбрать путь с пробелами. [Скачать ZIP с GitHub](https://github.com/Kilkaintomat/evolve_alpha/archive/refs/heads/feature/evo-report-plot.zip)
 
 ## Первый запуск на Linux x86_64
 
@@ -36,12 +36,9 @@ bash start-nabla.sh --demo
 
 ## Подключить сервер эволюции
 
-1. На Linux-сервере с подготовленной панелью распакуйте ту же поставку. Выполните `make install`, `make env` в корне для окружения **движка**. Для этой установки нужен источник пакетов серверного контура. `bash start-nabla.sh` отдельно устанавливает клиент для экспорта отчётов. GPU для этого экспорта не нужен.
-2. В серверном YAML задайте `evolution.model`, `llm.base_url` и `llm.api_key_env`. Последнее поле содержит имя переменной с ключом. Выполните `.venv/bin/python scripts/check_llm.py --config "$CFG" --structured`. После успешной пробы используйте `bash scripts/run_alpha.sh --name "$RUN_ID" --config "$CFG" --dry-run`, затем ту же команду с `--tmux` вместо `--dry-run`. Подготовка данных, выбор периодов и команды для парного движка описаны в [инструкции оператора](nabla/docs/evo-report-operator.md).
-3. На сервере из корня поставки вызовите `bash start-nabla.sh evo-report --input "experiments/exp_$RUN_ID" --format machine --out "$PACKAGE"`. Для промежуточной контрольной точки добавьте `--epoch latest`. Перенесите на ноутбук весь пакет или только `report.json` и `assets/` через SSH и rsync.
-4. На ноутбуке из корня поставки выполните `bash start-nabla.sh evo-report --input "$INPUT" --out "$OUTPUT" --format both --human-detail both`. Получатся `SUMMARY.pdf`, `REPORT.pdf`, машинный `report.json` и CSV. Для отдельного графика выполните `bash start-nabla.sh evo-plot --input "$INPUT" --out "$FIGURES" --kind horizon --kind drawdown`.
+С ноутбука отправьте ZIP ветки по SSH. На сервере установите окружение движка, задайте свой OpenAI-совместимый endpoint, подготовьте панель и запустите эволюцию в `tmux`. Для просмотра результатов скачайте каталог экспорта. Оба PDF ноутбук соберёт локально из этого каталога. [Пошаговая инструкция с командами для обеих машин](docs/server-deployment-ssh.md)
 
-`CFG`, `RUN_ID`, `PACKAGE`, `INPUT`, `OUTPUT` и `FIGURES` обозначают ваши пути и номер прогона. Для выдачи используйте новые каталоги. Адрес LLM и ключ требуются на сервере эволюции. Отрисовка PDF на ноутбуке работает автономно. Парные архивы читает тот же клиент. Запуск новой парной эволюции выполняется из собственного репозитория `evolve_strategies` на сервере.
+Эта поставка запускает эволюцию альф. Для запуска парной стратегии на сервере нужен её движок `evolve_strategies`. Обе стратегии используют один клиент для графиков и отчётов. [Инструкция оператора для двух движков](nabla/docs/evo-report-operator.md)
 
 ## Состав поставки
 

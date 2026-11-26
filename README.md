@@ -14,7 +14,7 @@
 Текущий вариант скачивания с GitHub:
 
 ```bash
-git clone --depth 1 --branch feature/evo-report-plot https://github.com/iani-kuli/evolve_alpha.git
+git clone --depth 1 --branch feature/evo-report-plot https://github.com/Kilkaintomat/evolve_alpha.git
 cd evolve_alpha
 ```
 
