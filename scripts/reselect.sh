@@ -153,7 +153,7 @@ RUNS="$D/selection_runs"
 LEDGER="$RUNS/attempts.jsonl"
 # Выходы отбора, которые меняются от порогов. Графики эволюции, архив и паспорт не трогаются.
 OUTPUTS=(stage2_report.json stage2_report.md stage2_report_strong.json stage2_report_strong.md
-         selection_no_cluster.json champion selected backtest finale REPORT.md
+         seed_admission.json seed_admission_strong.json selection_no_cluster.json champion selected backtest finale REPORT.md
          plots/initial_pool_comparison.csv plots/curve_checks.json plots/plot_status.json
          plots/fig_growth_compare_full_gross.pdf plots/fig_growth_compare_full_gross.png
          plots/fig_growth_compare_val_gross.pdf plots/fig_growth_compare_val_gross.png

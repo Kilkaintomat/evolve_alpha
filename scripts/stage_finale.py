@@ -117,7 +117,7 @@ def stats(r: pd.Series, tau: pd.Series, ru: pd.Series) -> dict:
             "оборот, раз в год": tau.sum() / (len(r) / ANNUAL_BARS) if len(r) else np.nan}
 
 
-def portfolio_panel(exp, observe_oos):
+def portfolio_panel(exp, observe_oos, *, stage3_published=False):
     if not observe_oos:
         return load_panel("train_val")
     from foundation.holdout_lock import mark_unlocked, unlock_flag_path
@@ -128,9 +128,12 @@ def portfolio_panel(exp, observe_oos):
     dev = load_panel("train_val")
     if dev.index.get_level_values("begin").max().normalize() >= TEST_START:
         raise ValueError("Development panel overlaps OOS; rebuild the dated partitions")
-    if not marker.exists():
+    if stage3_published:
+        from foundation.holdout_lock import require_unlocked
+        require_unlocked(exp)
+    elif not marker.exists():
         mark_unlocked(exp, note)
-    if marker.read_text() != note:
+    if not stage3_published and marker.read_text() != note:
         raise ValueError("Holdout already opened by a different evaluation")
     previous = os.environ.get("ALPHA_PARTITION")
     try:
@@ -158,7 +161,8 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     exp_dir = exp_dir if exp_dir is not None else EXPERIMENTS / f"exp_{a.exp}"
     out = exp_dir / "finale"
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json", "journals.json", "cost_attribution.csv", "component_metrics.csv", "window_bars.csv"):
+    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json", "journals.json", "cost_attribution.csv", "component_metrics.csv", "component_evaluator.json", "portfolio_comparisons.json",
+                 "initial_pool.png", "initial_pool_admitted.png", "pool_comparison.png", "window_bars.csv"):
         (out / name).unlink(missing_ok=True)
     observed_oos = False
     def skipped(reason):
@@ -178,8 +182,15 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
 
     # --- данные и значения альф -------------------------------------------------------
     meta_path = exp_dir / "run_meta.json"
-    observed_oos = meta_path.is_file() and json.loads(meta_path.read_text()).get("portfolio_oos", False)
-    panel = portfolio_panel(a.exp, observed_oos)
+    meta = json.loads(meta_path.read_text()) if meta_path.is_file() else {}
+    final_publication = factor_codes is None and development_windows is None
+    stage3_published = final_publication and (exp_dir / "champion/test_metrics.json").is_file()
+    observed_oos = bool(meta.get("portfolio_oos") or stage3_published)
+    panel = (portfolio_panel(a.exp, observed_oos, stage3_published=True) if stage3_published
+             else portfolio_panel(a.exp, observed_oos))
+    if panel.index.get_level_values("begin").max().normalize() > (TEST_END if observed_oos else VAL_END):
+        raise ValueError("Rebuild the input panel through the configured study end before evaluating signals")
+    import finale_evidence as evidence
     ret = panel["ret"].unstack("secid")
     dates, secids = ret.index, ret.columns
     T, NS = len(dates), len(secids)
@@ -339,7 +350,9 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
         sig = {f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS), **sig}
     from foundation.costs import report_costs, COST_LABELS
     window_bars = {}
-    def measured_windows(path, ic):
+    evaluator = evidence.run_evaluator(meta)
+
+    def measured_windows(path, ic, signal=None, fitness_cache=None):
         windows = {label: path.loc[lo:hi].index for label, (lo, hi) in WINDOWS.items()}
         if development_windows:
             windows.update(development_windows(path.index))
@@ -349,6 +362,7 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
                             ("val", "VAL" if "VAL" in windows else VAL_LABEL), ("oos", "OOS")):
             if label in windows and role not in window_bars:
                 window_bars[role] = pd.DataFrame({"role": role, "label": label, "bar": windows[label]})
+        from foundation.annualization import ANNUAL_BARS
         for label, idx in windows.items():
             sample = path.loc[idx]
             # Keep both forward-target sessions inside the same observed window.
@@ -356,7 +370,13 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
             keep = mask & np.r_[mask[1:], False] & target_end.isin(idx)
             values = ic.loc[keep].dropna()
             sd = values.std(ddof=1)
-            yield {"окно": label, **stats(sample["r"], sample["tau"], rate.reindex(idx)),
+            fitness = None
+            if signal is not None and label in (FIT_LABEL, VAL_LABEL, "IS", "VAL", "OOS"):
+                if label not in fitness_cache:
+                    fitness_cache[label] = evidence.blend_fitness(evaluator, signal, panel, idx)
+                fitness = fitness_cache[label]
+            yield {"окно": label, "Fitness": fitness, **stats(sample["r"], sample["tau"], rate.reindex(idx)),
+                   **evidence.window_diagnostics(sample, rate.reindex(idx), ST["capital_rub"], ANNUAL_BARS),
                    "Средний дневной макс. вес, %": 100 * sample["max_abs_stock_weight"].groupby(idx.normalize()).max().mean(),
                    "Rank IC": values.mean(), "Rank ICIR": values.mean() / sd if sd > 0 else np.nan}
 
@@ -365,6 +385,7 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     for number, (portfolio, S) in enumerate(sig.items(), 1):
         signal = pd.DataFrame(S, index=dates, columns=secids)
         portfolio_ic = daily_ic(signal)
+        fitness_cache = {}  # The evaluator book is the same across VWAP cost scenarios.
         for mode in modes:
             name = f"{portfolio} · {COST_LABELS[mode]}"
             ledger = simulate_vwap(signal, panel, listed, ST, cost_mode=mode)
@@ -388,11 +409,11 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
                                     "net_pnl_rub": float(path["r"].sum() * ST["capital_rub"]),
                                     **{key + "_rub": float(path[key].sum()) for key in
                                        ("price_pnl", "execution_pnl", "dividend_cash", "commission", "spread", "borrow")}})
-            rows.extend({"сигнал": name, "cost_mode": mode, **v} for v in measured_windows(x, portfolio_ic))
+            rows.extend({"сигнал": name, "cost_mode": mode, **v} for v in measured_windows(x, portfolio_ic, signal, fitness_cache))
     if not curves:
         return skipped("Нет исполненных сделок ни в одной стратегии")
     # Component replays run once at final publication, outside the periodic observer.
-    if development_windows is None:
+    if final_publication:
         component_rows = []
         mode = "net" if "net" in modes else modes[0]
         for fid in FIDS:
@@ -406,6 +427,55 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
                 component_rows.extend({"id": fid, "cost_mode": mode, **v}
                                       for v in measured_windows(path, individual_ic))
         pd.DataFrame(component_rows).to_csv(out / "component_metrics.csv", index=False)
+
+        def seed_signal(code):
+            raw_seed = factor_wide(code, panel).reindex(index=dates, columns=secids).where(listed)
+            ranked = centered_rank(raw_seed)
+            sign = -1 if daily_ic(ranked)[train_rows].mean() < 0 else 1
+            if BOOK["weighting"] == "linear_raw":
+                from factor_portfolio.vwap_execution import signal_component
+                ranked = signal_component(raw_seed)
+            return sign * ranked.to_numpy(dtype=float)
+
+        seed_ids, controls = evidence.seed_controls(exp_dir, listed, refits[0], seed_signal)
+        if controls:
+            reference = next(v for name, v in curves.items() if name.endswith(" · " + COST_LABELS[mode]))
+            calendar = reference.index.normalize().unique()
+            books = []
+            for key, signal in controls.items():
+                ledger = simulate_vwap(signal, panel, listed, ST, record=False, cost_mode=mode)["daily"]
+                if not ledger.index.equals(reference.index):
+                    raise ValueError("Comparison portfolio dates differ from the final book")
+                records = list(measured_windows(ledger, daily_ic(signal), signal, {}))
+                daily = ledger["r"].groupby(ledger.index.normalize()).sum() * ST["capital_rub"]
+                books.append(dict(id=key, label={"initial_pool": "Исходный пул",
+                                  "initial_pool_admitted": "Исходный пул после статотбора"}[key],
+                                  members=seed_ids[key], pnl_rub=daily.to_list(),
+                                  windows=json.loads(pd.DataFrame(records).to_json(orient="records", double_precision=15))))
+            (out / "portfolio_comparisons.json").write_text(json.dumps(dict(
+                cost_mode=mode, capital_rub=ST["capital_rub"], dates=calendar.strftime("%Y-%m-%d").tolist(),
+                method="Stage 2 on the frozen seed family only; equal signal weights, IS signs",
+                portfolios=books), ensure_ascii=False, allow_nan=False))
+            evidence.plot_controls(out, books, calendar, reference["r"].groupby(reference.index.normalize()).sum()
+                                   * ST["capital_rub"])
+
+        if evaluator is not None:
+            cards = {}
+            for role, lo, hi in [("val", VAL_START, VAL_END), ("oos", TEST_START, TEST_END)]:
+                if role == "oos" and not observed_oos:
+                    continue
+                prefix = panel.loc[panel.index.get_level_values("begin").normalize() <= hi]
+                if prefix.empty or prefix.index.get_level_values("begin").max().normalize() < lo:
+                    continue
+                for fid in FIDS:
+                    factor = factor_wide((exp_dir / "all_elites" / fid / "strategy.py").read_text(), prefix)
+                    card = evaluator.validate(prefix, factor, readout_start=lo, strict=True)
+                    cards.setdefault(fid, {})[role] = dict(start=str(lo.date()),
+                        end=str(prefix.index.get_level_values("begin").max().date()), metrics=card)
+            (out / "component_evaluator.json").write_text(json.dumps(
+                dict(objective=evaluator.FITNESS_METRIC, fitness_book=evaluator.FITNESS_BOOK, components=cards),
+                ensure_ascii=False, allow_nan=False))
+
     res = pd.DataFrame(rows)
 
     from foundation.curve_checks import check_curve

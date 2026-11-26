@@ -361,7 +361,7 @@ def _sortino(net: np.ndarray, annual_days: int = ANNUAL_BARS) -> float:
     return float(r.mean() / ds * np.sqrt(annual_days)) if ds > 1e-12 else SENTINEL
 
 
-def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, float]:
+def validate(context, result=_MISSING, *, strict: bool = False, readout_start=None, check_clones=True) -> dict[str, float]:
     """Score one candidate factor. Accepts validate(panel, F) or validate(F) (loads the panel)."""
     try:
         if result is _MISSING:  # non-contextual fallback: only the factor was passed
@@ -399,13 +399,20 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         # live desk would. pit_fill_frac records how much of the RAW factor sat on non-live
         # cells (diagnostic only; the module note explains why it is not a gate) and stays on
         # the STRUCTURAL listing mask: painting an illiquid but listed name is not a leak.
-        pit_fill_frac = pit_fill_fraction(factor, listed)
+        pit_fill_frac = pit_fill_fraction(factor.loc[readout_start:], listed.loc[readout_start:])
         # П-23: вселенная оценивания это не список имён панели, а членство по ликвидности,
         # пересчитанное на каждом баре (оборот, история, доля торговых баров). Маска ставится
         # здесь, поэтому ранги, IC, оборот и книга видят одну кросс-секцию.
         listed = liquid_mask(panel)
         factor = factor.where(listed)
 
+        # A final window uses preceding observations for universe, beta and signal
+        # warm-up. Only the dated readout contributes to the evaluation statistics.
+        book_factor = factor
+        book_start = SIM_START if readout_start is None else readout_start
+        if readout_start is not None:
+            factor, listed = factor.loc[readout_start:], listed.loc[readout_start:]
+            target, eligible = target.loc[readout_start:], eligible.loc[readout_start:]
         from foundation.trading_calendar import metric_observations
         cov = (factor.notna() & listed).sum(axis=1) / listed.sum(axis=1).replace(0, np.nan)
         cov = metric_observations(cov)
@@ -442,7 +449,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         # величина берётся из книги, поэтому отсекать клона раньше симуляции нечем.
         clone_sig = None
         fitness_pre = float(rank_icir_recency) - turnover_reg
-        if CLONE_CACHE and FITNESS_METRIC in ("f2_ic", "f3_icir", "f4_ricir"):
+        if check_clones and readout_start is None and CLONE_CACHE and FITNESS_METRIC in ("f2_ic", "f3_icir", "f4_ricir"):
             clone_sig = _clone_signature(factor, listed)
             corr, cached_fit = _clone_scan(clone_sig)
             if corr >= CLONE_CORR and fitness_pre <= cached_fit + 1e-6:
@@ -473,8 +480,8 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         # и расхождение нигде не контролировалось. Критерий приёмки из отчёта: метрики
         # оценки и финальной таблицы метрик на одном факторе совпадают до
         # машинной точности, что и даёт общий вызов одной функции.
-        m = simulate_topk_dropout(factor, panel, k=TK_TOPK, n_drop=TK_NDROP,
-                                  fee=TK_FEE, sim_start=SIM_START)
+        m = simulate_topk_dropout(book_factor, panel, k=TK_TOPK, n_drop=TK_NDROP,
+                                  fee=TK_FEE, sim_start=book_start)
         sharpe = float(m["sharpe"])
         calmar = float(m["calmar"])
         net = m["net"].fillna(0.0)
@@ -508,7 +515,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         b2_martin = SENTINEL
         b2 = None
         try:
-            b2 = simulate_beta_neutral(factor, panel, sim_start=SIM_START)
+            b2 = simulate_beta_neutral(book_factor, panel, sim_start=book_start)
             # Martin дневного ряда B2 в консервативной конвенции. Вычитать рыночную часть
             # не нужно: книга нейтральна по построению, поэтому её путь это уже вклад
             # отбора. Число нужно и карте метрик, и оценке при
@@ -619,7 +626,7 @@ def validate(context, result=_MISSING, *, strict: bool = False) -> dict[str, flo
         if CUSTOM_OBJECTIVE is not None:
             fitness_core = evaluate_objective(
                 CUSTOM_OBJECTIVE, metrics={**out, "turnover_reg": float(turnover_reg)},
-                factor=factor, panel=panel, returns={"b1": net, "b2": b2.net if b2 is not None else None})
+                factor=factor, panel=panel if readout_start is None else panel.loc[readout_start:], returns={"b1": net, "b2": b2.net if b2 is not None else None})
         out["fitness"] = float(fitness_core if CUSTOM_OBJECTIVE is not None else fitness_core - turnover_reg)
         # Из какой книги взято число: 1 это B1, 2 это B2. Пишется в карту, чтобы архив сам
         # себя описывал и прогоны Э-4 нельзя было спутать с прогонами Э-3.

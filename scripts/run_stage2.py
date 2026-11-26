@@ -426,6 +426,7 @@ def main(argv=None, *, out_dir=None, archive=None, factor_cache=None) -> None:
     crit = args.criterion
     out_dir = out_dir if out_dir is not None else EXPERIMENTS / f"exp_{args.exp}"
     factors, meta = archive if archive is not None else _load_archive(args.exp)
+    initial_archive = list(factors) if archive is None else []
     # archive order: the launch criterion (fitness key when present, raw criterion otherwise)
     def _fit_of(f):
         m = f["metrics"]
@@ -1106,6 +1107,10 @@ def main(argv=None, *, out_dir=None, archive=None, factor_cache=None) -> None:
     (out_dir / f"{report_stem}.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines[:14]))
     print(f"\nwrote {out_dir}/{report_stem}.json and .md; admitted {len(admitted)} factors")
+
+    if archive is None:
+        from finale_evidence import seed_admission
+        seed_admission(out_dir, argv, main, initial_archive, args.gates)
 
 
 if __name__ == "__main__":
