@@ -24,6 +24,7 @@ def development_windows(dates):
     end = pd.Timestamp(end) if end else VAL_END
     if not geometry.is_cutout and (end, GATE_START, GATE_END) == (TRAIN_END, VAL_START, VAL_END):
         return {}  # The ordinary finale CSV already contains these windows.
+    dates = dates[dates.normalize() <= VAL_END]
     inside = trim_window_tail(dates[(dates >= SIM_START) & (dates <= end)])
     if geometry.is_cutout:
         return {"IS": inside[~geometry.hidden(inside)], "VAL": geometry.gate_dates(dates)}
@@ -40,6 +41,9 @@ def evaluate(run, snapshot, dest, exp, gates, cache, portfolios):
     meta = {"programs_stored": snapshot["programs_stored"],
             "valid_sharpes_annualized": [f["metrics"].get("sharpe", 0.) for f in factors]}
     shutil.copyfile(run / "run_meta.json", dest / "run_meta.json")
+    for name in ("run_config.yaml", "finale_config.yaml"):
+        if (run / name).is_file():
+            shutil.copyfile(run / name, dest / name)
     args = ["--exp", str(exp)]
     admitted, funnel = [], {}
     if factors:
@@ -69,7 +73,7 @@ def evaluate(run, snapshot, dest, exp, gates, cache, portfolios):
     summary = {"epoch": snapshot["epoch"], "programs_stored": meta["programs_stored"],
                "valid_candidates": len(factors), "admitted": len(admitted),
                "status": result["status"] if admitted else "no_admitted", "reason": result.get("reason"), "gates": gates, "funnel": funnel,
-               "test_data_opened": False, "feeds_evolution": False}
+               "test_data_opened": result.get("observed_oos", False), "feeds_evolution": False}
     write_json(dest / "summary.json", summary)
     return key
 
@@ -96,12 +100,17 @@ def write_curve(root):
             data = data.set_index("окно")
             fit, val = ("IS", "VAL") if "IS" in data.index else (FIT_LABEL, VAL_LABEL)
             for metric in data.drop(columns=["сигнал", "cost_mode"]):
-                inside, outside = data.loc[fit, metric], data.loc[val, metric]
+                inside = data.loc[fit, metric]
                 prefix = f"{series}.{metric}."
                 ratio_defined = inside > 0 or (metric == "MDD, %" and inside < 0)
-                point.update({prefix + "is": inside, prefix + "val": outside,
-                              prefix + "val_minus_is": outside - inside,
-                              prefix + "val_over_is": outside / inside if ratio_defined else None})
+                point[prefix + "is"] = inside
+                for role, label in (("val", val), ("oos", "OOS")):
+                    if label in data.index:
+                        outside = data.loc[label, metric]
+                        point[prefix + role] = outside
+                        point[prefix + role + "_over_is"] = outside / inside if ratio_defined else None
+                        if role == "val":
+                            point[prefix + "val_minus_is"] = outside - inside
             if series in ("portfolio_1_net", "portfolio_1_gross") and (
                 costs == "net" or "evolution_sharpe" not in point
             ):

@@ -19,6 +19,7 @@ strategy:
     n_alphas: 10
     refit: monthly_first_day
   book:
+    weighting: topk                 # linear_raw: линейные веса по смеси сигналов
     k_per_side: 10
     side_weight: 0.05
     untradable: freeze
@@ -28,4 +29,4 @@ strategy:
     adv_window: 20
     short_div_tax_gap: 0.13
     spread_bps: 0.0                   # дополнительная односторонняя стоимость исполнения
-    borrow_rate_annual: 0.0           # годовая ставка займа коротких позиций; 0 = не моделируется
+    borrow_rate_annual: 0.02          # 2% годовых по календарному времени, в том числе при стрессе торговых издержек

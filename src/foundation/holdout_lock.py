@@ -11,7 +11,11 @@ each writing a breadcrumb nobody reads -- the defect fixed on 2026-07-23, when t
 marker was written by run_stage3 but never checked, leaving a second unlock (and a
 silent overwrite of test_metrics.json) unprevented.
 
-Repeated opens of the 2025+ sample are refused by assert_unlockable, which exits when the
+An explicitly monitored OOS portfolio claims the same marker with its own note.
+Its observer reuses this claim and labels the test as observed. Stage 3 still refuses
+to claim an experiment whose portfolio has already viewed OOS.
+
+Repeated one-time opens of the 2025+ sample are refused by assert_unlockable, which exits when the
 marker file already exists. Atomic creation with O_CREAT and O_EXCL lets only one of two
 concurrent mark_unlocked calls claim the marker. Kept under experiments/exp_N/test, the
 marker outlives process restarts and records one unlock per experiment. Here the marker

@@ -142,3 +142,29 @@ def test_failed_certificate_does_not_leave_partial_panel(source, tmp_path, monke
         import_panel(path, out, ROOT / "configs/demo.yaml", "examples")
     assert not out.exists()
     assert not list(tmp_path.glob(".incomplete*"))
+
+
+def test_prepare_dated_panel_truncates_before_features_and_moves_partition(source, tmp_path, monkeypatch):
+    from foundation import data_schema
+    from prepare_data import prepare
+
+    _, spec, raw = source
+    src = tmp_path / "original"
+    src.mkdir()
+    days = raw.index.get_level_values("begin")
+    for name, mask in (("train", days.year <= 2019), ("val", days.year == 2020), ("test", days.year == 2021)):
+        raw.loc[mask].to_parquet(src / f"{name}.parquet")
+    config = tmp_path / "periods.yaml"
+    bounds = {**spec["periods"], "test_end": "2021-08-31"}
+    config.write_text(yaml.safe_dump({"data": bounds}))
+    seen = []
+    def derive(frame):
+        seen.append(frame.index.get_level_values("begin").max())
+        return derive_price_features(frame)
+    monkeypatch.setattr(data_schema, "derive_price_features", derive)
+    out = tmp_path / "dated"
+    prepare(src, out, periods_from=config)
+    assert seen == [pd.Timestamp("2021-08-31")]
+    assert pd.read_parquet(out / "train.parquet").index[-1][0] == pd.Timestamp("2020-12-31")
+    assert pd.read_parquet(out / "test.parquet").index[-1][0] == pd.Timestamp("2021-08-31")
+    assert json.loads((out / "BUILD.json").read_text())["periods"] == bounds

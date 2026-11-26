@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Rebuild plots from saved run settings, without rerunning selection or opening holdout."""
+"""Rebuild plots from saved run settings, using the saved portfolio observation policy."""
 import argparse
 import hashlib
 import json
@@ -53,6 +53,8 @@ def main():
     inputs += sorted((directory / "initial_seeds").glob("*.py"))
     inputs += sorted((ROOT / "scripts").glob("plot_*.py")) + [ROOT / "scripts/stage_finale.py"]
     inputs += [Path(env["ALPHA_PANEL_DIR"]) / f"{part}.parquet" for part in ("train", "val")]
+    if json.loads((directory / "run_meta.json").read_text()).get("portfolio_oos"):
+        inputs.append(Path(env["ALPHA_PANEL_DIR"]) / "test.parquet")
     for package in ("foundation", "factor_portfolio", "factor_research", "alpha_factors"):
         inputs += sorted((ROOT / "src" / package).glob("*.py"))
     inputs += [ROOT / "scripts/tk_postproc.py", Path(__file__)]

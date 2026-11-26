@@ -59,6 +59,8 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --archive-grid A,B,C  ручное число ячеек по трём осям; в seeds — верхние пределы
                     (по умолчанию 8,10,6; числа 1..100, всего не более 100000 ячеек)
   --random-seed N   seed Python/NumPy, 0..4294967295, по умолчанию 42; LLM не детерминирован
+  --portfolio-oos   включить наблюдаемый тест OOS в finale и каждую заданную контрольную точку
+  --portfolio-weighting topk|linear_raw   правило весов акций в итоговой VWAP-книге
   --portfolio-every-epochs N  каждые N завершённых эпох считать допуск и портфель на IS и VAL
   --checkpoint-seconds N  период Redis-снимков при изменениях, 10..3600 с; по умолчанию 60
   --trade-sunday BOOL   true/false: разрешить сделки в воскресенье (по умолчанию false)
@@ -194,7 +196,7 @@ FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=""; FITNESS_END_ARG=""
 TURNOVER_PENALTY_ARG=""; PANEL_DIR_ARG=""; EXTRA_COLUMNS_ARG=""
 USE_TMUX=0; CPUS=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
 GRID_MODE=""; GRID_ARG=""; RANDOM_SEED=""; CHECKPOINT_SECONDS=""
-CELL_CAPACITY=""; CELL_MAX_CORR=""; PORTFOLIO_EVERY=""
+CELL_CAPACITY=""; CELL_MAX_CORR=""; PORTFOLIO_EVERY=""; PORTFOLIO_WEIGHTING=""; PORTFOLIO_OOS=""
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
 # Конфиг прогона (--config): путь, переменные ALPHA_* из него для RUN_ENV, набор порогов
 # стадии 2, признак «--no-postrun задан ключом» (ключ сильнее конфига), --keep-redis.
@@ -203,7 +205,7 @@ CONFIG_ARG=""; CFG_ENV=(); GATES_CFG=""; NO_POSTRUN_CLI=""; KEEP_REDIS=""
 INIT_FROM=""; INIT_TOP=""; INIT_BY=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --tmux|--keep-redis|--open-holdout|--resume|--no-postrun|--dry-run|-h|--help) ;;
+    --portfolio-oos|--tmux|--keep-redis|--open-holdout|--resume|--no-postrun|--dry-run|-h|--help) ;;
     --*) [ $# -ge 2 ] && [[ "$2" != --* ]] || die "$1: требуется значение (см. --help)" ;;
   esac
   case "$1" in
@@ -212,6 +214,9 @@ while [ $# -gt 0 ]; do
     --grid-mode) GRID_MODE="$2"; shift 2 ;;
     --archive-grid) GRID_ARG="$2"; shift 2 ;;
     --random-seed) RANDOM_SEED="$2"; shift 2 ;;
+    --portfolio-oos) PORTFOLIO_OOS=1; shift ;;
+    --portfolio-weighting) case "$2" in topk|linear_raw) ;; *) die "--portfolio-weighting: topk или linear_raw" ;; esac
+      PORTFOLIO_WEIGHTING="$2"; shift 2 ;;
     --portfolio-every-epochs) [[ "$2" =~ ^[1-9][0-9]*$ ]] || die "--portfolio-every-epochs: нужно целое N >= 1"; PORTFOLIO_EVERY="$2"; shift 2 ;;
     --checkpoint-seconds) CHECKPOINT_SECONDS="$2"; shift 2 ;;
     --tmux) USE_TMUX=1; shift ;;
@@ -289,7 +294,7 @@ if [ -n "$CONFIG_ARG" ]; then
   while IFS='=' read -r k v; do
     [ -n "$k" ] || continue
     case "$k" in
-      CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS|CELL_CAPACITY|CELL_MAX_CORR)
+      PORTFOLIO_EVERY|PORTFOLIO_OOS|PORTFOLIO_WEIGHTING|CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS|CELL_CAPACITY|CELL_MAX_CORR)
         [ -n "${!k}" ] || printf -v "$k" '%s' "$v" ;;
       TURNOVER_PENALTY) [ -n "$TURNOVER_PENALTY_ARG" ] || TURNOVER_PENALTY_ARG="$v" ;;
       PANEL_DIR)        [ -n "$PANEL_DIR_ARG" ]        || PANEL_DIR_ARG="$v" ;;
@@ -451,6 +456,17 @@ NAME="exp$EXP_ID"
 if [ "$RESUME" = 1 ] && [ -z "$PORTFOLIO_EVERY" ] && [ -f "experiments/exp_$EXP_ID/run_meta.json" ]; then
   PORTFOLIO_EVERY=$("$PYBIN" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("portfolio_every_epochs") or "")' \
     "experiments/exp_$EXP_ID/run_meta.json") || die "не удалось прочитать интервал наблюдений"
+fi
+
+if [ "$RESUME" = 1 ] && [ -f "experiments/exp_$EXP_ID/run_meta.json" ]; then
+  prior_oos=$("$PYBIN" -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("portfolio_oos", False)))' \
+    "experiments/exp_$EXP_ID/run_meta.json") || die "не удалось прочитать режим OOS"
+  [ "${PORTFOLIO_OOS:-$prior_oos}" = "$prior_oos" ] || die "для изменения режима OOS нужен новый номер прогона"
+  PORTFOLIO_OOS="$prior_oos"
+fi
+PORTFOLIO_OOS=${PORTFOLIO_OOS:-0}
+if [ "$PORTFOLIO_OOS" = 1 ] && [ "$OPEN_HOLDOUT" = 1 ]; then
+  die "--portfolio-oos использует тест для мониторинга; --open-holdout зарезервирован для однократного открытия Stage 3"
 fi
 
 # Пропущенные ключи берут дефолты exp_22: так неинтерактивный запуск (cron, другой
@@ -697,6 +713,8 @@ fi
 [ "$KEEP_REDIS" = 1 ] && FINAL_ARGS+=(--keep-redis)
 [ -n "$INIT_FROM" ] && FINAL_ARGS+=(--init-from "$INIT_FROM" --init-top "$INIT_TOP" --init-by "$INIT_BY")
 [ -n "$CPUS" ] && FINAL_ARGS+=(--cpus "$CPUS")
+[ "$PORTFOLIO_OOS" != 1 ] || FINAL_ARGS+=(--portfolio-oos)
+[ -z "$PORTFOLIO_WEIGHTING" ] || FINAL_ARGS+=(--portfolio-weighting "$PORTFOLIO_WEIGHTING")
 [ -z "$PORTFOLIO_EVERY" ] || FINAL_ARGS+=(--portfolio-every-epochs "$PORTFOLIO_EVERY")
 FINAL_ARGS+=(--trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
 FINAL_ARGS+=(--cell-capacity "$CELL_CAPACITY" --cell-max-corr "$CELL_MAX_CORR")
@@ -1211,9 +1229,11 @@ if [ ! -d "$EXP_DIR/initial_seeds" ]; then
   mkdir -p "$EXP_DIR/initial_seeds"
   cp "src/seed_pools/$SEEDS/"*.py "$EXP_DIR/initial_seeds/" || die "не удалось сохранить стартовые сиды"
 fi
-if [ ! -f "$EXP_DIR/finale_config.yaml" ]; then
-  cp "${ALPHA_STRATEGY_CONFIG:-configs/variants/finale.yaml}" "$EXP_DIR/finale_config.yaml" || die "не удалось сохранить параметры итогового портфеля"
-fi
+PYTHONPATH=src "$PYBIN" - "${ALPHA_STRATEGY_CONFIG:-configs/variants/finale.yaml}" "$EXP_DIR/finale_config.yaml" "$PORTFOLIO_WEIGHTING" <<'PY' || die "не удалось сохранить параметры итогового портфеля"
+import sys
+from foundation.strategy_config import freeze_strategy
+freeze_strategy(*sys.argv[1:])
+PY
 PYTHONPATH=src "$PYBIN" - "$EXP_DIR/run_meta.json" <<PY || die "не смог записать паспорт прогона"
 import json, os, sys, time, pathlib
 sys.path.insert(0, "scripts")
@@ -1269,6 +1289,7 @@ meta = {
     "name": "$NAME", "exp_id": $EXP_ID, "fitness": "$FIT", "fitness_book": "$FITBOOK",
     "contour": "$CONTOUR", "panel_dir": "$PANEL_DIR",
     "seed_pool": "$SEEDS",
+    "portfolio_oos": bool($PORTFOLIO_OOS),
     **({"portfolio_every_epochs": int("$PORTFOLIO_EVERY")} if "$PORTFOLIO_EVERY" else {}),
     "model": "$MODEL", "epochs": $EPOCHS, "candidates_per_generation": $CANDIDATES,
     "max_in_flight": $PARALLEL, "max_concurrent_dags": $DAGS,

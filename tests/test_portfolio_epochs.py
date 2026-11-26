@@ -144,3 +144,73 @@ def test_opened_holdout_each_library_member_once_and_only_champion_journal():
     cards = _holdout_member_cards(["best", "broken", "other"], card)
     assert calls == [("best", True), ("broken", False), ("other", False)]
     assert cards == {"best": {"net_pnl": 4}, "broken": {"error":"no signal"}, "other":{"net_pnl":5}}
+
+
+def test_linear_book_uses_all_strengths_and_previous_close():
+    import numpy as np
+    from factor_portfolio.vwap_execution import simulate_vwap, signal_component
+    from test_exp44_transfers import strategy
+
+    dates = pd.bdate_range("2021-01-04", periods=4)
+    names = list("ABCDE")
+    idx = pd.MultiIndex.from_product([dates, names], names=["begin", "secid"])
+    panel = pd.DataFrame(dict(close=100., vwap=100., value=1e7, dividend=0.), index=idx)
+    score = pd.DataFrame([[0., 1., 2., 3., 9.], [9., 3., 2., 1., 0.],
+                          [1.] * 5, [np.nan] * 5], index=dates, columns=names)
+    component = signal_component(score)
+    pd.testing.assert_frame_equal(component, signal_component(10 * score + 100))
+    cfg = strategy()
+    cfg["book"]["weighting"] = "linear_raw"
+    result = simulate_vwap(component, panel, score.notna(), cfg)
+    held = result["positions"].pivot(index="date", columns="secid", values="value").reindex_like(score).fillna(0.)
+    expected = (score.iloc[0] - score.iloc[0].mean())
+    expected = 100 * expected / expected.abs().sum()
+    np.testing.assert_allclose(held.iloc[1], expected, atol=1e-10)
+    np.testing.assert_allclose(held.iloc[2], expected[::-1], atol=1e-10)
+    np.testing.assert_allclose(held.iloc[3], 0., atol=1e-10)
+    assert np.isclose(result["daily"].iloc[1].max_abs_stock_weight, expected.abs().max() / 100)
+
+
+def test_observed_oos_cutoff_and_partition_lock(monkeypatch, tmp_path):
+    import stage_finale
+    from foundation import holdout_lock
+    import pytest
+
+    monkeypatch.setattr(holdout_lock, "_EXPERIMENTS", tmp_path)
+    monkeypatch.setattr(stage_finale, "TEST_START", pd.Timestamp("2025-01-01"))
+    monkeypatch.setattr(stage_finale, "TEST_END", pd.Timestamp("2026-12-31"))
+    def panel(part):
+        if part == "test":
+            assert monitor.os.environ["ALPHA_PARTITION"] == "test"
+            times = ["2026-07-31 18:00", "2026-08-03 10:00"]
+        else:
+            times = ["2024-12-31 18:00"]
+        return pd.DataFrame({"x": 1}, index=pd.MultiIndex.from_product(
+            [pd.to_datetime(times), ["A"]], names=["begin", "secid"]))
+    monkeypatch.setattr(stage_finale, "load_panel", panel)
+    assert len(stage_finale.portfolio_panel(55, False)) == 1
+    assert not holdout_lock.is_unlocked(55)
+    for _ in range(2):
+        frame = stage_finale.portfolio_panel(55, True)
+        assert frame.index[-1][0] == pd.Timestamp("2026-07-31 18:00")
+        assert monitor.os.environ["ALPHA_PARTITION"] != "test"
+    with pytest.raises(SystemExit, match="already unlocked"):
+        holdout_lock.assert_unlockable(55)
+    holdout_lock.mark_unlocked(56)
+    with pytest.raises(ValueError, match="different evaluation"):
+        stage_finale.portfolio_panel(56, True)
+
+
+def test_linear_strategy_frozen_for_finale_and_resume(tmp_path):
+    from pathlib import Path
+    import pytest
+    from foundation.strategy_config import load_strategy, freeze_strategy
+
+    src = Path(__file__).resolve().parents[1] / "configs/variants/finale.yaml"
+    dest = tmp_path / "finale_config.yaml"
+    assert load_strategy(src)["book"]["weighting"] == "topk"
+    freeze_strategy(src, dest, "linear_raw")
+    assert load_strategy(dest)["book"]["weighting"] == "linear_raw"
+    freeze_strategy(src, dest, "")
+    with pytest.raises(ValueError, match="frozen run"):
+        freeze_strategy(src, dest, "topk")

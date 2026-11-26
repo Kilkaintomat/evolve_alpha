@@ -10,7 +10,7 @@
 set -u
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # корень репо от самого скрипта, без привязки к машине
 cd "$B"
-PY=.venv/bin/python
+PY="${ALPHA_PYTHON:-.venv/bin/python}"
 log(){ echo "[postrun $(date '+%m-%d %H:%M:%S')] $*"; }
 
 usage(){
@@ -359,16 +359,15 @@ PY
     log "exp_$EXP: бэктест смеси пропущен: досье отобранных нет"
   fi
 
-  # Равновзвешенный лонг-шорт портфель (вариант finale) на допущенных альфах: ежемесячный отбор альф по ICIR, лонг-шорт 10/10,
-  # постоянный капитал, комиссия и лимит сделки из configs/variants/finale.yaml. Это основные
-  # метрики для кванта; тест 2025+ здесь не читается, показ VAL пишется в val_views.jsonl.
+  # Finale применяет сохранённые правила выбора альф, весов и исполнения.
+  # Наблюдаемый OOS включается в паспорте прогона через --portfolio-oos.
   if [ -f "experiments/exp_${EXP}/selection_no_cluster.json" ] || [ "$DRY" = 1 ]; then
-    logt "exp_$EXP: равновзвешенный лонг-шорт портфель (finale) -> experiments/exp_${EXP}/finale"
+    logt "exp_$EXP: лонг-шорт портфель (finale) -> experiments/exp_${EXP}/finale"
     run env "${COMMON_ENV[@]}" "$PY" scripts/stage_finale.py --exp "$EXP" \
-      && log "exp_$EXP: равновзвешенный лонг-шорт портфель -> experiments/exp_${EXP}/finale/{metrics.csv,finale.png}" \
+      && log "exp_$EXP: лонг-шорт портфель -> experiments/exp_${EXP}/finale/{metrics.csv,finale.png}" \
       || log "exp_$EXP: finale WARN (продолжаю, см. $LOG)"
   else
-    log "exp_$EXP: равновзвешенный лонг-шорт портфель пропущен: допущенных нет"
+    log "exp_$EXP: лонг-шорт портфель пропущен: допущенных нет"
   fi
 
   # Growth-графики: на val (и на test при --open-holdout) топ-5 допущенных факторов ярко,

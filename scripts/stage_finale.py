@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Стадия finale: равновзвешенный лонг-шорт портфель на альфах, допущенных стадией 2. Метрики и график для кванта.
+"""Стадия finale: лонг-шорт портфель на альфах, допущенных стадией 2. Метрики и график для кванта.
 
 Это та же стратегия, что deliverables/2026-10-19_finale/run.py (вариант finale), но на входе не
 зашитый набор medium53, а альфы этого прогона:
@@ -7,14 +7,14 @@
      считаются из их кода на панели прогона; знак альфы — знак её среднего дневного IC на трейне;
   2. ежемесячный отбор альф по ICIR раз в месяц: окно 36 мес. + подтверждение 6 мес., не меньше 8 положительных
      кварталов из 12, ранжирование по ICIR, жадно с |corr| ≤ 0.8, до 10 альф;
-  3. скор: среднее центрированных рангов выбранных альф;
-  4. равновзвешенный лонг-шорт портфель: 10 в лонг и 10 в шорт по 5 % капитала, вход по VWAP следующей сессии, заморозка
+  3. скор: среднее центрированных рангов (topk) или нормированных сигналов (linear_raw);
+  4. веса: topk по умолчанию, linear_raw по всему доступному срезу. Вход по VWAP следующей сессии, заморозка
      неторгуемых, постоянный капитал, сделка не больше доли медианного оборота, комиссия,
      доплата 13 % дивиденда по шорту в экс-дату.
 Все числа стратегии берутся из блока strategy конфига (по умолчанию configs/variants/finale.yaml),
 набор альф задаёт стадия 2.
 
-Тест 2025+ не читается. Окно VAL 2023–2024 показывается, и каждый показ пишется строкой в
+По умолчанию доступны train и VAL. Режим portfolio_oos явно открывает тест для наблюдения. Окно VAL 2023–2024 показывается, и каждый показ пишется строкой в
 experiments/exp_N/val_views.jsonl: решение «дообучать» по этим числам это выбор на VAL.
 
 Выход: experiments/exp_N/finale/ (metrics.csv, selections.csv, daily_returns.parquet,
@@ -43,8 +43,6 @@ EXPERIMENTS = ROOT / "experiments"
 DEFAULT_CONFIG = ROOT / "configs" / "variants" / "finale.yaml"
 for k in ("ALPHA_PARTITION", "ALPHA_HOLDOUT_OK"):
     os.environ.pop(k, None)
-if __name__ == "__main__":
-    os.environ.pop("ALPHA_CAMPAIGN_TEST", None)
 os.environ["ALPHA_PARTITION"] = "train_val"          # тест не читается
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -52,7 +50,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from foundation.market_series import ruonia_daily_rate  # noqa: E402
 from foundation.panel_loader import load_panel  # noqa: E402
-from foundation.splits import SIM_START, TRAIN_END, VAL_START, VAL_END  # noqa: E402
+from foundation.splits import SIM_START, TRAIN_END, VAL_START, VAL_END, TEST_START, TEST_END  # noqa: E402
 from foundation.universe import liquid_mask  # noqa: E402
 
 FIT_LABEL = f"трейн {SIM_START.year}–{TRAIN_END.year}"
@@ -119,8 +117,40 @@ def stats(r: pd.Series, tau: pd.Series, ru: pd.Series) -> dict:
             "оборот, раз в год": tau.sum() / (len(r) / ANNUAL_BARS) if len(r) else np.nan}
 
 
+def portfolio_panel(exp, observe_oos):
+    if not observe_oos:
+        return load_panel("train_val")
+    from foundation.holdout_lock import mark_unlocked, unlock_flag_path
+    # This observation series consumes the experiment's one-time holdout claim.
+    # A later Stage 3 therefore cannot describe the same data as an unseen test.
+    note = f"exp_{exp}: repeated OOS observations of the Stage 2 portfolio\n"
+    marker = unlock_flag_path(exp)
+    dev = load_panel("train_val")
+    if dev.index.get_level_values("begin").max().normalize() >= TEST_START:
+        raise ValueError("Development panel overlaps OOS; rebuild the dated partitions")
+    if not marker.exists():
+        mark_unlocked(exp, note)
+    if marker.read_text() != note:
+        raise ValueError("Holdout already opened by a different evaluation")
+    previous = os.environ.get("ALPHA_PARTITION")
+    try:
+        os.environ["ALPHA_PARTITION"] = "test"
+        test = load_panel("test")
+    finally:
+        if previous is None:
+            os.environ.pop("ALPHA_PARTITION", None)
+        else:
+            os.environ["ALPHA_PARTITION"] = previous
+    dates = test.index.get_level_values("begin").normalize()
+    end = min(TEST_END, pd.Timestamp("2026-07-31"))
+    test = test.loc[(dates >= TEST_START) & (dates <= end)]
+    if test.empty:
+        raise ValueError(f"No OOS observations in {TEST_START.date()}..{end.date()}")
+    return pd.concat([dev, test])
+
+
 def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, development_windows=None) -> int:
-    ap = argparse.ArgumentParser(description="Равновзвешенный лонг-шорт портфель (вариант finale) на альфах стадии 2")
+    ap = argparse.ArgumentParser(description="Итоговый лонг-шорт портфель (вариант finale) на альфах стадии 2")
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--config", default=None, help="конфиг стратегии (блок strategy)")
     a = ap.parse_args(argv)
@@ -128,10 +158,11 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     exp_dir = exp_dir if exp_dir is not None else EXPERIMENTS / f"exp_{a.exp}"
     out = exp_dir / "finale"
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json", "journals.json", "cost_attribution.csv", "component_metrics.csv"):
+    for name in ("finale.png", "metrics.csv", "selections.csv", "daily_returns.parquet", "curve_checks.json", "signs.json", "journals.json", "cost_attribution.csv", "component_metrics.csv", "window_bars.csv"):
         (out / name).unlink(missing_ok=True)
+    observed_oos = False
     def skipped(reason):
-        (out / "status.json").write_text(json.dumps({"status": "skipped", "reason": reason}, ensure_ascii=False, indent=2) + "\n")
+        (out / "status.json").write_text(json.dumps({"status": "skipped", "reason": reason, "observed_oos": observed_oos}, ensure_ascii=False, indent=2) + "\n")
         print("finale: " + reason)
         return 0
     (out / "status.json").write_text(json.dumps({"status": "building"}) + "\n")
@@ -146,7 +177,9 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     SEL, BOOK, COSTS = ST["selection"], ST["book"], ST["costs"]
 
     # --- данные и значения альф -------------------------------------------------------
-    panel = load_panel("train_val")
+    meta_path = exp_dir / "run_meta.json"
+    observed_oos = meta_path.is_file() and json.loads(meta_path.read_text()).get("portfolio_oos", False)
+    panel = portfolio_panel(a.exp, observed_oos)
     ret = panel["ret"].unstack("secid")
     dates, secids = ret.index, ret.columns
     T, NS = len(dates), len(secids)
@@ -194,7 +227,13 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
 
     # знак альфы: средний IC на трейне (до TRAIN_END), так фиксирует канон, не VAL
     target_end = pd.DatetimeIndex(pd.Series(dates).shift(-2))
-    train_rows = (dates.normalize() <= TRAIN_END) & (target_end.normalize() <= TRAIN_END)
+    train_rows = ((dates.normalize() >= SIM_START) & (dates.normalize() <= TRAIN_END)
+                  & (target_end.normalize() <= TRAIN_END))
+    from foundation.block_geometry import BlockGeometry
+    geometry = BlockGeometry.from_env()
+    if geometry.is_cutout:
+        visible = ~geometry.hidden(dates)
+        train_rows &= visible & np.r_[visible[1:], False] & target_end.isin(dates[visible])
     signs = {}
     for f in FIDS:
         mu = daily_ic(centered_rank(raw[f]))[train_rows].mean()
@@ -205,6 +244,10 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     # Tail Pearson uses ORIGINAL signal values, not centered ranks used for blending.
     corr_values = (np.stack([signs[f] * raw[f].to_numpy() for f in FIDS])
                    if SEL["mode"] == "monthly_top" and SEL["correlation"] == "tails" else C)
+    blend_values = C
+    if BOOK["weighting"] == "linear_raw":
+        from factor_portfolio.vwap_execution import signal_component
+        blend_values = np.stack([signs[f] * signal_component(raw[f]).to_numpy() for f in FIDS])
     del raw
     IC = np.full((T, NF), np.nan)
     for f in FIDS:
@@ -285,7 +328,7 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
             if not lst:
                 continue
             rows = np.flatnonzero(k == j)
-            X = C[[FIX[f] for f in lst]][:, rows, :].astype(float)
+            X = blend_values[[FIX[f] for f in lst]][:, rows, :].astype(float)
             voted = np.isfinite(X).any(axis=0)
             S[rows] = np.where(voted, np.nansum(X, axis=0) / len(lst), np.nan)
         return S
@@ -295,10 +338,17 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     if SEL["mode"] == "monthly_top":
         sig = {f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS), **sig}
     from foundation.costs import report_costs, COST_LABELS
+    window_bars = {}
     def measured_windows(path, ic):
         windows = {label: path.loc[lo:hi].index for label, (lo, hi) in WINDOWS.items()}
         if development_windows:
             windows.update(development_windows(path.index))
+        if observed_oos:
+            windows["OOS"] = path.loc[str(TEST_START.date()):str(TEST_END.date())].index
+        for role, label in (("train", "IS" if "IS" in windows else FIT_LABEL),
+                            ("val", "VAL" if "VAL" in windows else VAL_LABEL), ("oos", "OOS")):
+            if label in windows and role not in window_bars:
+                window_bars[role] = pd.DataFrame({"role": role, "label": label, "bar": windows[label]})
         for label, idx in windows.items():
             sample = path.loc[idx]
             # Keep both forward-target sessions inside the same observed window.
@@ -307,6 +357,7 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
             values = ic.loc[keep].dropna()
             sd = values.std(ddof=1)
             yield {"окно": label, **stats(sample["r"], sample["tau"], rate.reindex(idx)),
+                   "Средний дневной макс. вес, %": 100 * sample["max_abs_stock_weight"].groupby(idx.normalize()).max().mean(),
                    "Rank IC": values.mean(), "Rank ICIR": values.mean() / sd if sd > 0 else np.nan}
 
     modes = report_costs()
@@ -363,6 +414,8 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     (out / "curve_checks.json").write_text(json.dumps(diagnostics, indent=2, ensure_ascii=False) + "\n")
     (out / "strategy.yaml").write_text(yaml.safe_dump(ST, allow_unicode=True, sort_keys=False))
     res.to_csv(out / "metrics.csv", index=False)
+    if window_bars:
+        pd.concat(window_bars.values()).to_csv(out / "window_bars.csv", index=False)
     pd.DataFrame(stress_rows).to_csv(out / "cost_attribution.csv", index=False)
     (out / "journals.json").write_text(json.dumps(journals, ensure_ascii=False, indent=2) + "\n")
     pd.DataFrame(selections).to_csv(out / "selections.csv", index=False)
@@ -378,7 +431,7 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
         print(res.set_index(["сигнал", "окно"]).round(2).to_string())
     if failed:
         print(f"finale: {len(failed)} альф не посчитались на панели и пропущены: {failed[:3]}")
-    (out / "status.json").write_text(json.dumps({"status": "ok", "selection_mode": SEL["mode"], "report_costs": list(modes), "curves": list(curves)}, ensure_ascii=False, indent=2) + "\n")
+    (out / "status.json").write_text(json.dumps({"status": "ok", "observed_oos": observed_oos, "weighting": BOOK["weighting"], "selection_mode": SEL["mode"], "report_costs": list(modes), "curves": list(curves)}, ensure_ascii=False, indent=2) + "\n")
     print(f"finale: {out}")
     return 0
 
@@ -414,8 +467,14 @@ def _plot(curves: dict, rate: pd.Series, res: pd.DataFrame, path: Path, exp: int
             ax.spines[s].set_visible(False)
     a1.set_xticklabels([])
     a1.text(VAL_START + pd.Timedelta(days=19), 0.98, "VAL", color="0.4", transform=a1.get_xaxis_transform(), va="top")
+    if "OOS" in res["окно"].values:
+        for ax in (a1, a2):
+            ax.axvline(TEST_START, color="0.55", lw=0.8, ls=":")
+        a1.text(TEST_START, .96, "OOS", transform=a1.get_xaxis_transform(), va="top")
     cost = ST["costs"]
-    a1.set_title(f"exp_{exp}: равновзвешенный лонг-шорт портфель на {nf} альфах стадии 2. Лонг {ST['book']['k_per_side']} / шорт {ST['book']['k_per_side']}, "
+    sizing = ("линейные веса по сигналу" if ST["book"]["weighting"] == "linear_raw"
+              else f"лонг/шорт по {ST['book']['k_per_side']} бумаг")
+    a1.set_title(f"exp_{exp}: портфель на {nf} альфах стадии 2, {sizing}, "
                  f"{float(ST['capital_rub']) / 1e6:g} млн, {cost['fee'] * 1e4:g} б.п., сделка ≤ "
                  f"{cost['participation'] * 100:g} % оборота, без реинвестирования\n"
                  f"Net: спред {cost.get('spread_bps', 0):g} б.п./сторона, заём {100 * cost.get('borrow_rate_annual', 0):g}% годовых; gross: без торговых издержек; дивиденды учтены",
@@ -427,7 +486,7 @@ def _plot(curves: dict, rate: pd.Series, res: pd.DataFrame, path: Path, exp: int
     ta = fig.add_subplot(gs[2])
     ta.axis("off")
     cols = ["доход в год, %", "сверх RUONIA, п.п.", "Sharpe", "MDD, %", "Calmar", "оборот, раз в год"]
-    show = res[res["окно"].isin([FIT_LABEL, VAL_LABEL])]
+    show = res[res["окно"].isin([FIT_LABEL, VAL_LABEL, "OOS"])]
     cell = [[f"{codes[r['сигнал'].rsplit(' · ', 1)[0]]} · {r['cost_mode']}", r["окно"]]
             + [f"{r[c]:.2f}" for c in cols] for _, r in show.iterrows()]
     labels = ["портфель", "окно", "доход\n%/год", "сверх RUONIA\nп.п./год", "Sharpe", "MDD, %", "Calmar", "оборот\nраз/год"]

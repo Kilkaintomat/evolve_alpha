@@ -72,6 +72,9 @@ postrun:
   gates: ensemble                       # набор порогов допуска стадии 2 (П-8); другой набор = предупреждение
   no_postrun: false                     # true = после эволюции только снимок архива, стадии не запускать
   strategy_config: configs/variants/finale.yaml
+  # portfolio_every_epochs: 5          # повторный допуск и VWAP-портфель
+  # portfolio_oos: true                # показывать исследовательский OOS в finale и по эпохам
+  # portfolio_weighting: linear_raw    # пропорционально силе сигнала по всем доступным бумагам
 
 redis:
   keep_after_run: false                 # true = не гасить redis после постобработки (архив остаётся в памяти)

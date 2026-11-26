@@ -1,12 +1,37 @@
 """Causal VWAP fills with explicit cash/share accounting (Exp44 execution discipline).
 
-The finale selection rule is unchanged: equal-weight top/bottom k, fixed initial
-capital. Orders use previous-bar information; actual liquidity affects fills only.
+Both stock weighting rules use fixed initial capital. Orders use previous-bar information; actual liquidity affects fills only.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+
+
+def signal_component(factor):
+    """Scale a signed alpha by its cross-sectional mean absolute deviation (exp62–65)."""
+    valid = factor.replace([np.inf, -np.inf], np.nan)
+    scaled = valid.div(valid.abs().max(axis=1).replace(0., np.nan), axis=0)
+    centered = scaled.sub(scaled.mean(axis=1), axis=0)
+    return centered.div(centered.abs().mean(axis=1).replace(0., np.nan), axis=0).fillna(0.)
+
+
+def linear_notionals(signal, eligible, pos, frozen, capital):
+    desired = np.where(frozen, pos, 0.)
+    scores = signal[eligible]
+    if len(scores) < 2 or scores.max() == scores.min():
+        return desired
+    scores = scores / np.abs(scores).max()
+    centered = scores - scores.mean()
+    # Frozen holdings consume the budget of their side. All tradeable names
+    # retain their relative signal strength within the remaining side budget.
+    long = centered.clip(min=0.)
+    short = (-centered).clip(min=0.)
+    long_budget = max(capital / 2 - desired.clip(min=0.).sum(), 0.)
+    short_budget = max(capital / 2 + desired.clip(max=0.).sum(), 0.)
+    if long.sum() and short.sum():
+        desired[eligible] = long * (long_budget / long.sum()) - short * (short_budget / short.sum())
+    return desired
 
 
 def simulate_vwap(scores, panel, universe, strategy, *, record=True, fee_multiplier=1.0,
@@ -52,7 +77,9 @@ def simulate_vwap(scores, panel, universe, strategy, *, record=True, fee_multipl
         eligible = univ[t - 1] & np.isfinite(signal[t - 1]) & tradeable[t - 1] & ~frozen
         candidates = np.flatnonzero(eligible)
         desired = pos.copy()
-        if len(candidates) >= nl + ns:
+        if book.get("weighting", "topk") == "linear_raw":
+            desired = linear_notionals(signal[t - 1], eligible, pos, frozen, capital)
+        elif len(candidates) >= nl + ns:
             ranked = candidates[np.argsort(signal[t - 1, candidates], kind="stable")]
             desired = np.where(frozen, pos, 0.0)
             if nl:
@@ -87,7 +114,9 @@ def simulate_vwap(scores, panel, universe, strategy, *, record=True, fee_multipl
         if not np.isclose(equity - before, pnl, rtol=1e-10, atol=max(1e-10, capital * 1e-12)):
             raise AssertionError(f"cash/share accounting does not reconcile at {dates[t]}")
         daily.append(dict(date=dates[t], r=pnl / capital, tau=traded / capital, equity=equity,
-                          cash=cash, price_pnl=price_pnl, execution_pnl=execution_pnl,
+                          cash=cash, universe_size=int(univ[t - 1].sum()),
+                          max_abs_stock_weight=float(np.abs(qty * mark).max()) / equity if equity > 0 else np.nan,
+                          price_pnl=price_pnl, execution_pnl=execution_pnl,
                           dividend_cash=dividend_cash, commission=commission, spread=spread_cost,
                           borrow=borrow_cost, unfilled_quantity=float(np.abs(order - done).sum())))
         if record:

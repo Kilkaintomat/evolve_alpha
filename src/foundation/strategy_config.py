@@ -14,6 +14,8 @@ def load_strategy(path):
     if isinstance(st.get('selection'), dict):
         for key, default in {'mode': 'monthly_top', 'correlation': 'full', 'tail_k': 10}.items():
             st['selection'].setdefault(key, default)
+    if isinstance(st.get('book'), dict):
+        st['book'].setdefault('weighting', 'topk')
     if isinstance(st.get('costs'), dict):
         st['costs'].setdefault('spread_bps', 0.0)
         st['costs'].setdefault('borrow_rate_annual', 0.0)
@@ -22,7 +24,7 @@ def load_strategy(path):
         'selection': {'train_months', 'confirm_months', 'block_months', 'min_positive_blocks',
                       'rank_by', 'corr_max', 'min_corr_names', 'min_ic_names', 'n_alphas', 'refit',
                       'mode', 'correlation', 'tail_k'},
-        'book': {'k_per_side', 'side_weight', 'untradable'},
+        'book': {'k_per_side', 'side_weight', 'untradable', 'weighting'},
         'costs': {'fee', 'participation', 'adv_window', 'short_div_tax_gap', 'spread_bps', 'borrow_rate_annual'},
     }
     for section, keys in schemas.items():
@@ -57,6 +59,28 @@ def load_strategy(path):
         raise ValueError(f'{path}: supported modes: icir, monthly_first_day, freeze')
     if sel['train_months'] % sel['block_months'] or sel['min_positive_blocks'] > sel['train_months'] // sel['block_months']:
         raise ValueError(f'{path}: blocks must divide training window; min_positive_blocks cannot exceed block count')
-    if not 0 < 2 * book['k_per_side'] * book['side_weight'] <= 1:
+    if book['weighting'] not in ('topk', 'linear_raw'):
+        raise ValueError(f'{path}: book.weighting must be topk or linear_raw')
+    if book['weighting'] == 'topk' and not 0 < 2 * book['k_per_side'] * book['side_weight'] <= 1:
         raise ValueError(f'{path}: require 0 < 2 * k_per_side * side_weight <= 1 (gross budget)')
     return st
+
+
+def freeze_strategy(source, destination, weighting):
+    """Persist the exact finale strategy used by both postrun and the observer."""
+    destination = Path(destination)
+    if destination.exists():
+        if weighting and load_strategy(destination)['book']['weighting'] != weighting:
+            raise ValueError('Portfolio weighting differs from the frozen run; use a new experiment')
+        return
+    strategy = load_strategy(source)
+    if weighting:
+        if weighting not in ('topk', 'linear_raw'):
+            raise ValueError(f'Unknown portfolio weighting: {weighting}')
+        strategy['book']['weighting'] = weighting
+    temp = destination.with_suffix('.tmp')
+    if weighting:
+        temp.write_text(yaml.safe_dump({'strategy': strategy}, sort_keys=False))
+    else:
+        temp.write_bytes(Path(source).read_bytes())
+    temp.replace(destination)

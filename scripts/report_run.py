@@ -35,6 +35,10 @@ def report(directory: Path) -> Path:
         status = json.loads(finale_status.read_text())
         if status.get("status") == "ok":
             lines += [f"Сборка портфеля: `{status.get('selection_mode', 'monthly_top')}`; режимы издержек: `{status.get('report_costs', ['net'])}`.", ""]
+        if status.get("weighting"):
+            lines += [f"Правило весов акций — `{status['weighting']}`.", ""]
+        if status.get("observed_oos"):
+            lines += ["OOS открыт для наблюдения за портфелем во время исследования.", ""]
         if status.get("status") != "ok":
             lines += ["Итоговый портфель: " + status.get("reason", status["status"]) + ".", ""]
     archive_meta = directory / "exp_meta.json"
@@ -48,7 +52,7 @@ def report(directory: Path) -> Path:
             reader = csv.reader(f)
             rows = list(reader)
         if rows:
-            lines += ["## Равновзвешенный лонг-шорт портфель", "",
+            lines += ["## Итоговый лонг-шорт портфель", "",
                       "| " + " | ".join(rows[0]) + " |", "| " + " | ".join("---" for _ in rows[0]) + " |"]
             lines += ["| " + " | ".join(r) + " |" for r in rows[1:]]
             lines += ["", "PnL — с дивидендами, без реинвестирования. cost_mode=net: с издержками; gross: без комиссии, спреда и займа; налоговая конвенция дивидендов сохранена.",

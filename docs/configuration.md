@@ -59,6 +59,9 @@
 | `data.evaluation_end` | str; `""` | ISO-дата, `none` или пусто; пусто → train_end, none снимает дополнительное ограничение |
 | `postrun.gates` | enum; `ensemble` | `research_relaxed`, `paper_strict`, `ensemble`, `strong`; набор правил допуска |
 | `postrun.no_postrun` | bool; false | true: сохранить архив без последующего отбора/портфеля |
+| `postrun.portfolio_every_epochs` | целое ≥ 1, необязательно | Интервал повторной оценки портфеля после допуска, CLI `--portfolio-every-epochs N` |
+| `postrun.portfolio_oos` | bool, false | Наблюдаемое OOS в finale и заданных эпохах, CLI `--portfolio-oos`. Однократный тест Stage 3 использует отдельный режим `--open-holdout`. |
+| `postrun.portfolio_weighting` | `topk` или `linear_raw` | Переопределяет `strategy.book.weighting`. CLI `--portfolio-weighting` имеет приоритет, эффективная стратегия сохраняется в `finale_config.yaml`. |
 | `postrun.strategy_config` | path; `configs/variants/finale.yaml` | параметры итогового портфеля, копируются в запуск |
 | `redis.keep_after_run` | bool; false | true сохраняет работающий Redis; false оставляет checkpoint на диске и освобождает RAM |
 
@@ -134,6 +137,7 @@
 | `selection.min_ic_names` | int; 10 | ≥1; минимум бумаг для дневного IC |
 | `selection.n_alphas` | int; 10 | ≥1; максимальное число альф в смеси, не число акций |
 | `selection.refit` | enum; `monthly_first_day` | реализован пересмотр с начала месяца |
+| `book.weighting` | enum, `topk` | `topk` или `linear_raw`. Для линейной книги целевой gross равен единице. Параметры k и side_weight относятся к topk. |
 | `book.k_per_side` | int; 10 | ≥1; целевое число акций **на каждой** стороне |
 | `book.side_weight` | float; 0.05 | >0; абсолютный целевой вес одной акции; 2×k×вес ≤1 |
 | `book.untradable` | enum; `freeze` | реализована заморозка неторгуемых позиций |
@@ -171,7 +175,7 @@ CLI-ключи принимаются как совместимые псевдо
 | Поле | Тип; стандарт | Значение |
 |---|---|---|
 | `costs.spread_bps` | float; 0 | [0,10000]; дополнительный расход за каждую сторону сделки, б.п. |
-| `costs.borrow_rate_annual` | float; 0 | [0,10]; годовая ставка займа коротких позиций, доля; начисляется по прошедшему календарному времени |
+| `costs.borrow_rate_annual` | float; 0.02 в поставляемом конфиге | [0,10]; годовая ставка займа коротких позиций, доля; начисляется по прошедшему календарному времени |
 
 Нулевые значения сохраняют прежние допущения. `cost_attribution.csv` отдельно показывает
 каждый расход и сценарий удвоенной комиссии при тех же сигналах и заявках.

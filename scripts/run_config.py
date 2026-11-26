@@ -48,7 +48,9 @@ MAPPING: dict[str, dict[str, str]] = {
         "max_names": "ALPHA_UNIVERSE_MAX_NAMES", "participation": "ALPHA_ADV_PARTICIPATION",
         "max_weight": "ALPHA_MAX_WEIGHT", "book_capital_rub": "ALPHA_BOOK_CAPITAL",
     },
-    "postrun": {"gates": "GATES", "no_postrun": "NO_POSTRUN", "strategy_config": "ALPHA_STRATEGY_CONFIG"},
+    "postrun": {"gates": "GATES", "no_postrun": "NO_POSTRUN", "strategy_config": "ALPHA_STRATEGY_CONFIG",
+                "portfolio_every_epochs": "PORTFOLIO_EVERY", "portfolio_oos": "PORTFOLIO_OOS",
+                "portfolio_weighting": "PORTFOLIO_WEIGHTING"},
     "redis": {"keep_after_run": "KEEP_REDIS"},
     "calendar": {"trade_sunday": "TRADE_SUNDAY", "sunday_metrics": "SUNDAY_METRICS"},
     "costs": {"evaluation": "EVALUATION_COSTS", "reporting": "REPORT_COSTS"},
@@ -60,6 +62,7 @@ MAPPING: dict[str, dict[str, str]] = {
 # Bounds apply to YAML values before any shell command or long computation.
 # None means no upper bound. bool is deliberately not accepted as int.
 NUMBERS = {
+    "postrun.portfolio_every_epochs": (int, 1, None),
     "evolution.cell_capacity": (int, 1, 32),
     "evolution.cell_max_corr": (float, 0, 1),
     "evolution.random_seed": (int, 0, 2**32 - 1),
@@ -80,6 +83,7 @@ NUMBERS = {
     "llm.request_timeout": (float, 1, None),
 }
 CHOICES = {
+    "postrun.portfolio_weighting": {"topk", "linear_raw"},
     "evolution.grid_mode": {"fixed", "seeds"},
     "data.contour": {"daily", "intraday_hour"},
     "evolution.fitness": {"f1_net_pnl", "f2_ic", "f3_icir", "f4_ricir", "f5_martin", "custom"},
@@ -87,7 +91,7 @@ CHOICES = {
     "evolution.fitness_book": {"b1", "b2"}, "evolution.init_by": {"fitness", "stage2"},
     "postrun.gates": {"research_relaxed", "paper_strict", "ensemble", "strong"},
 }
-BOOLS = {"calendar.trade_sunday", "calendar.sunday_metrics", "postrun.no_postrun", "redis.keep_after_run"}
+BOOLS = {"postrun.portfolio_oos", "calendar.trade_sunday", "calendar.sunday_metrics", "postrun.no_postrun", "redis.keep_after_run"}
 
 
 def normalize(config):
