@@ -61,4 +61,4 @@ bash start-nabla.sh --demo
 
 ## Состав поставки
 
-Код движка основан на `iani-kuli/evolve_alpha@46ee3c08`. Каталог `nabla/` соответствует дереву [feD0s/alpha-factory@115e414](https://github.com/feD0s/alpha-factory/tree/115e414f50cab4a70839e6658016e241e03a893c). Внешние подключения, торговые данные рабочего места и модель предоставляет оператор. [Пакеты Windows](distribution/nabla-windows-x86_64/README.md) · [Пакеты Linux](distribution/nabla-linux-x86_64/README.md)
+Код движка основан на `iani-kuli/evolve_alpha@46ee3c08`. Клиент взят из [feD0s/alpha-factory@115e414](https://github.com/feD0s/alpha-factory/tree/115e414f50cab4a70839e6658016e241e03a893c). В `nabla/AGENTS.md` добавлены точки входа этой поставки для Windows и Linux. Внешние подключения, торговые данные рабочего места и модель предоставляет оператор. [Пакеты Windows](distribution/nabla-windows-x86_64/README.md) · [Пакеты Linux](distribution/nabla-linux-x86_64/README.md)
