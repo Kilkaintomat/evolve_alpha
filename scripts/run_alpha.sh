@@ -144,11 +144,13 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
                     именно его. Руками задавать не нужно, лончер проставляет сам
   --open-holdout    вскрыть выборку 2025+ (один раз на номер эксперимента)
   --resume          продолжить прогон: тот же redis и тот же номер эксперимента
+  --prompt-pack DIR   проверенный неизменяемый пакет Наблы для данного прогона; требует --config
   --no-postrun      не звать scripts/postrun_alpha.sh после эволюции. Прогон кончается
                     снимком архива на диск, redis остаётся поднятым. Нужен кампании
                     розыгрышей (scripts/cutout_campaign.py): она считает свои стадии
                     сама, с другим набором порогов, и лишний прогон стадии 2 на вырезе
                     стоит дороже самой эволюции
+  --prompt-pack-id SHA  сверить с идентификатором из preview
   --dry-run         напечатать план и выйти, ничего не запуская
   -h, --help        показать эту справку и выйти
 
@@ -200,6 +202,8 @@ CELL_CAPACITY=""; CELL_MAX_CORR=""; PORTFOLIO_EVERY=""; PORTFOLIO_WEIGHTING=""; 
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
 # Конфиг прогона (--config): путь, переменные ALPHA_* из него для RUN_ENV, набор порогов
 # стадии 2, признак «--no-postrun задан ключом» (ключ сильнее конфига), --keep-redis.
+PROMPT_PACK=""
+PROMPT_PACK_EXPECTED=""
 CONFIG_ARG=""; CFG_ENV=(); GATES_CFG=""; NO_POSTRUN_CLI=""; KEEP_REDIS=""
 # Дообучение (--init-from): родительский прогон, сколько альф и по какому правилу брать.
 INIT_FROM=""; INIT_TOP=""; INIT_BY=""
@@ -259,6 +263,8 @@ while [ $# -gt 0 ]; do
     # --wf-test)      WF_TEST="${2:-}"; shift 2 ;;
     --walkforward|--wf-lookback|--wf-test)
       die "ключ $1 отключён: геометрия walk-forward зафиксирована на 100/30/30 (README, раздел Окна walk-forward); гейт по тест-окнам удалён из кода совсем 2026-08-13" ;;
+    --prompt-pack-id) PROMPT_PACK_EXPECTED="${2:?--prompt-pack-id requires a SHA-256}"; shift 2 ;;
+    --prompt-pack)  PROMPT_PACK="${2:?--prompt-pack requires a directory}"; shift 2 ;;
     --config)       CONFIG_ARG="${2:-}"; shift 2 ;;
     --init-from)    INIT_FROM="${2:-}"; shift 2 ;;
     --init-top)     INIT_TOP="${2:-}"; shift 2 ;;
@@ -738,6 +744,39 @@ CONTRACT="$B/src/alpha_factors_run/$NAME"
 RUNTIME="$B/.redis_runtime_$NAME"
 RUN_LOG="experiments/logs/${NAME}_run.log"
 EXP_DIR="experiments/exp_$EXP_ID"
+if [ "$RESUME" = 1 ] && [ -f "$EXP_DIR/prompt_pack/manifest.json" ] && [ -z "$PROMPT_PACK" ]; then
+  PROMPT_PACK="$EXP_DIR/prompt_pack"
+fi
+[ -z "$PROMPT_PACK_EXPECTED" ] || [ -n "$PROMPT_PACK" ] || die "--prompt-pack-id needs a pack"
+if [ -n "$PROMPT_PACK" ]; then
+  [ -n "$CONFIG_ARG" ] || die "--prompt-pack requires an explicit --config"
+  if [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
+    for option in "${ORIGINAL_ARGS[@]}"; do
+      case "$option" in
+        --config|--name|--prompt-pack|--prompt-pack-id|--tmux|--resume|--dry-run) ;;
+        --*) die "set $option in the run config to bind its effective value to the pack" ;;
+      esac
+    done
+  fi
+  [ "$OPEN_HOLDOUT" != 1 ] && [ "$PORTFOLIO_OOS" != 1 ] && [ -z "$INIT_FROM" ] || die "prompt trials require a frozen external seed pool and closed TEST"
+  [ "$RESUME" != 1 ] || [ -f "$EXP_DIR/prompt_pack/manifest.json" ] || die "cannot change an existing legacy run to a prompt trial"
+  PROMPT_PACK="$(cd "$PROMPT_PACK" && pwd -P)" || die "prompt pack missing"
+  pack_info=$("$PYBIN" scripts/evolution_prompt_builder.py verify --with-mode --pack "$PROMPT_PACK") || die "invalid prompt pack"
+  read -r PACK_ID PACK_MODE <<< "$pack_info"
+  PROMPT_TRIAL=0
+  if [ "$PACK_MODE" = benchmark ] || [ -n "${NABLA_TRIAL_BUDGET:-}" ] || [ -n "${NABLA_PROMPT_TRACE:-}" ]; then
+    PROMPT_TRIAL=1
+  fi
+  [ -z "$PROMPT_PACK_EXPECTED" ] || [ "$PROMPT_PACK_EXPECTED" = "$PACK_ID" ] || die "prompt pack differs from selected preview"
+  FINAL_ARGS+=(--prompt-pack "$PROMPT_PACK" --prompt-pack-id "$PACK_ID")
+  if [ "$DRY" != 1 ]; then
+    if [ "$PROMPT_TRIAL" = 1 ] || [ -n "${NABLA_MODEL_REGISTRY:-}" ]; then
+      [ -n "${NABLA_MODEL_REGISTRY:-}" ] || die "a prompt benchmark requires NABLA_MODEL_REGISTRY"
+      "$PYBIN" scripts/evolution_prompt_builder.py route --config "$CONFIG_ARG" --model "$MODEL" --registry "$NABLA_MODEL_REGISTRY" || die "unapproved model route"
+    fi
+    umask 077
+  fi
+fi
 # Внутрь tmux уходит копия конфига из $RUNTIME (сама копия делается после брони порта, см.
 # ниже); ключ добавляется здесь, чтобы сухой прогон печатал полную строку вложенного вызова.
 if [ -n "$CONFIG_ARG" ] && [ -z "$PORT_ARG" ]; then
@@ -1019,6 +1058,15 @@ RUN_ARGV=(
   "+metrics_tracker.interval=$METRICS_INTERVAL"
   "logging.level=$LOG_LEVEL"
 )
+if [ -n "$PROMPT_PACK" ]; then
+  RUN_ARGV+=("prompts.dir=$B/$EXP_DIR/prompt_pack")
+  RUN_ENV+=("NABLA_PACK_ID=$PACK_ID")
+  if [ "$PROMPT_TRIAL" = 1 ]; then
+    RUN_ENV+=("NABLA_PROMPT_TRACE=$B/$EXP_DIR/prompt_logs"
+            "NABLA_APPROVED_BASE_URL=${ALPHA_LLM_BASE_URL:?missing configured endpoint}" "NABLA_APPROVED_MODEL=$MODEL"
+            "NABLA_APPROVED_KEY_ENV=${ALPHA_LLM_API_KEY_ENV:-OPENAI_API_KEY}")
+  fi
+fi
 if [ -n "$PORTFOLIO_EVERY" ]; then
   RUN_ARGV+=("evolution_engine._target_=alpha_runtime.portfolio_epochs.PortfolioEpochEngine")
   RUN_ENV+=("ALPHA_PORTFOLIO_EVERY=$PORTFOLIO_EVERY" "ALPHA_PORTFOLIO_DIR=$B/$EXP_DIR/portfolio_epochs")
@@ -1102,7 +1150,7 @@ if [ "$USE_TMUX" = 1 ] && [ -z "${ALPHA_RUN_IN_TMUX:-}" ]; then
   # Session-specific variables avoid stale credentials in a long-lived tmux server.
   # Custom factories declare additional environment names, never values, here.
   TMUX_ENV=()
-  for v in "${ALPHA_LLM_API_KEY_ENV:-OPENAI_API_KEY}" HTTPS_PROXY HTTP_PROXY \
+  for v in NABLA_MODEL_REGISTRY NABLA_TRIAL_BUDGET "${ALPHA_LLM_API_KEY_ENV:-OPENAI_API_KEY}" HTTPS_PROXY HTTP_PROXY \
       ALPHA_LLM_FACTORY ALPHA_LLM_TRANSPORT ALPHA_LLM_BASE_URL ALPHA_LLM_API_KEY_ENV ${ALPHA_LLM_ENV_NAMES:-}; do
     TMUX_ENV+=(-e "$v=${!v:-}")
   done
@@ -1204,6 +1252,9 @@ fi
 
 log "контракт: $CONTRACT"
 "${BUILD_CMD[@]}" || die "сборка контракта не удалась"
+if [ -n "$PROMPT_PACK" ]; then
+  "$PYBIN" scripts/evolution_prompt_builder.py bind --config "$CONFIG_ARG" --pack "$PROMPT_PACK" --expect "$PACK_ID" --contract "$CONTRACT" --dest "$B/$EXP_DIR/prompt_pack" || die "failed to freeze prompt pack"
+fi
 if [ "$FIT" = custom ]; then
   export ALPHA_OBJECTIVE_FILE="$CONTRACT/custom_objective.py"
   RUN_ENV+=("ALPHA_OBJECTIVE_FILE=$ALPHA_OBJECTIVE_FILE")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 
 from loguru import logger
 
@@ -66,7 +67,17 @@ async def generate_mutations(
             """
             persisted_id: str | None = None
             try:
-                mutation_spec = await mutator.mutate_single(parents)
+                tracing = bool(os.environ.get("NABLA_PROMPT_TRACE"))
+                if tracing:
+                    from uuid import uuid4
+                    from alpha_runtime.prompt_trace import mutation_id, record
+                    request_id = uuid4().hex
+                    token = mutation_id.set(request_id)
+                try:
+                    mutation_spec = await mutator.mutate_single(parents)
+                finally:
+                    if tracing:
+                        mutation_id.reset(token)
 
                 if mutation_spec is None:
                     logger.debug(
@@ -78,6 +89,8 @@ async def generate_mutations(
 
                 program = Program.from_mutation_spec(mutation_spec)
                 program.set_metadata("iteration", iteration)
+                if tracing:
+                    program.set_metadata("mutation_request_id", request_id)
 
                 # Auto-derive memory_used from parent metadata (set by MemoryContextStage)
                 has_memory_ids = any(
@@ -89,6 +102,9 @@ async def generate_mutations(
                 await storage.add(program)
                 persisted_id = program.id  # Point of no return — ID must be returned
 
+                if tracing:
+                    record(request_id + ".candidate.json", dict(request_id=request_id, candidate_id=str(program.id),
+                           iteration=iteration, parents=[str(p.id) for p in parents]))
                 prompt_id = mutation_spec.metadata.get(MutationSpec.META_PROMPT_ID, "")
                 logger.info(
                     "[mutation] Task {}: {} → {} (model={}, archetype={}, prompt_id={})",

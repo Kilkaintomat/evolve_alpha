@@ -538,14 +538,9 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     if not sep:
         raise SystemExit("task_description.txt: title line missing")
     t = (title + "\n"
-         + (f"\nYou start from a pool of {n_seeds} factors evolved in an earlier run "
-            f"(exp_{provenance['parent_exp']}). They are\nalready good on this task: copying or "
-            "re-weighting one scores nothing (clone gates collapse the\nfamily). Improve the "
-            "MECHANISM further.\n"
+         + (f"\nYou start from a pool of {n_seeds} factors evolved in an earlier run (exp_{provenance['parent_exp']}).\n"
             if provenance and provenance.get("kind") == "warm_start" else
-            f"\nYou start from a pool of {n_seeds} published factors ({pool}). "
-            "Copying or re-weighting\na pool member scores nothing (clone gates collapse "
-            "the family). Improve the MECHANISM.\n")
+            f"\nYou start from a pool of {n_seeds} published factors ({pool}).\n")
          + (_INTRADAY_NOTE if contour == "intraday_hour" else "")
          + _extra_columns_note()
          + rest)

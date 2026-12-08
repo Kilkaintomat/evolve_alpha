@@ -55,3 +55,5 @@ NABLA помогает кванту превратить торговую иде
 Бэктесты сейчас запускаются локально. Для серверных эволюций описана [подготовка стартовых стратегий для GigaEvo](integrations/gigaevo/README.md). Подключение сервиса заданий и автоматическую загрузку навыков в установленной версии GigaCode ещё предстоит проверить. [Архитектура](ARCHITECTURE.md) и [планы работ](docs/exec-plans/README.md).
 
 Отчёты и графики из сохранённых запусков evolve_alpha и evolve_strategies доступны через `scripts/af.py evo-report` и `scripts/af.py evo-plot`. [Форматы входов](docs/evo-reporting.md) и [пошаговый запуск на рабочем компьютере и сервере](docs/evo-report-operator.md)
+
+Чтобы получить один стандартный промпт, введите в чате Наблы `/evolution-prompt-builder Подготовь базовый промпт`. Для конкретной задачи передайте конфиг альфы, `pool.json` или краткое описание стратегии, её входа, результата и цели. [Инструкция Prompt Builder](.agents/skills/evolution-prompt-builder/SKILL.md)

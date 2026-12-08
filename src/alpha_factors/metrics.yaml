@@ -65,7 +65,7 @@ specs:
     upper_bound: 1.0
     include_in_prompts: true
   clone_rejected:
-    description: "1 = the candidate was REJECTED before backtest as a near-duplicate of an already-evaluated factor (rank-signature correlation >= 0.95) with no objective score gain; re-spelling an existing factor scores nothing — change the MECHANISM (different data fields, different anomaly), not windows or weights"
+    description: "1 when the active IC clone check finds a rank-signature match at the configured correlation cutoff and the pre-backtest score does not exceed the best cached match by more than 1e-6"
     decimals: 0
     is_primary: false
     higher_is_better: false
@@ -127,7 +127,7 @@ specs:
     higher_is_better: true
     include_in_prompts: true
   ic_tstat:
-    description: "RankICIR * sqrt(T) on the objective score partition; Stage-2 gates on the Newey-West t-stat at the HLZ multiple-testing bar 3.0"
+    description: "Training diagnostic: RankICIR multiplied by the square root of the number of scored observations"
     decimals: 2
     is_primary: false
     higher_is_better: true

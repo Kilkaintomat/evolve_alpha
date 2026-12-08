@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from gigaevo.llm.agents.base import LangGraphAgent
 from gigaevo.llm.models import MultiModelRouter
-from gigaevo.programs.metrics.formatter import MetricsFormatter
+from gigaevo.programs.metrics.formatter import MetricsFormatter, delta_impact
 from gigaevo.programs.program import OPTIMIZATION_STAGES, Program
 
 
@@ -214,8 +214,11 @@ class LineageAgent(LangGraphAgent):
         higher_is_better_text = (
             "↑ higher is better" if higher_is_better else "↓ lower is better"
         )
-        is_improvement = (delta > 0) == higher_is_better
-        delta_interpretation = "IMPROVEMENT ✓" if is_improvement else "REGRESSION ✗"
+        delta_interpretation = {
+            "no change": "UNCHANGED",
+            "improved": "IMPROVEMENT ✓",
+            "worsened": "REGRESSION ✗",
+        }[delta_impact(delta, higher_is_better)]
 
         user_prompt = self.user_prompt_template.format(
             task_description=self.task_description,

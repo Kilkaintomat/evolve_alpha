@@ -8,6 +8,7 @@
 | [mcftrr-download](mcftrr-download/SKILL.md) | Дневные закрытия MCFTRR из MOEX ISS |
 | [research-bootstrap](research-bootstrap/SKILL.md) | Начать исследование и выбрать правила оценки |
 | [research-report](research-report/SKILL.md) | Отчёт по существующим результатам |
+| [evolution-prompt-builder](evolution-prompt-builder/SKILL.md) | Подготовить один промпт перед стартом эволюции стратегии |
 | [evo-report](evo-report/SKILL.md) | Отчёт и переносимый снимок эволюции |
 | [evo-plot](evo-plot/SKILL.md) | Графики по эпохам и окнам из архива эволюции |
 | [idea-research](idea-research/SKILL.md) | Сформулировать торговые гипотезы по локальным источникам и доработать их по замечаниям критика |

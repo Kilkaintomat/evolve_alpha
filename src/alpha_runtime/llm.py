@@ -16,11 +16,15 @@ from langchain_core.runnables import Runnable
 
 def settings() -> dict:
     # The project file is authoritative even when tmux inherited an old key.
-    load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=True)
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=not bool(os.getenv("NABLA_PROMPT_TRACE")))
     factory = os.getenv("ALPHA_LLM_FACTORY", "").strip()
     key_env = os.getenv("ALPHA_LLM_API_KEY_ENV", "OPENAI_API_KEY")
     base_url = os.getenv("ALPHA_LLM_BASE_URL", "https://openrouter.ai/api/v1")
     transport = os.getenv("ALPHA_LLM_TRANSPORT", "").strip()
+    if os.getenv("NABLA_PROMPT_TRACE"):
+        if (factory or transport or base_url.rstrip("/") != os.environ["NABLA_APPROVED_BASE_URL"].rstrip("/")
+                or key_env != os.environ["NABLA_APPROVED_KEY_ENV"]):
+            raise ValueError("Effective provider settings differ from the approved prompt-trial route")
     if factory and transport:
         raise ValueError("Choose llm.factory or llm.transport, not both")
     return {"factory": factory, "transport": transport, "api_key_env": key_env, "base_url": base_url}

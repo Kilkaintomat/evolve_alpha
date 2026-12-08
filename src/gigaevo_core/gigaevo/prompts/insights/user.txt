@@ -1,22 +1,7 @@
-OUTPUT (JSON ONLY):
-Return a JSON array with at most {max_insights} items:
-{{ "insights": [ {{type, tag, severity, insight}}, ... ] }}
+Return the schema object with an insights list of up to {max_insights} distinct observations. Use an empty insights list if there is no evidence.
 
-
-Analyze this program and extract 1-{max_insights} insights to guide the next mutation.
-
-PROGRAM:
-```python
+Program:
 {code}
-```
 
-CURRENT METRICS: {metrics}
-
-ERRORS: {error_section}
-
----
-
-For each insight, answer:
-1. **What** policy patern, optimization pattern exists/not exist? (cite evidence)
-2. **Why** does it help or hurt the final rank/runtime? (causal mechanism)
-3. **What** should the mutation agent do? (fix, optimize, remove, tune, try new)
+Metrics: {metrics}
+Errors: {error_section}

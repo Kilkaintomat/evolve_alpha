@@ -67,24 +67,7 @@ The full metric card (rank_ic, rank_icir, rank_icir_recency, martin_recency,
 signal_turnover_ann, plus the book's net_pnl / sharpe / calmar / mdd and the decay and
 autocorrelation axes) is reported per candidate.
 
-Selection later applies Newey-West t-stat gates on data the objective score never saw and collapses
-AST near-clones before anything is admitted. Every survivor then enters the final library
-with an EQUAL weight, so a family of near-identical formulas does not gain influence by
-being numerous: it dilutes the weight of every genuine mechanism next to it, and the
-crowding is measured and reported. A copy that survives the clone filter therefore costs
-the library rather than helping it. Change the mechanism, not the spelling.
-
-Admission reads the ABSOLUTE t-statistic of your daily IC series, corrected for the number of
-programs the run tried, so a steadily inverted relation is admitted and flipped downstream
-exactly like a direct one. What admission does not forgive is a sign that does not hold:
-two conditions carry that, the share of rolling sub-windows whose mean IC keeps the majority
-sign inside the unseen window, and the agreement of the yearly IC sign across the whole span,
-fitted years and unseen years together. A factor whose edge sits in one episode or one rate
-regime fails the second, however spectacular its headline objective score. Book drawdown is measured
-and reported but gates nothing. Prefer mechanisms with a behavioral or structural reason to
-persist (investor habits, slow information diffusion, microstructure frictions) over patterns
-mined from one market phase; ask of every candidate "why would this still work in a year
-nothing like the last one?".
+Selection later applies the run's configured portfolio rules. The mutation is evaluated on the objective score above.
 
 DEPRECATED (saturated families — do not add more)
 These mechanism families already have hundreds of evaluated members; the archive keeps at

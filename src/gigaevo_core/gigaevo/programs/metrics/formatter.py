@@ -3,6 +3,12 @@ from __future__ import annotations
 from gigaevo.programs.metrics.context import VALIDITY_KEY, MetricsContext
 
 
+def delta_impact(delta: float, higher_is_better: bool) -> str:
+    if delta == 0:
+        return "no change"
+    return "improved" if (delta > 0) == higher_is_better else "worsened"
+
+
 class MetricsFormatter:
     """Render metrics consistently for LLM prompts.
 
@@ -68,11 +74,7 @@ class MetricsFormatter:
             d = c - p
             pct = (100.0 * d / abs(p)) if abs(p) > 1e-12 else None
             orient = "↑" if higher_better else "↓"
-            impact = (
-                "improved"
-                if (d > 0) == higher_better
-                else ("no change" if d == 0 else "worsened")
-            )
+            impact = delta_impact(d, higher_better)
             sig = "★" if signif and abs(d) >= signif else ""
 
             parent_s = f"{p:.{decimals}f}{u(unit)}"

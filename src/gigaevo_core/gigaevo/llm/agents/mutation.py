@@ -36,9 +36,7 @@ class MutationChange(BaseModel):
     )
     explanation: str = Field(
         description=(
-            "Explain why this change was introduced, why it helped for this "
-            "program, and when possible why the same idea could transfer to future "
-            "mutations."
+            "Describe the expected effect and what an evaluator could measure to test it."
         )
     )
 
