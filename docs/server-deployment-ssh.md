@@ -4,7 +4,7 @@
 
 ## Обновить скиллы в установленной банковской сборке
 
-Для банковской сборки `a3c48f6` или `9fdbb1e` достаточно одного файла размером 150 008 байт. Войдите в GitHub под учётной записью с доступом к Набле, откройте файл и нажмите **Download raw file**. [Скачать nabla-bank-skills.pyz](https://github.com/feD0s/alpha-factory/blob/8c4fb6fa88a9389b0b5c837da61b65273ccdd46b/bank-transfer/nabla-bank-skills.pyz)
+Для банковской сборки `a3c48f6` или `9fdbb1e` достаточно одного файла размером 150 008 байт. Войдите в GitHub под учётной записью с правом записи в `Kilkaintomat/evolve_alpha`. В разделе **Releases** откройте черновик «Скиллы GigaCode для банковской сборки» для ветки `feature/evo-report-plot` и скачайте `nabla-bank-skills.pyz` из **Assets**. [Релизы evolve_alpha](https://github.com/Kilkaintomat/evolve_alpha/releases)
 
 Сохраните пакет в `/tmp/nabla-bank-skills.pyz` на Linux-сервере и выполните из корня установленного evolve_alpha:
 
