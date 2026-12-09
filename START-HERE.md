@@ -1,6 +1,6 @@
 # NABLA на рабочем ноутбуке и evolve_alpha на сервере
 
-Для эволюции целиком на одной машине скачайте [локальную сборку с GigaCode](bank-transfer/nabla-local-evolution.zip). [Установка и проверочный запуск](docs/local-evolution.md)
+Для эволюции целиком на рабочем компьютере с Windows x64 скачайте [локальную сборку с GigaCode](bank-transfer/nabla-local-evolution.zip). [Установка и проверочный запуск](docs/local-evolution.md)
 
 В ветке `feature/evo-report-plot` корень репозитория содержит движок evolve_alpha, а каталог `nabla/` — полный клиент Alpha Factory, включая скрытый каталог `.agents/skills/`. Для запуска на ноутбуке скачайте ZIP этой ветки и распакуйте его в каталог, доступный для записи. Можно выбрать путь с пробелами. [Скачать ZIP с GitHub](https://github.com/Kilkaintomat/evolve_alpha/archive/refs/heads/feature/evo-report-plot.zip)
 

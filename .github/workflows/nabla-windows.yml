@@ -3,12 +3,16 @@ on:
   push:
     branches: [feature/evo-report-plot]
     paths:
+      - 'bank-transfer/nabla-local-evolution.zip'
+      - 'tests/smoke_local_windows.py'
       - 'start-nabla.ps1'
       - 'distribution/nabla-windows-x86_64/**'
       - 'nabla/**'
       - '.github/workflows/nabla-windows.yml'
   pull_request:
     paths:
+      - 'bank-transfer/nabla-local-evolution.zip'
+      - 'tests/smoke_local_windows.py'
       - 'start-nabla.ps1'
       - 'distribution/nabla-windows-x86_64/**'
       - 'nabla/**'
@@ -71,3 +75,24 @@ jobs:
           foreach ($name in 'horizon.png', 'drawdown.png') {
               if (!(Get-ChildItem -Path plots -Recurse -File -Filter $name)) { throw "Missing $name" }
           }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Run the standalone local evolution ZIP in Windows PowerShell
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'bank-transfer/nabla-local-evolution.zip'
+          $work = Join-Path $env:RUNNER_TEMP ('local ' + [char]0x0410 + ' workstation')
+          Expand-Archive -LiteralPath $zip -DestinationPath $work
+          Set-Location -LiteralPath (Join-Path $work 'nabla-local')
+          if (!(Test-Path -LiteralPath '.gigacode/skills/evo-local/SKILL.md')) { throw 'Missing GigaCode skill' }
+          python -m venv .venv
+          if ($LASTEXITCODE) { throw 'Failed to create Windows venv' }
+          .\.venv\Scripts\python.exe -m pip install -r .\requirements.local.txt
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }
+          .\.venv\Scripts\python.exe -X utf8 .\scripts\make_demo_data.py
+          if ($LASTEXITCODE) { throw 'Demo data generation failed' }
+          .\.venv\Scripts\python.exe -X utf8 (Join-Path $env:GITHUB_WORKSPACE 'tests/smoke_local_windows.py')
+          if ($LASTEXITCODE) { throw 'Direct local evolution or resume failed' }

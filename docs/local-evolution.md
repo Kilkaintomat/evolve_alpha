@@ -1,32 +1,44 @@
-# Локальная эволюция альф через GigaCode
+# Локальная эволюция альф в GigaCode для Windows
 
-Распакуйте архив в отдельную папку. Python 3.12 запускает Наблу, оценщик работает на той же машине, модель получает прямые запросы по HTTP. Состояние, код кандидатов и результаты сохраняются в выбранной папке. Redis, Docker, tmux и очередь заданий для этого режима не требуются.
+Сборка рассчитана на Windows x64, PowerShell и Python 3.12 x64. Оценщик работает на локальной машине, Набла обращается к модели по HTTP. Код кандидатов и результаты сохраняются в папке прогона.
 
-## Подготовка
+## Первый запуск в PowerShell
 
-В корне распакованного проекта создайте окружение командой `python3.12 -m venv .venv` (Windows — `py -3.12 -m venv .venv`). Установите зависимости через `.venv/bin/python -m pip install -r requirements.local.txt` или `.venv\Scripts\python.exe -m pip install -r requirements.local.txt`. Можно использовать существующее окружение с этими пакетами. Для офлайн-установки укажите локальный каталог колёс через `--no-index --find-links КАТАЛОГ`.
+Распакуйте ZIP и откройте PowerShell в папке `nabla-local`, где лежит `requirements.local.txt`. Например, выполните `Set-Location -LiteralPath 'C:\Альфа фабрика\nabla-local'`. Следующие команды создают окружение, готовят синтетическую панель и оценивают два сида без вызова модели.
 
-В `configs/run_local.yaml` выбраны OpenRouter, модель и имя переменной `OPENROUTER_API_KEY`. Задайте её в окружении процесса GigaCode. Для другого OpenAI-совместимого сервиса поменяйте `llm.base_url` (до `/chat/completions`), `evolution.model` и `llm.api_key_env`. Для собственного транспорта можно указать `llm.transport: пакет.модуль:фабрика` с методом `complete(request)`, который возвращает словарь с текстовым полем `content`.
-
-## Проверка
-
-Для самостоятельной проверки в корне выполните `python scripts/make_demo_data.py` активированным интерпретатором. Команда создаёт синтетические данные в `data/demo/`. Для рабочего прогона используйте собственную банковскую панель.
-
-Откройте всю распакованную папку `nabla-local/` в GigaCode. Введите `/skills evo-local`, и отправьте следующее сообщение.
-
-> Проверь локальную эволюцию на панели data/demo. Оцени первые два сида, сделай 0 запросов модели и сохрани результат в runs/check. Покажи число оценённых сидов и путь к best.py.
-
-Для прогона через модель подойдёт такой запрос.
-
-> Запусти локальную эволюцию на панели data/demo. Возьми первые два сида alpha_448, сделай 2 запроса к модели из конфига и сохрани результат в runs/demo. Покажи число успешных мутаций и лучшую TRAIN fitness.
-
-Тот же запуск доступен из корня проекта в активированном окружении.
-
-```sh
-python nabla/scripts/af.py evo-local --config configs/run_local.yaml --panel data/demo --out runs/demo --seed-limit 2 --mutations 2
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\requirements.local.txt
+.\.venv\Scripts\python.exe -X utf8 .\scripts\make_demo_data.py
+.\.venv\Scripts\python.exe -X utf8 .\nabla\scripts\af.py evo-local --panel .\data\demo --out .\runs\check --seed-limit 2 --mutations 0
 ```
 
-`--dry-run` показывает план. Без `--seed-limit` используются все 448 сидов. Для действующего банковского контура укажите рабочую панель. Для собственного промпта добавьте `--prompt путь/к/prompt.md`. После прерывания повторите команду с `--resume`. Уже отправленный запрос учитывается в лимите, даже если процесс остановился до сохранения ответа.
+Если Python 3.12 установлен без команды `py`, первую команду можно выполнить его `python.exe -m venv .venv`. Для офлайн-установки укажите каталог колёс для CPython 3.12 и Windows x64 через `--no-index --find-links 'C:\Пакеты Python'`. Вызов `.\.venv\Scripts\python.exe` работает без активации окружения.
+
+В `runs\check\summary.json` ожидаются `pool_size = 448`, `seeds_scored = 2` и `mutations_attempted = 0`. Код лучшей альфы лежит в `runs\check\best.py`. Для повторения укажите новый каталог или добавьте `--resume`.
+
+## Прогон через GigaCode и модель
+
+В `configs\run_local.yaml` выбраны OpenRouter, модель и имя переменной с ключом. Если ключ ещё не задан, введите его в том же PowerShell, из которого запускаете GigaCode CLI.
+
+```powershell
+$env:OPENROUTER_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'OpenRouter API key' -AsSecureString)).Password
+gigacode
+```
+
+В GigaCode откройте всю папку `nabla-local`, введите `/skills evo-local` и отправьте сообщение.
+
+> Запусти на Windows локальную эволюцию на панели data/demo. Возьми первые два сида alpha_448, сделай две мутации через OpenRouter и сохрани результат в runs/demo. Покажи число оценённых мутаций и путь к best.py.
+
+Тот же запуск из PowerShell выглядит так.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 .\nabla\scripts\af.py evo-local --config .\configs\run_local.yaml --panel .\data\demo --out .\runs\demo --seed-limit 2 --mutations 2
+```
+
+Для банковской панели передайте `--panel 'D:\Данные рынка\Панель'`. Для другого OpenAI-совместимого сервиса задайте `llm.base_url` до `/chat/completions`, `evolution.model` и `llm.api_key_env`. Для собственного транспорта доступна настройка `llm.transport` с методом `complete(request)`, возвращающим словарь с текстовым полем `content`.
+
+`--dry-run` показывает план. Без `--seed-limit` используются все 448 сидов. Для своего промпта передайте `--prompt '.\промпты\prompt.md'`. После прерывания повторите команду с исходными параметрами и `--resume`. Отправленный запрос учитывается в лимите, даже если процесс остановился до сохранения ответа.
 
 ## Что делает локальный цикл
 
