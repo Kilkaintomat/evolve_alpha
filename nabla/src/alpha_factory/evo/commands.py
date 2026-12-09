@@ -36,6 +36,7 @@ def register(sub):
             help="Published Stage 2 portfolio checkpoint in an evolve_alpha run",
         )
         if cmd == "evo-report":
+            p.add_argument("--request", type=Path, help="Nabla report analysis request (JSON)")
             p.add_argument(
                 "--format", choices=["human", "machine", "both"], default="both"
             )
@@ -61,22 +62,7 @@ def register(sub):
             p.add_argument(
                 "--kind",
                 action="append",
-                choices=[
-                    "drawdown",
-                    "ulcer-martin",
-                    "candidate-metrics",
-                    "comparisons",
-                    "horizon",
-                    "test",
-                    "fitness-ratio",
-                    "epoch-ratios",
-                    "native",
-                    "performance",
-                    "evolution",
-                    "diagnostics",
-                    "transfer",
-                    "nav",
-                ],
+                choices=plots.KINDS,
                 help="Repeat to request multiple panels; default: all available panels and native charts",
             )
 
@@ -332,6 +318,17 @@ def run(args):
     else:
         doc, root = snapshot(src, args.entity)
     extended.populate(doc)
+    request = getattr(args, "request", None)
+    if request is not None:
+        try:
+            from . import requested
+        except ImportError as exc:
+            raise ValueError(f"Cannot load the formula module ({exc}). Check the offline Nabla update.") from exc
+        incoming = json.loads(request.read_text(encoding="utf-8"))
+        previous = [doc["report_request"]] if doc.get("report_request") else []
+        spec = requested.merge_requests(*previous, incoming)
+        doc["report_request"] = spec
+        doc["requested_analysis"] = requested.compute(doc, spec)
     if getattr(args, "baseline", None) or getattr(args, "baseline_entity", None):
         refpath = args.baseline.expanduser().resolve() if args.baseline else src
         if getattr(args, "epoch", None) and refpath == src:
@@ -394,7 +391,12 @@ def run(args):
                     kinds.append("performance")
             figdir = dest / "figures"
             figdir.mkdir()
+            if is_report:
+                kinds = list(dict.fromkeys([*kinds, *doc.get("report_request", {}).get("panels", [])]))
             figs, missing = plots.make(doc, dest, figdir, kinds)
+            if is_report and doc.get("requested_analysis"):
+                from . import requested
+                figs.extend(requested.render(doc["requested_analysis"], figdir))
             for item in figs:
                 item["path"] = "figures/" + item["path"]
             if not is_report:

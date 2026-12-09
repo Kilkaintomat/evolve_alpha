@@ -44,6 +44,8 @@ def test_operator_can_complete_a_placeholder_pool_objective(tmp_path):
     manifest = {"format_version": "nabla-evolution-pool/0.2-draft", "problem": {"id": "pairs"},
                 "evaluation": {"objective": "supplied evaluator fitness", "signal_contract": "mode"}}
     p.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="objective"):
+        load_pool(p, EvolutionBrief())
     brief, _ = load_pool(p, EvolutionBrief(objective="net PnL in RUB"))
     assert brief.objective == "net PnL in RUB"
     manifest["evaluation"]["objective"] = "net Sharpe"

@@ -315,7 +315,7 @@ def short_report(doc, figures, show_ruonia):
         f
         for f in figures
         if f["kind"]
-        in ("horizon", "test", "drawdown", "fitness-ratio", "evolution", "ulcer-martin", "candidate-metrics", "comparisons")
+        in ("horizon", "test", "drawdown", "fitness-ratio", "evolution", "ulcer-martin", "candidate-metrics", "comparisons", "requested")
     ]
     if not any(f["kind"] in ("horizon", "test") for f in charts):
         fallback = next((f for f in figures if f["kind"] == "performance"), None)
@@ -375,6 +375,13 @@ def detail_value(value):
     if isinstance(value, float):
         return format(value, ".7g")
     return str(value)
+
+
+def requested_tables(doc):
+    if not doc.get("requested_analysis"):
+        return []
+    from . import requested
+    return requested.tables(doc)
 
 
 def detail_md(groups):
@@ -535,7 +542,7 @@ def markdown(doc, show_ruonia, figures, *, short=False):
     return template.substitute(
         doc["human"],
         window_table="\n".join(lines),
-        progress_table=detail_md(progress.table(doc)),
+        progress_table=detail_md([*requested_tables(doc), *progress.table(doc)]),
         benchmark_note=benchmark_note(doc),
         edition="Краткий отчёт" if short else "Полный отчёт",
         details="" if short else detail_md(details(doc)),

@@ -66,12 +66,14 @@ def load_pool(path, supplied):
     for field in ("output", "objective"):
         if isinstance(facts[field], (dict, list)):
             facts[field] = json.dumps(facts[field], ensure_ascii=False, sort_keys=True)
+    def placeholder(value):
+        return isinstance(value, str) and value.strip().casefold() in {"fitness", "supplied evaluator fitness"}
+
+    if placeholder(facts["objective"]):
+        facts["objective"] = None
     for field, value in supplied.model_dump(exclude_none=True).items():
-        # A placeholder names the evaluator output but supplies no objective definition.
-        if field == "objective" and isinstance(facts[field], str) and facts[field].strip().lower() in (
-            "fitness", "supplied evaluator fitness",
-        ):
-            facts[field] = None
+        if field == "objective" and placeholder(value):
+            raise ValueError("Supply the evaluator objective, for example net PnL in RUB")
         if field in ("objective", "output", "mutable") and facts[field] and facts[field] != value:
             raise ValueError(f"{field} conflicts with the pool contract")
         if field in ("subject", "inputs") and facts[field] and facts[field] != value:

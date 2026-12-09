@@ -307,3 +307,22 @@ class TestDriftDetection:
         out = _build(tmp_path, fitness="f5_martin")
         v = (out / "validate.py").read_text()
         assert "fitness_core = {" in v and '"f5_martin"' in v
+
+
+def test_nondefault_book_is_resolved_when_building(tmp_path, monkeypatch):
+    monkeypatch.setenv("ALPHA_TK_TOPK", "20")
+    monkeypatch.setenv("ALPHA_UNIVERSE_MAX_NAMES", "30")
+    out = _build(tmp_path, fitness="f2_ic")
+    text = (out / "task_description.txt").read_text()
+    assert "20 top-ranked names" in text
+    assert "30 names wide" in text
+    assert "leaves the top ten" not in text and "the 50 with the highest" not in text
+
+
+@pytest.mark.parametrize("fitness", ("f1_net_pnl", "f5_martin"))
+def test_primary_metric_describes_the_selected_b2_book(tmp_path, fitness):
+    import yaml
+    out = tmp_path / "b2"
+    brc.build_contract(fitness=fitness, fitness_book="b2", pool="alpha101", src=SRC, out=out)
+    metric = yaml.safe_load((out / "metrics.yaml").read_text())["specs"]["fitness"]["description"]
+    assert "beta-neutral long-short B2" in metric and "long-only" not in metric

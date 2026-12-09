@@ -27,9 +27,7 @@ a column to a wide (begin x secid) frame, transform it, and return the wide fact
   mkt_ret     IMOEX daily return (use for beta and residual factors)
   usdrub, ruonia, brent   exogenous context (FX, risk-free rate, oil), same value across names
 
-A name enters the cross-section on a bar only if it is liquid there: median ruble turnover of
-the last 60 bars at least 1 million, at least 250 bars of history, and trading on at least 90%
-of the last 60 bars; of the names that pass, the 50 with the highest turnover are kept.
+The configured liquidity and coverage limits below define the trading universe.
 Membership is recomputed every bar, so names enter and leave; your factor may return NaN for a
 name and abstain.
 

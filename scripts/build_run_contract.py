@@ -133,8 +133,8 @@ def _book_text(src: Path = DEFAULT_SRC) -> str:
     participation = _env_or_const("ALPHA_ADV_PARTICIPATION", UNIVERSE_PY, "PARTICIPATION")
     max_weight = _env_or_const("ALPHA_MAX_WEIGHT", UNIVERSE_PY, "MAX_WEIGHT")
     capital = _env_or_const("ALPHA_BOOK_CAPITAL", UNIVERSE_PY, "BOOK_CAPITAL_RUB")
-    return f"""The book your ranking drives is long-only: it holds the {top_k} top-ranked names, swaps at most
-{n_drop} name per bar (sell the worst held once it leaves the top ten, buy the best not-held),
+    return f"""The reported B1 book is long-only: it holds the {top_k} top-ranked names, swaps at most
+{n_drop} name per bar (sell the worst held once it leaves the top {top_k}, buy the best not-held),
 enters each position with an equal share that then drifts with prices, and pays {fee_bps:g} basis
 points on both sides of every trade. A position is additionally capped at
 min({max_weight:g}, {participation:g} x ADV / C) of the book, where ADV is the name's median daily ruble turnover
@@ -162,36 +162,30 @@ autocorrelation axes) is reported per candidate.
 """
 
 
-_BOOK_TEXT = _book_text()
-
-FITNESS_F1 = ("Objective score (engine key `fitness`) = the NET PnL of the long-only top-10 book driven by your ranking,\n"
+FITNESS_F1 = ("Objective score (engine key `fitness`) = the NET PnL of the configured long-only B1 book driven by your ranking,\n"
               "minus the turnover regularizer: the cumulative compounded net return over the whole evaluation\n"
               "span, after fees. Nothing in this variant charges for volatility or drawdown, so a factor\n"
               "that earned everything in one episode scores as high as one that earned it steadily; the\n"
-              "consistency gates at selection are what decide whether a spike counts.\n"
-              + _BOOK_TEXT)
+              "consistency gates at selection are what decide whether a spike counts.\n")
 
 FITNESS_F2 = ("Objective score (engine key `fitness`) = the mean RankIC of your factor (scaled x100), minus the turnover\n"
               "regularizer. RankIC on a bar is the cross-sectional Spearman correlation between your factor\n"
               "and the T+2 beta-residual forward return; the objective score averages it over the span, so a factor that\n"
               "orders the cross-section correctly EVERY bar wins. Because the ordering is what is scored, a\n"
               "monotone factor (wide quantile spread, both tails informative) beats one that only separates\n"
-              "the extreme top.\n"
-              + _BOOK_TEXT)
+              "the extreme top.\n")
 
 FITNESS_F3 = ("Objective score (engine key `fitness`) = the annualized RankIC information ratio, minus the turnover\n"
               "regularizer: the mean daily RankIC divided by its own standard deviation, x sqrt(252). A\n"
               "factor with a small but steady edge beats one with the same average IC delivered through a\n"
               "few violent bars. All bars weigh the same here, so an edge that worked years ago counts as\n"
-              "much as one that works now.\n"
-              + _BOOK_TEXT)
+              "much as one that works now.\n")
 
 FITNESS_F4 = ("Objective score (engine key `fitness`) = annualized RECENCY-WEIGHTED RankICIR, minus the turnover\n"
               "regularizer. Mechanics: the daily RankICs are averaged with exponential recency weights\n"
               "(half-life 252 bars: the last year dominates, the first years barely count), divided by\n"
               "their weighted std and annualized (x sqrt(252)). A factor tuned to one old episode scores\n"
-              "nothing; a factor whose edge is alive in the recent regime scores.\n"
-              + _BOOK_TEXT)
+              "nothing; a factor whose edge is alive in the recent regime scores.\n")
 
 FITNESS_F5 = ("Objective score (engine key `fitness`) = the recency-weighted MARTIN RATIO of the SELECTION series of the\n"
               "book, minus a dispersion penalty and the turnover regularizer. The selection series is the\n"
@@ -201,8 +195,7 @@ FITNESS_F5 = ("Objective score (engine key `fitness`) = the recency-weighted MAR
               "(annualized return over the Ulcer index of that block) is averaged with exponential recency\n"
               "weights (half-life 2 blocks), and the recency-weighted dispersion of the block ratios is\n"
               "subtracted. High return delivered through SHALLOW drawdowns, repeated across blocks, wins;\n"
-              "a score that sits in one lucky half-year is given back through the dispersion term.\n"
-              + _BOOK_TEXT)
+              "a score that sits in one lucky half-year is given back through the dispersion term.\n")
 
 FITNESS_TEXT = {
     "f1_net_pnl": FITNESS_F1,
@@ -235,8 +228,7 @@ FITNESS_F1_B2 = ("Objective score (engine key `fitness`) = the NET PnL of the BE
                  "evaluation span, after configured commission (or before commission in gross mode). Nothing in this\n"
                  "variant charges for volatility or drawdown, so a factor that earned everything in one episode\n"
                  "scores as high as one that earned it steadily; the consistency gates at selection are what\n"
-                 "decide whether a spike counts.\n"
-                 + _BOOK_TEXT + _B2_TEXT)
+                 "decide whether a spike counts.\n")
 
 FITNESS_F5_B2 = ("Objective score (engine key `fitness`) = the recency-weighted MARTIN RATIO of the BETA-NEUTRAL book's daily\n"
                  "path, minus a dispersion penalty and the turnover regularizer. No market part is subtracted\n"
@@ -245,13 +237,12 @@ FITNESS_F5_B2 = ("Objective score (engine key `fitness`) = the recency-weighted 
                  "(annualized return over the Ulcer index of that block) is averaged with exponential recency\n"
                  "weights (half-life 2 blocks), and the recency-weighted dispersion of the block ratios is\n"
                  "subtracted. High return delivered through SHALLOW drawdowns, repeated across blocks, wins;\n"
-                 "a score that sits in one lucky half-year is given back through the dispersion term.\n"
-                 + _BOOK_TEXT + _B2_TEXT)
+                 "a score that sits in one lucky half-year is given back through the dispersion term.\n")
 
 FITNESS_TEXT_B2 = {"f1_net_pnl": FITNESS_F1_B2, "f5_martin": FITNESS_F5_B2}
 
 
-def fitness_text(fitness: str, fitness_book: str = "b1") -> str:
+def fitness_text(fitness: str, fitness_book: str = "b1", src: Path = DEFAULT_SRC) -> str:
     """Секция FITNESS выбранного варианта под объявленную книгу оценки."""
     if fitness_book == "b2":
         if fitness not in FITNESS_TEXT_B2:
@@ -259,13 +250,13 @@ def fitness_text(fitness: str, fitness_book: str = "b1") -> str:
                 f"--fitness-book b2 бессмыслен для {fitness!r}: эта формула считается по "
                 f"рангам и книжной величины не содержит, поэтому прогон был бы копией "
                 f"прогона на b1. Допустимы {sorted(FITNESS_TEXT_B2)}")
-        return FITNESS_TEXT_B2[fitness]
-    return FITNESS_TEXT[fitness]
+        return FITNESS_TEXT_B2[fitness] + _book_text(src) + _B2_TEXT
+    return FITNESS_TEXT[fitness] + _book_text(src)
 
 # --- metrics.yaml fitness descriptions ---------------------------------------------
 METRICS_FIT = {
     "f1_net_pnl": ('"Primary objective score (f1_net_pnl): cumulative compounded net return of the long-only '
-                   'top-10/drop-1 book MINUS 0.005 x annual turnover; volatility and drawdown are '
+                   'configured B1 book MINUS 0.005 x annual turnover; volatility and drawdown are '
                    'unpriced here, this is the control variant."'),
     "f2_ic": ('"Primary objective score (f2_ic): mean per-bar cross-sectional Spearman IC of the factor against '
               'the T+2 beta-residual forward return, scaled x100, MINUS 0.005 x annual turnover."'),
@@ -512,7 +503,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         custom_books = _hourly_text(custom_books, annual)
     body = (f"Custom objective (larger is better): {custom[1]}\n"
             "This function returns the final score; no extra turnover penalty is added.\n\n" + custom_books
-            if custom is not None else fitness_text(fitness, fitness_book))
+            if custom is not None else fitness_text(fitness, fitness_book, src))
     from foundation.costs import evaluation_costs
     mode = evaluation_costs()
     if contour == "intraday_hour":
@@ -557,6 +548,11 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
                 or _module_const(src / "validate.py", "TURNOVER_PENALTY"))
     desc = ("Custom objective; see task description" if custom is not None
             else METRICS_FIT[fitness].replace("0.005 x", f"{pen:g} x"))
+    if fitness_book == "b2" and fitness in BOOK_B2_ONLY:
+        metric = ("cumulative compounded return" if fitness == "f1_net_pnl"
+                  else "recency-weighted Martin ratio with its block dispersion penalty")
+        desc = (f'"Primary objective score ({fitness}): {metric} of the beta-neutral long-short B2 book '
+                f'in the configured cost mode, minus {pen:g} x annual turnover."')
     y, n_sub = re.subn(r'(?m)^(  fitness:\n    description: ).*$',
                        lambda mo: mo.group(1) + desc, y, count=1)
     if n_sub != 1:

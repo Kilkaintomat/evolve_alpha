@@ -189,6 +189,8 @@ def write_pdf(doc, show_ruonia, figures, directory, *, short=False):
                         ]
                     )
 
+    from .report import requested_tables
+    tables(requested_tables(doc))
     tables(progress.table(doc))
     if main:
         plates(main, "Доходность и ход эволюции")

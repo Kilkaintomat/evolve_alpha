@@ -4,6 +4,7 @@ from langchain_openai import ChatOpenAI
 
 from gigaevo.llm.agents.factories import create_insights_agent, create_lineage_agent
 from gigaevo.llm.agents.insights import ProgramInsights
+from gigaevo.llm.agents.lineage import TransitionInsights
 from gigaevo.llm.agents.mutation import MutationChange
 from gigaevo.programs.metrics.context import MetricsContext
 from gigaevo.programs.program import Program
@@ -31,6 +32,9 @@ def test_lineage_measured_change(model, higher, child, label):
     message = state["messages"][-1].content
     assert f"{child-1:+.5f} ({label}" in message
     assert "no change" in message
+    if child == 1:
+        state["llm_response"] = TransitionInsights(insights=[])
+        assert agent.parse_response(state)["full_analysis"].insights.insights == []
 
 
 def test_observations_and_mutation_schema_agree_with_prompts(model):

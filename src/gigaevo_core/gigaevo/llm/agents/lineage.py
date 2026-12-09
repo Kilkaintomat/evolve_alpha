@@ -32,7 +32,7 @@ class TransitionInsights(BaseModel):
     """Collection of transition insights."""
 
     insights: list[TransitionInsight] = Field(
-        description="List of 3-5 strategy insights", min_length=3, max_length=5
+        description="Up to five evidence-based insights; an empty list is valid", max_length=5
     )
 
 

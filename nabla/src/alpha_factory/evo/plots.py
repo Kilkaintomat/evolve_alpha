@@ -8,6 +8,11 @@ from . import figures, progress
 from .common import within
 from .theme import PALETTE
 
+KINDS = (
+    'drawdown', 'ulcer-martin', 'candidate-metrics', 'comparisons', 'horizon', 'test', 'fitness-ratio',
+    'epoch-ratios', 'native', 'performance', 'evolution', 'diagnostics', 'transfer', 'nav',
+)
+
 
 def daily_plot(plt, doc, windows):
     fig, axes = plt.subplots(
