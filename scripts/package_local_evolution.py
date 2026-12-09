@@ -1,0 +1,47 @@
+"""Build the self-contained local GigaCode edition from this checkout."""
+import argparse
+from pathlib import Path
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def build(target):
+    paths = [ROOT / p for p in (
+        "configs/run_local.yaml", "requirements.local.txt", "NOTICE.md", "AUTHORS.md",
+        "scripts/run_local_evolution.py", "scripts/local_mutation.py", "scripts/preflight.py",
+        "scripts/run_config.py", "scripts/make_demo_data.py", "nabla/scripts/af.py",
+        "nabla/src/alpha_factory/__init__.py", "nabla/.gigacode/skills/evo-local/SKILL.md",
+        "src/seed_pools/__init__.py", "src/seed_pools/ops.py", "src/foundation/behavior_knots.json",
+        "src/alpha_runtime/__init__.py", "src/alpha_runtime/evolution_brief.py", "src/alpha_runtime/prompt_pack.py",
+        "src/factor_research/__init__.py", "src/factor_research/ic_metrics.py", "src/factor_research/leakcheck.py",
+        "src/factor_portfolio/__init__.py", "src/factor_portfolio/topk_sim.py", "src/factor_portfolio/beta_neutral.py",
+    )]
+    paths.extend((ROOT / "src/foundation").glob("*.py"))
+    paths.extend((ROOT / "src/alpha_factors").glob("*.py"))
+    pool = ROOT / "src/seed_pools/alpha_448"
+    paths.extend(pool.glob("*.py"))
+    paths.extend([pool / "index.json", pool / "DEDUP_REPORT.md"])
+    files = {p.relative_to(ROOT).as_posix(): p for p in paths}
+    files[".gigacode/skills/evo-local/SKILL.md"] = ROOT / "nabla/.gigacode/skills/evo-local/SKILL.md"
+    files["nabla/src/alpha_factory/cli.py"] = ROOT / "nabla/src/alpha_factory/local_cli.py"
+    files["README.md"] = ROOT / "docs/local-evolution.md"
+    target = Path(target).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
+        pending = Path(scratch) / "local.zip"
+        with zipfile.ZipFile(pending, "w") as z:
+            for name, path in sorted(files.items()):
+                entry = zipfile.ZipInfo("nabla-local/" + name)
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                z.writestr(entry, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+        pending.replace(target)
+    print(f"{target} ({target.stat().st_size} bytes)")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--out", type=Path, required=True)
+    build(ap.parse_args().out)

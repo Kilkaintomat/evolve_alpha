@@ -1,0 +1,18 @@
+# Paths are relative to the root of the extracted project.
+evolution:
+  model: google/gemini-3.1-flash-lite
+  seeds: alpha_448
+  objective: f2_ic
+  evaluation_book: b1
+  random_seed: 42
+  archive_grid: [8, 10, 6]
+data:
+  contour: daily
+  panel_dir: data/panel_ready_v2
+  train_end: "2022-12-31"
+llm:
+  base_url: https://openrouter.ai/api/v1
+  api_key_env: OPENROUTER_API_KEY
+  temperature: 0.7
+  max_tokens: 1000
+  request_timeout: 90

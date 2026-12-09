@@ -1,0 +1,8 @@
+# Python 3.12. Direct dependencies of the local alpha evaluator and its model client.
+numpy==2.5.1
+pandas==2.2.2
+pyarrow==25.0.0
+PyYAML==6.0.3
+pydantic==2.13.4
+httpx==0.28.1
+filelock==3.32.0

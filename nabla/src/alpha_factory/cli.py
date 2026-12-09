@@ -83,8 +83,12 @@ def run(args):
 
 
 def main():
+    if sys.argv[1:2] == ["evo-local"]:
+        from alpha_factory.local_cli import run as run_local
+        return run_local(sys.argv[2:])
     parser = argparse.ArgumentParser(description="Alpha Factory local research harness")
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("evo-local", help="Evolve alpha factors locally using a direct model API")
     sub.add_parser("list", help="List strategies, evaluators and input contracts")
     audit = sub.add_parser("audit-pair-targets", help="Extract and qualify historical pair share targets")
     audit.add_argument("--run", required=True, help="Completed pairs-minute-baseline reference")
