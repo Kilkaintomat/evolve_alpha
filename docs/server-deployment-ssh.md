@@ -2,6 +2,22 @@
 
 Рабочий ноутбук может быть **Windows x64 или Linux x86_64**. Сервер эволюции — **Linux x86_64**. На нём выполняются эволюция, запросы к LLM и экспорт результатов. Ноутбук запускает NABLA и собирает графики и PDF без обращения к LLM.
 
+## Обновить скиллы в установленной банковской сборке
+
+Для банковской сборки `a3c48f6` или `9fdbb1e` достаточно одного файла размером 150 008 байт. Войдите в GitHub под учётной записью с доступом к Набле, откройте файл и нажмите **Download raw file**. [Скачать nabla-bank-skills.pyz](https://github.com/feD0s/alpha-factory/blob/8c4fb6fa88a9389b0b5c837da61b65273ccdd46b/bank-transfer/nabla-bank-skills.pyz)
+
+Сохраните пакет в `/tmp/nabla-bank-skills.pyz` на Linux-сервере и выполните из корня установленного evolve_alpha:
+
+```bash
+echo 'ea11030bbe8e0762a29f2d0ab06d6c57b56630f681c44a9afd440db75fee4996  /tmp/nabla-bank-skills.pyz' | sha256sum -c - &&
+python3 /tmp/nabla-bank-skills.pyz --root . --check &&
+python3 /tmp/nabla-bank-skills.pyz --root .
+```
+
+Откройте папку `nabla/` в новой сессии GigaCode и введите `/skills`. [Состав пакета и проверка установки](../nabla/docs/bank-skills.md)
+
+## Развернуть полную сборку
+
 | Система ноутбука | Отправить ZIP | Настроить и запустить движок | Забрать отчёт |
 | --- | --- | --- | --- |
 | Windows | [1А · PowerShell и scp](#windows-upload) | [2–3 · Bash на сервере](#linux-engine) | [4А · PowerShell](#windows-download) |
