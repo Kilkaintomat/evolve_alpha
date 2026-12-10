@@ -63,6 +63,7 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
   --portfolio-weighting topk|linear_raw   правило весов акций в итоговой VWAP-книге
   --portfolio-every-epochs N  каждые N завершённых эпох считать допуск и портфель на IS и VAL
   --checkpoint-seconds N  период Redis-снимков при изменениях, 10..3600 с; по умолчанию 60
+  --trade-saturday BOOL true/false: разрешить сделки в субботу (по умолчанию false)
   --trade-sunday BOOL   true/false: разрешить сделки в воскресенье (по умолчанию false)
   --sunday-metrics BOOL true/false: включать воскресные наблюдения в статистики (по умолчанию true)
                     полный PnL и просадка учитываются каждый бар в обоих режимах
@@ -196,7 +197,7 @@ CONTOUR=""     # daily или intraday_hour (часовая панель, тай
 # задавал, поэтому exp11/exp12/exp_22 остаются сопоставимыми.
 FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=""; FITNESS_END_ARG=""
 TURNOVER_PENALTY_ARG=""; PANEL_DIR_ARG=""; EXTRA_COLUMNS_ARG=""
-USE_TMUX=0; CPUS=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
+USE_TMUX=0; CPUS=""; TRADE_SATURDAY=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
 GRID_MODE=""; GRID_ARG=""; RANDOM_SEED=""; CHECKPOINT_SECONDS=""
 CELL_CAPACITY=""; CELL_MAX_CORR=""; PORTFOLIO_EVERY=""; PORTFOLIO_WEIGHTING=""; PORTFOLIO_OOS=""
 OPEN_HOLDOUT=0; RESUME=0; DRY=0; PORT_ARG=""; NO_POSTRUN=0
@@ -225,6 +226,7 @@ while [ $# -gt 0 ]; do
     --checkpoint-seconds) CHECKPOINT_SECONDS="$2"; shift 2 ;;
     --tmux) USE_TMUX=1; shift ;;
     --cpus) CPUS="${2:-}"; shift 2 ;;
+    --trade-saturday) TRADE_SATURDAY="${2:-}"; shift 2 ;;
     --trade-sunday) TRADE_SUNDAY="${2:-}"; shift 2 ;;
     --sunday-metrics) SUNDAY_METRICS="${2:-}"; shift 2 ;;
     --name)         NAME="${2:-}"; shift 2 ;;
@@ -300,7 +302,7 @@ if [ -n "$CONFIG_ARG" ]; then
   while IFS='=' read -r k v; do
     [ -n "$k" ] || continue
     case "$k" in
-      PORTFOLIO_EVERY|PORTFOLIO_OOS|PORTFOLIO_WEIGHTING|CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS|CELL_CAPACITY|CELL_MAX_CORR)
+      PORTFOLIO_EVERY|PORTFOLIO_OOS|PORTFOLIO_WEIGHTING|CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SATURDAY|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS|CELL_CAPACITY|CELL_MAX_CORR)
         [ -n "${!k}" ] || printf -v "$k" '%s' "$v" ;;
       TURNOVER_PENALTY) [ -n "$TURNOVER_PENALTY_ARG" ] || TURNOVER_PENALTY_ARG="$v" ;;
       PANEL_DIR)        [ -n "$PANEL_DIR_ARG" ]        || PANEL_DIR_ARG="$v" ;;
@@ -339,12 +341,13 @@ if [ -n "$CPUS" ]; then
     exec "$PYBIN" scripts/with_cpu_limit.py "$CPUS" bash scripts/run_alpha.sh "${ORIGINAL_ARGS[@]}"
   fi
 fi
+TRADE_SATURDAY="${TRADE_SATURDAY:-${ALPHA_TRADE_SATURDAY:-false}}"
 TRADE_SUNDAY="${TRADE_SUNDAY:-${ALPHA_TRADE_SUNDAY:-false}}"
 SUNDAY_METRICS="${SUNDAY_METRICS:-${ALPHA_SUNDAY_METRICS:-true}}"
-for v in TRADE_SUNDAY SUNDAY_METRICS; do
+for v in TRADE_SATURDAY TRADE_SUNDAY SUNDAY_METRICS; do
   case "${!v}" in true|false|0|1) : ;; *) die "$v: ожидается true или false" ;; esac
 done
-export ALPHA_TRADE_SUNDAY="$TRADE_SUNDAY" ALPHA_SUNDAY_METRICS="$SUNDAY_METRICS"
+export ALPHA_TRADE_SATURDAY="$TRADE_SATURDAY" ALPHA_TRADE_SUNDAY="$TRADE_SUNDAY" ALPHA_SUNDAY_METRICS="$SUNDAY_METRICS"
 
 pools_list(){ # имена пулов альфа-факторов через пробел
   local d out=""
@@ -722,7 +725,7 @@ fi
 [ "$PORTFOLIO_OOS" != 1 ] || FINAL_ARGS+=(--portfolio-oos)
 [ -z "$PORTFOLIO_WEIGHTING" ] || FINAL_ARGS+=(--portfolio-weighting "$PORTFOLIO_WEIGHTING")
 [ -z "$PORTFOLIO_EVERY" ] || FINAL_ARGS+=(--portfolio-every-epochs "$PORTFOLIO_EVERY")
-FINAL_ARGS+=(--trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
+FINAL_ARGS+=(--trade-saturday "$TRADE_SATURDAY" --trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
 FINAL_ARGS+=(--cell-capacity "$CELL_CAPACITY" --cell-max-corr "$CELL_MAX_CORR")
 FINAL_ARGS+=(--grid-mode "$GRID_MODE" --archive-grid "$GRID_LIMITS" --random-seed "$RANDOM_SEED" --checkpoint-seconds "$CHECKPOINT_SECONDS")
 FINAL_ARGS+=(--evaluation-costs "$ALPHA_EVALUATION_COSTS" --report-costs "$ALPHA_REPORT_COSTS")
@@ -838,7 +841,7 @@ PY
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] name=$NAME exp_id=$EXP_ID objective=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
   echo "[dry-run] fit_exclude=${FIT_EXCLUDE:-<нет>} embargo=$FIT_EXCLUDE_EMBARGO manifest=${FIT_EXCLUDE_SRC:-<нет>} evaluation_end=${FITNESS_END_ARG:-<дефолт П-7>}"
-  echo "[dry-run] tmux=$USE_TMUX cpus=${CPUS:-unrestricted} trade_sunday=$TRADE_SUNDAY sunday_metrics=$SUNDAY_METRICS"
+  echo "[dry-run] tmux=$USE_TMUX cpus=${CPUS:-unrestricted} trade_saturday=$TRADE_SATURDAY trade_sunday=$TRADE_SUNDAY sunday_metrics=$SUNDAY_METRICS"
   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
   echo "[dry-run] grid_mode=$GRID_MODE grid_limits=$GRID_LIMITS random_seed=$RANDOM_SEED checkpoint_seconds=$CHECKPOINT_SECONDS"
   echo "[dry-run] cell_capacity=$CELL_CAPACITY cell_max_corr=$CELL_MAX_CORR"
@@ -991,7 +994,7 @@ RUN_ENV=(
 # Книга оценки и вселенная из --config: переменные уже экспортированы блоком конфига, но
 # в строке запуска они стоят явно, чтобы dry-run и лог были самодостаточны (как у контура).
 RUN_ENV+=(${CFG_ENV[@]+"${CFG_ENV[@]}"})
-RUN_ENV+=("ALPHA_TRADE_SUNDAY=$TRADE_SUNDAY" "ALPHA_SUNDAY_METRICS=$SUNDAY_METRICS")
+RUN_ENV+=("ALPHA_TRADE_SATURDAY=$TRADE_SATURDAY" "ALPHA_TRADE_SUNDAY=$TRADE_SUNDAY" "ALPHA_SUNDAY_METRICS=$SUNDAY_METRICS")
 RUN_ENV+=("ALPHA_CELL_CAPACITY=$CELL_CAPACITY" "ALPHA_CELL_MAX_CORR=$CELL_MAX_CORR")
 RUN_ENV+=("ALPHA_RANDOM_SEED=$RANDOM_SEED" "PYTHONHASHSEED=$RANDOM_SEED"
           "ALPHA_RANDOM_STATE=$RUNTIME/random_state.json" "ALPHA_RESUME=$RESUME")
@@ -1397,7 +1400,7 @@ meta = {
         "ALPHA_CELL_CAPACITY", "ALPHA_CELL_MAX_CORR",
         "ALPHA_SIM_START", "ALPHA_ARCHIVE_GRID", "ALPHA_MAP_RESOLUTIONS", "ALPHA_DAG_TIMEOUT",
         "ALPHA_RANDOM_SEED", "ALPHA_BEHAVIOR_KNOTS",
-        "ALPHA_TRADE_SUNDAY", "ALPHA_SUNDAY_METRICS",
+        "ALPHA_TRADE_SATURDAY", "ALPHA_TRADE_SUNDAY", "ALPHA_SUNDAY_METRICS",
         "ALPHA_EVALUATION_COSTS", "ALPHA_REPORT_COSTS", "ALPHA_OBJECTIVE_FILE",
         "ALPHA_PANEL_EXTRA_PREFIX", "ALPHA_EVAL_RESAMPLE", "ALPHA_EVAL_LAG", "ALPHA_ANNUAL_BARS",
         "ALPHA_B2_TOPK", "ALPHA_B2_NDROP", "ALPHA_B2_CAP", "ALPHA_B2_MAX_PASSES", "ALPHA_B2_TOL", "ALPHA_B2_MIN_BETA_BARS",

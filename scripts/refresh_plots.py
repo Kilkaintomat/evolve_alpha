@@ -16,6 +16,7 @@ def run_env(directory: Path) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith("ALPHA_")}
     env.update({k: str(v) for k, v in (meta.get("runtime_env") or {}).items()})
     # Archives predating the explicit calendar traded every observed session.
+    env.setdefault("ALPHA_TRADE_SATURDAY", "true")
     env.setdefault("ALPHA_TRADE_SUNDAY", "true")
     env.setdefault("ALPHA_SUNDAY_METRICS", "true")
     if (directory / "grid.json").exists():

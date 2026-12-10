@@ -305,6 +305,7 @@ scripts/run_alpha.sh \
 |---|---|---|
 | `--tmux` | нет | Выключен: обычный терминал. С флагом — detached-сессия tmux. |
 | `--cpus N` | `evolution.cpus` | Не задан: affinity ОС не меняется. Linux: ограничение всего дерева N доступными логическими CPU, N ≥1. |
+| `--trade-saturday true/false` | `calendar.trade_saturday` | По умолчанию `false`. Управляет исполнением в субботу по Москве. |
 | `--trade-sunday true/false` | `calendar.trade_sunday` | `false`: новые сделки в воскресенье запрещены. |
 | `--sunday-metrics true/false` | `calendar.sunday_metrics` | `true`: включать воскресные наблюдения в статистические метрики. Полный PnL и просадка всегда сохраняются. |
 

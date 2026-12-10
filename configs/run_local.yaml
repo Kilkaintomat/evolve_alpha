@@ -10,6 +10,9 @@ data:
   contour: daily
   panel_dir: data/panel_ready_v2
   train_end: "2022-12-31"
+calendar:
+  trade_saturday: false
+  trade_sunday: false
 llm:
   base_url: https://openrouter.ai/api/v1
   api_key_env: OPENROUTER_API_KEY

@@ -151,7 +151,19 @@ def prepare(args):
 def evolve(args, settings, files, grid, resources):
     cfg = settings["config"]
     evo = cfg["evolution"]
+    from foundation.trading_calendar import policy
     apply_environment(cfg)
+    state_path = args.out / "state.json"
+    if args.resume:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        previous = state["settings"]
+        if "calendar" not in previous:
+            # Older local runs always allowed Saturday, even when Sunday was closed.
+            os.environ.setdefault("ALPHA_TRADE_SATURDAY", "true")
+            previous["calendar"] = dict(policy(), trade_saturday=True)
+    settings["calendar"] = policy()
+    if args.resume and state["settings"] != settings:
+        raise ValueError("Resume requires the original config, execution calendar, TRAIN data, seeds, prompt and mutation limit")
     os.environ["ALPHA_FITNESS_PARTITION"] = "train"
     os.environ["ALPHA_PARTITION"] = "train"
     os.environ["ALPHA_FITNESS_END"] = min(str(cfg["data"].get("train_end", "2022-12-31")),
@@ -164,12 +176,7 @@ def evolve(args, settings, files, grid, resources):
         raise ValueError("Training panel is empty after the configured cut")
     validate_panel(panel, source="local TRAIN")
     output = args.out
-    state_path = output / "state.json"
-    if args.resume:
-        state = json.loads(state_path.read_text(encoding="utf-8"))
-        if state["settings"] != settings:
-            raise ValueError("Resume requires the original config, TRAIN data, seeds, prompt and mutation limit")
-    else:
+    if not args.resume:
         if any(p.name != ".lock" for p in output.iterdir()):
             raise ValueError("Output exists. Choose a new directory or pass --resume")
         state = {"settings": settings, "records": [], "train_last": str(panel.index.get_level_values("begin").max())}

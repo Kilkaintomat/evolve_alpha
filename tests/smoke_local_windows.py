@@ -17,7 +17,8 @@ class Model(BaseHTTPRequestHandler):
     def do_POST(self):
         doc = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if (self.path != "/v1/chat/completions" or doc["model"] != "windows-smoke"
-                or self.headers.get("Authorization") != "Bearer loopback-only"):
+                or self.headers.get("Authorization") != "Bearer loopback-only"
+                or "trade_saturday=0, trade_sunday=0" not in doc["messages"][0]["content"]):
             self.send_error(400)
             return
         type(self).requests += 1

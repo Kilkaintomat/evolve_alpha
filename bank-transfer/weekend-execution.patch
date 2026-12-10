@@ -1,0 +1,190 @@
+diff --git a/src/foundation/trading_calendar.py b/src/foundation/trading_calendar.py
+index 940a219..e7e7afa 100644
+--- a/src/foundation/trading_calendar.py
++++ b/src/foundation/trading_calendar.py
+@@ -14,22 +14,30 @@ def _flag(name, default):
+
+ def policy():
+-    return {"trade_sunday": _flag("ALPHA_TRADE_SUNDAY", "false"),
++    return {"trade_saturday": _flag("ALPHA_TRADE_SATURDAY", "false"),
++            "trade_sunday": _flag("ALPHA_TRADE_SUNDAY", "false"),
+             "sunday_metrics": _flag("ALPHA_SUNDAY_METRICS", "true"),
+             "timezone": "Europe/Moscow"}
+
+
+-def _allowed(index, enabled):
++def execution_indicators(calendar):
++    return (f"Execution indicators ({calendar['timezone']}, 1=allowed, 0=closed): "
++            f"trade_saturday={int(calendar['trade_saturday'])}, trade_sunday={int(calendar['trade_sunday'])}.")
++
++
++def _allowed(index, *, saturday, sunday):
+     dates = pd.DatetimeIndex(index)
+     if dates.tz is not None:
+         dates = dates.tz_convert("Europe/Moscow")
+-    return np.ones(len(dates), dtype=bool) if enabled else np.asarray(dates.dayofweek != 6)
++    days = dates.dayofweek
++    return np.asarray(((days != 5) | saturday) & ((days != 6) | sunday))
+
+
+ def trading_mask(index):
+-    return _allowed(index, policy()["trade_sunday"])
++    calendar = policy()
++    return _allowed(index, saturday=calendar["trade_saturday"], sunday=calendar["trade_sunday"])
+
+
+ def metric_mask(index):
+-    return _allowed(index, policy()["sunday_metrics"])
++    return _allowed(index, saturday=True, sunday=policy()["sunday_metrics"])
+
+
+diff --git a/configs/run.yaml b/configs/run.yaml
+index 2c248e1..df44b32 100644
+--- a/configs/run.yaml
++++ b/configs/run.yaml
+@@ -85,6 +85,7 @@ costs:
+   reporting: both                     # net | gross | both
+
+-# Воскресенье определяется по Europe/Moscow. Календарь данных не сокращается.
++# День недели определяется по Europe/Moscow. Календарь данных не сокращается.
+ calendar:
++  trade_saturday: false
+   trade_sunday: false                  # нет новых сделок; открытые позиции сохраняются
+   sunday_metrics: true                # false исключает воскресные наблюдения из статистик, но не PnL
+diff --git a/scripts/build_run_contract.py b/scripts/build_run_contract.py
+index fe60caf..c5010cb 100644
+--- a/scripts/build_run_contract.py
++++ b/scripts/build_run_contract.py
+@@ -514,11 +514,11 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
+              + ("include the configured trading commission. " if mode == "net" else "exclude trading commission. ")
+              + "IC-based objectives do not subtract monetary costs; the turnover regularizer remains separate.\n\n")
+-    from foundation.trading_calendar import policy
++    from foundation.trading_calendar import execution_indicators, policy
+     calendar = policy()
+-    body += (f"Sunday execution (Europe/Moscow): {calendar['trade_sunday']}. "
++    body += (f"{execution_indicators(calendar)} "
+              f"Sunday statistical observations: {calendar['sunday_metrics']}. "
+              "All bars remain in feature history and price accounting. Existing positions continue "
+              "to earn returns/dividends and incur carry on closed execution days. "
+-             "Full PnL and drawdown always include Sundays.\n\n")
++             "Full PnL and drawdown include all observed weekend bars.\n\n")
+     t = t[:m.start(1)] + body + t[m.end(1):]
+     if HELPERS_LINE_OLD not in t:
+diff --git a/scripts/refresh_plots.py b/scripts/refresh_plots.py
+index e1e462f..db13994 100644
+--- a/scripts/refresh_plots.py
++++ b/scripts/refresh_plots.py
+@@ -17,4 +17,5 @@ def run_env(directory: Path) -> dict:
+     env.update({k: str(v) for k, v in (meta.get("runtime_env") or {}).items()})
+     # Archives predating the explicit calendar traded every observed session.
++    env.setdefault("ALPHA_TRADE_SATURDAY", "true")
+     env.setdefault("ALPHA_TRADE_SUNDAY", "true")
+     env.setdefault("ALPHA_SUNDAY_METRICS", "true")
+diff --git a/scripts/reselect.sh b/scripts/reselect.sh
+index 381b6a1..7f27888 100755
+--- a/scripts/reselect.sh
++++ b/scripts/reselect.sh
+@@ -98,4 +98,6 @@ for k, v in (m.get("constants") or {}).items():
+     out[k] = repr(v) if isinstance(v, float) else str(v)
+ out.update(m.get("runtime_env") or {})
++# Before trade_saturday existed, all observed Saturdays permitted execution.
++out.setdefault("ALPHA_TRADE_SATURDAY", "true")
+ for k, v in out.items():
+     if "\n" in v:
+diff --git a/scripts/run_alpha.sh b/scripts/run_alpha.sh
+index af72c6f..dc68425 100755
+--- a/scripts/run_alpha.sh
++++ b/scripts/run_alpha.sh
+@@ -64,4 +64,5 @@ scripts/run_alpha.sh [--name <expN|N>] [--model <vendor/model>] [--epochs <N>]
+   --portfolio-every-epochs N  каждые N завершённых эпох считать допуск и портфель на IS и VAL
+   --checkpoint-seconds N  период Redis-снимков при изменениях, 10..3600 с; по умолчанию 60
++  --trade-saturday BOOL true/false: разрешить сделки в субботу (по умолчанию false)
+   --trade-sunday BOOL   true/false: разрешить сделки в воскресенье (по умолчанию false)
+   --sunday-metrics BOOL true/false: включать воскресные наблюдения в статистики (по умолчанию true)
+@@ -197,5 +198,5 @@ CONTOUR=""     # daily или intraday_hour (часовая панель, тай
+ FIT_EXCLUDE=""; FIT_EXCLUDE_SRC=""; FIT_EXCLUDE_EMBARGO=""; FITNESS_END_ARG=""
+ TURNOVER_PENALTY_ARG=""; PANEL_DIR_ARG=""; EXTRA_COLUMNS_ARG=""
+-USE_TMUX=0; CPUS=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
++USE_TMUX=0; CPUS=""; TRADE_SATURDAY=""; TRADE_SUNDAY=""; SUNDAY_METRICS=""
+ GRID_MODE=""; GRID_ARG=""; RANDOM_SEED=""; CHECKPOINT_SECONDS=""
+ CELL_CAPACITY=""; CELL_MAX_CORR=""; PORTFOLIO_EVERY=""; PORTFOLIO_WEIGHTING=""; PORTFOLIO_OOS=""
+@@ -226,4 +227,5 @@ while [ $# -gt 0 ]; do
+     --tmux) USE_TMUX=1; shift ;;
+     --cpus) CPUS="${2:-}"; shift 2 ;;
++    --trade-saturday) TRADE_SATURDAY="${2:-}"; shift 2 ;;
+     --trade-sunday) TRADE_SUNDAY="${2:-}"; shift 2 ;;
+     --sunday-metrics) SUNDAY_METRICS="${2:-}"; shift 2 ;;
+@@ -301,5 +303,5 @@ if [ -n "$CONFIG_ARG" ]; then
+     [ -n "$k" ] || continue
+     case "$k" in
+-      PORTFOLIO_EVERY|PORTFOLIO_OOS|PORTFOLIO_WEIGHTING|CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS|CELL_CAPACITY|CELL_MAX_CORR)
++      PORTFOLIO_EVERY|PORTFOLIO_OOS|PORTFOLIO_WEIGHTING|CONTOUR|MODEL|EPOCHS|CANDIDATES|PARALLEL|DAGS|FIT|FITBOOK|SEEDS|FIT_EXCLUDE|FIT_EXCLUDE_EMBARGO|KEEP_REDIS|INIT_FROM|INIT_TOP|INIT_BY|OBJECTIVE_FILE|EVALUATION_COSTS|REPORT_COSTS|CPUS|TRADE_SATURDAY|TRADE_SUNDAY|SUNDAY_METRICS|GRID_MODE|RANDOM_SEED|CHECKPOINT_SECONDS|CELL_CAPACITY|CELL_MAX_CORR)
+         [ -n "${!k}" ] || printf -v "$k" '%s' "$v" ;;
+       TURNOVER_PENALTY) [ -n "$TURNOVER_PENALTY_ARG" ] || TURNOVER_PENALTY_ARG="$v" ;;
+@@ -340,10 +342,11 @@ if [ -n "$CPUS" ]; then
+   fi
+ fi
++TRADE_SATURDAY="${TRADE_SATURDAY:-${ALPHA_TRADE_SATURDAY:-false}}"
+ TRADE_SUNDAY="${TRADE_SUNDAY:-${ALPHA_TRADE_SUNDAY:-false}}"
+ SUNDAY_METRICS="${SUNDAY_METRICS:-${ALPHA_SUNDAY_METRICS:-true}}"
+-for v in TRADE_SUNDAY SUNDAY_METRICS; do
++for v in TRADE_SATURDAY TRADE_SUNDAY SUNDAY_METRICS; do
+   case "${!v}" in true|false|0|1) : ;; *) die "$v: ожидается true или false" ;; esac
+ done
+-export ALPHA_TRADE_SUNDAY="$TRADE_SUNDAY" ALPHA_SUNDAY_METRICS="$SUNDAY_METRICS"
++export ALPHA_TRADE_SATURDAY="$TRADE_SATURDAY" ALPHA_TRADE_SUNDAY="$TRADE_SUNDAY" ALPHA_SUNDAY_METRICS="$SUNDAY_METRICS"
+
+ pools_list(){ # имена пулов альфа-факторов через пробел
+@@ -723,5 +726,5 @@ fi
+ [ -z "$PORTFOLIO_WEIGHTING" ] || FINAL_ARGS+=(--portfolio-weighting "$PORTFOLIO_WEIGHTING")
+ [ -z "$PORTFOLIO_EVERY" ] || FINAL_ARGS+=(--portfolio-every-epochs "$PORTFOLIO_EVERY")
+-FINAL_ARGS+=(--trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
++FINAL_ARGS+=(--trade-saturday "$TRADE_SATURDAY" --trade-sunday "$TRADE_SUNDAY" --sunday-metrics "$SUNDAY_METRICS")
+ FINAL_ARGS+=(--cell-capacity "$CELL_CAPACITY" --cell-max-corr "$CELL_MAX_CORR")
+ FINAL_ARGS+=(--grid-mode "$GRID_MODE" --archive-grid "$GRID_LIMITS" --random-seed "$RANDOM_SEED" --checkpoint-seconds "$CHECKPOINT_SECONDS")
+@@ -839,5 +842,5 @@ if [ "$DRY" = 1 ]; then
+   echo "[dry-run] name=$NAME exp_id=$EXP_ID objective=$FIT book=$FITBOOK seeds=$SEEDS model=$MODEL contour=$CONTOUR panel=$PANEL_DIR"
+   echo "[dry-run] fit_exclude=${FIT_EXCLUDE:-<нет>} embargo=$FIT_EXCLUDE_EMBARGO manifest=${FIT_EXCLUDE_SRC:-<нет>} evaluation_end=${FITNESS_END_ARG:-<дефолт П-7>}"
+-  echo "[dry-run] tmux=$USE_TMUX cpus=${CPUS:-unrestricted} trade_sunday=$TRADE_SUNDAY sunday_metrics=$SUNDAY_METRICS"
++  echo "[dry-run] tmux=$USE_TMUX cpus=${CPUS:-unrestricted} trade_saturday=$TRADE_SATURDAY trade_sunday=$TRADE_SUNDAY sunday_metrics=$SUNDAY_METRICS"
+   echo "[dry-run] epochs=$EPOCHS candidates=$CANDIDATES parallel=$PARALLEL dags=$DAGS resume=$RESUME open_holdout=$OPEN_HOLDOUT"
+   echo "[dry-run] grid_mode=$GRID_MODE grid_limits=$GRID_LIMITS random_seed=$RANDOM_SEED checkpoint_seconds=$CHECKPOINT_SECONDS"
+@@ -992,5 +995,5 @@ RUN_ENV=(
+ # в строке запуска они стоят явно, чтобы dry-run и лог были самодостаточны (как у контура).
+ RUN_ENV+=(${CFG_ENV[@]+"${CFG_ENV[@]}"})
+-RUN_ENV+=("ALPHA_TRADE_SUNDAY=$TRADE_SUNDAY" "ALPHA_SUNDAY_METRICS=$SUNDAY_METRICS")
++RUN_ENV+=("ALPHA_TRADE_SATURDAY=$TRADE_SATURDAY" "ALPHA_TRADE_SUNDAY=$TRADE_SUNDAY" "ALPHA_SUNDAY_METRICS=$SUNDAY_METRICS")
+ RUN_ENV+=("ALPHA_CELL_CAPACITY=$CELL_CAPACITY" "ALPHA_CELL_MAX_CORR=$CELL_MAX_CORR")
+ RUN_ENV+=("ALPHA_RANDOM_SEED=$RANDOM_SEED" "PYTHONHASHSEED=$RANDOM_SEED"
+@@ -1398,5 +1401,5 @@ meta = {
+         "ALPHA_SIM_START", "ALPHA_ARCHIVE_GRID", "ALPHA_MAP_RESOLUTIONS", "ALPHA_DAG_TIMEOUT",
+         "ALPHA_RANDOM_SEED", "ALPHA_BEHAVIOR_KNOTS",
+-        "ALPHA_TRADE_SUNDAY", "ALPHA_SUNDAY_METRICS",
++        "ALPHA_TRADE_SATURDAY", "ALPHA_TRADE_SUNDAY", "ALPHA_SUNDAY_METRICS",
+         "ALPHA_EVALUATION_COSTS", "ALPHA_REPORT_COSTS", "ALPHA_OBJECTIVE_FILE",
+         "ALPHA_PANEL_EXTRA_PREFIX", "ALPHA_EVAL_RESAMPLE", "ALPHA_EVAL_LAG", "ALPHA_ANNUAL_BARS",
+diff --git a/scripts/run_config.py b/scripts/run_config.py
+index 9f03b0f..c3c9297 100644
+--- a/scripts/run_config.py
++++ b/scripts/run_config.py
+@@ -53,5 +53,5 @@ MAPPING: dict[str, dict[str, str]] = {
+                 "portfolio_weighting": "PORTFOLIO_WEIGHTING"},
+     "redis": {"keep_after_run": "KEEP_REDIS"},
+-    "calendar": {"trade_sunday": "TRADE_SUNDAY", "sunday_metrics": "SUNDAY_METRICS"},
++    "calendar": {"trade_saturday": "TRADE_SATURDAY", "trade_sunday": "TRADE_SUNDAY", "sunday_metrics": "SUNDAY_METRICS"},
+     "costs": {"evaluation": "EVALUATION_COSTS", "reporting": "REPORT_COSTS"},
+     "llm": {"base_url": "ALPHA_LLM_BASE_URL", "factory": "ALPHA_LLM_FACTORY", "transport": "ALPHA_LLM_TRANSPORT",
+@@ -92,5 +92,5 @@ CHOICES = {
+     "postrun.gates": {"research_relaxed", "paper_strict", "ensemble", "strong"},
+ }
+-BOOLS = {"postrun.portfolio_oos", "calendar.trade_sunday", "calendar.sunday_metrics", "postrun.no_postrun", "redis.keep_after_run"}
++BOOLS = {"postrun.portfolio_oos", "calendar.trade_saturday", "calendar.trade_sunday", "calendar.sunday_metrics", "postrun.no_postrun", "redis.keep_after_run"}
+
+
+@@ -237,5 +237,5 @@ def apply_environment(config: dict) -> None:
+                "TURNOVER_PENALTY": "ALPHA_TURNOVER_PENALTY",
+                "FIT_EXCLUDE": "ALPHA_FIT_EXCLUDE", "FIT_EXCLUDE_EMBARGO": "ALPHA_FIT_EXCLUDE_EMBARGO",
+-               "TRADE_SUNDAY": "ALPHA_TRADE_SUNDAY", "SUNDAY_METRICS": "ALPHA_SUNDAY_METRICS",
++               "TRADE_SATURDAY": "ALPHA_TRADE_SATURDAY", "TRADE_SUNDAY": "ALPHA_TRADE_SUNDAY", "SUNDAY_METRICS": "ALPHA_SUNDAY_METRICS",
+                "MODEL": "ALPHA_LLM_MODEL", "OBJECTIVE_FILE": "ALPHA_OBJECTIVE_FILE",
+                "EVALUATION_COSTS": "ALPHA_EVALUATION_COSTS", "REPORT_COSTS": "ALPHA_REPORT_COSTS",

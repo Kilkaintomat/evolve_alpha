@@ -70,9 +70,11 @@ def candidate_source(parent_source, proposal, step):
 
 
 def messages(brief, parent, parent_source, objective, book):
+    from foundation.trading_calendar import execution_indicators, policy
+
     vocabulary = ", ".join(f"{op}({', '.join(sig)})" for op, sig in SIGNATURES.items())
     return [
-        {"role": "system", "content": brief + "\nReturn exactly one JSON object with the string field expression. "
+        {"role": "system", "content": brief + "\n" + execution_indicators(policy()) + "\nReturn exactly one JSON object with the string field expression. "
          "Use arithmetic (+ - * /), parent (the selected signal), or price/volume fields: " + ", ".join(FIELDS) +
          ". Functions: " + vocabulary + ". x denotes a signal; w is a trailing window of 1 to 504 bars."},
         {"role": "user", "content": f"Maximize TRAIN fitness {objective} using book {book}. "

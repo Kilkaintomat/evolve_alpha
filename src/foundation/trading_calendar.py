@@ -13,24 +13,32 @@ def _flag(name, default):
 
 
 def policy():
-    return {"trade_sunday": _flag("ALPHA_TRADE_SUNDAY", "false"),
+    return {"trade_saturday": _flag("ALPHA_TRADE_SATURDAY", "false"),
+            "trade_sunday": _flag("ALPHA_TRADE_SUNDAY", "false"),
             "sunday_metrics": _flag("ALPHA_SUNDAY_METRICS", "true"),
             "timezone": "Europe/Moscow"}
 
 
-def _allowed(index, enabled):
+def execution_indicators(calendar):
+    return (f"Execution indicators ({calendar['timezone']}, 1=allowed, 0=closed): "
+            f"trade_saturday={int(calendar['trade_saturday'])}, trade_sunday={int(calendar['trade_sunday'])}.")
+
+
+def _allowed(index, *, saturday, sunday):
     dates = pd.DatetimeIndex(index)
     if dates.tz is not None:
         dates = dates.tz_convert("Europe/Moscow")
-    return np.ones(len(dates), dtype=bool) if enabled else np.asarray(dates.dayofweek != 6)
+    days = dates.dayofweek
+    return np.asarray(((days != 5) | saturday) & ((days != 6) | sunday))
 
 
 def trading_mask(index):
-    return _allowed(index, policy()["trade_sunday"])
+    calendar = policy()
+    return _allowed(index, saturday=calendar["trade_saturday"], sunday=calendar["trade_sunday"])
 
 
 def metric_mask(index):
-    return _allowed(index, policy()["sunday_metrics"])
+    return _allowed(index, saturday=True, sunday=policy()["sunday_metrics"])
 
 
 def metric_observations(series):

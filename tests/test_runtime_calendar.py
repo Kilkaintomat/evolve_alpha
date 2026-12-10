@@ -88,12 +88,27 @@ def sunday_panel():
     return p, f
 
 
+@pytest.mark.parametrize("sat,sun", [(False, False), (False, True), (True, False), (True, True)])
+def test_weekend_config_drives_mask_and_local_prompt(monkeypatch, sat, sun):
+    from local_mutation import messages
+    from run_config import apply_environment
+    for key in ("ALPHA_TRADE_SATURDAY", "ALPHA_TRADE_SUNDAY", "ALPHA_SUNDAY_METRICS"):
+        monkeypatch.delenv(key, raising=False)
+    dates = pd.date_range("2023-01-05 21:00", periods=4, freq="D", tz="UTC")  # Moscow Fri..Mon
+    assert trading_mask(dates).tolist() == [True, False, False, True]
+    apply_environment({"calendar": {"trade_saturday": sat, "trade_sunday": sun}})
+    assert trading_mask(dates).tolist() == [True, sat, sun, True]
+    assert metric_mask(dates).all()
+    prompt = messages("brief", {"id": "a", "fitness": 0}, "", "f2_ic", "b1")
+    assert f"trade_saturday={int(sat)}, trade_sunday={int(sun)}" in prompt[0]["content"]
+
+
 def test_sunday_masks_use_moscow_time_and_reserved_exit(monkeypatch):
     monkeypatch.setenv("ALPHA_TRADE_SUNDAY", "false")
     dates = pd.to_datetime(["2023-01-07 22:00Z", "2023-01-08 22:00Z"])
     assert trading_mask(dates).tolist() == [False, True]
     dates = pd.date_range("2023-01-06", periods=5)
-    assert block_exits([True, True, True, False, False], dates).tolist() == [False, True, False, False, False]
+    assert block_exits([True, True, True, False, False], dates).tolist() == [True, False, False, False, False]
     monkeypatch.setenv("ALPHA_SUNDAY_METRICS", "false")
     assert metric_mask(dates).tolist() == [True, True, False, True, True]
 
@@ -133,7 +148,8 @@ def test_b2_and_finale_keep_positions_and_accrue_sunday(monkeypatch):
     st["costs"].update(fee=.001, borrow_rate_annual=.1)
     ledger = simulate_vwap(f, p, f.notna(), st)
     for key in ("orders", "trades"):
-        assert not (ledger[key].date.dt.dayofweek == 6).any()
+        assert not ledger[key].date.dt.dayofweek.isin([5, 6]).any()
+    assert ledger["daily"].loc["2023-01-07":"2023-01-08", "tau"].eq(0).all()
     row = ledger["daily"].loc["2023-01-08"]
     assert row.commission == 0 and row.tau == 0
     assert row.price_pnl > 0 and row.dividend_cash > 0 and row.borrow > 0
@@ -148,7 +164,9 @@ def test_metric_filter_does_not_shift_forward_targets(monkeypatch):
     target = calendar_target(f, 2)
     assert target.loc["2023-01-07"].isna().all()  # execution Sunday
     assert target.loc["2023-01-08"].isna().all()  # observation excluded
-    np.testing.assert_array_equal(target.loc["2023-01-06"], f.loc["2023-01-08"])
+    assert target.loc["2023-01-06"].isna().all()  # execution Saturday
+    monkeypatch.setenv("ALPHA_TRADE_SATURDAY", "true")
+    np.testing.assert_array_equal(calendar_target(f, 2).loc["2023-01-06"], f.loc["2023-01-08"])
     assert not (ic_series(f, target).index.dayofweek == 6).any()
 
 

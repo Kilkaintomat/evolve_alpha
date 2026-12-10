@@ -97,6 +97,8 @@ for k, v in (m.get("constants") or {}).items():
         continue
     out[k] = repr(v) if isinstance(v, float) else str(v)
 out.update(m.get("runtime_env") or {})
+# Before trade_saturday existed, all observed Saturdays permitted execution.
+out.setdefault("ALPHA_TRADE_SATURDAY", "true")
 for k, v in out.items():
     if "\n" in v:
         sys.exit(f"{k}: перевод строки в значении")

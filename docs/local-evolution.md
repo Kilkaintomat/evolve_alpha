@@ -17,6 +17,8 @@ py -3.12 -m venv .venv
 
 В `runs\check\summary.json` ожидаются `pool_size = 448`, `seeds_scored = 2` и `mutations_attempted = 0`. Код лучшей альфы лежит в `runs\check\best.py`. Для повторения укажите новый каталог или добавьте `--resume`.
 
+В `configs/run_local.yaml` флаги `calendar.trade_saturday` и `calendar.trade_sunday` управляют исполнением по московскому времени. Оба по умолчанию равны `false`. Модель получает фактические значения как 0 или 1. Все наблюдаемые бары остаются в истории.
+
 ## Прогон через GigaCode и модель
 
 В `configs\run_local.yaml` выбраны OpenRouter, модель и имя переменной с ключом. Если ключ ещё не задан, введите его в том же PowerShell, из которого запускаете GigaCode CLI.

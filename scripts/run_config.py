@@ -52,7 +52,7 @@ MAPPING: dict[str, dict[str, str]] = {
                 "portfolio_every_epochs": "PORTFOLIO_EVERY", "portfolio_oos": "PORTFOLIO_OOS",
                 "portfolio_weighting": "PORTFOLIO_WEIGHTING"},
     "redis": {"keep_after_run": "KEEP_REDIS"},
-    "calendar": {"trade_sunday": "TRADE_SUNDAY", "sunday_metrics": "SUNDAY_METRICS"},
+    "calendar": {"trade_saturday": "TRADE_SATURDAY", "trade_sunday": "TRADE_SUNDAY", "sunday_metrics": "SUNDAY_METRICS"},
     "costs": {"evaluation": "EVALUATION_COSTS", "reporting": "REPORT_COSTS"},
     "llm": {"base_url": "ALPHA_LLM_BASE_URL", "factory": "ALPHA_LLM_FACTORY", "transport": "ALPHA_LLM_TRANSPORT",
             "api_key_env": "ALPHA_LLM_API_KEY_ENV", "temperature": "ALPHA_LLM_TEMPERATURE",
@@ -91,7 +91,7 @@ CHOICES = {
     "evolution.fitness_book": {"b1", "b2"}, "evolution.init_by": {"fitness", "stage2"},
     "postrun.gates": {"research_relaxed", "paper_strict", "ensemble", "strong"},
 }
-BOOLS = {"postrun.portfolio_oos", "calendar.trade_sunday", "calendar.sunday_metrics", "postrun.no_postrun", "redis.keep_after_run"}
+BOOLS = {"postrun.portfolio_oos", "calendar.trade_saturday", "calendar.trade_sunday", "calendar.sunday_metrics", "postrun.no_postrun", "redis.keep_after_run"}
 
 
 def normalize(config):
@@ -236,7 +236,7 @@ def apply_environment(config: dict) -> None:
                "PANEL_DIR": "ALPHA_PANEL_DIR", "FITNESS_END": "ALPHA_FITNESS_END",
                "TURNOVER_PENALTY": "ALPHA_TURNOVER_PENALTY",
                "FIT_EXCLUDE": "ALPHA_FIT_EXCLUDE", "FIT_EXCLUDE_EMBARGO": "ALPHA_FIT_EXCLUDE_EMBARGO",
-               "TRADE_SUNDAY": "ALPHA_TRADE_SUNDAY", "SUNDAY_METRICS": "ALPHA_SUNDAY_METRICS",
+               "TRADE_SATURDAY": "ALPHA_TRADE_SATURDAY", "TRADE_SUNDAY": "ALPHA_TRADE_SUNDAY", "SUNDAY_METRICS": "ALPHA_SUNDAY_METRICS",
                "MODEL": "ALPHA_LLM_MODEL", "OBJECTIVE_FILE": "ALPHA_OBJECTIVE_FILE",
                "EVALUATION_COSTS": "ALPHA_EVALUATION_COSTS", "REPORT_COSTS": "ALPHA_REPORT_COSTS",
                "EXTRA_COLUMNS": "ALPHA_PANEL_EXTRA_PREFIX",

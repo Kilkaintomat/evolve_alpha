@@ -59,6 +59,14 @@ def _fitness_body(task_description: Path) -> str:
     return m.group(1)
 
 
+@pytest.mark.parametrize("sat,sun", [(0, 0), (1, 0), (0, 1), (1, 1)])
+def test_contract_prompt_reports_both_execution_flags(tmp_path, monkeypatch, sat, sun):
+    monkeypatch.setenv("ALPHA_TRADE_SATURDAY", str(sat))
+    monkeypatch.setenv("ALPHA_TRADE_SUNDAY", str(sun))
+    text = (_build(tmp_path) / "task_description.txt").read_text()
+    assert f"trade_saturday={sat}, trade_sunday={sun}" in text
+
+
 class TestFitnessProse:
     def test_f4_body_matches_the_source_intent(self, tmp_path):
         """Базовый текст файла описывает f4, поэтому его сборка не меняет смысла секции."""

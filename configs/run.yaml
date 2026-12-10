@@ -84,7 +84,8 @@ costs:
   evaluation: net                     # net | gross
   reporting: both                     # net | gross | both
 
-# Воскресенье определяется по Europe/Moscow. Календарь данных не сокращается.
+# День недели определяется по Europe/Moscow. Календарь данных не сокращается.
 calendar:
+  trade_saturday: false
   trade_sunday: false                  # нет новых сделок; открытые позиции сохраняются
   sunday_metrics: true                # false исключает воскресные наблюдения из статистик, но не PnL
