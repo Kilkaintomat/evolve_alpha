@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 from threading import Thread
 from http.server import BaseHTTPRequestHandler
@@ -86,16 +87,28 @@ def main():
                           api_key_env="NABLA_WINDOWS_TEST_KEY")
         config = root / "конфиг теста.yaml"
         config.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
-        out = root / "результаты модели"
-        command = [sys.executable, "-X", "utf8", "nabla/scripts/af.py", "evo-local",
-                   "--panel", "data/demo", "--config", str(config), "--out", str(out),
-                   "--mutations", "1", "--seed-limit", "2"]
+        out = root / "результаты модели" / "run"
         env = dict(os.environ, NABLA_WINDOWS_TEST_KEY="loopback-only", NO_PROXY="127.0.0.1")
+        cli = [sys.executable, "-X", "utf8", "nabla/scripts/af.py", "evo-local"]
+        builder = [sys.executable, "-X", "utf8", "nabla/.agents/skills/evolution-prompt-builder/scripts/prepare.py"]
         try:
-            subprocess.run(command, env=env, check=True)
-            subprocess.run([*command, "--resume"], env=env, check=True)
+            default = subprocess.check_output([*cli, "--panel", "data/demo", "--out", str(out),
+                                               "--mutations", "0", "--dry-run"], env=env)
+            assert json.loads(default)["available"] == 448
+            pool = root / "src/seed_pools/alpha_448"
+            seeds = root / "внешние сиды"
+            seeds.mkdir()
+            for seed in sorted(pool.glob("seed_*.py"))[:2]:
+                shutil.copyfile(seed, seeds / seed.name)
+            subprocess.run([*builder, "--config", str(config), "--panel", "data/demo",
+                            "--mutations", "1", "--seeds", str(seeds), "--out", str(out.parent)], env=env, check=True)
+            assert Model.requests == 0 and not out.exists()
+            shutil.rmtree(seeds)
+            subprocess.run([*builder, "launch", "--prepared", str(out.parent)], env=env, check=True)
+            subprocess.run([*cli, "--config", str(out.parent / "run.yaml"), "--prompt", str(out.parent / "prompt.md"),
+                            "--out", str(out), "--mutations", "1", "--resume"], env=env, check=True)
             result = json.loads((out / "summary.json").read_text(encoding="utf-8"))
-            assert result["pool_size"] == 448 and result["seeds_scored"] == 2, result
+            assert result["pool_size"] == result["seeds_scored"] == 2, result
             assert result["mutations_scored"] == 1 and Model.requests == 1, result
             system, user = [m["content"] for m in Model.messages]
             assert "B2" in system and "mean cross-sectional RankIC" in user

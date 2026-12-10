@@ -2,7 +2,7 @@
 
 NABLA помогает кванту разрабатывать и проверять стратегии. Доступные возможности и команды описаны в [README](README.md). Полный список документов по задачам — в [карте документации](docs/index.md).
 
-В поставке evolve_alpha рабочий агент запускает команды навыков из этой папки через `..\start-nabla.ps1` в PowerShell на Windows x64 или `bash ../start-nabla.sh` на Linux x86_64. Для примера `python3 scripts/af.py evo-report ...` из навыка используйте `..\start-nabla.ps1 evo-report ...` на Windows, сохраняя все аргументы команды. Та же замена действует для `evo-plot`. Для построения отчёта укажите локальную папку скачанного снимка. Эволюция и обращения к её LLM выполняются на Linux-сервере. [Доставка по SSH и возврат результатов](docs/evolve-alpha-workstation.md)
+В поставке evolve_alpha рабочий агент запускает команды навыков из этой папки через `..\start-nabla.ps1` в PowerShell на Windows x64 или `bash ../start-nabla.sh` на Linux x86_64. Для примера `python3 scripts/af.py evo-report ...` из навыка используйте `..\start-nabla.ps1 evo-report ...` на Windows, сохраняя все аргументы команды. Та же замена действует для `evo-plot`. Для построения отчёта укажите локальную папку скачанного снимка. Серверную эволюцию запускайте на Linux. Локальную эволюцию альф на Windows готовит evolution-prompt-builder через Python движка и режим local. [Доставка по SSH и возврат результатов](docs/evolve-alpha-workstation.md)
 
 ## Где искать информацию
 

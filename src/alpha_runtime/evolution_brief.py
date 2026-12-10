@@ -76,6 +76,10 @@ def load_pool(path, supplied):
     facts = dict(subject=problem.get("id"), inputs=", ".join(names) or None,
                  output=evaluation.get("signal_contract"), objective=evaluation.get("objective"),
                  mutable=doc.get("mutation_scope"))
+    if doc.get("constraints"):
+        if not isinstance(doc["constraints"], list) or not all(isinstance(v, str) for v in doc["constraints"]):
+            raise ValueError("Invalid constraints in pool")
+        facts["constraints"] = doc["constraints"]
     for field in ("output", "objective"):
         if isinstance(facts[field], (dict, list)):
             facts[field] = json.dumps(facts[field], ensure_ascii=False, sort_keys=True)
@@ -91,6 +95,8 @@ def load_pool(path, supplied):
             raise ValueError(f"{field} conflicts with the pool contract")
         if field in ("subject", "inputs") and facts[field] and facts[field] != value:
             value = f"{facts[field]} — {value}"
+        if field == "constraints":
+            value = list(dict.fromkeys([*facts.get(field, []), *value]))
         facts[field] = value
     missing = [key for key in ("subject", "objective", "output") if not facts[key]]
     if missing:

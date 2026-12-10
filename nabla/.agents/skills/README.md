@@ -8,7 +8,7 @@
 | [mcftrr-download](mcftrr-download/SKILL.md) | Дневные закрытия MCFTRR из MOEX ISS |
 | [research-bootstrap](research-bootstrap/SKILL.md) | Начать исследование и выбрать правила оценки |
 | [research-report](research-report/SKILL.md) | Отчёт по существующим результатам |
-| [evolution-prompt-builder](evolution-prompt-builder/SKILL.md) | Подготовить один промпт перед стартом эволюции стратегии |
+| [evolution-prompt-builder](evolution-prompt-builder/SKILL.md) | Собрать стартовые сиды, подготовить промпт и проверить план запуска эволюции |
 | [evo-launch](evo-launch/SKILL.md) | Проверить план и запустить эволюцию на Linux |
 | [final-select](final-select/SKILL.md) | Получить позиции и веса завершённого прогона |
 | [evo-formula](evo-formula/SKILL.md) | Добавить числовую формулу и график в отчёт |

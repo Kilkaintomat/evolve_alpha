@@ -16,6 +16,7 @@ __pycache__/
 /.redis_port.lock.d/
 /src/alpha_factors_run/
 /src/seed_pools/warm_exp*/
+/src/seed_pools/imported_*/
 /outputs/
 
 # промежуточные данные пересборки панели

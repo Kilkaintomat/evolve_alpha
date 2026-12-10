@@ -534,6 +534,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     t = (title + "\n"
          + (f"\nYou start from a pool of {n_seeds} factors evolved in an earlier run (exp_{provenance['parent_exp']}).\n"
             if provenance and provenance.get("kind") == "warm_start" else
+            f"\nYou start from {n_seeds} supplied stock factors.\n" if pool.startswith("imported_") else
             f"\nYou start from a pool of {n_seeds} published factors ({pool}).\n")
          + (_INTRADAY_NOTE if contour == "intraday_hour" else "")
          + _extra_columns_note()

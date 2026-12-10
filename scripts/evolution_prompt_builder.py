@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -243,7 +244,15 @@ def main():
     p.add_argument("--task", type=Path, help="Optional YAML describing the object, interface and objective")
     p.add_argument("--request", type=Path, help="Optional YAML with explicit prompt preferences")
     p.add_argument("--out", type=Path, help="Output directory (defaults to the pool manifest directory with --pool)")
+    p.add_argument("--seeds", type=Path, action="append", help="Seed file, directory or manifest; repeat to combine sources")
+    p.add_argument("--runner", choices=["local", "native", "handoff"], help="Prepare and check a run (default with --seeds: local)")
+    p.add_argument("--panel", type=Path, help="Override the stock panel directory")
+    p.add_argument("--mutations", type=int, help="Local mutation request limit (default 1)")
+    p.add_argument("--name", type=int, help="Native experiment number (default: next free number)")
     p.set_defaults(strategy="template")
+    launch = sub.add_parser("launch", help="Launch a previously prepared stock run")
+    launch.add_argument("--prepared", type=Path, required=True)
+    launch.add_argument("--dry-run", action="store_true")
     b=sub.add_parser("build",help="Reproduce experimental builder strategies in benchmark runs")
     b.add_argument("--config",type=Path,required=True)
     b.add_argument("--request",type=Path,required=True)
@@ -261,12 +270,18 @@ def main():
     args=ap.parse_args()
     if args.action=="prepare":
         # A Nabla workstation may invoke this CLI from a different repository.
-        for key in ("config", "pool", "task", "request", "out", "parent"):
+        for key in ("config", "pool", "task", "request", "out", "parent", "panel"):
             path = getattr(args, key)
             if path is not None:
-                setattr(args, key, path.absolute())
+                setattr(args, key, path.expanduser().resolve())
+        args.seeds = [p.expanduser().resolve() for p in args.seeds or []]
         os.chdir(ROOT)
         brief = EvolutionBrief.model_validate(yaml.safe_load(args.task.read_text(encoding="utf-8-sig")) if args.task else {})
+        if args.seeds or args.runner:
+            from prepare_evolution import prepare
+            return prepare(args, brief)
+        if args.panel or args.name is not None or args.mutations is not None:
+            ap.error("Specify --runner or --seeds to prepare an evolution")
         if not (args.out or args.pool): ap.error("prepare requires --out or --pool")
         if args.config:
             if args.parent: ap.error("The native engine supplies the current parent at each mutation; use --parent with a portable prompt")
@@ -289,6 +304,13 @@ def main():
                     ap.error("Parent candidate source is empty")
                 prompt += f"\nParent program ({args.parent.name}):\n" + code
             print(write_prompt(out/name, prompt))
+    elif args.action=="launch":
+        from prepare_evolution import run
+        directory = args.prepared.resolve()
+        manifest = json.loads((directory / "prepared.json").read_bytes())
+        if manifest.get("format") != "prepared-evolution/1":
+            ap.error("Expected a prepared-evolution/1 directory")
+        run(directory, manifest, args.dry_run)
     elif args.action=="build": build(args)
     elif args.action=="bind": bind(args)
     elif args.action=="verify":
@@ -306,4 +328,5 @@ def main():
 
 if __name__=="__main__":
     try: main()
+    except subprocess.CalledProcessError as exc: sys.exit(exc.returncode)
     except (ValueError,OSError,KeyError) as exc: sys.exit(str(exc))

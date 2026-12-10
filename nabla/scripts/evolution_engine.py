@@ -10,7 +10,7 @@ def engine_root(nabla):
     override = os.environ.get("NABLA_EVOLVE_ROOT")
     if override:
         return Path(override).expanduser().resolve()
-    if (nabla.parent / "scripts/stage_finale.py").is_file():
+    if (nabla.parent / "scripts/evolution_prompt_builder.py").is_file() or (nabla.parent / "scripts/stage_finale.py").is_file():
         return nabla.parent
     if shutil.which("git"):
         config = subprocess.run(
