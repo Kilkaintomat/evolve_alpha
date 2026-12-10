@@ -1,0 +1,5 @@
+[
+  {"id": "KMID", "title": "Тело свечи относительно цены открытия", "signal": {"expression": "(close - open) / open"}},
+  {"id": "ROC5", "title": "Отношение цены пять баров назад к текущей", "signal": {"expression": "SHIFT(close, 5) / close"}},
+  {"id": "VMA5", "title": "Средний объём за пять баров относительно текущего", "signal": {"expression": "TS_MEAN(volume, 5) / (volume + 1e-12)"}}
+]

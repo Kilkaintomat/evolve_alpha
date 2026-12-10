@@ -56,3 +56,13 @@ gigacode
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 scripts/evolution_prompt_builder.py prepare --task nabla/strategies/pairs-minute/prompt-task.yaml --parent nabla/strategies/pairs-minute/baseline/candidate.py --out pair-prompt
 ```
+
+## От исследования до трёх сидов
+
+В GigaCode откройте папку `nabla` или корень `nabla-local`. Введите «Примени /idea-loop к моим источникам. Из итоговых карточек с решением test реализуй три Python-сида и проверь каждый на моей TRAIN-панели». Если цикл уже завершён, передайте `result.json` напрямую в `/seed-implement`. Скилл `/seed-run` оценивает каждый ID локальным движком с нулём мутаций. Для запуска поиска передайте полученный `pool.json` в `/evolution-prompt-builder`.
+
+Для проверки установленной поставки на синтетической панели выполните из корня распакованной сборки:
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 nabla/.agents/skills/seed-run/scripts/check.py --pool nabla/experiments/demo/alpha158-seeds/pool.json --panel data/demo --out runs/check-alpha158
+```

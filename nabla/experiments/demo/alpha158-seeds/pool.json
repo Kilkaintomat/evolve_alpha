@@ -1,0 +1,28 @@
+{
+  "format_version": "nabla-evolution-pool/0.2-draft",
+  "user_ideas": {
+    "path": "ideas.json",
+    "sha256": "225b2f67457ea7397a69289a6bc2ccd7d986a90f0fef0a048581e810c81843e5"
+  },
+  "family": "stock",
+  "parents": [
+    {
+      "id": "KMID",
+      "program_file": "KMID.py",
+      "source_ref": "idea.signal.expression",
+      "program_sha256": "6176e1bc9629371acdc1b238e4ff34264bd78f5d71395d0ff65c66acf7b39c56"
+    },
+    {
+      "id": "ROC5",
+      "program_file": "ROC5.py",
+      "source_ref": "idea.signal.expression",
+      "program_sha256": "b97d51ad740fd01cca1dbb6fcbac561ac23013cf047b1c2f8e6f63faa825e414"
+    },
+    {
+      "id": "VMA5",
+      "program_file": "VMA5.py",
+      "source_ref": "idea.signal.expression",
+      "program_sha256": "a6562fc4c4bea075b44cf19ecb09b5c971babbeeb9677827e216fb2f23c40171"
+    }
+  ]
+}

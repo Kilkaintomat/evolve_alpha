@@ -96,7 +96,11 @@ def validate_review(review, ideas, digest):
     require(review.get("ideas_sha256") == digest, "review.json относится к другому пулу")
     require(not filled(review.get("prior_tests_sha256")),
             "В этом учебном прогоне отдельный архив prior_tests не передавался")
-    reviews = records_by_id(review.get("reviews"), "reviews")
+    return validate_decisions(review.get("reviews"), ideas)
+
+
+def validate_decisions(rows, ideas):
+    reviews = records_by_id(rows, "reviews")
     require(ideas.keys() == reviews.keys(), "Нужна ровно одна рецензия на каждый id пула")
     for key, row in reviews.items():
         fields(row, ("reason", "checks"), key)
@@ -118,8 +122,11 @@ def validate_review(review, ideas, digest):
 
 def save_once(path, value):
     """Publish an entire record. Retries may reproduce but never replace it."""
+    save_bytes_once(path, (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode())
+
+
+def save_bytes_once(path, raw):
     path.parent.mkdir(parents=True, exist_ok=True)
-    raw = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         tmp.write(raw)
     try:
@@ -139,13 +146,14 @@ def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def round_inputs(run, number, previous=None):
+def round_inputs(run, number, previous=None, *, archived_skills=None):
     folder = run / f"round-{number}"
     raw = (folder / "ideas.json").read_bytes()
     pool = read_object(raw, "ideas.json")
     ideas = validate_pool(pool)
     handoff = {"source_sha256": sha((run / "source.md").read_bytes()),
-               "skills_sha256": {p.parent.name: sha(p.read_bytes()) for p in SKILLS},
+               "skills_sha256": (archived_skills if archived_skills is not None else
+                                 {p.parent.name: sha(p.read_bytes()) for p in SKILLS}),
                "ideas_sha256": sha(raw)}
     if previous is not None:
         request, original = previous
@@ -169,9 +177,9 @@ def round_inputs(run, number, previous=None):
     return pool, ideas, handoff
 
 
-def checked_round(run, number, previous=None):
+def checked_round(run, number, previous=None, *, archived_skills=None):
     folder = run / f"round-{number}"
-    pool, ideas, handoff = round_inputs(run, number, previous)
+    pool, ideas, handoff = round_inputs(run, number, previous, archived_skills=archived_skills)
     require(load(folder / "handoff.json") == handoff, "Пул, источники или инструкции изменились после фиксации")
     raw = (folder / "review.json").read_bytes()
     reviews = validate_review(read_object(raw, "review.json"), ideas, handoff["ideas_sha256"])
@@ -207,19 +215,39 @@ def process(run, action, number):
         print(f"Доработка: {dest}. ID: {', '.join(request['requests'])}")
         return
 
-    entries = {}
-    rounds = [(number, ideas, reviews)]
-    records = [record]
+    rounds = [(pool, ideas, reviews, record)]
     if previous is not None:
-        rounds.insert(0, (1, first_ideas, first_reviews))
-        records.insert(0, first_record)
-    for n, cards, verdicts in rounds:
-        for key, card in cards.items():
-            entries[key] = {"round": n, "idea": card, "review": verdicts[key]}
-    gaps = (original["source_gaps"] if previous is not None else []) + pool["source_gaps"]
-    save_once(run / "result.json", {"question": pool["question"], "source_gaps": gaps,
-                                    "rounds": records, "entries": entries})
-    print(f"Цикл завершён: {run / 'result.json'}. Карточек: {len(entries)}.")
+        rounds.insert(0, (original, first_ideas, first_reviews, first_record))
+    result = final_result(rounds)
+    save_once(run / "result.json", result)
+    print(f"Цикл завершён: {run / 'result.json'}. Карточек: {len(result['entries'])}.")
+
+
+def final_result(rounds):
+    entries = {}
+    for number, (_, ideas, reviews, _) in enumerate(rounds, 1):
+        for ident, idea in ideas.items():
+            entries[ident] = {"round": number, "idea": idea, "review": reviews[ident]}
+    return {"question": rounds[0][0]["question"],
+            "source_gaps": [gap for pool, _, _, _ in rounds for gap in pool["source_gaps"]],
+            "rounds": [record for _, _, _, record in rounds], "entries": entries}
+
+
+def replay_result(run):
+    """Reconstruct a completed archive using the skill revisions frozen with that run."""
+    rounds = []
+    previous = None
+    for number in (1, 2):
+        verified = load(run / f"round-{number}" / "verified.json")
+        row = checked_round(run, number, previous, archived_skills=verified["skills_sha256"])
+        pool, _, reviews, record = row
+        require(verified == record, f"Изменились файлы раунда {number}")
+        rounds.append(row)
+        request = repair_request(reviews, record)
+        if not request["requests"]:
+            break
+        previous = (request, pool)
+    return final_result(rounds)
 
 
 if __name__ == "__main__":

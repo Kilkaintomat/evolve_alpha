@@ -8,6 +8,9 @@
 | [mcftrr-download](mcftrr-download/SKILL.md) | Дневные закрытия MCFTRR из MOEX ISS |
 | [research-bootstrap](research-bootstrap/SKILL.md) | Начать исследование и выбрать правила оценки |
 | [research-report](research-report/SKILL.md) | Отчёт по существующим результатам |
+| [idea-loop](idea-loop/SKILL.md) | Провести цикл исследования и ревью до итоговых решений по идеям |
+| [seed-implement](seed-implement/SKILL.md) | Реализовать три идеи в Python и собрать пул родителей |
+| [seed-run](seed-run/SKILL.md) | Проверить каждый сид на TRAIN перед эволюцией |
 | [evolution-prompt-builder](evolution-prompt-builder/SKILL.md) | Собрать стартовые сиды, подготовить промпт и проверить план запуска эволюции |
 | [evo-launch](evo-launch/SKILL.md) | Проверить план и запустить эволюцию на Linux |
 | [final-select](final-select/SKILL.md) | Получить позиции и веса завершённого прогона |

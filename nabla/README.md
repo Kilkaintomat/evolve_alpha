@@ -56,6 +56,8 @@ NABLA помогает кванту превратить торговую иде
 
 Отчёты и графики из сохранённых запусков evolve_alpha и evolve_strategies доступны через `scripts/af.py evo-report` и `scripts/af.py evo-plot`. [Форматы входов](docs/evo-reporting.md) и [пошаговый запуск на рабочем компьютере и сервере](docs/evo-report-operator.md)
 
+Для исследования по источникам начните с [idea-loop](.agents/skills/idea-loop/SKILL.md). Передайте итоговый `result.json` в [seed-implement](.agents/skills/seed-implement/SKILL.md), чтобы получить три Python-файла, и проверьте их на TRAIN через [seed-run](.agents/skills/seed-run/SKILL.md).
+
 Чтобы подготовить прогон, попросите GigaCode собрать сиды из указанной папки, подготовить промпт и проверить запуск на вашей панели. Чтобы получить один стандартный промпт, введите в чате Наблы `/evolution-prompt-builder Подготовь базовый промпт`. Для конкретной задачи передайте конфиг альфы, `pool.json` или краткое описание стратегии, её входа, результата и цели. [Инструкция Prompt Builder](.agents/skills/evolution-prompt-builder/SKILL.md)
 
 [Обновление скиллов GigaCode на установленной сборке](docs/bank-skills.md).

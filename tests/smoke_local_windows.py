@@ -68,6 +68,41 @@ def check_selected_report(root):
         assert (out / "report" / name).read_bytes().startswith(b"%PDF")
 
 
+def check_idea_loop(root):
+    """Exercise only the installed scripts, seed code and model-free TRAIN path."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nabla/tests"))
+    from test_idea_loop_seeds import write_loop
+
+    nabla = root / "nabla"
+    skills = nabla / ".agents/skills"
+    for name in ("idea-loop", "idea-research", "idea-review", "seed-implement", "seed-run", "evolution-prompt-builder"):
+        target = skills / name / "SKILL.md"
+        for workspace in (root, nabla):
+            card = workspace / ".gigacode/skills" / name / "SKILL.md"
+            link = card.read_text(encoding="utf-8").split("](", 1)[1].split(")", 1)[0]
+            assert (card.parent / link).resolve() == target and target.is_file()
+
+    study = root / "исследование"
+    result = write_loop(study, skills / "idea-review/scripts/loop.py",
+                        [("body", "Subtract open from close and divide by open")], workspace=nabla)
+    drafts = root / "три сида"
+    implement = [sys.executable, "-X", "utf8", str(skills / "seed-implement/scripts/implement.py"),
+                 "--loop", str(result), "--out", str(drafts)]
+    pending = subprocess.run(implement, cwd=nabla, capture_output=True)
+    assert pending.returncode and (drafts / "seed-plan.json").is_file()
+    (drafts / "seed_0001.py").write_text(
+        "def entrypoint(panel):\n    return panel['close'].unstack('secid').diff().rank(axis=1, pct=True)\n", encoding="utf-8")
+    shutil.copyfile(nabla / "experiments/demo/alpha158-seeds/KMID.py", drafts / "seed_0003.py")
+    pool = Path(subprocess.check_output(implement, cwd=nabla, encoding="utf-8").strip())
+    assert [(p["id"], p["round"]) for p in json.loads(pool.read_bytes())["parents"]] == [
+        ("text", 1), ("revise", 2), ("body", 1)]
+    out = root / "оценка сидов"
+    subprocess.run([sys.executable, "-X", "utf8", str(skills / "seed-run/scripts/check.py"),
+                    "--pool", str(pool), "--panel", str(root / "data/demo"), "--out", str(out)], cwd=nabla, check=True)
+    metrics = json.loads((out / "run/summary.json").read_bytes())
+    assert metrics["seeds_scored"] == metrics["seeds_attempted"] == 3 and metrics["mutations_attempted"] == 0
+
+
 def main():
     root = Path.cwd()
     cfg = yaml.safe_load((root / "configs/run_local.yaml").read_text(encoding="utf-8"))
@@ -118,6 +153,7 @@ def main():
         finally:
             server.shutdown()
             thread.join()
+    check_idea_loop(root)
     if os.name == "nt":
         check_selected_report(root)
 
