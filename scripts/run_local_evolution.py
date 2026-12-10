@@ -137,6 +137,8 @@ def prepare(args):
                 or declared.get("contour") != data.get("contour", "daily")):
             raise ValueError("Training panel differs from its panel_contract.json")
     brief = args.prompt.read_text(encoding="utf-8").strip() if args.prompt else BASE_PROMPT
+    if args.prompt and "\nParent program (" in brief:
+        raise ValueError("Use a reusable prompt prepared without --parent; evo-local supplies each selected parent.")
     if not brief:
         raise ValueError("Empty mutation prompt")
     cutout = data.get("fit_exclude")

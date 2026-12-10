@@ -133,6 +133,13 @@ def _book_text(src: Path = DEFAULT_SRC) -> str:
     participation = _env_or_const("ALPHA_ADV_PARTICIPATION", UNIVERSE_PY, "PARTICIPATION")
     max_weight = _env_or_const("ALPHA_MAX_WEIGHT", UNIVERSE_PY, "MAX_WEIGHT")
     capital = _env_or_const("ALPHA_BOOK_CAPITAL", UNIVERSE_PY, "BOOK_CAPITAL_RUB")
+    if os.environ.get("ALPHA_UNIVERSE", "liquid").strip().lower() == "listed":
+        universe = "Use the listed universe of names with observed returns."
+    else:
+        universe = (f"With turnover data, the liquidity filter uses a {adv_window}-bar median of at least "
+                    f"{_rubles(min_adv)} rubles, {min_history} bars of history and {min_traded:.0%} traded bars. "
+                    f"The cross-section is up to {max_names} names wide, selecting the {max_names} names with the highest turnover. "
+                    "Panels without turnover data use listed names.")
     return f"""The reported B1 book is long-only: it holds the {top_k} top-ranked names, swaps at most
 {n_drop} name per bar (sell the worst held once it leaves the top {top_k}, buy the best not-held),
 enters each position with an equal share that then drifts with prices, and pays {fee_bps:g} basis
@@ -141,19 +148,13 @@ min({max_weight:g}, {participation:g} x ADV / C) of the book, where ADV is the n
 and C is the book capital, {_rubles(capital)} rubles. An illiquid name therefore earns its place in the
 ranking but not the size, and what the cap holds back stays in cash earning nothing rather
 than moving to another name.
-A name enters the cross-section only while it is liquid: median turnover of the last {adv_window} bars
-at least {_rubles(min_adv)} rubles, at least {min_history} bars of history, trading on at least {min_traded:.0%} of the last
-{adv_window} bars; of those the {max_names} names with the highest turnover are kept, so the cross-section is
-{max_names} names wide once the market is deep enough to fill it. Execution is T+1: the weight decided on
+{universe} Execution is T+1: the weight decided on
 bar t fills at the t+1 close and first earns the t+1->t+2 return, so a signal that dies within
 a day earns nothing.
 
 Every variant subtracts the same turnover regularizer: {turnover_penalty:g} x the annual gross turnover
 of proxy signal weights (signal_turnover_ann). Final B2 execution has its own traded turnover and fees.
 
-The target you are graded against is the BETA-RESIDUAL return: the stock's return minus its
-own beta times the market return, beta estimated on a trailing 250-bar window and applied
-with a one-bar lag. Index exposure earns nothing; stock-specific skill does.
 The full metric card (rank_ic, rank_icir, rank_icir_recency, martin_recency,
 signal_turnover_ann, plus the book's net_pnl / sharpe / calmar / mdd and the decay and
 autocorrelation axes) is reported per candidate.
@@ -166,12 +167,9 @@ FITNESS_F1 = ("Objective score (engine key `fitness`) = the NET PnL of the confi
               "that earned everything in one episode scores as high as one that earned it steadily; the\n"
               "consistency gates at selection are what decide whether a spike counts.\n")
 
-FITNESS_F2 = ("Objective score (engine key `fitness`) = the mean RankIC of your factor (scaled x100), minus the turnover\n"
-              "regularizer. RankIC on a bar is the cross-sectional Spearman correlation between your factor\n"
-              "and the T+2 beta-residual forward return; the objective score averages it over the span, so a factor that\n"
-              "orders the cross-section correctly EVERY bar wins. Because the ordering is what is scored, a\n"
-              "monotone factor (wide quantile spread, both tails informative) beats one that only separates\n"
-              "the extreme top.\n")
+FITNESS_F2 = ("Objective score (engine key `fitness`) = 100 x mean per-bar RankIC minus the turnover regularizer.\n"
+              "RankIC is the cross-sectional Spearman correlation of the factor with the configured T+2 return.\n")
+
 
 FITNESS_F3 = ("Objective score (engine key `fitness`) = the annualized RankIC information ratio, minus the turnover\n"
               "regularizer: the mean daily RankIC divided by its own standard deviation, x sqrt(252). A\n"
@@ -216,7 +214,7 @@ scores are projected off the constant vector and lagged market beta, normalized 
 capped at the configured per-name limit. Weights drift between membership changes.
 It reports total return, using the panel's dividend convention. Trading commission is
 its only modeled monetary cost; borrow fees, spread and market impact are not charged
-in B1/B2. The separate final VWAP strategy can model additional costs.
+in B1/B2.
 Both signal tails must be informative. Dollar/beta neutrality is targeted at rebalance;
 realized neutrality and cap convergence are reported rather than assumed.
 """
@@ -254,18 +252,18 @@ def fitness_text(fitness: str, fitness_book: str = "b1", src: Path = DEFAULT_SRC
 # --- metrics.yaml fitness descriptions ---------------------------------------------
 METRICS_FIT = {
     "f1_net_pnl": ('"Primary objective score (f1_net_pnl): cumulative compounded net return of the long-only '
-                   'configured B1 book MINUS 0.005 x annual turnover; volatility and drawdown are '
+                   'configured B1 book MINUS {pen:g} x annual signal turnover; volatility and drawdown are '
                    'unpriced here, this is the control variant."'),
     "f2_ic": ('"Primary objective score (f2_ic): mean per-bar cross-sectional Spearman IC of the factor against '
-              'the T+2 beta-residual forward return, scaled x100, MINUS 0.005 x annual turnover."'),
+              'the configured T+2 forward return, scaled x100, MINUS {pen:g} x annual signal turnover."'),
     "f3_icir": ('"Primary objective score (f3_icir): annualized RankIC information ratio (mean daily RankIC over '
-                'its own standard deviation, x sqrt(252)) MINUS 0.005 x annual turnover; every bar weighs '
+                'its own standard deviation, x sqrt(252)) MINUS {pen:g} x annual signal turnover; every bar weighs '
                 'the same."'),
     "f4_ricir": ('"Primary objective score (f4_ricir): annualized RECENCY-weighted RankICIR (half-life 252 bars) '
-                 'MINUS 0.005 x annual turnover; the recent regime dominates."'),
+                 'MINUS {pen:g} x annual signal turnover; the recent regime dominates."'),
     "f5_martin": ('"Primary objective score (f5_martin): recency-weighted Martin ratio of the book SELECTION series '
                   '(book path net of the invested fraction times the market return) over 126-bar blocks '
-                  'MINUS the block dispersion MINUS 0.005 x annual turnover."'),
+                  'MINUS the block dispersion MINUS {pen:g} x annual signal turnover."'),
 }
 
 
@@ -508,6 +506,13 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
         if custom is None:
             body = _hourly_text(body, annual)
         body += f"Annualization uses {annual:g} bars/year; rolling windows and half-lives stay in bars.\n"
+    from foundation.market_series import market_clean_enabled, target_mode
+    target = "market-residual forward return"
+    if target_mode() == "ruonia_excess":
+        target = "forward return in excess of RUONIA"
+    elif not market_clean_enabled() or os.environ.get("ALPHA_MARKET_PROVIDER") == "none":
+        target = "raw forward return"
+    body += f"Effective IC target: {target}.\n"
     body += (f"Evaluation cost mode: {mode}. B1/B2 returns and book metrics "
              + ("include the configured trading commission. " if mode == "net" else "exclude trading commission. ")
              + "IC-based objectives do not subtract monetary costs; the turnover regularizer remains separate.\n\n")
@@ -516,7 +521,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     body += (f"{execution_indicators(calendar)} "
              f"Sunday statistical observations: {calendar['sunday_metrics']}. "
              "All bars remain in feature history and price accounting. Existing positions continue "
-             "to earn returns/dividends and incur carry on closed execution days. "
+             "to earn their marked returns on closed execution days. "
              "Full PnL and drawdown include all observed weekend bars.\n\n")
     t = t[:m.start(1)] + body + t[m.end(1):]
     if HELPERS_LINE_OLD not in t:
@@ -545,7 +550,7 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     pen = float(os.environ.get("ALPHA_TURNOVER_PENALTY")
                 or _module_const(src / "validate.py", "TURNOVER_PENALTY"))
     desc = ("Custom objective; see task description" if custom is not None
-            else METRICS_FIT[fitness].replace("0.005 x", f"{pen:g} x"))
+            else METRICS_FIT[fitness].format(pen=pen))
     if fitness_book == "b2" and fitness in BOOK_B2_ONLY:
         metric = ("cumulative compounded return" if fitness == "f1_net_pnl"
                   else "recency-weighted Martin ratio with its block dispersion penalty")
@@ -556,6 +561,9 @@ def build_contract(*, fitness: str, pool: str, out: Path, src: Path,
     if n_sub != 1:
         raise SystemExit("metrics.yaml: fitness description anchor missing")
     y = y.replace("0.0025 x", f"{pen:g} x")
+    for wording in ("market-residual forward returns", "residual forward returns", "the residual return at t+2"):
+        y = y.replace(wording, target)
+    y = y.replace("sum|dw| x 252", f"mean per-bar sum|dw| x {annual:g}")
     if contour == "intraday_hour":
         y = y.replace("sqrt(252)", f"sqrt({annual:g})")
     (out / "metrics.yaml").write_text(y)

@@ -47,3 +47,20 @@ def test_observations_and_mutation_schema_agree_with_prompts(model):
     state["llm_response"] = ProgramInsights.model_validate({"insights": []})
     assert agent.parse_response(state)["insights"].insights == []
     assert "expected effect" in MutationChange.model_json_schema()["properties"]["explanation"]["description"]
+
+
+def test_default_mutation_on_seed_without_observations(model):
+    from alpha_runtime.prompt_pack import DATE
+    from gigaevo.llm.agents.factories import create_mutation_agent
+    from gigaevo.llm.agents.mutation import MutationStructuredOutput
+
+    context = MetricsContext.model_validate({"specs": {
+        "score": {"description": "train objective", "is_primary": True, "higher_is_better": True}
+    }})
+    agent = create_mutation_agent(model, "Improve the supplied candidate", context)
+    code = "def entrypoint(panel):\n    return panel.close"
+    message = agent.build_user_prompt([Program(code=code)])
+    assert message.count(code) == 1 and not DATE.search(message)
+    assert "run_strategy_on_partition" not in message
+    proposed = MutationStructuredOutput(archetype="refinement", justification="test", code=code)
+    assert proposed.insights_used == []

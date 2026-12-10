@@ -34,6 +34,39 @@ class Model(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def check_selected_report(root):
+    """Exercise the combined checkout on the same synthetic panel as the local edition."""
+    repo = Path(__file__).resolve().parents[1]
+    run = root / "архив" / "exp_123"
+    factor = run / "all_elites" / "price_factor" / "strategy.py"
+    factor.parent.mkdir(parents=True)
+    factor.write_text("def entrypoint(panel):\n    return panel.close.unstack('secid').pct_change(5)\n", encoding="utf-8")
+    selection = {"exp": 123, "admitted": ["price_factor"], "n_admitted": 1}
+    meta = {"exp_id": 123, "fitness": "f2_ic", "panel_dir": "old-panel",
+            "runtime_env": {"ALPHA_TRAIN_END": "2020-12-31", "ALPHA_VAL_START": "2021-01-01",
+                            "ALPHA_VAL_END": "2021-06-30", "ALPHA_SIM_START": "2018-01-02", "ALPHA_UNIVERSE": "listed"}}
+    for file, data in {"selection_no_cluster": selection, "stage2_report": selection, "run_meta": meta,
+                       "run_status": {"evolution_exit_code": 0, "export_exit_code": 0}}.items():
+        (run / (file + ".json")).write_text(json.dumps(data), encoding="utf-8")
+    cfg = yaml.safe_load((repo / "configs/variants/finale.yaml").read_bytes())
+    cfg["strategy"]["selection"]["mode"] = "all_admitted"
+    (run / "finale_config.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    out = run / "final_select" / "b2"
+    env = dict(os.environ, NABLA_REPLAY_PANEL_DIR=str(root / "data/demo"), NABLA_EVOLVE_ROOT=str(repo))
+    script = repo / "nabla/.agents/skills/final-select/scripts/select_portfolio.py"
+    subprocess.run([sys.executable, "-X", "utf8", str(script), "--run", str(run), "--out", str(out)], env=env, check=True)
+    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(repo / "start-nabla.ps1"),
+                    "evo-report", "--input", str(out), "--out", str(out / "report"),
+                    "--format", "both", "--human-detail", "both"], check=True)
+    manifest = json.loads((out / "manifest.json").read_bytes())
+    report = json.loads((out / "report/report.json").read_bytes())
+    assert manifest["primary_journal"] == report["selection"]["primary_journal"]
+    assert manifest["execution_book"] == report["protocol"]["execution_book"] == "b2"
+    assert not report["windows"][2]["metrics"]
+    for name in ("SUMMARY.pdf", "REPORT.pdf"):
+        assert (out / "report" / name).read_bytes().startswith(b"%PDF")
+
+
 def main():
     root = Path.cwd()
     cfg = yaml.safe_load((root / "configs/run_local.yaml").read_text(encoding="utf-8"))
@@ -72,6 +105,8 @@ def main():
         finally:
             server.shutdown()
             thread.join()
+    if os.name == "nt":
+        check_selected_report(root)
 
 
 if __name__ == "__main__":

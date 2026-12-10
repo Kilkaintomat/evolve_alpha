@@ -49,7 +49,7 @@ specs:
     significant_change: 0.05
     sentinel_value: -100.0
   signal_turnover_ann:
-    description: "Annual gross turnover of the continuous tail-signal book built from the ranking (sum|dw| x 252); 0.0025 x this is SUBTRACTED from the objective score — slow rankings (rank autocorr >= 0.9) keep it under ~10x"
+    description: "Annual gross turnover of the continuous tail-signal book built from the ranking (sum|dw| x 252); 0.0025 x this is SUBTRACTED from the objective score"
     decimals: 1
     is_primary: false
     higher_is_better: false
@@ -195,7 +195,7 @@ specs:
     include_in_prompts: true
     sentinel_value: -100.0
   turnover_reg:
-    description: "The turnover regularizer subtracted from every objective score variant: 0.0025 x the annual gross turnover of the signal book. Identical across variants, so it never decides which variant wins"
+    description: "The turnover regularizer subtracted from every objective score variant: 0.0025 x the annual gross turnover of the signal book"
     decimals: 3
     is_primary: false
     higher_is_better: false

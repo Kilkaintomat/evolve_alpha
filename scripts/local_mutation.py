@@ -79,9 +79,13 @@ def messages(brief, parent, parent_source, objective, book):
     if objective == "f2_ic":
         from alpha_factors.validate import TURNOVER_PENALTY
         target = f"{F2_OBJECTIVE} λ = {TURNOVER_PENALTY:g}."
+    system = brief.rstrip()
+    for instruction in (B2_FINAL, execution_indicators(policy())):
+        if instruction not in system:
+            system += "\n" + instruction
     vocabulary = ", ".join(f"{op}({', '.join(sig)})" for op, sig in SIGNATURES.items())
     return [
-        {"role": "system", "content": brief + "\n" + B2_FINAL + "\n" + execution_indicators(policy()) + "\nReturn exactly one JSON object with the string field expression. "
+        {"role": "system", "content": system + "\nReturn exactly one JSON object with the string field expression. "
          "Use arithmetic (+ - * /), parent (the selected signal), or price/volume fields: " + ", ".join(FIELDS) +
          ". Functions: " + vocabulary + ". x denotes a signal; w is a trailing window of 1 to 504 bars."},
         {"role": "user", "content": f"{target} Improve the following parent. "

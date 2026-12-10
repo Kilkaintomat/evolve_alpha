@@ -146,14 +146,9 @@ def display_contract(text, strategy):
 
 def render(original, strategy, request, extra=""):
     t=original.copy()
-    # Legacy has a list of foreign partition boundaries. Keep the historical original
-    # in the checkout, and redact this exact list in the network control.
-    mut=re.sub(r"Do not reference partition-boundary dates \([^)]*\)\.", "Do not reference partition-boundary dates.", t["mutation/user.txt"], flags=re.S)
-    if strategy=="legacy_redacted":
-        t["mutation/user.txt"]=mut
+    # Saved packs keep their original templates and hashes. This control uses the checkout's defaults.
+    if strategy == "legacy_redacted":
         return t
-    mut=mut.split("**HARD RULES",1)[0].replace("1-3 insight strings","zero or more available insight strings").replace("Include 1-3 insights", "Include only available insights")
-    t["mutation/user.txt"]=mut+"\nUse insights_used=[] when none apply. Return complete valid Python implementing entrypoint(panel) and observing the effective contract.\n\n{parent_blocks}"
     t["insights/system.txt"]="{task_description}\nAvailable metrics:\n{metrics_description}\nDescribe observations in the supplied code and train metrics. State untested explanations as hypotheses. Each insight should fit in 35 words."
     t["insights/user.txt"]="Return the object with an insights list under the supplied schema, up to {max_insights} items.\nCode:\n{code}\nMetrics: {metrics}\nErrors: {error_section}"
     t["lineage/system.txt"]="Return the schema object with up to five evidence-based transition insights. Separate code changes and numerical evidence from possible explanations. State when the cause is unidentified."

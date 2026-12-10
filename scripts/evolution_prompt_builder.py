@@ -104,7 +104,7 @@ def generate(cfg, model, strategy, request, task, folder, registry):
 def guarded_config(path):
     cfg=read_config(path)
     if cfg.get("postrun",{}).get("portfolio_oos") or cfg["evolution"].get("init_from"):
-        raise ValueError("Benchmark requires a frozen external seed pool and closed holdout")
+        raise ValueError("A native prompt pack requires a resolved external seed pool and closed holdout. For a single existing candidate use prepare --task with --parent.")
     return cfg
 
 
@@ -155,8 +155,9 @@ def build(args, *, preferences=None, brief=None):
         builder=None
         if args.strategy in ("generative","hybrid"):
             extra,builder=generate(cfg,args.builder_model or evo["model"],args.strategy,request,task,args.out,args.registry)
-        templates=render(files,args.strategy,request,extra)
-        if brief is not None:
+        if brief is None:
+            templates = render(files, args.strategy, request, extra)
+        else:
             templates = files.copy()
             instruction = compose(brief).rstrip()
             preference_text = checked_preferences(request)
@@ -164,8 +165,8 @@ def build(args, *, preferences=None, brief=None):
                 instruction += "\n\n" + preference_text
             # Only the native task and metrics are runtime format fields.
             literal = instruction.replace("{", "{{").replace("}", "}}")
-            templates["mutation/system.txt"] = literal + "\n\n{task_description}\n\nEffective metrics:\n{metrics_description}"
-            templates["mutation/user.txt"] = "Parent programs ({count}):\n{parent_blocks}"
+            templates["mutation/system.txt"] = literal + "\n\n{task_description}\n\nPrimary score and diagnostics (optimize the primary score):\n{metrics_description}"
+
         check_templates(templates,files)
         for k,v in templates.items():
             dest=args.out/k

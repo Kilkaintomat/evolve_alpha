@@ -51,7 +51,7 @@ class MutationStructuredOutput(BaseModel):
         description="Selected evolutionary archetype (e.g., 'Precision Optimization', 'Computational Reinvention')"
     )
     justification: str = Field(
-        description="2-3 sentences: which insights acted on, strategy used, expected mechanism of improvement"
+        description="State the reason for the change and its expected effect. Cite supplied observations only when applicable."
     )
     insights_used: list[str] = Field(
         default_factory=list,

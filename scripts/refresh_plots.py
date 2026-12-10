@@ -26,14 +26,14 @@ def run_env(directory: Path) -> dict:
             env[k] = str(v)
     if "ALPHA_TK_FEE" in env:
         env["ALPHA_TK_FEE_BPS"] = str(float(env["ALPHA_TK_FEE"]) * 10000)
-    env.update(ALPHA_PANEL_DIR=meta["panel_dir"], ALPHA_FITNESS_METRIC=meta["fitness"],
+    env.update(ALPHA_PANEL_DIR=os.environ.get("NABLA_REPLAY_PANEL_DIR") or meta["panel_dir"], ALPHA_FITNESS_METRIC=meta["fitness"],
                ALPHA_FITNESS_BOOK=meta.get("fitness_book", "b1"), ALPHA_PARTITION="train_val",
-               PYTHONPATH=f"{ROOT / 'src'}:{ROOT / 'src/gigaevo_core'}",
+               PYTHONPATH=os.pathsep.join(map(str, (ROOT / "src", ROOT / "src/gigaevo_core"))),
                MPLCONFIGDIR=str(ROOT / ".cache/matplotlib"))
     contract = ROOT / "src/alpha_factors_run" / f"exp{meta['exp_id']}"
     if contract.is_dir():
         env["ALPHA_HELPER_DIR"] = str(contract)
-        env["PYTHONPATH"] = f"{contract}:{env['PYTHONPATH']}"
+        env["PYTHONPATH"] = os.pathsep.join((str(contract), env["PYTHONPATH"]))
         if meta["fitness"] == "custom":
             env["ALPHA_OBJECTIVE_FILE"] = str(contract / "custom_objective.py")
     return env

@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -334,3 +335,17 @@ def test_primary_metric_describes_the_selected_b2_book(tmp_path, fitness):
     brc.build_contract(fitness=fitness, fitness_book="b2", pool="alpha101", src=SRC, out=out)
     metric = yaml.safe_load((out / "metrics.yaml").read_text())["specs"]["fitness"]["description"]
     assert "beta-neutral long-short B2" in metric and "long-only" not in metric
+
+
+@pytest.mark.parametrize("env,target", [({"ALPHA_MARKET_CLEAN": "noresid"}, "raw forward return"),
+                                        ({"ALPHA_TARGET_MODE": "ruonia_excess"}, "forward return in excess of RUONIA")])
+def test_effective_f2_prompt_reflects_target_and_listed_universe(tmp_path, monkeypatch, env, target):
+    monkeypatch.setenv("ALPHA_UNIVERSE", "listed")
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    output = _build(tmp_path, fitness="f2_ic")
+    task = (output / "task_description.txt").read_text()
+    assert f"Effective IC target: {target}" in task
+    assert "Use the listed universe" in task and "names with the highest turnover" not in task
+    metrics = yaml.safe_load((output / "metrics.yaml").read_bytes())["specs"]
+    assert target in metrics["rank_ic"]["description"]

@@ -1,62 +1,31 @@
-# Три скилла GigaCode на Windows без интернета
+# Скиллы эволюции в GigaCode на Windows
 
-Инструкция для уже установленной сборки `evolve_alpha + nabla` со скиллами. Для первоначальной настройки перенесите эту инструкцию, для обновления B2 — также архив дельты. Положите файл в папку `nabla` рядом с `AGENTS.md`. Откройте её в GigaCode и отправьте сообщение «Примени windows-three-skills.md к этой копии. Покажи изменённые пути. Проверь промпт, затем найди завершённый прогон, собери финальный портфель и построй отчёт по этой сборке».
+В итоговой сборке откройте папку `nabla` в GigaCode. Перед запуском расчётов понадобится Python движка с зависимостями. Команды ниже выполняются из корня объединённого проекта в PowerShell. В отдельной копии Наблы путь к движку задаёт `NABLA_EVOLVE_ROOT`.
 
-Все команды ниже выполняются в PowerShell **из корня evolve_alpha**, где лежат `start-nabla.ps1`, `scripts` и `nabla`. Если терминал открыт в `nabla`, поднимитесь на один уровень. Для промпта и портфеля используйте уже настроенный Python движка. В примерах это `.\.venv\Scripts\python.exe`. Для PDF нужен Windows-лаунчер полной сборки и его локальный комплект `distribution\nabla-windows-x86_64`. Короткий архив `nabla-local-evolution.zip` предназначен для запуска эволюции и содержит другой набор файлов.
-
-## Обновление B2 для установленной сборки
-
-Скачайте рядом с корнем проекта `b2-final-select.zip`, распакуйте и выполните из корня:
+## Подготовить промпт
 
 ```powershell
-git apply --check --ignore-space-change .\b2-final-select.patch
-git apply --ignore-space-change .\b2-final-select.patch
-if (Test-Path .\scripts\local_mutation.py) {
-    git apply --check --ignore-space-change .\b2-local-search.patch
-    if ($LASTEXITCODE -eq 0) { git apply --ignore-space-change .\b2-local-search.patch }
-}
+.\.venv\Scripts\python.exe -X utf8 scripts/evolution_prompt_builder.py prepare --out prompt-alpha
+.\.venv\Scripts\python.exe -X utf8 scripts/evolution_prompt_builder.py prepare --task nabla/strategies/pairs-minute/prompt-task.yaml --parent nabla/strategies/pairs-minute/baseline/candidate.py --out prompt-pair
 ```
 
-В архиве только изменения после обновления выходных. При установке на более раннюю сборку сначала примените `weekend-execution.patch` и изменения путей для Windows из таблицы ниже. Для установки в папку без Git-истории достаточно утилиты Git. Если проверка обнаружила ранее изменённые строки, покажите GigaCode сообщение проверки и соответствующий фрагмент патча.
+Для нативного запуска на конкретной панели используйте `prepare --config configs/run.yaml --out <новая папка>`. Код выбранного родителя движок подставляет во время мутации. В парном примере выше задан родитель для одной ручной мутации.
 
-В эволюции фондовых альф F2 использует TRAIN RankIC со штрафом за оборот сигнала. `final-select` строит B2 по допущенным альфам, применяя правило из архива. Отчёт берёт основной журнал той же сборки. Для проверки в GigaCode:
-
-> Подготовь промпт для улучшения существующей альфы. Покажи цель поиска, куда попадёт сигнал после отбора и какой исходник модель получит при мутации.
->
-> Подготовь промпт на улучшение пары CHMF/NLMK из strategies/pairs-minute, подставь полный код baseline/candidate.py через --parent и покажи критерий её оценщика.
->
-> На завершённом прогоне с допуском стадии 2 собери итоговый B2 и построй по нему отчёт. Покажи дату позиций, основной журнал и сверку NAV с суммой денег и позиций. Укажи, какие окна фактически использованы.
-
-## Что и куда добавить
-
-В каждой из трёх карточек ниже добавьте Windows-инструкцию сразу **после второго** разделителя `---`, которым заканчивается YAML-заголовок. Сохраните исходное описание и остальные инструкции. Если Windows-инструкция уже есть, обновите её по таблице ниже. При отсутствии карточки в `.gigacode` возьмите соответствующий `SKILL.md` из установленного `nabla\.agents\skills`.
-
-| Карточка в установленном проекте | Текст для GigaCode |
-| --- | --- |
-| `nabla/.gigacode/skills/evolution-prompt-builder/SKILL.md` | На Windows перейди в корень evolve_alpha. Выполни `.\.venv\Scripts\python.exe -X utf8 .\scripts\evolution_prompt_builder.py prepare --out "<новая папка>"`. Для описания конкретной задачи добавь `--task "<путь к UTF-8 YAML>"`. Для одного переносимого промпта достаточно этого вызова. Покажи путь к `prompt.md`. Добавляй `--config` только для пакета под конкретный прогон с доступными панелью и конфигом стратегии. |
-| `nabla/.gigacode/skills/final-select/SKILL.md` | На Windows выполни из корня evolve_alpha блок «Финальный портфель и отчёт» из этой инструкции (при установке помести блок целиком в карточку). Используй сохранённое правило отбора. При успехе передай точный каталог этой сборки в evo-report, выбери основной портфель из манифеста и верни позиции, дату и отчёт. При ошибке отбора укажи причину и остановись. |
-| `nabla/.gigacode/skills/evo-report/SKILL.md` | Для отчёта по final-select возьми переданный каталог сборки и идентификатор портфеля, как в блоке ниже. Для отдельного отчёта по архиву на Windows перейди в корень evolve_alpha и запусти `.\start-nabla.ps1 evo-report --input "<полный путь к прогону или снимку>" --out "<новая папка, полный путь>" --format both --human-detail both`. Верни пути к `SUMMARY.pdf`, `REPORT.pdf` и `report.json`. Лаунчер использует комплектный ReportLab. |
-
-В **`scripts/refresh_plots.py`**, в функции **`run_env`**, замените следующие выражения. Параметры оценки и правила отбора остаются в паспорте и конфиге прогона. Для путей импорта `os.pathsep` выберет `;` в Windows и `:` в Linux.
-
-| Найти | Подставить |
-| --- | --- |
-| `PYTHONPATH=f"{ROOT / 'src'}:{ROOT / 'src/gigaevo_core'}"` | `PYTHONPATH=os.pathsep.join(map(str, (ROOT / "src", ROOT / "src/gigaevo_core")))` |
-| `f"{contract}:{env['PYTHONPATH']}"` | `os.pathsep.join((str(contract), env["PYTHONPATH"]))` |
-| `ALPHA_PANEL_DIR=meta["panel_dir"]` | `ALPHA_PANEL_DIR=os.environ.get("NABLA_REPLAY_PANEL_DIR") or meta["panel_dir"]` |
-
-Последняя строка позволяет указать новое расположение **той же** панели, если в паспорте записан Linux-путь. Установка переменной нужна только для такого архива. Сверьте идентичность панели с исходным прогоном по доступному манифесту или контрольным суммам. Задавайте путь только на время расчёта этого прогона.
-
-## Как проверить
-
-**Промпт.** Для быстрой проверки выполните команды ниже. Выходной файл должен содержать текст задания для эволюции. Модель, ключ и панель для этого вызова не нужны.
+## Собрать B2 и отчёты
 
 ```powershell
-$out = Join-Path $PWD ("prompt-" + [guid]::NewGuid().ToString("N"))
-.\.venv\Scripts\python.exe -X utf8 .\scripts\evolution_prompt_builder.py prepare --out "$out"
-if ($LASTEXITCODE) { throw "Prompt builder failed" }
-Get-Content -Encoding UTF8 -LiteralPath (Join-Path $out 'prompt.md')
+$run = (Resolve-Path -LiteralPath (Read-Host 'Папка завершённого прогона')).Path
+$selected = Join-Path $run ("final_select/run-" + [guid]::NewGuid().ToString("N"))
+# Если та же панель переехала, задайте её каталог через NABLA_REPLAY_PANEL_DIR.
+.\.venv\Scripts\python.exe -X utf8 scripts/final_select.py --run "$run" --out "$selected"
+if ($LASTEXITCODE) { throw "Final selection failed" }
+$out = Join-Path $selected 'report'
+.\start-nabla.ps1 evo-report --input "$selected" --out "$out" --format both --human-detail both
+if ($LASTEXITCODE) { throw "Report failed" }
+Get-Item "$selected/last_positions.csv", "$selected/manifest.json", "$out/SUMMARY.pdf", "$out/REPORT.pdf", "$out/report.json"
 ```
+
+В `report.json` проверьте `protocol.execution_book = b2` и совпадение `selection.primary_journal` со значением в `manifest.json`. Параметры исполнения берутся из паспорта прогона.
 
 В GigaCode можно написать «Подготовь один промпт для эволюции парной стратегии. Менять можно только правило входа по спреду. Сохрани это ограничение в YAML для `--task` и покажи его в итоговом `prompt.md`». Для задания достаточно поля `subject`, ограничение можно передать в `mutable`.
 

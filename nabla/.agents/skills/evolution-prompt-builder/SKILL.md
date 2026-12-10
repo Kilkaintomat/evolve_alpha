@@ -5,21 +5,21 @@ description: Подготовить один промпт перед старт�
 
 # Один промпт перед стартом
 
-Перед стартом подготовь один `prompt.md` для мутации. Без входных файлов цель поиска альфы — F2 (RankIC со штрафом за оборот сигнала), итоговый портфель — B2. Для другой стратегии возьми её собственную цель. Если квант просит его без настройки, выдай сразу.
+Перед стартом подготовь один `prompt.md` для мутации. Без входных файлов цель поиска альфы — F2 (RankIC со штрафом за оборот сигнала), итоговый портфель — B2. Для другой стратегии возьми её собственную цель.
 
 Из конфига, карточки стратегии или задания кванта возьми область изменений, доступные в момент решения входы, формат выхода и критерий оценки с направлением оптимизации. Перенеси заданные ограничения. Уточняй только то, что меняет смысл задачи, например должен ли результатом быть режим пары или веса двух ног.
 
-Из корня Наблы вызови скрипт с подходящим входом. Он находит встроенный движок или соседний каталог `evolve_alpha`. Другой путь можно задать через `NABLA_EVOLVE_ROOT`.
+Из корня Наблы вызови скрипт с подходящим входом. В PowerShell используй `python` или путь к Python движка. Он находит встроенный движок или соседний каталог `evolve_alpha`. Другой путь можно задать через `NABLA_EVOLVE_ROOT`.
 
 ```sh
 # Альфа F2 для портфеля B2 по умолчанию
-python3 .agents/skills/evolution-prompt-builder/scripts/prepare.py --out "$OUT"
+python .agents/skills/evolution-prompt-builder/scripts/prepare.py --out "$OUT"
 # Альфы: один промпт и совместимый с лончером пакет с привязкой к конфигу и сидам
-python3 .agents/skills/evolution-prompt-builder/scripts/prepare.py --config "$RUN_CONFIG" --out "$PACK"
+python .agents/skills/evolution-prompt-builder/scripts/prepare.py --config "$RUN_CONFIG" --out "$PACK"
 # Подготовленный пул любой стратегии: файл prompt_file рядом с pool.json
-python3 .agents/skills/evolution-prompt-builder/scripts/prepare.py --pool "$HANDOFF/pool.json"
+python .agents/skills/evolution-prompt-builder/scripts/prepare.py --pool "$HANDOFF/pool.json"
 # Любая стратегия по краткому описанию
-python3 .agents/skills/evolution-prompt-builder/scripts/prepare.py --task "$TASK_YAML" --out "$OUT"
+python .agents/skills/evolution-prompt-builder/scripts/prepare.py --task "$TASK_YAML" --out "$OUT"
 ```
 
 Для проверки на штатном родителе пары из каталога `nabla` выполни:
