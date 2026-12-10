@@ -1,5 +1,7 @@
 # NABLA на рабочем ноутбуке и evolve_alpha на сервере
 
+[Восемь запросов для демо в банке — от idea-loop до B2, PDF и графиков](docs/bank-demo.md)
+
 Для цепочки «промпт → финальный B2 → отчёт» откройте в GigaCode каталог `nabla`. [Команды Windows и проверка результатов](bank-transfer/windows-three-skills.md)
 
 Для эволюции целиком на рабочем компьютере с Windows x64 скачайте [локальную сборку с GigaCode](bank-transfer/nabla-local-evolution.zip). [Установка и проверочный запуск](docs/local-evolution.md)

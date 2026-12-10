@@ -5,7 +5,7 @@ import io
 from collections import defaultdict
 from statistics import mean
 
-from ..cli import sha256
+from ..files import sha256
 from . import checkpoints, components, robust
 from .checkpoints import excluded
 from .common import CUTOFF, base, metrics, numeric, window, within
@@ -467,6 +467,13 @@ def collect(arc, entity, *, parent_run=None):
     if selected_label:
         doc["source"]["revision"] = manifest.get("engine_commit") or doc["source"]["revision"]
         doc["selection"]["primary_journal"] = manifest["primary_journal"]
+        if "stage2_mode" in manifest:
+            doc["selection"]["stage2_mode"] = manifest["stage2_mode"]
+            if manifest.get("synthetic"):
+                note = "Демонстрация на синтетической панели."
+                if manifest["stage2_mode"] == "soft-fallback":
+                    note += " Строгий допуск пуст. Для демонстрации использован резервный отбор."
+                doc["protocol"]["description"] += " " + note
     key = "finale/metrics.csv"
     records = (
         list(csv.DictReader(io.StringIO(arc.data(key).decode("utf-8-sig"))))

@@ -41,10 +41,7 @@ def admitted(data):
     return ids
 
 
-def select(run, mode, output):
-    run = run.resolve()
-    output = output.resolve() if output else None
-    os.chdir(ROOT)
+def archived(run):
     status = read(run / "run_status.json")
     if any(status.get(k) != 0 for k in ("evolution_exit_code", "export_exit_code")):
         raise ValueError("Finish the evolution and elite export before final selection")
@@ -57,13 +54,6 @@ def select(run, mode, output):
     report = read(run / "stage2_report.json")
     if set(admitted(report)) != set(ids):
         raise ValueError("Stage 2 report and final admission disagree")
-    config_path = run / "finale_config.yaml"
-    config = yaml.safe_load(config_path.read_bytes())
-    rule = config["strategy"]["selection"]
-    if mode != "run":
-        rule["mode"] = "all_admitted" if mode == "all" else "monthly_top"
-        if mode != "all":
-            rule["correlation"] = "tails" if mode == "tails" else "full"
     codes = {key: (run / "all_elites" / key / "strategy.py").read_text(encoding="utf-8-sig") for key in ids}
 
     # The calendar, cost and universe modules read settings when first imported.
@@ -73,9 +63,18 @@ def select(run, mode, output):
             del os.environ[key]
     os.environ.update(env)
     sys.path[:0] = env["PYTHONPATH"].split(os.pathsep)
-    import stage_finale
-    from foundation.strategy_config import load_strategy
-    load_strategy(config_path)
+    return meta, selection, report, codes, {}, run / "finale_config.yaml"
+
+
+def select(run, mode, output, demo_fallback=False):
+    run = run.resolve()
+    output = output.resolve() if output else None
+    os.chdir(ROOT)
+    local = (run / "state.json").is_file() and not (run / "run_meta.json").is_file()
+    if demo_fallback and not local:
+        raise ValueError("--demo-fallback applies only to local synthetic runs")
+    if not local:
+        inputs = archived(run)
     if output:
         dest = output.resolve()
         dest.mkdir(parents=True, exist_ok=False)
@@ -83,13 +82,32 @@ def select(run, mode, output):
         base = run / "final_select"
         base.mkdir(exist_ok=True)
         dest = Path(tempfile.mkdtemp(prefix="run-", dir=base))
+    if local:
+        from local_admission import prepare
+        try:
+            inputs = prepare(run, dest, demo_fallback)
+        except (ValueError, KeyError, OSError) as error:
+            save(dest / "manifest.json", dict(status="failed", source_run=str(run), reason=str(error)))
+            raise
+    meta, selection, report, codes, provenance, config_path = inputs
+    experiment = int(meta["exp_id"])
+    ids = admitted(selection)
+    import stage_finale
+    from foundation.strategy_config import load_strategy
+    load_strategy(config_path)
+    config = yaml.safe_load(config_path.read_bytes())
+    rule = config["strategy"]["selection"]
+    if mode != "run":
+        rule["mode"] = "all_admitted" if mode == "all" else "monthly_top"
+        if mode != "all":
+            rule["correlation"] = "tails" if mode == "tails" else "full"
     revision = None
     if shutil.which("git"):
         proc = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
         if proc.returncode == 0:
             revision = proc.stdout.strip()
     manifest = dict(status="building", experiment=experiment, source_run=str(run), engine_commit=revision,
-                    panel_dir=env["ALPHA_PANEL_DIR"], observation="train_val", mode=mode, selection=rule,
+                    **provenance, panel_dir=os.environ["ALPHA_PANEL_DIR"], observation="train_val", mode=mode, selection=rule,
                     stage2_gates=report.get("gates"), source_config_sha256=hashlib.sha256(config_path.read_bytes()).hexdigest(),
                     factors_sha256={key: hashlib.sha256(code.encode()).hexdigest() for key, code in codes.items()})
     save(dest / "manifest.json", manifest)
@@ -136,8 +154,9 @@ if __name__ == "__main__":
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--mode", choices=("run", "all", "monthly", "tails"), default="run")
+    parser.add_argument("--demo-fallback", action="store_true", help="On synthetic local data only, allow the Stage 2 leak-clean fallback if hard admission is empty")
     args = parser.parse_args()
     try:
-        print(select(args.run, args.mode, args.out))
+        print(select(args.run, args.mode, args.out, args.demo_fallback))
     except (KeyError, ValueError, OSError) as error:
         parser.exit(1, f"final-select: {error}\n")

@@ -5,7 +5,7 @@ import math
 import tempfile
 from pathlib import Path
 
-from ..cli import sha256, write_json
+from ..files import sha256, write_json
 from . import alpha, components, extended, factory, gallery, pairs, plots, report
 from .checkpoints import point
 from .common import CUTOFF, Archive, within

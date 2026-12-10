@@ -6,3 +6,8 @@ PyYAML==6.0.3
 pydantic==2.13.4
 httpx==0.28.1
 filelock==3.32.0
+# Stage 2, portfolio charts and PDF reports.
+scipy==1.18.0
+statsmodels==0.14.6
+matplotlib==3.11.1
+reportlab==4.4.10

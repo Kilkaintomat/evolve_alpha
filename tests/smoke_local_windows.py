@@ -75,7 +75,8 @@ def check_idea_loop(root):
 
     nabla = root / "nabla"
     skills = nabla / ".agents/skills"
-    for name in ("idea-loop", "idea-research", "idea-review", "seed-implement", "seed-run", "evolution-prompt-builder"):
+    for name in ("idea-loop", "idea-research", "idea-review", "seed-implement", "seed-run",
+                 "evolution-prompt-builder", "evo-launch", "final-select", "evo-report", "evo-plot"):
         target = skills / name / "SKILL.md"
         for workspace in (root, nabla):
             card = workspace / ".gigacode/skills" / name / "SKILL.md"
@@ -101,6 +102,7 @@ def check_idea_loop(root):
                     "--pool", str(pool), "--panel", str(root / "data/demo"), "--out", str(out)], cwd=nabla, check=True)
     metrics = json.loads((out / "run/summary.json").read_bytes())
     assert metrics["seeds_scored"] == metrics["seeds_attempted"] == 3 and metrics["mutations_attempted"] == 0
+    return pool
 
 
 def main():
@@ -117,6 +119,8 @@ def main():
     with TCPServer(("127.0.0.1", 0), Model) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
+        cfg["data"].update(sim_start="2018-01-02", train_end="2020-12-31", val_start="2021-01-01",
+                           val_end="2021-06-30", test_start="2021-07-01", test_end="2021-12-31")
         cfg["evolution"]["model"] = "windows-smoke"
         cfg["llm"].update(base_url=f"http://127.0.0.1:{server.server_address[1]}/v1",
                           api_key_env="NABLA_WINDOWS_TEST_KEY")
@@ -130,20 +134,15 @@ def main():
             default = subprocess.check_output([*cli, "--panel", "data/demo", "--out", str(out),
                                                "--mutations", "0", "--dry-run"], env=env)
             assert json.loads(default)["available"] == 448
-            pool = root / "src/seed_pools/alpha_448"
-            seeds = root / "внешние сиды"
-            seeds.mkdir()
-            for seed in sorted(pool.glob("seed_*.py"))[:2]:
-                shutil.copyfile(seed, seeds / seed.name)
+            pool = check_idea_loop(root)
             subprocess.run([*builder, "--config", str(config), "--panel", "data/demo",
-                            "--mutations", "1", "--seeds", str(seeds), "--out", str(out.parent)], env=env, check=True)
+                            "--mutations", "1", "--seeds", str(pool), "--out", str(out.parent)], env=env, check=True)
             assert Model.requests == 0 and not out.exists()
-            shutil.rmtree(seeds)
             subprocess.run([*builder, "launch", "--prepared", str(out.parent)], env=env, check=True)
             subprocess.run([*cli, "--config", str(out.parent / "run.yaml"), "--prompt", str(out.parent / "prompt.md"),
                             "--out", str(out), "--mutations", "1", "--resume"], env=env, check=True)
             result = json.loads((out / "summary.json").read_text(encoding="utf-8"))
-            assert result["pool_size"] == result["seeds_scored"] == 2, result
+            assert result["pool_size"] == result["seeds_scored"] == 3, result
             assert result["mutations_scored"] == 1 and Model.requests == 1, result
             system, user = [m["content"] for m in Model.messages]
             assert "B2" in system and "mean cross-sectional RankIC" in user
@@ -153,7 +152,28 @@ def main():
         finally:
             server.shutdown()
             thread.join()
-    check_idea_loop(root)
+    selected = root / "итог B2"
+    final = root / "nabla/.agents/skills/final-select/scripts/select_portfolio.py"
+    subprocess.run([sys.executable, "-X", "utf8", str(final), "--run", str(out), "--out", str(selected),
+                    "--demo-fallback", "--mode", "all"], check=True)
+    manifest = json.loads((selected / "manifest.json").read_bytes())
+    admission = json.loads((selected / "stage2_report.json").read_bytes())
+    assert manifest["status"] == "ok" and manifest["stage2_mode"] == admission["mode"]
+    assert set(manifest["factors_sha256"]) == set(admission["admitted"]) <= set(result["elites"])
+    tool = [sys.executable, "-X", "utf8", str(root / "nabla/scripts/af.py")]
+    report = selected / "report"
+    subprocess.run([*tool, "evo-report", "--input", str(selected), "--out", str(report),
+                    "--format", "both", "--human-detail", "both"], check=True)
+    snapshot = json.loads((report / "report.json").read_bytes())
+    assert snapshot["protocol"]["execution_book"] == "b2" and not snapshot["windows"][2]["metrics"]
+    assert snapshot["selection"]["primary_journal"] == manifest["primary_journal"]
+    assert snapshot["selection"]["stage2_mode"] == manifest["stage2_mode"]
+    for name in ("SUMMARY.pdf", "REPORT.pdf"):
+        assert (report / name).read_bytes().startswith(b"%PDF")
+    plots = selected / "plots"
+    subprocess.run([*tool, "evo-plot", "--input", str(report / "report.json"), "--out", str(plots),
+                    "--kind", "horizon", "--kind", "drawdown"], check=True)
+    assert all(any(plots.rglob(name)) for name in ("horizon.png", "drawdown.png"))
     if os.name == "nt":
         check_selected_report(root)
 

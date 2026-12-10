@@ -14,5 +14,8 @@ def main():
     if sys.argv[1:2] == ["evo-local"]:
         return run(sys.argv[2:])
     parser = argparse.ArgumentParser(description="Nabla local alpha evolution")
-    parser.add_subparsers(dest="command", required=True).add_parser("evo-local", help="Run local alpha evolution")
-    parser.parse_args()
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("evo-local", help="Run local alpha evolution")
+    from alpha_factory.evo import commands
+    commands.register(sub)
+    return commands.run(parser.parse_args())

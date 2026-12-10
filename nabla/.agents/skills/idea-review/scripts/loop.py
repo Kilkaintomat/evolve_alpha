@@ -9,10 +9,8 @@ import tempfile
 from pathlib import Path
 
 
-SKILLS = (
-    Path(".agents/skills/idea-research/SKILL.md"),
-    Path(".agents/skills/idea-review/SKILL.md"),
-)
+SKILL_DIR = Path(__file__).resolve().parents[2]
+SKILLS = (SKILL_DIR / "idea-research/SKILL.md", SKILL_DIR / "idea-review/SKILL.md")
 IDEA_FIELDS = ("title", "mechanism", "prior_test", "difference", "signal",
                "target", "baseline", "execution_costs", "falsifier")
 PLAN_FIELDS = ("data", "freeze", "baseline", "execution_costs", "metric", "pass_fail")

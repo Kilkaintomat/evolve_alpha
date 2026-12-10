@@ -5,12 +5,20 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOW_SKILLS = ("idea-loop", "idea-research", "idea-review", "seed-implement", "seed-run", "evolution-prompt-builder")
+WORKFLOW_SKILLS = ("idea-loop", "idea-research", "idea-review", "seed-implement", "seed-run", "evolution-prompt-builder",
+                   "final-select", "evo-report", "evo-plot", "evo-launch")
 
 
 def build(target):
     paths = [ROOT / p for p in (
-        "configs/run_local.yaml", "requirements.local.txt", "NOTICE.md", "AUTHORS.md",
+        "configs/run_local.yaml", "configs/variants/finale.yaml",
+        "docs/bank-demo.md", "nabla/experiments/demo/alpha158-seeds/source.md",
+        "scripts/final_select.py", "scripts/local_admission.py", "scripts/refresh_plots.py",
+        "scripts/run_stage2.py", "scripts/stage_finale.py", "scripts/finale_b2.py", "scripts/finale_evidence.py",
+        "nabla/.agents/skills/final-select/scripts/select_portfolio.py", "nabla/src/alpha_factory/files.py",
+        "src/factor_portfolio/vwap_execution.py", "src/factor_portfolio/tz_sim.py", "src/factor_portfolio/stage2_book.py",
+        "src/factor_research/dedup.py", "src/factor_research/gate_registry.py",
+        "src/factor_research/pool.py", "src/factor_research/signal_correlation.py", "requirements.local.txt", "NOTICE.md", "AUTHORS.md",
         "scripts/run_local_evolution.py", "scripts/local_mutation.py", "scripts/preflight.py",
         "scripts/evolution_prompt_builder.py", "scripts/evolution_seeds.py", "scripts/prepare_evolution.py",
         "nabla/scripts/evolution_engine.py", "nabla/integrations/gigaevo/README.md",
@@ -26,6 +34,9 @@ def build(target):
         "src/factor_research/__init__.py", "src/factor_research/ic_metrics.py", "src/factor_research/leakcheck.py",
         "src/factor_portfolio/__init__.py", "src/factor_portfolio/topk_sim.py", "src/factor_portfolio/beta_neutral.py",
     )]
+    reports = ROOT / "nabla/src/alpha_factory/evo"
+    paths.extend(reports.glob("*.py"))
+    paths.append(reports / "REPORT.template.md")
     for name in WORKFLOW_SKILLS:
         for agent in (".agents", ".gigacode"):
             paths.append(ROOT / "nabla" / agent / "skills" / name / "SKILL.md")

@@ -154,6 +154,7 @@ def evolve(args, settings, files, grid, resources):
     cfg = settings["config"]
     evo = cfg["evolution"]
     from foundation.trading_calendar import policy
+    from foundation.panel_contract import sha256
     apply_environment(cfg)
     state_path = args.out / "state.json"
     if args.resume:
@@ -196,7 +197,7 @@ def evolve(args, settings, files, grid, resources):
         ident = f"seed_{index + 1:04d}"
         path = sources / (ident + ".py")
         atomic_write(path, seed.read_text(encoding="utf-8"))
-        records.append(dict(id=ident, origin=seed.name, **score(panel, path, grid)))
+        records.append(dict(id=ident, origin=seed.name, source_sha256=sha256(path), **score(panel, path, grid)))
         save(state_path, state)
     elites = archive(records)
     if not elites:
@@ -225,7 +226,7 @@ def evolve(args, settings, files, grid, resources):
                 code = candidate_source(parent_source, proposal, step)
                 path = sources / (item["id"] + ".py")
                 atomic_write(path, code)
-                item.update(expression=proposal, **score(panel, path, grid))
+                item.update(expression=proposal, source_sha256=sha256(path), **score(panel, path, grid))
             except (SyntaxError, ValueError, TypeError, RecursionError) as exc:
                 item.update(status="rejected", error=str(exc))
         save(state_path, state)

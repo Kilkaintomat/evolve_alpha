@@ -10,3 +10,5 @@ description: Запустить или проверить на Windows в PowerS
 Проверь план командой `.\.venv\Scripts\python.exe -X utf8 .\nabla\scripts\af.py evo-local --panel 'ПАНЕЛЬ' --out 'РЕЗУЛЬТАТ' --mutations N --dry-run`. Если пользователь просил запустить, выполни ту же команду без `--dry-run` и дождись результата. Для проверки без запросов к модели задай `--mutations 0`. При возобновлении используй исходные параметры и `--resume`.
 
 Прочитай `summary.json` из каталога результата. Верни число оценённых сидов и мутаций, лучшую TRAIN fitness и путь к `best.py`. При ошибке модели сообщи причину и путь к `state.json`.
+
+Если квант передаёт каталог с `prepared.json`, выполни из корня движка `.\.venv\Scripts\python.exe -X utf8 scripts/evolution_prompt_builder.py launch --prepared КАТАЛОГ`. Эта команда использует подготовленные сиды, лимит и промпт. Передай созданный подкаталог `run` в `/final-select`.
