@@ -1,0 +1,7 @@
+subject: Минутная стратегия CHMF/NLMK
+inputs: Завершённые минуты, ratio, avg_ratio и std_ratio из доступной на момент решения истории.
+output: Сохранить entrypoint(), tune(trial, df, macro) и apply(df, macro, params). Вернуть по одному mode от -2 до 2 типа int8 на минуту.
+objective: Максимизировать final_marked_pl / max(sampled_drawdown, 0.009) на обучающем окне штатного оценщика.
+mutable: Пороги открытия позиции и их подбор внутри tune.
+constraints:
+  - Сохранить правила выхода, переноса позиции, исполнения и расчёта издержек.

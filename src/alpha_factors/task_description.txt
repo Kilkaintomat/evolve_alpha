@@ -3,12 +3,9 @@ TASK: SINGLE-STOCK ALPHA FACTOR (MOEX, DAILY BARS)
 OBJECTIVE
 Write the body of `entrypoint(panel)` that returns one continuous cross-sectional alpha factor:
 a real number per security per bar. The factor ranks stocks by expected relative performance.
-Only the cross-sectional ordering pays: the harness holds the top-ranked names in a long-only
-book and scores it, and it measures the rank correlation of your factor with the beta-residual
-forward return. You return the factor matrix, not a discrete signal; the factor body cannot see
-the future and cannot tune the metric. Both tails of your ranking matter: the worst-ranked
-names should genuinely underperform, not merely be "less good", because a beta-neutral
-long-short book over the same ranking is reported alongside.
+Final selection combines admitted signals in the beta-neutral long-short B2 portfolio by default.
+Rank both tails: higher-ranked names should outperform lower-ranked names. The evaluator computes
+the configured search objective below. Return a continuous factor using information available at the bar.
 
 INPUT
 panel: pandas DataFrame, MultiIndex (begin, secid), daily bars, past-only by construction. Unstack
@@ -51,7 +48,7 @@ The target you are graded against is the BETA-RESIDUAL return: the stock's retur
 beta times the market return, with beta estimated on a trailing 250-bar window and applied with
 a one-bar lag. Index exposure earns nothing; stock-specific skill does.
 
-The book your ranking drives is long-only: it holds the 10 top-ranked names, swaps at most one
+The auxiliary B1 book is long-only: it holds the 10 top-ranked names, swaps at most one
 name per bar (sell the worst held once it leaves the top ten, buy the best not-held), enters
 each position with an equal share that then drifts with prices, and pays 3 basis points on
 both sides of every trade. A position is additionally capped at min(0.20, 0.05 x ADV / C) of
@@ -127,5 +124,5 @@ Known anomalies expressible here: momentum (slow), short-term reversal (fast), l
 beta, distance to the rolling high, MAX-daily-return lottery (negative), dividend yield, and their
 residual (beta-neutral) versions. A negative anomaly (lottery MAX, high-beta junk) still pays in a
 long-only book through what it keeps you OUT of, and pays directly in the beta-neutral book that
-is reported next to it; slow signals survive the fill lag and the turnover costs, one-day signals
+is used at final selection; slow signals survive the fill lag and the turnover costs, one-day signals
 do not.

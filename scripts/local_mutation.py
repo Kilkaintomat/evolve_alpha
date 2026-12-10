@@ -7,8 +7,9 @@ import ast
 SIGNATURES = {
     **dict.fromkeys(("RANK", "ZSCORE", "SCALE", "LOG", "SIGN"), "x"),
     **dict.fromkeys(("SHIFT", "DELTA", "TS_MEAN", "TS_STD", "TS_MAX", "TS_MIN",
-                    "TS_RANK", "TS_SUM", "EMA", "DECAYLINEAR"), "xw"),
+                    "TS_RANK", "TS_SUM", "TS_ARGMAX", "TS_ARGMIN", "TS_SKEW", "EMA", "DECAYLINEAR"), "xw"),
     "TS_CORR": "xxw",
+    "REGBETA": "xxw",
 }
 FIELDS = ("open", "high", "low", "close", "volume", "value", "vwap")
 
@@ -72,11 +73,17 @@ def candidate_source(parent_source, proposal, step):
 def messages(brief, parent, parent_source, objective, book):
     from foundation.trading_calendar import execution_indicators, policy
 
+    from alpha_runtime.evolution_brief import B2_FINAL, F2_OBJECTIVE
+
+    target = f"Maximize configured TRAIN fitness {objective} (evaluation book {book})."
+    if objective == "f2_ic":
+        from alpha_factors.validate import TURNOVER_PENALTY
+        target = f"{F2_OBJECTIVE} λ = {TURNOVER_PENALTY:g}."
     vocabulary = ", ".join(f"{op}({', '.join(sig)})" for op, sig in SIGNATURES.items())
     return [
-        {"role": "system", "content": brief + "\n" + execution_indicators(policy()) + "\nReturn exactly one JSON object with the string field expression. "
+        {"role": "system", "content": brief + "\n" + B2_FINAL + "\n" + execution_indicators(policy()) + "\nReturn exactly one JSON object with the string field expression. "
          "Use arithmetic (+ - * /), parent (the selected signal), or price/volume fields: " + ", ".join(FIELDS) +
          ". Functions: " + vocabulary + ". x denotes a signal; w is a trailing window of 1 to 504 bars."},
-        {"role": "user", "content": f"Maximize TRAIN fitness {objective} using book {book}. "
+        {"role": "user", "content": f"{target} Improve the following parent. "
          f"Parent {parent['id']} has measured TRAIN fitness {parent['fitness']:.6g}.\n{parent_source}"},
     ]

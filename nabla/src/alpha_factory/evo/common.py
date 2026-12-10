@@ -10,6 +10,8 @@ from statistics import mean, stdev
 CUTOFF = "2026-07-31"
 ROLES = {"train": "IS · поиск", "val": "VAL · отбор", "oos": "OOS"}
 LABELS = {
+    "b2_return_pct": "Доходность B2, % NAV",
+    "b2_drawdown_pct": "Макс. просадка B2, % NAV",
     "pnl_rub": "P&L, ₽",
     "turnover_rub": "Оборот, ₽",
     "ulcer_index_pct": "Ulcer Index, % NAV",

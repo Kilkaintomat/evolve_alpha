@@ -156,7 +156,10 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     ap = argparse.ArgumentParser(description="Итоговый лонг-шорт портфель (вариант finale) на альфах стадии 2")
     ap.add_argument("--exp", type=int, required=True)
     ap.add_argument("--config", default=None, help="конфиг стратегии (блок strategy)")
+    ap.add_argument("--final-book", choices=("b2", "vwap"), help="Execution book for the final portfolio")
     a = ap.parse_args(argv)
+    # The final-select skill supplies validated admitted code for an isolated replay.
+    execution_book = a.final_book or ("b2" if factor_codes is not None and development_windows is None else "vwap")
 
     exp_dir = exp_dir if exp_dir is not None else EXPERIMENTS / f"exp_{a.exp}"
     out = exp_dir / "finale"
@@ -199,13 +202,23 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
     def wide(col):
         return panel[col].unstack("secid").reindex(index=dates, columns=secids)
 
-    vwap = wide("vwap")
-    fwd = ((vwap.shift(-2) + 0.87 * wide("dividend").shift(-2).fillna(0.0))
-           / vwap.shift(-1) - 1).where(listed)  # VWAP[t+1] -> VWAP[t+2], same for daily/hourly
+    if execution_book == "b2":
+        from foundation.eval_protocol import EVAL_PROTOCOL, forward_target
+        from foundation.market_series import ic_target
+        from foundation.splits import evaluation_mask
+        target = ic_target(ret, panel, beta_window_bars=EVAL_PROTOCOL.beta_window_bars)
+        fwd = forward_target(target, eligible=evaluation_mask(panel)).where(listed)
+        target_lag = EVAL_PROTOCOL.ic_skip_bars + EVAL_PROTOCOL.horizon_bars
+    else:
+        vwap = wide("vwap")
+        fwd = ((vwap.shift(-2) + 0.87 * wide("dividend").shift(-2).fillna(0.0))
+               / vwap.shift(-1) - 1).where(listed)  # VWAP[t+1] -> VWAP[t+2], same for daily/hourly
 
-    from foundation.trading_calendar import trading_mask, metric_mask
-    can_execute = pd.Series(trading_mask(dates), index=dates).shift(-1, fill_value=False)
-    fwd = fwd.where(can_execute & metric_mask(dates), axis=0)
+        from foundation.trading_calendar import trading_mask, metric_mask
+        can_execute = pd.Series(trading_mask(dates), index=dates).shift(-1, fill_value=False)
+        fwd = fwd.where(can_execute & metric_mask(dates), axis=0)
+
+        target_lag = 2
 
     raw, failed = {}, []
     for fid in ids:
@@ -237,14 +250,16 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
         return ic.where((m.sum(axis=1) >= MIN_IC_N) & metric_mask(ic.index))
 
     # знак альфы: средний IC на трейне (до TRAIN_END), так фиксирует канон, не VAL
-    target_end = pd.DatetimeIndex(pd.Series(dates).shift(-2))
+    target_end = pd.DatetimeIndex(pd.Series(dates).shift(-target_lag))
     train_rows = ((dates.normalize() >= SIM_START) & (dates.normalize() <= TRAIN_END)
                   & (target_end.normalize() <= TRAIN_END))
     from foundation.block_geometry import BlockGeometry
     geometry = BlockGeometry.from_env()
     if geometry.is_cutout:
         visible = ~geometry.hidden(dates)
-        train_rows &= visible & np.r_[visible[1:], False] & target_end.isin(dates[visible])
+        train_rows &= visible & target_end.isin(dates[visible])
+        for offset in range(1, target_lag):
+            train_rows &= pd.Series(visible).shift(-offset, fill_value=False).to_numpy()
     signs = {}
     for f in FIDS:
         mu = daily_ic(centered_rank(raw[f]))[train_rows].mean()
@@ -285,7 +300,7 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
         # --- ежемесячный отбор альф по ICIR ---------------------------------------------------------
         TRAIN_M, CONF_M, BLOCK_M = SEL["train_months"], SEL["confirm_months"], SEL["block_months"]
         MIN_BLOCKS, CORR_MAX, N_ALPHAS = SEL["min_positive_blocks"], SEL["corr_max"], SEL["n_alphas"]
-        end_of_ret = pd.DatetimeIndex(pd.Series(dates).shift(-2))
+        end_of_ret = pd.DatetimeIndex(pd.Series(dates).shift(-target_lag))
 
         def ic_mask(lo, hi):
             return np.asarray((dates >= lo) & (dates < hi) & (end_of_ret < hi))
@@ -345,9 +360,22 @@ def main(argv: list[str] | None = None, *, exp_dir=None, factor_codes=None, deve
         return S
 
     all_label = f"все {NF} допущенных, равные веса сигналов"
-    sig = {all_label: score({refits[0]: FIDS}, None)}
-    if SEL["mode"] == "monthly_top":
-        sig = {f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}": score(monthly, N_ALPHAS), **sig}
+    monthly_rule = SEL["mode"] == "monthly_top"
+    label = f"ежемесячный отбор альф по ICIR, до {N_ALPHAS} из {NF}" if monthly_rule else all_label
+    all_factors = {refits[0]: FIDS}
+    combined = score(monthly, N_ALPHAS) if monthly_rule else score(all_factors, None)
+    if execution_book == "b2":
+        from finale_b2 import publish
+
+        periods = {"train": (SIM_START, TRAIN_END), "val": (VAL_START, VAL_END)}
+        if observed_oos:
+            periods["oos"] = (TEST_START, TEST_END)
+        return publish(out, pd.DataFrame(combined, index=dates, columns=secids), panel,
+                       label=label, strategy=ST, windows=periods, rate=rate, signs=signs,
+                       selections=selections, observation=observed_oos)
+    sig = {label: combined}
+    if monthly_rule:
+        sig[all_label] = score(all_factors, None)
     from foundation.costs import report_costs, COST_LABELS
     window_bars = {}
     evaluator = evidence.run_evaluator(meta)

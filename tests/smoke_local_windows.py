@@ -13,6 +13,7 @@ import yaml
 
 class Model(BaseHTTPRequestHandler):
     requests = 0
+    messages = None
 
     def do_POST(self):
         doc = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -22,6 +23,7 @@ class Model(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         type(self).requests += 1
+        type(self).messages = doc["messages"]
         result = {"choices": [{"message": {"content": '{"expression":"RANK(TS_MEAN(parent, 3))"}'},
                                "finish_reason": "stop"}]}
         body = json.dumps(result).encode()
@@ -35,6 +37,14 @@ class Model(BaseHTTPRequestHandler):
 def main():
     root = Path.cwd()
     cfg = yaml.safe_load((root / "configs/run_local.yaml").read_text(encoding="utf-8"))
+    pair = root / "nabla/strategies/pairs-minute"
+    parent = pair / "baseline/candidate.py"
+    prompt_dir = root / "промпт пары"
+    subprocess.run([sys.executable, "-X", "utf8", "scripts/evolution_prompt_builder.py", "prepare",
+                    "--task", str(pair / "prompt-task.yaml"), "--parent", str(parent),
+                    "--out", str(prompt_dir)], check=True)
+    prompt = (prompt_dir / "prompt.md").read_text(encoding="utf-8")
+    assert "final_marked_pl" in prompt and "B2" not in prompt and prompt.endswith(parent.read_text(encoding="utf-8"))
     with TCPServer(("127.0.0.1", 0), Model) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -54,6 +64,10 @@ def main():
             result = json.loads((out / "summary.json").read_text(encoding="utf-8"))
             assert result["pool_size"] == 448 and result["seeds_scored"] == 2, result
             assert result["mutations_scored"] == 1 and Model.requests == 1, result
+            system, user = [m["content"] for m in Model.messages]
+            assert "B2" in system and "mean cross-sectional RankIC" in user
+            parents = [p for p in (out / "candidates").glob("*.py") if f"Parent {p.stem} " in user]
+            assert len(parents) == 1 and user.endswith(parents[0].read_text(encoding="utf-8"))
             assert (out / "best.py").is_file()
         finally:
             server.shutdown()

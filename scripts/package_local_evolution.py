@@ -11,7 +11,8 @@ def build(target):
     paths = [ROOT / p for p in (
         "configs/run_local.yaml", "requirements.local.txt", "NOTICE.md", "AUTHORS.md",
         "scripts/run_local_evolution.py", "scripts/local_mutation.py", "scripts/preflight.py",
-        "scripts/run_config.py", "scripts/make_demo_data.py", "nabla/scripts/af.py",
+        "scripts/evolution_prompt_builder.py", "nabla/strategies/pairs-minute/prompt-task.yaml",
+        "nabla/strategies/pairs-minute/baseline/candidate.py", "scripts/run_config.py", "scripts/make_demo_data.py", "nabla/scripts/af.py",
         "nabla/src/alpha_factory/__init__.py", "nabla/.gigacode/skills/evo-local/SKILL.md",
         "src/seed_pools/__init__.py", "src/seed_pools/ops.py", "src/foundation/behavior_knots.json",
         "src/alpha_runtime/__init__.py", "src/alpha_runtime/evolution_brief.py", "src/alpha_runtime/prompt_pack.py",

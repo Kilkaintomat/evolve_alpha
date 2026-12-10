@@ -148,10 +148,8 @@ at least {_rubles(min_adv)} rubles, at least {min_history} bars of history, trad
 bar t fills at the t+1 close and first earns the t+1->t+2 return, so a signal that dies within
 a day earns nothing.
 
-Every variant subtracts the SAME turnover regularizer, {turnover_penalty:g} x the annual gross turnover of
-the book built from your ranking: a ranking that reshuffles daily burns ~0.15-0.3, a slow one
-(rank autocorrelation >= 0.9) loses ~0.025. It is identical across variants, so it never
-decides which variant wins. Costs themselves are charged inside the simulator, once.
+Every variant subtracts the same turnover regularizer: {turnover_penalty:g} x the annual gross turnover
+of proxy signal weights (signal_turnover_ann). Final B2 execution has its own traded turnover and fees.
 
 The target you are graded against is the BETA-RESIDUAL return: the stock's return minus its
 own beta times the market return, beta estimated on a trailing 250-bar window and applied

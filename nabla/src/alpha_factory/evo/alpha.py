@@ -220,6 +220,8 @@ def daily_paths(arc, curve, capital, split, windows, window_bars=None):
                 key = field + "_rub" if field != "unfilled_quantity" else field
                 calculated[key] = sum(r[field] for r in rows)
         # The native calculator can exclude Sundays from Sharpe. Preserve its published values.
+        if daybook is not None and "b2_return" in daybook and win["metrics"].get("sharpe_0") is None:
+            calculated.pop("sharpe_0", None)
         win["metrics"] = {
             **calculated,
             **{k: v for k, v in win["metrics"].items() if v is not None},
@@ -291,6 +293,19 @@ def collect(arc, entity, *, parent_run=None):
                 "run_config.yaml"
             ]
     status = arc.json("finale/status.json", {})
+    manifest = arc.json("manifest.json", {}) or {}
+    selected_label = None
+    if {"factors_sha256", "source_run"} <= manifest.keys():
+        if (manifest.get("status") != "ok" or status.get("status") != "ok"
+                or manifest.get("observation") != "train_val" or status.get("observed_oos") is not False
+                or manifest.get("experiment") != meta.get("exp_id")
+                or manifest.get("selection", {}).get("mode") != status.get("selection_mode")):
+            raise ValueError("Incomplete or inconsistent final-select result")
+        journals = arc.json("finale/journals.json", {}, record=True)
+        labels = [label for label, folder in journals.items() if folder == manifest.get("primary_journal")]
+        if len(labels) != 1:
+            raise ValueError("Cannot identify the final-select primary journal")
+        selected_label = labels[0]
     doc = base("evolve_alpha", str(meta.get("name") or arc.root.name), arc)
     if not is_checkpoint and not (arc.root / "finale/portfolio_comparisons.json").is_file():
         doc["unavailable"]["comparison_portfolios"] = "В архиве нет сопоставимых путей исходного пула и пула после статотбора."
@@ -313,6 +328,12 @@ def collect(arc, entity, *, parent_run=None):
                 for row in observer
             ]
     admitted = stage.get("admitted") if stage is not None else None
+    if selected_label:
+        admission = arc.json("selection_no_cluster.json", {}, record=True)
+        admitted = admission.get("admitted", admission.get("library", []))
+        admitted = [str(a.get("id") or a.get("short_id")) if isinstance(a, dict) else str(a) for a in admitted]
+        if set(admitted) != set(manifest["factors_sha256"]):
+            raise ValueError("Final-select factor IDs disagree with admission")
     objective = (
         meta.get("search_objective")
         or meta.get("fitness")
@@ -434,26 +455,45 @@ def collect(arc, entity, *, parent_run=None):
         doc, arc, entity
     ):
         return doc
+    b2 = status.get("b2") if status.get("execution_book") == "b2" else None
+    if b2:
+        doc["protocol"].update(execution_book="b2", book=b2,
+            description="Бета-нейтральный портфель B2. NAV учитывает реинвестирование. Знаки факторов определены по TRAIN, поэтому результат TRAIN ретроспективный.",
+            basis_note="Доходность и просадка B2 рассчитаны по NAV от начала каждого окна. Денежный P&L и оборот взяты из журнала исполнения.")
+        if objective == "f2_ic":
+            penalty = b2.get("turnover_penalty")
+            coefficient = "λ" if penalty is None else f"{penalty:g}"
+            doc["selection"]["objective_description"] = f"100 × средний RankIC − {coefficient} × годовой оборот сигнала"
+    if selected_label:
+        doc["source"]["revision"] = manifest.get("engine_commit") or doc["source"]["revision"]
+        doc["selection"]["primary_journal"] = manifest["primary_journal"]
     key = "finale/metrics.csv"
     records = (
         list(csv.DictReader(io.StringIO(arc.data(key).decode("utf-8-sig"))))
         if (arc.root / key).is_file()
         else []
     )
-    cost_mode = "net" if any(r["cost_mode"] == "net" for r in records) else "gross"
+    available = list(dict.fromkeys(portfolio_id(r["сигнал"]) for r in records))
+    default = portfolio_id(selected_label) if selected_label else next(iter(available), None)
+    chosen = entity or default
+    modes = {r["cost_mode"] for r in records if portfolio_id(r["сигнал"]) == chosen}
+    cost_mode = "net" if "net" in modes else "gross"
+    if selected_label and chosen == default:
+        primary_modes = {r["cost_mode"] for r in records if r["сигнал"] == selected_label}
+        if len(primary_modes) != 1:
+            raise ValueError("Final-select journal disagrees with reported portfolios")
+        cost_mode = primary_modes.pop()
     if records:
         arc.evidence[key] = records
         doc["protocol"]["portfolio_cost_mode"] = cost_mode
-    available = list(
-        dict.fromkeys(
-            portfolio_id(r["сигнал"]) for r in records if r["cost_mode"] == cost_mode
-        )
-    )
+    if b2:
+        doc["protocol"]["costs"] = {k: b2[k] for k in ("fee", "spread_bps", "borrow_rate_annual")}
+        if cost_mode == "gross":
+            doc["protocol"]["costs"]["fee"] = 0.0
     if available and (admitted == [] or status.get("status") in ("failed", "skipped")):
         raise ValueError(
             "Finale table conflicts with the selection or recorded portfolio status"
         )
-    chosen = entity or next(iter(available), None)
     if entity and entity not in available:
         raise ValueError("Unknown portfolio. Available: " + ", ".join(available))
     doc["entity"] = dict(
@@ -489,6 +529,9 @@ def collect(arc, entity, *, parent_run=None):
         row = primary[0]
         curve = row["сигнал"]
         vals = {k: numeric(row.get(header)) for k, header in HEADERS.items()}
+        if b2:
+            vals.update(b2_return_pct=numeric(row.get("B2 NAV return, %")),
+                        b2_drawdown_pct=numeric(row.get("B2 NAV drawdown, %")))
         gross = next(
             (
                 r
@@ -648,6 +691,8 @@ def collect(arc, entity, *, parent_run=None):
         "max_drawdown_cref_pct",
         "annual_cost_drag_pp",
     ]
+    if b2:
+        doc["columns"] = ["b2_return_pct", "b2_drawdown_pct", "sharpe_0", "pnl_rub", "turnover_rub"]
     doc["comparison_inputs"] = dict(
         dataset=(meta.get("panel") or {}).get("digest"),
         evaluator=doc["source"]["revision"],

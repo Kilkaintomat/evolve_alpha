@@ -73,6 +73,7 @@ class BetaNeutralResult:
     realized_beta_tstat: float
     unconverged_bars: int
     metrics: dict = field(default_factory=dict)
+    turnover: pd.Series | None = None  # executed gross change per bar, against drifted weights
 
 
 def shrink_beta(ret: pd.DataFrame, mkt: pd.Series, *,
@@ -441,7 +442,7 @@ def simulate_beta_neutral(factor: pd.DataFrame, panel: pd.DataFrame, *,
     }
     return BetaNeutralResult(weights=weights, net=net, net_rebate=net_rebate,
                              realized_beta=realized_beta, realized_beta_tstat=tstat,
-                             unconverged_bars=int(unconverged), metrics=metrics)
+                             unconverged_bars=int(unconverged), metrics=metrics, turnover=dw)
 
 
 def _realized_beta(net: pd.Series, mkt: pd.Series) -> tuple[float, float]:

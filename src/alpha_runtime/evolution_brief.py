@@ -17,6 +17,19 @@ BASE_PROMPT = (
     "Keep the objective, direction, constraints, data splits and execution rules fixed. "
     "Return one candidate with the required interface and format. Let the evaluator measure its effect."
 )
+B2_FINAL = ("Final selection combines admitted signals in the beta-neutral long-short B2 portfolio. "
+            "Rank both tails so higher-ranked stocks outperform lower-ranked stocks.")
+F2_OBJECTIVE = "Maximize TRAIN F2 = 100 × mean cross-sectional RankIC − λ × annual signal turnover."
+
+
+def default_alpha_brief():
+    from foundation.trading_calendar import execution_indicators, policy
+
+    return EvolutionBrief(subject="Cross-sectional stock alpha. " + B2_FINAL, objective=F2_OBJECTIVE,
+                          output="One continuous factor value per stock per bar.",
+                          mutable="The parent factor calculation.", constraints=[execution_indicators(policy())])
+
+
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
@@ -47,7 +60,7 @@ def compose(brief):
 
 
 def load_pool(path, supplied):
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(doc, dict) or not str(doc.get("format_version", "")).startswith("nabla-evolution-pool/"):
         raise ValueError("Expected a Nabla evolution pool manifest")
     evaluation = doc.get("evaluation") or {}
@@ -100,17 +113,17 @@ def load_pool(path, supplied):
 
 def write_prompt(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
-        scratch = Path(handle.name)
-        try:
-            raw = content.encode()
+    raw = content.encode("utf-8")
+    handle = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    scratch = Path(handle.name)
+    try:
+        with handle:
             handle.write(raw)
-            handle.flush()
-            try:
-                os.link(scratch, path)
-            except FileExistsError:
-                if path.is_symlink() or not path.is_file() or path.read_bytes() != raw:
-                    raise ValueError(f"Different content already exists at {path}; use a fresh destination")
-            return digest(raw)
-        finally:
-            scratch.unlink(missing_ok=True)
+        try:
+            os.link(scratch, path)
+        except FileExistsError:
+            if path.is_symlink() or not path.is_file() or path.read_bytes() != raw:
+                raise ValueError(f"Different content already exists at {path}; use a fresh destination")
+        return digest(raw)
+    finally:
+        scratch.unlink(missing_ok=True)

@@ -20,7 +20,7 @@ from alpha_runtime.prompt_pack import (DATE, PROTECTED, ROLES, TEMPLATES, Prompt
     ResearchText, canonical, check_templates, digest, display_contract, generated_text, render,
     source_contract, verify, write_json)
 from run_config import apply_environment, read_config
-from alpha_runtime.evolution_brief import EvolutionBrief, compose, load_pool, write_prompt
+from alpha_runtime.evolution_brief import EvolutionBrief, compose, default_alpha_brief, load_pool, write_prompt
 from alpha_runtime.prompt_pack import checked_preferences
 
 SOURCE=ROOT/"src/gigaevo_core/gigaevo/prompts"
@@ -183,7 +183,7 @@ def build(args, *, preferences=None, brief=None):
         (args.out/"preview.diff").write_text("".join(changes))
         if preferences is not None:
             preview=prestart_preview(templates,task,contract)
-            (args.out/"prompt.md").write_text(preview)
+            (args.out/"prompt.md").write_bytes(preview.encode("utf-8"))
             identity["files"]["prompt.md"] = digest(preview.encode())
         else:
             preview=(f"# Evolution prompt pack\n\nStrategy: {args.strategy}. Profile: {request.profile}.\n\n"
@@ -238,6 +238,7 @@ def main():
     source=p.add_mutually_exclusive_group()
     source.add_argument("--config", type=Path, help="Native evolve_alpha run configuration")
     source.add_argument("--pool", type=Path, help="Nabla handoff pool.json for any strategy family")
+    p.add_argument("--parent", type=Path, help="Include one existing candidate source in a portable mutation prompt")
     p.add_argument("--task", type=Path, help="Optional YAML describing the object, interface and objective")
     p.add_argument("--request", type=Path, help="Optional YAML with explicit prompt preferences")
     p.add_argument("--out", type=Path, help="Output directory (defaults to the pool manifest directory with --pool)")
@@ -259,14 +260,15 @@ def main():
     args=ap.parse_args()
     if args.action=="prepare":
         # A Nabla workstation may invoke this CLI from a different repository.
-        for key in ("config", "pool", "task", "request", "out"):
+        for key in ("config", "pool", "task", "request", "out", "parent"):
             path = getattr(args, key)
             if path is not None:
                 setattr(args, key, path.absolute())
         os.chdir(ROOT)
-        brief = EvolutionBrief.model_validate(yaml.safe_load(args.task.read_text()) if args.task else {})
+        brief = EvolutionBrief.model_validate(yaml.safe_load(args.task.read_text(encoding="utf-8-sig")) if args.task else {})
         if not (args.out or args.pool): ap.error("prepare requires --out or --pool")
         if args.config:
+            if args.parent: ap.error("The native engine supplies the current parent at each mutation; use --parent with a portable prompt")
             if any((brief.inputs,brief.output,brief.objective)): ap.error("The alpha configuration supplies inputs, output and objective; use subject, mutable or constraints to narrow the task")
             supplied = yaml.safe_load(args.request.read_text()) if args.request else {}
             build(args, preferences=PromptPreferences.model_validate(supplied), brief=brief)
@@ -277,7 +279,15 @@ def main():
                 out = args.out or args.pool.parent
             else:
                 out, name = args.out, "prompt.md"
-            print(write_prompt(out/name, compose(brief)))
+            if not args.task and not args.pool:
+                brief = default_alpha_brief()
+            prompt = compose(brief)
+            if args.parent:
+                code = args.parent.read_text(encoding="utf-8-sig")
+                if not code.strip():
+                    ap.error("Parent candidate source is empty")
+                prompt += f"\nParent program ({args.parent.name}):\n" + code
+            print(write_prompt(out/name, prompt))
     elif args.action=="build": build(args)
     elif args.action=="bind": bind(args)
     elif args.action=="verify":

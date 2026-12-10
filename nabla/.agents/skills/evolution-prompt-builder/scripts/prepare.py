@@ -29,4 +29,4 @@ if __name__ == "__main__":
         sys.exit(f"Builder missing at {builder}. Set NABLA_EVOLVE_ROOT to your evolve_alpha checkout.")
     env_python = root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     python = str(env_python) if env_python.is_file() else sys.executable
-    os.execv(python, [python, str(builder), "prepare", *sys.argv[1:]])
+    raise SystemExit(subprocess.call([python, "-X", "utf8", str(builder), "prepare", *sys.argv[1:]]))
