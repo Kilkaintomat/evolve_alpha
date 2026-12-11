@@ -38,6 +38,7 @@ def build(target):
     paths.extend(reports.glob("*.py"))
     paths.append(reports / "REPORT.template.md")
     for name in WORKFLOW_SKILLS:
+        paths.append(ROOT / "nabla/.gigacode/skills" / ("nabla-" + name) / "SKILL.md")
         for agent in (".agents", ".gigacode"):
             paths.append(ROOT / "nabla" / agent / "skills" / name / "SKILL.md")
     demo = ROOT / "nabla/experiments/demo/alpha158-seeds"
@@ -51,7 +52,7 @@ def build(target):
     files[".gigacode/skills/evo-local/SKILL.md"] = ROOT / "nabla/.gigacode/skills/evo-local/SKILL.md"
     # GigaCode may open either the ZIP root or the nested Nabla workspace.
     root_cards = {}
-    for name in WORKFLOW_SKILLS:
+    for name in (*WORKFLOW_SKILLS, *("nabla-" + skill for skill in WORKFLOW_SKILLS)):
         rel = f".gigacode/skills/{name}/SKILL.md"
         files[rel] = ROOT / "nabla" / rel
         root_cards[rel] = files[rel].read_text(encoding="utf-8").replace(
@@ -74,7 +75,31 @@ def build(target):
     print(f"{target} ({target.stat().st_size} bytes)")
 
 
+def build_parent_skills(target):
+    """Register the demo skills in a GigaCode workspace containing evolve_alpha/."""
+    target = Path(target).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
+        pending = Path(scratch) / "skills.zip"
+        with zipfile.ZipFile(pending, "w") as archive:
+            for name in WORKFLOW_SKILLS:
+                rel = f".gigacode/skills/nabla-{name}/SKILL.md"
+                card = (ROOT / "nabla" / rel).read_text(encoding="utf-8")
+                card = card.replace("](../../../.agents/", "](../../../evolve_alpha/nabla/.agents/")
+                card += "\nРабочий каталог Наблы в этом проекте — `evolve_alpha/nabla`, корень движка — `evolve_alpha`.\n"
+                archive.writestr(zipfile.ZipInfo(rel), card.encode(), compress_type=zipfile.ZIP_DEFLATED)
+            archive.writestr(zipfile.ZipInfo("NABLA-DEMO.md"), (ROOT / "docs/bank-demo.md").read_bytes(),
+                             compress_type=zipfile.ZIP_DEFLATED)
+        pending.replace(target)
+    print(f"{target} ({target.stat().st_size} bytes)")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, required=True)
-    build(ap.parse_args().out)
+    ap.add_argument("--parent-skills", action="store_true", help="Build only GigaCode cards for a parent workspace")
+    args = ap.parse_args()
+    if args.parent_skills:
+        build_parent_skills(args.out)
+    else:
+        build(args.out)

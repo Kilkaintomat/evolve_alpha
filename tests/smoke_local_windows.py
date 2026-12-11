@@ -8,6 +8,8 @@ import sys
 from threading import Thread
 from http.server import BaseHTTPRequestHandler
 from socketserver import TCPServer
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 import yaml
 
@@ -75,13 +77,37 @@ def check_idea_loop(root):
 
     nabla = root / "nabla"
     skills = nabla / ".agents/skills"
-    for name in ("idea-loop", "idea-research", "idea-review", "seed-implement", "seed-run",
-                 "evolution-prompt-builder", "evo-launch", "final-select", "evo-report", "evo-plot"):
-        target = skills / name / "SKILL.md"
+    names = ("idea-loop", "idea-research", "idea-review", "seed-implement", "seed-run",
+             "evolution-prompt-builder", "evo-launch", "final-select", "evo-report", "evo-plot")
+
+    def check_card(workspace, name, target):
+        card = workspace / ".gigacode/skills" / name / "SKILL.md"
+        header, body = card.read_text(encoding="utf-8").split("---", 2)[1:]
+        assert yaml.safe_load(header)["name"] == name
+        link = body.split("](", 1)[1].split(")", 1)[0]
+        assert (card.parent / link).resolve() == target and target.is_file()
+
+    for name in names:
         for workspace in (root, nabla):
-            card = workspace / ".gigacode/skills" / name / "SKILL.md"
-            link = card.read_text(encoding="utf-8").split("](", 1)[1].split(")", 1)[0]
-            assert (card.parent / link).resolve() == target and target.is_file()
+            for alias in (name, "nabla-" + name):
+                check_card(workspace, alias, skills / name / "SKILL.md")
+
+    # The bank opens its parent project with another provider's idea-loop already present.
+    with TemporaryDirectory() as tmp:
+        parent = Path(tmp).resolve()
+        existing = parent / ".gigacode/skills/idea-loop/SKILL.md"
+        existing.parent.mkdir(parents=True)
+        existing.write_text("existing workspace skill", encoding="utf-8")
+        with ZipFile(Path(__file__).resolve().parents[1] / "bank-transfer/gigacode-project-skills.zip") as addon:
+            assert set(addon.namelist()) == {"NABLA-DEMO.md", *(
+                f".gigacode/skills/nabla-{name}/SKILL.md" for name in names)}
+            addon.extractall(parent)
+        assert existing.read_text(encoding="utf-8") == "existing workspace skill"
+        for name in names:
+            target = parent / "evolve_alpha/nabla/.agents/skills" / name / "SKILL.md"
+            target.parent.mkdir(parents=True)
+            shutil.copyfile(skills / name / "SKILL.md", target)
+            check_card(parent, "nabla-" + name, target)
 
     study = root / "исследование"
     result = write_loop(study, skills / "idea-review/scripts/loop.py",
